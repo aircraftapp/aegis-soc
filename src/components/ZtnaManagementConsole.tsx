@@ -36,6 +36,7 @@ import {
 } from 'lucide-react';
 import { FirewallNode, EdrSensor, TelemetryEvent } from '../types/security';
 import { IamPamGovernanceConsole } from './IamPamGovernanceConsole';
+import { WireGuardPgpOAuthModule } from './WireGuardPgpOAuthModule';
 
 // ZTNA Policy Interface
 export interface ZtnaAccessPolicy {
@@ -428,7 +429,7 @@ export const ZtnaManagementConsole: React.FC<ZtnaManagementConsoleProps> = ({
   edrSensors = []
 }) => {
   // Navigation sub-tab
-  const [activeSubTab, setActiveSubTab] = useState<'policies' | 'sessions' | 'simulator' | 'connectors' | 'iam_pam'>('policies');
+  const [activeSubTab, setActiveSubTab] = useState<'policies' | 'sessions' | 'simulator' | 'connectors' | 'iam_pam' | 'wireguard_pgp_oauth'>('policies');
 
   // Policy state
   const [policies, setPolicies] = useState<ZtnaAccessPolicy[]>(INITIAL_ZTNA_POLICIES);
@@ -791,19 +792,35 @@ export const ZtnaManagementConsole: React.FC<ZtnaManagementConsoleProps> = ({
         <button
           type="button"
           onClick={() => setActiveSubTab('iam_pam')}
-          className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors ${
+          className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors whitespace-nowrap ${
             activeSubTab === 'iam_pam'
               ? 'bg-emerald-950 text-emerald-300 font-bold border border-emerald-700 shadow-sm'
               : 'text-slate-400 hover:text-slate-200'
           }`}
         >
           <Key className="w-3.5 h-3.5" />
-          <span>IAM &amp; PAM Governance (NIST · NIS2 · DORA · PCI · LPM)</span>
+          <span>IAM &amp; PAM Governance</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveSubTab('wireguard_pgp_oauth')}
+          className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors whitespace-nowrap ${
+            activeSubTab === 'wireguard_pgp_oauth'
+              ? 'bg-emerald-950 text-emerald-300 font-bold border border-emerald-700 shadow-sm'
+              : 'text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          <Fingerprint className="w-3.5 h-3.5" />
+          <span>WireGuard + GnuPG + OAuth</span>
         </button>
       </div>
 
       {/* SUB-TAB 5: IAM & PAM Governance Console */}
       {activeSubTab === 'iam_pam' && <IamPamGovernanceConsole />}
+
+      {/* SUB-TAB 6: GnuPG + WireGuard + OAuth 2.0/OIDC Provisioning */}
+      {activeSubTab === 'wireguard_pgp_oauth' && <WireGuardPgpOAuthModule />}
 
       {/* SUB-TAB 1: Access Policies */}
       {activeSubTab === 'policies' && (

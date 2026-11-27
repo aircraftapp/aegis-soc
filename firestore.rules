@@ -283,6 +283,48 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidLegalEvidenceVaultItem(data) {
+      return data.keys().hasAll([
+          'ownerId', 'evidenceId', 'exhibitType', 'title', 'incidentId',
+          'witnessName', 'witnessRole', 'organization', 'jurisdictionRegime',
+          'statementText', 'fileName', 'mimeType', 'fileSizeBytes',
+          'fileSha256', 'envelopeSha256', 'envelopeSha3', 'ed25519Signature',
+          'signerKeyId', 'rfc3161Imprint', 'swornDeclarationAccepted',
+          'includeInExports', 'signedAtUtc', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'evidenceId', 'exhibitType', 'title', 'incidentId',
+          'witnessName', 'witnessRole', 'organization', 'jurisdictionRegime',
+          'statementText', 'fileName', 'mimeType', 'fileSizeBytes',
+          'fileSha256', 'envelopeSha256', 'envelopeSha3', 'ed25519Signature',
+          'signerKeyId', 'rfc3161Imprint', 'swornDeclarationAccepted',
+          'includeInExports', 'signedAtUtc', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.evidenceId is string && data.evidenceId.size() >= 3 && data.evidenceId.size() <= 64 && data.evidenceId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.exhibitType in ['WITNESS_STATEMENT', 'FORENSIC_SCREENSHOT']
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 180
+        && data.incidentId is string && data.incidentId.size() >= 3 && data.incidentId.size() <= 64
+        && data.witnessName is string && data.witnessName.size() >= 2 && data.witnessName.size() <= 120
+        && data.witnessRole is string && data.witnessRole.size() >= 2 && data.witnessRole.size() <= 120
+        && data.organization is string && data.organization.size() >= 2 && data.organization.size() <= 140
+        && data.jurisdictionRegime is string && data.jurisdictionRegime.size() >= 4 && data.jurisdictionRegime.size() <= 160
+        && data.statementText is string && data.statementText.size() <= 4000
+        && data.fileName is string && data.fileName.size() <= 180
+        && data.mimeType is string && data.mimeType.size() <= 80
+        && data.fileSizeBytes is int && data.fileSizeBytes >= 0 && data.fileSizeBytes <= 104857600
+        && data.fileSha256 is string && data.fileSha256.size() >= 8 && data.fileSha256.size() <= 128
+        && data.envelopeSha256 is string && data.envelopeSha256.size() >= 8 && data.envelopeSha256.size() <= 128
+        && data.envelopeSha3 is string && data.envelopeSha3.size() >= 8 && data.envelopeSha3.size() <= 128
+        && data.ed25519Signature is string && data.ed25519Signature.size() >= 16 && data.ed25519Signature.size() <= 512
+        && data.signerKeyId is string && data.signerKeyId.size() >= 4 && data.signerKeyId.size() <= 64
+        && data.rfc3161Imprint is string && data.rfc3161Imprint.size() >= 8 && data.rfc3161Imprint.size() <= 160
+        && data.swornDeclarationAccepted is bool
+        && data.includeInExports is bool
+        && data.signedAtUtc is string && data.signedAtUtc.size() >= 10 && data.signedAtUtc.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
     // ------------------------------------------------------------------------
     // Collection Rules
     // ------------------------------------------------------------------------
@@ -514,6 +556,35 @@ service cloud.firestore {
           )
         );
       allow delete: if isAdmin() && isValidId(sessionId);
+    }
+
+    // 10. Legal Evidence Vault (Append-only sealed witness statements & forensic screenshots)
+    match /legalEvidenceVault/{evidenceId} {
+      allow get: if isVerifiedUser() && isValidId(evidenceId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isBootstrapAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(evidenceId)
+        && isValidLegalEvidenceVaultItem(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().swornDeclarationAccepted == true
+        && incoming().createdAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(evidenceId)
+        && isValidLegalEvidenceVaultItem(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().evidenceId == existing().evidenceId
+        && incoming().fileSha256 == existing().fileSha256
+        && incoming().envelopeSha256 == existing().envelopeSha256
+        && incoming().ed25519Signature == existing().ed25519Signature
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['includeInExports'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(evidenceId);
     }
   }
 }

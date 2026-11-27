@@ -16,6 +16,7 @@ import { useFirebase } from '../context/FirebaseContext';
 import { InvestorRelationsDeck } from './InvestorRelationsDeck';
 import { EuropeanCrisisAndCfoRoiView } from './EuropeanCrisisAndCfoRoiView';
 import { PurchaseTermsPanel } from './PurchaseTermsPanel';
+import { ErpGovernanceThesisPanel } from './ErpGovernanceThesisPanel';
 
 interface EnterpriseBillingAndInvestorsProps {
   onSimulateEuropeSurge?: () => void;
@@ -31,7 +32,7 @@ interface ServerInvoice {
   planName: string;
   nodeCount: number;
   billingCycle: 'annual' | 'monthly';
-  paymentMethod: 'SEPA_INSTANT' | 'SWIFT_WIRE' | 'CARD_TOKENIZED';
+  paymentMethod: 'SEPA_INSTANT' | 'SWIFT_WIRE' | 'CARD_TOKENIZED' | 'CHORUS_PRO_MANDAT' | 'SEPA_B2B_DD';
   currency: string;
   totalAmount: number;
   status: string;
@@ -85,13 +86,15 @@ export const EnterpriseBillingAndInvestors: React.FC<EnterpriseBillingAndInvesto
 }) => {
   const { t } = useI18n();
   const { user, signInWithGoogle, submitPartnerInquiry, partnerInquiries } = useFirebase();
-  const [viewSection, setViewSection] = useState<'all' | 'cfo_roi' | 'investor_relations' | 'licensing' | 'terms'>('all');
+  const [viewSection, setViewSection] = useState<'all' | 'cfo_roi' | 'investor_relations' | 'licensing' | 'erp_governance' | 'terms'>('all');
   const [termsAccepted, setTermsAccepted] = useState<boolean>(false);
   const [planId, setPlanId] = useState<string>('sovereign_enterprise');
   const [nodeCount, setNodeCount] = useState<number>(500);
   const [billingCycle, setBillingCycle] = useState<'annual' | 'monthly'>('annual');
   const [currency, setCurrency] = useState<'EUR' | 'USD' | 'CHF' | 'GBP'>('EUR');
-  const [paymentMethod, setPaymentMethod] = useState<'SEPA_INSTANT' | 'SWIFT_WIRE' | 'CARD_TOKENIZED'>('SEPA_INSTANT');
+  const [paymentMethod, setPaymentMethod] = useState<
+    'SEPA_INSTANT' | 'SWIFT_WIRE' | 'CARD_TOKENIZED' | 'CHORUS_PRO_MANDAT' | 'SEPA_B2B_DD'
+  >('SEPA_INSTANT');
   const [organization, setOrganization] = useState<string>('');
   const [billingEmail, setBillingEmail] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
@@ -228,6 +231,7 @@ export const EnterpriseBillingAndInvestors: React.FC<EnterpriseBillingAndInvesto
             {(
               [
                 { id: 'all', label: 'Full Overview' },
+                { id: 'erp_governance', label: 'ERP · Paiements · SAS/SASU · Thèse' },
                 { id: 'cfo_roi', label: 'Pan-EU Crisis & CFO ROI' },
                 { id: 'investor_relations', label: 'Investor Relations Pitch' },
                 { id: 'licensing', label: 'Enterprise Licensing' },
@@ -411,10 +415,21 @@ export const EnterpriseBillingAndInvestors: React.FC<EnterpriseBillingAndInvesto
                 <select
                   id="billing-rail"
                   value={paymentMethod}
-                  onChange={(e) => setPaymentMethod(e.target.value as 'SEPA_INSTANT' | 'SWIFT_WIRE' | 'CARD_TOKENIZED')}
+                  onChange={(e) =>
+                    setPaymentMethod(
+                      e.target.value as
+                        | 'SEPA_INSTANT'
+                        | 'SWIFT_WIRE'
+                        | 'CARD_TOKENIZED'
+                        | 'CHORUS_PRO_MANDAT'
+                        | 'SEPA_B2B_DD'
+                    )
+                  }
                   className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-cyan-500"
                 >
-                  <option value="SEPA_INSTANT">SEPA Instant (ISO 20022 EUR Clearing)</option>
+                  <option value="SEPA_INSTANT">SEPA Instant (ISO 20022 EUR · EPC / ACPR)</option>
+                  <option value="CHORUS_PRO_MANDAT">Chorus Pro / Mandat Administratif (B2G · DGFiP / AIFE)</option>
+                  <option value="SEPA_B2B_DD">Prélèvement SEPA B2B (Mandat RUM · EPC)</option>
                   <option value="SWIFT_WIRE">SWIFT Wire / Net-30 Purchase Order</option>
                   <option value="CARD_TOKENIZED">Tokenized Corporate Card (PCI-DSS v4.0.1 SAQ-A)</option>
                 </select>
@@ -719,6 +734,11 @@ export const EnterpriseBillingAndInvestors: React.FC<EnterpriseBillingAndInvesto
           </div>
         </div>
       </div>
+
+      {/* SECTION 2B: Open-Source ERP, Payment Rails Audit (Cour des comptes / ACPR / DGFiP), SAS/SASU & Thesis */}
+      {(viewSection === 'all' || viewSection === 'erp_governance' || viewSection === 'licensing') && (
+        <ErpGovernanceThesisPanel />
+      )}
 
       {/* SECTION 3: Commercial Terms and Conditions of Purchase & Limitation of Liability */}
       {(viewSection === 'all' || viewSection === 'licensing' || viewSection === 'terms') && (

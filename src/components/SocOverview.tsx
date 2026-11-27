@@ -12,17 +12,28 @@ import {
   ExternalLink,
   Maximize2
 } from 'lucide-react';
-import { FirewallNode, EdrSensor, TelemetryEvent, IncidentAnalysisResult } from '../types/security';
+import {
+  FirewallNode,
+  EdrSensor,
+  TelemetryEvent,
+  IncidentAnalysisResult,
+  SoarPlaybook,
+  AiAgentStatus,
+} from '../types/security';
 import { MultiTenantTopologyGraph } from './MultiTenantTopologyGraph';
 import { GlobalThreatGeoHeatmap } from './GlobalThreatGeoHeatmap';
 import { TelemetrySurfaceMatrix } from './TelemetrySurfaceMatrix';
 import { NetworkStabilityTrend } from './NetworkStabilityTrend';
+import { LegalEvidenceExportButton } from './LegalEvidenceExportButton';
 
 interface SocOverviewProps {
   firewalls: FirewallNode[];
   edrSensors: EdrSensor[];
   telemetryEvents: TelemetryEvent[];
   latestAnalysis: IncidentAnalysisResult | null;
+  playbooks?: SoarPlaybook[];
+  aiAgents?: AiAgentStatus[];
+  isAutonomousMode?: boolean;
   onInjectScenario: (scenarioId: string) => void;
   onExecuteSoarRemediation: () => void;
   onViewFirewall: (fwId: string) => void;
@@ -36,6 +47,9 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
   edrSensors,
   telemetryEvents,
   latestAnalysis,
+  playbooks = [],
+  aiAgents = [],
+  isAutonomousMode = true,
   onInjectScenario,
   onExecuteSoarRemediation,
   onViewFirewall,
@@ -54,12 +68,25 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
         {/* Left: Command Console Hero Card */}
         <div className="lg:col-span-7 flex flex-col justify-between bg-slate-900 border border-slate-800 rounded-xl p-6 relative overflow-hidden">
           <div className="relative z-10 space-y-4">
-            <div className="flex items-center gap-2 text-xs text-slate-400">
-              <span className="text-cyan-400 font-semibold uppercase tracking-wider">Operational Center</span>
-              <span aria-hidden="true">·</span>
-              <span>Autonomous SOC Telemetry</span>
-              <span aria-hidden="true">·</span>
-              <span className="font-mono tabular-nums">24/7 Enclave Protection</span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs text-slate-400">
+                <span className="text-cyan-400 font-semibold uppercase tracking-wider">Operational Center</span>
+                <span aria-hidden="true">·</span>
+                <span>Autonomous SOC Telemetry</span>
+                <span aria-hidden="true">·</span>
+                <span className="font-mono tabular-nums">24/7 Enclave Protection</span>
+              </div>
+              <LegalEvidenceExportButton
+                sourceModule="SOC Overview"
+                latestAnalysis={latestAnalysis}
+                telemetryEvents={telemetryEvents}
+                playbooks={playbooks}
+                agents={aiAgents}
+                firewalls={firewalls}
+                edrSensors={edrSensors}
+                isAutonomousMode={isAutonomousMode}
+                variant="primary"
+              />
             </div>
 
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-100 text-balance">
@@ -376,7 +403,18 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <LegalEvidenceExportButton
+                sourceModule="SOC Overview"
+                latestAnalysis={latestAnalysis}
+                telemetryEvents={telemetryEvents}
+                playbooks={playbooks}
+                agents={aiAgents}
+                firewalls={firewalls}
+                edrSensors={edrSensors}
+                isAutonomousMode={isAutonomousMode}
+                variant="compact"
+              />
               <button
                 type="button"
                 onClick={() => onNavigateTab('predictive')}

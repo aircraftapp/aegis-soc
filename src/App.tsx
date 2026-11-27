@@ -21,6 +21,14 @@ import { TelemetrySurfaceMatrix } from './components/TelemetrySurfaceMatrix';
 import { OtItPqcFileGateway } from './components/OtItPqcFileGateway';
 import { ZtnaManagementConsole } from './components/ZtnaManagementConsole';
 import { ThreatIntelFeed } from './components/ThreatIntelFeed';
+import { DarkWebThreatIntel } from './components/DarkWebThreatIntel';
+import { ProactiveZeroDayIntelligence } from './components/ProactiveZeroDayIntelligence';
+import { DoraComplianceDashboard } from './components/DoraComplianceDashboard';
+import { LegalEvidenceVault } from './components/LegalEvidenceVault';
+import { ForensicChainOfCustodyDashboard } from './components/ForensicChainOfCustodyDashboard';
+import { PqcReadinessScorecard } from './components/PqcReadinessScorecard';
+import { SixSigmaQualityControlDashboard } from './components/SixSigmaQualityControlDashboard';
+import { CriticalSectorCrisisHub } from './components/CriticalSectorCrisisHub';
 import { GlobalInfrastructureStatus } from './components/GlobalInfrastructureStatus';
 import { GreenDataCenterDashboard } from './components/GreenDataCenterDashboard';
 import { KnowledgeHubView } from './components/KnowledgeHubView';
@@ -59,12 +67,20 @@ const VALID_TABS: AppNavTab[] = [
   'cti_maps',
   'infra_status',
   'threat_intel',
+  'dark_web_intel',
+  'zero_day_intel',
   'topology',
   'architecture',
   'telemetry_matrix',
   'file_gateway',
+  'pqc_readiness',
   'ztna',
   'discovery',
+  'dora_compliance',
+  'legal_vault',
+  'chain_of_custody',
+  'six_sigma_qc',
+  'crisis_sectors',
   'health',
   'green_dc',
   'firewalls',
@@ -1123,6 +1139,9 @@ function AppContent() {
             edrSensors={edrSensors}
             telemetryEvents={telemetryEvents}
             latestAnalysis={latestAnalysis}
+            playbooks={playbooks}
+            aiAgents={aiAgents}
+            isAutonomousMode={isAutonomousMode}
             onInjectScenario={handleInjectScenario}
             onExecuteSoarRemediation={handleExecuteSoarRemediation}
             onViewFirewall={(id) => {
@@ -1167,6 +1186,12 @@ function AppContent() {
                 handleInjectIpToTable('fw-openbsd-01', '<bruteforce>', ip);
               }}
             />
+          </div>
+        )}
+
+        {activeTab === 'dark_web_intel' && (
+          <div className="space-y-4">
+            <DarkWebThreatIntel />
           </div>
         )}
 
@@ -1249,6 +1274,50 @@ function AppContent() {
           />
         )}
 
+        {activeTab === 'dora_compliance' && (
+          <DoraComplianceDashboard
+            firewalls={firewalls}
+            edrSensors={edrSensors}
+            telemetryEvents={telemetryEvents}
+            playbooks={playbooks}
+            onNavigateToGateway={() => handleSetActiveTab('file_gateway')}
+            onNavigateToHealthLocker={() => handleSetActiveTab('health')}
+          />
+        )}
+
+        {activeTab === 'legal_vault' && (
+          <LegalEvidenceVault
+            latestAnalysis={latestAnalysis}
+            telemetryEvents={telemetryEvents}
+            playbooks={playbooks}
+            agents={aiAgents}
+            firewalls={firewalls}
+            edrSensors={edrSensors}
+            isAutonomousMode={isAutonomousMode}
+          />
+        )}
+
+        {activeTab === 'chain_of_custody' && (
+          <ForensicChainOfCustodyDashboard
+            latestAnalysis={latestAnalysis}
+            telemetryEvents={telemetryEvents}
+            playbooks={playbooks}
+            firewalls={firewalls}
+            edrSensors={edrSensors}
+          />
+        )}
+
+        {activeTab === 'six_sigma_qc' && (
+          <SixSigmaQualityControlDashboard
+            firewalls={firewalls}
+            edrSensors={edrSensors}
+            playbooks={playbooks}
+            telemetryEvents={telemetryEvents}
+          />
+        )}
+
+        {activeTab === 'crisis_sectors' && <CriticalSectorCrisisHub />}
+
         {activeTab === 'health' && (
           <SystemHealthDashboard
             firewalls={firewalls}
@@ -1302,6 +1371,12 @@ function AppContent() {
           </div>
         )}
 
+        {activeTab === 'pqc_readiness' && (
+          <div className="space-y-4">
+            <PqcReadinessScorecard />
+          </div>
+        )}
+
         {activeTab === 'ztna' && (
           <div className="space-y-4">
             <ZtnaManagementConsole 
@@ -1330,10 +1405,21 @@ function AppContent() {
           />
         )}
 
+        {activeTab === 'zero_day_intel' && (
+          <ProactiveZeroDayIntelligence
+            firewalls={firewalls}
+            edrSensors={edrSensors}
+            lifecycleAssets={lifecycleAssets}
+            onNavigateToLifecycle={() => handleSetActiveTab('lifecycle')}
+            onNavigateToSoar={() => handleSetActiveTab('soar')}
+          />
+        )}
+
         {activeTab === 'lifecycle' && (
           <AssetLifecycleDashboard
             assets={lifecycleAssets}
             setAssets={setLifecycleAssets}
+            edrSensors={edrSensors}
             onNavigateToDiscovery={() => handleSetActiveTab('discovery')}
           />
         )}
@@ -1391,6 +1477,8 @@ function AppContent() {
             onToggleAutonomousMode={handleToggleAutonomousMode}
             latestAnalysis={latestAnalysis}
             telemetryEvents={telemetryEvents}
+            firewalls={firewalls}
+            edrSensors={edrSensors}
             onQuarantineIp={(ip) => handleInjectIpToTable('fw-openbsd-01', '<bruteforce>', ip)}
           />
         )}

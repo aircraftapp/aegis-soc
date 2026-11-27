@@ -41,10 +41,13 @@ export interface TranslationDictionary {
       cti_maps: string;
       infra_status: string;
       threat_intel: string;
+      dark_web_intel: string;
+      zero_day_intel: string;
       architecture: string;
       topology: string;
       ztna: string;
       file_gateway: string;
+      pqc_readiness: string;
       firewalls: string;
       edr: string;
       telemetry_matrix: string;
@@ -54,6 +57,11 @@ export interface TranslationDictionary {
       soar: string;
       sandbox: string;
       training: string;
+      dora_compliance: string;
+      legal_vault: string;
+      chain_of_custody: string;
+      six_sigma_qc: string;
+      crisis_sectors: string;
       health: string;
       green_dc: string;
       knowledge: string;
@@ -194,10 +202,13 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         cti_maps: 'CTI Threat Maps',
         infra_status: 'Infra Status (Sat/Fiber)',
         threat_intel: 'Threat Intel Feed',
+        dark_web_intel: 'Dark Web Threat Intel',
+        zero_day_intel: 'Zero-Day Intel (KEV/CVE)',
         architecture: 'System Architecture',
         topology: 'Network Topology',
         ztna: 'Zero Trust (ZTNA)',
         file_gateway: 'OT/IT PQC Gateway',
+        pqc_readiness: 'PQC Readiness (SP 800-227)',
         firewalls: 'Multi-OS Firewalls',
         edr: 'EDR / XDR Sensors',
         telemetry_matrix: 'Surface Matrix',
@@ -207,6 +218,11 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         soar: 'AI SOAR Playbooks',
         sandbox: 'Virtual Sandbox',
         training: 'Model Training',
+        dora_compliance: 'DORA CISO Dashboard',
+        legal_vault: 'Legal Evidence Vault',
+        chain_of_custody: 'Chain of Custody',
+        six_sigma_qc: 'Six Sigma QC (Cp/Cpk)',
+        crisis_sectors: 'Critical Crisis & SQL PITR',
         health: 'Health & DORA Locker',
         green_dc: 'Green Data Center',
         knowledge: 'Research & Glossary',
@@ -347,10 +363,13 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         cti_maps: 'Cartes CTI',
         infra_status: 'Statut Infra (Sat/Fibre)',
         threat_intel: 'Flux Threat Intel',
+        dark_web_intel: 'Veille Dark Web',
+        zero_day_intel: 'Veille Zero-Day (KEV/CVE)',
         architecture: 'Architecture Système',
         topology: 'Topologie Réseau',
         ztna: 'Zero Trust (ZTNA)',
         file_gateway: 'Passerelle PQC OT/IT',
+        pqc_readiness: 'Maturité PQC (SP 800-227)',
         firewalls: 'Pare-feux Multi-OS',
         edr: 'Sondes EDR / XDR',
         telemetry_matrix: 'Matrice de Surface',
@@ -360,6 +379,11 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         soar: 'Playbooks SOAR',
         sandbox: 'Bac à Sable',
         training: 'Entraînement IA',
+        dora_compliance: 'Tableau CISO DORA',
+        legal_vault: 'Coffre Preuves Légales',
+        chain_of_custody: 'Chaîne de Conservation',
+        six_sigma_qc: 'Six Sigma QC (Cp/Cpk)',
+        crisis_sectors: 'Crises Critiques & SQL PITR',
         health: 'Santé & Coffre DORA',
         green_dc: 'Datacenter Vert',
         knowledge: 'Recherche & Glossaire',
@@ -500,10 +524,13 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         cti_maps: 'CTI-Bedrohungskarten',
         infra_status: 'Infra-Status (Sat/Glas)',
         threat_intel: 'Threat-Intel-Feed',
+        dark_web_intel: 'Dark-Web-Threat-Intel',
+        zero_day_intel: 'Zero-Day-Intel (KEV/CVE)',
         architecture: 'Systemarchitektur',
         topology: 'Netzwerktopologie',
         ztna: 'Zero Trust (ZTNA)',
         file_gateway: 'OT/IT-PQC-Gateway',
+        pqc_readiness: 'PQC-Reifegrad (SP 800-227)',
         firewalls: 'Multi-OS-Firewalls',
         edr: 'EDR / XDR-Sensoren',
         telemetry_matrix: 'Oberflächenmatrix',
@@ -513,6 +540,11 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         soar: 'KI-SOAR-Playbooks',
         sandbox: 'Virtuelle Sandbox',
         training: 'Modelltraining',
+        dora_compliance: 'DORA CISO-Dashboard',
+        legal_vault: 'Rechtsbeweis-Tresor',
+        chain_of_custody: 'Beweismittelkette',
+        six_sigma_qc: 'Six Sigma QC (Cp/Cpk)',
+        crisis_sectors: 'Krisensektoren & SQL PITR',
         health: 'Systemstatus & DORA',
         green_dc: 'Grünes Rechenzentrum',
         knowledge: 'Forschung & Glossar',
@@ -653,10 +685,13 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         cti_maps: 'Mapas CTI',
         infra_status: 'Estado Infra (Sat/Fibra)',
         threat_intel: 'Feed Threat Intel',
+        dark_web_intel: 'Inteligencia Dark Web',
+        zero_day_intel: 'Inteligencia Zero-Day (KEV/CVE)',
         architecture: 'Arquitectura del Sistema',
         topology: 'Topología de Red',
         ztna: 'Zero Trust (ZTNA)',
         file_gateway: 'Pasarela PQC OT/IT',
+        pqc_readiness: 'Preparación PQC (SP 800-227)',
         firewalls: 'Firewalls Multi-OS',
         edr: 'Sensores EDR / XDR',
         telemetry_matrix: 'Matriz de Superficie',
@@ -666,6 +701,11 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         soar: 'Playbooks SOAR',
         sandbox: 'Sandbox Virtual',
         training: 'Entrenamiento IA',
+        dora_compliance: 'Panel CISO DORA',
+        legal_vault: 'Bóveda de Pruebas Legales',
+        chain_of_custody: 'Cadena de Custodia',
+        six_sigma_qc: 'Six Sigma QC (Cp/Cpk)',
+        crisis_sectors: 'Crisis Críticas y SQL PITR',
         health: 'Salud y DORA',
         green_dc: 'Centro de Datos Verde',
         knowledge: 'Investigación y Glosario',
@@ -806,10 +846,13 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         cti_maps: 'CTI脅威マップ',
         infra_status: 'インフラ稼働',
         threat_intel: '脅威インテル',
+        dark_web_intel: 'ダークウェブ脅威情報',
+        zero_day_intel: 'ゼロデイ脅威インテル (KEV/CVE)',
         architecture: 'システム構成',
         topology: 'トポロジー',
         ztna: 'ゼロトラスト (ZTNA)',
         file_gateway: 'OT/IT PQCゲートウェイ',
+        pqc_readiness: 'PQC対応度 (SP 800-227)',
         firewalls: 'マルチOSファイアウォール',
         edr: 'EDR / XDRセンサー',
         telemetry_matrix: 'サーフェスマトリクス',
@@ -819,6 +862,11 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         soar: 'AI SOAR',
         sandbox: '仮想サンドボックス',
         training: 'モデル学習',
+        dora_compliance: 'DORA CISOダッシュボード',
+        legal_vault: '法的証拠保管庫',
+        chain_of_custody: '証拠保全チェーン',
+        six_sigma_qc: 'Six Sigma QC (Cp/Cpk)',
+        crisis_sectors: '重要インフラ危機・SQL PITR',
         health: '稼働・DORA保管庫',
         green_dc: 'グリーンDC',
         knowledge: '研究・用語集',

@@ -677,6 +677,144 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "LegalEvidenceVaultItem": {
+      "title": "LegalEvidenceVaultItem",
+      "description": "Cryptographically signed witness statement or forensic screenshot exhibit sealed for EU legal and judicial admissibility (eIDAS, ISO/IEC 27037, DORA Art. 19).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "evidenceId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "exhibitType": {
+          "type": "string",
+          "enum": ["WITNESS_STATEMENT", "FORENSIC_SCREENSHOT"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 180
+        },
+        "incidentId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64
+        },
+        "witnessName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "witnessRole": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "organization": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "jurisdictionRegime": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 160
+        },
+        "statementText": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "fileName": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "mimeType": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "fileSizeBytes": {
+          "type": "integer"
+        },
+        "fileSha256": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128
+        },
+        "envelopeSha256": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128
+        },
+        "envelopeSha3": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128
+        },
+        "ed25519Signature": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 512
+        },
+        "signerKeyId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64
+        },
+        "rfc3161Imprint": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 160
+        },
+        "swornDeclarationAccepted": {
+          "type": "boolean"
+        },
+        "includeInExports": {
+          "type": "boolean"
+        },
+        "signedAtUtc": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "evidenceId",
+        "exhibitType",
+        "title",
+        "incidentId",
+        "witnessName",
+        "witnessRole",
+        "organization",
+        "jurisdictionRegime",
+        "statementText",
+        "fileName",
+        "mimeType",
+        "fileSizeBytes",
+        "fileSha256",
+        "envelopeSha256",
+        "envelopeSha3",
+        "ed25519Signature",
+        "signerKeyId",
+        "rfc3161Imprint",
+        "swornDeclarationAccepted",
+        "includeInExports",
+        "signedAtUtc",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -715,6 +853,10 @@
     "/privilegedSessions/{sessionId}": {
       "schema": { "$ref": "#/entities/PrivilegedSessionRecord" },
       "description": "PAM Just-In-Time privileged sessions and Four-Eyes approval audit trails scoped by ownerId."
+    },
+    "/legalEvidenceVault/{evidenceId}": {
+      "schema": { "$ref": "#/entities/LegalEvidenceVaultItem" },
+      "description": "Append-only cryptographically signed witness statements and forensic screenshot exhibits for EU judicial admissibility."
     }
   }
 }

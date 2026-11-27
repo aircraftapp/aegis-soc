@@ -18,8 +18,9 @@ import {
   FileCheck2,
   Send,
 } from 'lucide-react';
-import { FirewallAssetLifecycle } from '../types/security';
+import { EdrSensor, FirewallAssetLifecycle } from '../types/security';
 import { INITIAL_FIREWALL_LIFECYCLES } from '../data/lifecycleAndSandboxData';
+import { SupplyChainSbomModule } from './SupplyChainSbomModule';
 import {
   REGULATORY_FRAMEWORKS,
   PQC_DATA_SECURITY_LAYERS,
@@ -29,6 +30,7 @@ import {
 interface AssetLifecycleDashboardProps {
   assets?: FirewallAssetLifecycle[];
   setAssets?: React.Dispatch<React.SetStateAction<FirewallAssetLifecycle[]>>;
+  edrSensors?: EdrSensor[];
   onScheduleUpdate?: (assetId: string) => void;
   onNavigateToDiscovery?: () => void;
 }
@@ -98,6 +100,7 @@ function monthsUntilDate(isoDate: string): number {
 export const AssetLifecycleDashboard: React.FC<AssetLifecycleDashboardProps> = ({
   assets: propAssets,
   setAssets: propSetAssets,
+  edrSensors = [],
 }) => {
   const [internalAssets, setInternalAssets] = useState<FirewallAssetLifecycle[]>(INITIAL_FIREWALL_LIFECYCLES);
   const assets = propAssets || internalAssets;
@@ -850,6 +853,9 @@ export const AssetLifecycleDashboard: React.FC<AssetLifecycleDashboardProps> = (
           </div>
         </div>
       </div>
+
+      {/* ROW 2.5: Supply Chain Security Module (SBOM & Manufacturer Firmware Hash Verification) */}
+      <SupplyChainSbomModule assets={assets} edrSensors={edrSensors} />
 
       {/* ROW 3: Live Authoritative CISA KEV Cross-Reference Feed */}
       <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">

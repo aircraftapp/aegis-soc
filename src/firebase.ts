@@ -5,10 +5,15 @@ import firebaseConfig from '../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
 
-// CRITICAL: Pass firestoreDatabaseId explicitly to connect to the provisioned Enterprise database
+// Pass firestoreDatabaseId explicitly to connect to the provisioned Enterprise database
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
+export const SCOPES = [
+  'https://www.googleapis.com/auth/spreadsheets',
+] as const;
+
 export const googleProvider = new GoogleAuthProvider();
+SCOPES.forEach((scope) => googleProvider.addScope(scope));
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 export enum OperationType {

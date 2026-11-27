@@ -37,6 +37,13 @@ import {
   AlertTriangle,
   Server,
   CornerDownLeft,
+  Eye,
+  FileCheck2,
+  Scale,
+  Award,
+  ShieldAlert,
+  KeyRound,
+  Link2,
 } from 'lucide-react';
 import { useI18n, SUPPORTED_LANGUAGES, LanguageCode } from '../i18n/translations';
 import { useFirebase } from '../context/FirebaseContext';
@@ -55,12 +62,20 @@ export type AppNavTab =
   | 'cti_maps'
   | 'infra_status'
   | 'threat_intel'
+  | 'dark_web_intel'
+  | 'zero_day_intel'
   | 'topology'
   | 'architecture'
   | 'telemetry_matrix'
   | 'file_gateway'
+  | 'pqc_readiness'
   | 'ztna'
   | 'discovery'
+  | 'dora_compliance'
+  | 'legal_vault'
+  | 'chain_of_custody'
+  | 'six_sigma_qc'
+  | 'crisis_sectors'
   | 'health'
   | 'green_dc'
   | 'firewalls'
@@ -117,10 +132,12 @@ const NAV_GROUPS: NavGroupConfig[] = [
   {
     groupKey: 'operations',
     items: [
-      { id: 'overview', icon: Home, iconColor: 'text-cyan-400', accent: 'cyan', keywords: 'home dashboard soc overview kpi summary' },
+      { id: 'overview', icon: Home, iconColor: 'text-cyan-400', accent: 'cyan', keywords: 'home dashboard soc overview kpi summary legal evidence export signed pdf audit trail forensic' },
       { id: 'cti_maps', icon: Globe, iconColor: 'text-cyan-400', accent: 'cyan', keywords: 'cti map globe 3d geo radar threat intelligence caribbean gcf scf nap of the americas miami arcos amx sam monet pccs maya brusa' },
       { id: 'infra_status', icon: Satellite, iconColor: 'text-sky-400', accent: 'cyan', keywords: 'satellite leo meo geo subsea fiber cable infrastructure status global caribbean fiber southern caribbean fiber nap of the americas miami guadeloupe arcos-1 amx-1 sam-1 monet pccs maya-1 brusa aero maritime security overlay satcom ais adsb spoofing firmware ml-dsa ecdis flight control' },
       { id: 'threat_intel', icon: Radio, iconColor: 'text-cyan-400', accent: 'cyan', keywords: 'ioc cisa kev feodo threat feed cve cvss 7.0 download export csv json vulnerability risk management zero day darkweb osint leak brand audit open source commercial' },
+      { id: 'dark_web_intel', icon: Eye, iconColor: 'text-rose-400', accent: 'purple', keywords: 'dark web threat intelligence google search grounding leaked credentials infostealer stealer logs enterprise infrastructure paste dumps ransomware breach monitoring' },
+      { id: 'zero_day_intel', icon: AlertTriangle, iconColor: 'text-rose-400', accent: 'amber', keywords: 'proactive zero-day intelligence cisa kev nvd cve database openbsd freebsd linux alerts panel version cross-reference vulnerability exposure' },
     ],
   },
   {
@@ -128,8 +145,9 @@ const NAV_GROUPS: NavGroupConfig[] = [
     items: [
       { id: 'architecture', icon: Layers, iconColor: 'text-cyan-400', accent: 'cyan', keywords: 'system architecture diagram svg ebpf xdp offload ha clustering ztna gateway sovereign eu datacenter zip upload pqc ml-kem deploy secnumcloud' },
       { id: 'topology', icon: Network, iconColor: 'text-purple-400', accent: 'purple', keywords: 'topology threat density heatmap microsegmentation purdue ot ics dmz graph europe caribbean nap americas zoom worldwide attack origins ioc arcs' },
-      { id: 'ztna', icon: Lock, iconColor: 'text-cyan-400', accent: 'cyan', keywords: 'zero trust ztna pqc enclave posture identity ml-kem iam pam jit vault four eyes break glass nist nis2 dora pci-dss lpm anssi iso27001 iec62443 soc2' },
+      { id: 'ztna', icon: Lock, iconColor: 'text-cyan-400', accent: 'cyan', keywords: 'zero trust ztna pqc enclave posture identity ml-kem iam pam jit vault four eyes break glass wireguard gnu pgp gnupg openpgp oauth oidc x25519 presharedkey nist nis2 dora pci-dss lpm anssi iso27001 iec62443 soc2' },
       { id: 'file_gateway', icon: ArrowRightLeft, iconColor: 'text-purple-400', accent: 'purple', keywords: 'ot it diode air-gap file gateway quarantine pqc ml-kem-768 tunnel lifespan emergency rekey transatlantic gcf scf nap' },
+      { id: 'pqc_readiness', icon: KeyRound, iconColor: 'text-purple-400', accent: 'purple', keywords: 'pqc readiness scorecard nist sp 800-227 fips 203 ml-kem ml-dsa quantum resistance encrypted tunnels migration hndl rsa ecdh anssi hybrid' },
     ],
   },
   {
@@ -139,14 +157,14 @@ const NAV_GROUPS: NavGroupConfig[] = [
       { id: 'edr', icon: Cpu, iconColor: 'text-amber-400', accent: 'amber', keywords: 'edr xdr endpoint sensor process tree forensics memory fim yara' },
       { id: 'telemetry_matrix', icon: Grid, iconColor: 'text-cyan-400', accent: 'cyan', keywords: 'surface health matrix heatmap severity telemetry' },
       { id: 'discovery', icon: Radar, iconColor: 'text-sky-400', accent: 'cyan', keywords: 'network discovery arp snmp iot fingerprint scanner' },
-      { id: 'lifecycle', icon: History, iconColor: 'text-slate-400', accent: 'cyan', keywords: 'asset lifecycle firmware eol eos patch compliance cve' },
+      { id: 'lifecycle', icon: History, iconColor: 'text-slate-400', accent: 'cyan', keywords: 'asset lifecycle firmware eol eos patch compliance cve supply chain security sbom cyclonedx spdx sha256 manufacturer hash verification tamper hardware' },
     ],
   },
   {
     groupKey: 'aiAutomation',
     items: [
       { id: 'predictive', icon: Activity, iconColor: 'text-rose-400', accent: 'cyan', keywords: 'predictive ai behavioral kill chain anomaly mitre incident' },
-      { id: 'soar', icon: Zap, iconColor: 'text-amber-400', accent: 'amber', keywords: 'soar playbook remediation automation response agent incident briefing shift handover gemini support tickets wireshark pcap tshark ebpf traceability red team purple team blue team console adversary emulation tlpt' },
+      { id: 'soar', icon: Zap, iconColor: 'text-amber-400', accent: 'amber', keywords: 'soar playbook remediation automation response agent incident briefing shift handover gemini support tickets wireshark pcap tshark ebpf traceability red team purple team blue team console adversary emulation tlpt legal evidence export signed pdf audit trail forensic rationale' },
       { id: 'sandbox', icon: FlaskConical, iconColor: 'text-cyan-400', accent: 'cyan', keywords: 'virtual sandbox simulation rule pre-flight' },
       { id: 'training', icon: Binary, iconColor: 'text-sky-400', accent: 'cyan', keywords: 'model training isolation forest gmm dbscan unsupervised ml' },
     ],
@@ -154,10 +172,15 @@ const NAV_GROUPS: NavGroupConfig[] = [
   {
     groupKey: 'governanceInvestors',
     items: [
+      { id: 'dora_compliance', icon: FileCheck2, iconColor: 'text-emerald-400', accent: 'emerald', keywords: 'dora compliance ciso regulatory reporting eu 2022/2554 system uptime incident response times mttd mttc pqc key rotation audit logs ml-kem-768 pdf export dora risk matrix business functions outage impact rto recovery time objectives security budget allocation rosi' },
+      { id: 'legal_vault', icon: Scale, iconColor: 'text-amber-400', accent: 'amber', keywords: 'legal evidence vault witness statement forensic screenshot upload ed25519 sha256 sha3 eidas cpc 202 iso 27037 judicial admissibility pdf export attestation' },
+      { id: 'chain_of_custody', icon: Link2, iconColor: 'text-cyan-400', accent: 'cyan', keywords: 'forensic chain of custody sha-256 hash chain incident lifecycle initial detection resolution court evidence digital signature ed25519 pdf tamper audit' },
+      { id: 'six_sigma_qc', icon: Award, iconColor: 'text-emerald-400', accent: 'emerald', keywords: 'six sigma quality control black belt cp cpk pp ppk spc control chart i-mr histogram dpmo yield dmaic incident response time firewall throughput' },
+      { id: 'crisis_sectors', icon: ShieldAlert, iconColor: 'text-rose-400', accent: 'purple', keywords: 'postgresql acid pitr rollback checkpoint sql github schema scaleway tls hardening dora nis2 nist pci-dss anssi bsi c5 finma mas trm fedramp country jurisdiction blood bank train rail ertms aeronautics maritime subsea water power grid nuclear smr space gnss critical infrastructure crisis' },
       { id: 'health', icon: HeartPulse, iconColor: 'text-emerald-400', accent: 'emerald', keywords: 'health dora evidence locker nis2 anssi pci-dss uptime compliance audit' },
       { id: 'green_dc', icon: Leaf, iconColor: 'text-emerald-400', accent: 'emerald', keywords: 'green datacenter energy pue carbon cooling sustainability esg pdf' },
       { id: 'knowledge', icon: BookOpen, iconColor: 'text-emerald-400', accent: 'emerald', keywords: 'knowledge research whitepaper glossary academic isbn doi nist' },
-      { id: 'billing', icon: CreditCard, iconColor: 'text-amber-400', accent: 'amber', keywords: 'investors pitch traction roadmap market pricing licensing billing cfo roi budget justification europe crisis ciso board aeronautical maritime military terms conditions purchase limitation of liability contract legal' },
+      { id: 'billing', icon: CreditCard, iconColor: 'text-amber-400', accent: 'amber', keywords: 'investors pitch traction roadmap market pricing licensing billing cfo roi budget justification europe crisis ciso board aeronautical maritime military terms conditions purchase limitation of liability contract legal erp open source dolibarr odoo tryton erpnext ofbiz fec factur-x chorus pro mandat administratif cour des comptes acpr dgfip sepa b2b sasu sas statuts siren siret expert comptable oec commissaire aux comptes cac cncc these memoire project finance trade finance letter of credit sblc cession dailly factoring bpifrance eib red purple blue team legal evidence sha256 multilingual eu invoice sbom dspm llm firewall easm deception worm tpm security clearance verification igi 1300 drsd dgsi nato eu secret fsc hpm google sheets microsoft word docx lawyer judge legal audit' },
     ],
   },
 ];

@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import {
   User,
+  GoogleAuthProvider,
   onAuthStateChanged,
   signInWithPopup,
   signOut,
@@ -143,13 +144,46 @@ export interface PersistedPrivilegedSession {
   updatedAtLabel: string;
 }
 
+export type LegalVaultExhibitType = 'WITNESS_STATEMENT' | 'FORENSIC_SCREENSHOT';
+
+export interface PersistedLegalVaultExhibit {
+  id: string;
+  ownerId: string;
+  evidenceId: string;
+  exhibitType: LegalVaultExhibitType;
+  title: string;
+  incidentId: string;
+  witnessName: string;
+  witnessRole: string;
+  organization: string;
+  jurisdictionRegime: string;
+  statementText: string;
+  fileName: string;
+  mimeType: string;
+  fileSizeBytes: number;
+  fileSha256: string;
+  envelopeSha256: string;
+  envelopeSha3: string;
+  ed25519Signature: string;
+  signerKeyId: string;
+  rfc3161Imprint: string;
+  swornDeclarationAccepted: boolean;
+  includeInExports: boolean;
+  signedAtUtc: string;
+  createdAtLabel: string;
+  persistedInFirestore: boolean;
+  previewDataUrl?: string;
+}
+
 interface FirebaseContextValue {
   user: User | null;
   authReady: boolean;
   isSigningIn: boolean;
   authError: string | null;
   isAdmin: boolean;
+  googleSheetsAccessToken: string | null;
   signInWithGoogle: () => Promise<User | null>;
+  connectGoogleSheets: () => Promise<string | null>;
   signOutUser: () => Promise<void>;
   socConfig: SavedSocConfiguration | null;
   saveSocConfig: (next: SavedSocConfiguration) => Promise<void>;
@@ -227,6 +261,11 @@ interface FirebaseContextValue {
     status: 'ACTIVE' | 'REVOKED' | 'EXPIRED',
     approver?: string
   ) => Promise<void>;
+  legalVaultExhibits: PersistedLegalVaultExhibit[];
+  saveLegalVaultExhibit: (
+    exhibit: Omit<PersistedLegalVaultExhibit, 'id' | 'ownerId' | 'createdAtLabel' | 'persistedInFirestore'>
+  ) => Promise<{ id: string; persistedInFirestore: boolean }>;
+  toggleLegalVaultExhibitExport: (evidenceId: string, includeInExports: boolean) => Promise<void>;
 }
 
 const ADMIN_EMAIL = 'umoorjani.msv@gmail.com';
@@ -237,7 +276,9 @@ const FirebaseContext = createContext<FirebaseContextValue>({
   isSigningIn: false,
   authError: null,
   isAdmin: false,
+  googleSheetsAccessToken: null,
   signInWithGoogle: async () => null,
+  connectGoogleSheets: async () => null,
   signOutUser: async () => {},
   socConfig: null,
   saveSocConfig: async () => {},
@@ -253,6 +294,9 @@ const FirebaseContext = createContext<FirebaseContextValue>({
   privilegedSessions: [],
   requestPrivilegedSession: async () => '',
   updatePrivilegedSessionStatus: async () => {},
+  legalVaultExhibits: [],
+  saveLegalVaultExhibit: async () => ({ id: '', persistedInFirestore: false }),
+  toggleLegalVaultExhibitExport: async () => {},
 });
 
 export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -266,6 +310,11 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [savedScenarios, setSavedScenarios] = useState<PersistedExecutiveScenario[]>([]);
   const [supportTickets, setSupportTickets] = useState<PersistedSupportTicket[]>([]);
   const [privilegedSessions, setPrivilegedSessions] = useState<PersistedPrivilegedSession[]>([]);
+  const [firestoreVaultExhibits, setFirestoreVaultExhibits] = useState<PersistedLegalVaultExhibit[]>([]);
+  const [localVaultExhibits, setLocalVaultExhibits] = useState<PersistedLegalVaultExhibit[]>([]);
+  const [vaultPreviewCache, setVaultPreviewCache] = useState<Record<string, string>>({});
+  // Strictly in-memory OAuth access token for Google Sheets API (never stored in localStorage/sessionStorage)
+  const [googleSheetsAccessToken, setGoogleSheetsAccessToken] = useState<string | null>(null);
 
   const isAdmin = Boolean(user?.emailVerified && user?.email === ADMIN_EMAIL);
 
@@ -317,12 +366,14 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           setAuthError(err instanceof Error ? err.message : 'Profile sync failed.');
         });
       } else {
+        setGoogleSheetsAccessToken(null);
         setSocConfig(null);
         setPartnerInquiries([]);
         setSavedBriefings([]);
         setSavedScenarios([]);
         setSupportTickets([]);
         setPrivilegedSessions([]);
+        setFirestoreVaultExhibits([]);
       }
     });
     return () => unsubscribe();
@@ -566,6 +617,58 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
     );
 
+    // Listen to sealed Legal Evidence Vault exhibits
+    const vaultPath = 'legalEvidenceVault';
+    const vaultQuery =
+      user.email === ADMIN_EMAIL
+        ? query(collection(db, vaultPath))
+        : query(collection(db, vaultPath), where('ownerId', '==', user.uid));
+
+    const unsubVault = onSnapshot(
+      vaultQuery,
+      (snapshot) => {
+        const list: PersistedLegalVaultExhibit[] = snapshot.docs.map((d) => {
+          const data = d.data();
+          const createdTs = data.createdAt?.toDate ? data.createdAt.toDate().toISOString() : '';
+          return {
+            id: d.id,
+            ownerId: String(data.ownerId || ''),
+            evidenceId: String(data.evidenceId || d.id),
+            exhibitType:
+              data.exhibitType === 'FORENSIC_SCREENSHOT'
+                ? 'FORENSIC_SCREENSHOT'
+                : 'WITNESS_STATEMENT',
+            title: String(data.title || ''),
+            incidentId: String(data.incidentId || ''),
+            witnessName: String(data.witnessName || ''),
+            witnessRole: String(data.witnessRole || ''),
+            organization: String(data.organization || ''),
+            jurisdictionRegime: String(data.jurisdictionRegime || ''),
+            statementText: String(data.statementText || ''),
+            fileName: String(data.fileName || ''),
+            mimeType: String(data.mimeType || ''),
+            fileSizeBytes: Number(data.fileSizeBytes) || 0,
+            fileSha256: String(data.fileSha256 || ''),
+            envelopeSha256: String(data.envelopeSha256 || ''),
+            envelopeSha3: String(data.envelopeSha3 || ''),
+            ed25519Signature: String(data.ed25519Signature || ''),
+            signerKeyId: String(data.signerKeyId || ''),
+            rfc3161Imprint: String(data.rfc3161Imprint || ''),
+            swornDeclarationAccepted: Boolean(data.swornDeclarationAccepted),
+            includeInExports: data.includeInExports !== false,
+            signedAtUtc: String(data.signedAtUtc || ''),
+            createdAtLabel: createdTs ? createdTs.replace('T', ' ').slice(0, 19) + ' UTC' : 'Just now',
+            persistedInFirestore: true,
+          };
+        });
+        list.sort((a, b) => b.signedAtUtc.localeCompare(a.signedAtUtc));
+        setFirestoreVaultExhibits(list);
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, vaultPath);
+      }
+    );
+
     return () => {
       unsubCfg();
       unsubInq();
@@ -573,6 +676,7 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       unsubScen();
       unsubTickets();
       unsubPam();
+      unsubVault();
     };
   }, [authReady, user]);
 
@@ -581,6 +685,10 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setIsSigningIn(true);
     try {
       const result = await signInWithPopup(auth, googleProvider);
+      const credential = GoogleAuthProvider.credentialFromResult(result);
+      if (credential?.accessToken) {
+        setGoogleSheetsAccessToken(credential.accessToken);
+      }
       return result.user;
     } catch (error) {
       const msg = error instanceof Error ? error.message : 'Google Sign-In failed.';
@@ -591,8 +699,27 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
   }, []);
 
+  const connectGoogleSheets = useCallback(async (): Promise<string | null> => {
+    setAuthError(null);
+    setIsSigningIn(true);
+    try {
+      const result = await signInWithPopup(auth, googleProvider);
+      const credential = GoogleAuthProvider.credentialFromResult(result);
+      const token = credential?.accessToken ?? null;
+      setGoogleSheetsAccessToken(token);
+      return token;
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Google Sheets sign-in failed.';
+      setAuthError(msg);
+      return null;
+    } finally {
+      setIsSigningIn(false);
+    }
+  }, []);
+
   const signOutUser = useCallback(async () => {
     setAuthError(null);
+    setGoogleSheetsAccessToken(null);
     await signOut(auth);
   }, []);
 
@@ -965,6 +1092,106 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     [user]
   );
 
+  const saveLegalVaultExhibit = useCallback(
+    async (
+      exhibit: Omit<PersistedLegalVaultExhibit, 'id' | 'ownerId' | 'createdAtLabel' | 'persistedInFirestore'>
+    ): Promise<{ id: string; persistedInFirestore: boolean }> => {
+      const safeId = sanitizeFirestoreId(exhibit.evidenceId, 'EXH');
+      if (exhibit.previewDataUrl) {
+        setVaultPreviewCache((prev) => ({ ...prev, [safeId]: exhibit.previewDataUrl! }));
+      }
+
+      if (!user || !user.emailVerified) {
+        const localRecord: PersistedLegalVaultExhibit = {
+          ...exhibit,
+          id: safeId,
+          evidenceId: safeId,
+          ownerId: 'local-session',
+          createdAtLabel: exhibit.signedAtUtc.replace('T', ' ').slice(0, 19) + ' UTC',
+          persistedInFirestore: false,
+        };
+        setLocalVaultExhibits((prev) => [localRecord, ...prev.filter((item) => item.id !== safeId)]);
+        return { id: safeId, persistedInFirestore: false };
+      }
+
+      const path = `legalEvidenceVault/${safeId}`;
+      const payload = {
+        ownerId: user.uid,
+        evidenceId: safeId,
+        exhibitType: exhibit.exhibitType,
+        title: truncateString(exhibit.title, 180, 'Sealed Forensic Exhibit'),
+        incidentId: truncateString(exhibit.incidentId, 64, 'INC-2026-8910'),
+        witnessName: truncateString(exhibit.witnessName, 120, 'Forensic Witness'),
+        witnessRole: truncateString(exhibit.witnessRole, 120, 'SOC Analyst'),
+        organization: truncateString(exhibit.organization, 140, 'AegisCore Sovereign SOC'),
+        jurisdictionRegime: truncateString(
+          exhibit.jurisdictionRegime,
+          160,
+          'EU eIDAS Art. 41 · ISO/IEC 27037'
+        ),
+        statementText: exhibit.statementText.trim().slice(0, 4000),
+        fileName: exhibit.fileName.trim().slice(0, 180),
+        mimeType: exhibit.mimeType.trim().slice(0, 80),
+        fileSizeBytes: Math.max(0, Math.min(104_857_600, Math.round(exhibit.fileSizeBytes || 0))),
+        fileSha256: truncateString(exhibit.fileSha256, 128, '0000000000000000'),
+        envelopeSha256: truncateString(exhibit.envelopeSha256, 128, '0000000000000000'),
+        envelopeSha3: truncateString(exhibit.envelopeSha3, 128, '0000000000000000'),
+        ed25519Signature: truncateString(exhibit.ed25519Signature, 512, '0000000000000000'),
+        signerKeyId: truncateString(exhibit.signerKeyId, 64, 'AEGIS-ED25519'),
+        rfc3161Imprint: truncateString(exhibit.rfc3161Imprint, 160, 'urn:ietf:rfc3161:sha256:0000'),
+        swornDeclarationAccepted: true,
+        includeInExports: Boolean(exhibit.includeInExports),
+        signedAtUtc: truncateString(exhibit.signedAtUtc, 40, new Date().toISOString()),
+        createdAt: serverTimestamp(),
+      };
+      try {
+        await setDoc(doc(db, 'legalEvidenceVault', safeId), payload);
+        return { id: safeId, persistedInFirestore: true };
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, path);
+      }
+    },
+    [user]
+  );
+
+  const toggleLegalVaultExhibitExport = useCallback(
+    async (evidenceId: string, includeInExports: boolean): Promise<void> => {
+      const safeId = sanitizeFirestoreId(evidenceId, 'EXH');
+      setLocalVaultExhibits((prev) =>
+        prev.map((item) => (item.id === safeId ? { ...item, includeInExports } : item))
+      );
+      const isInFirestore = firestoreVaultExhibits.some((item) => item.id === safeId);
+      if (!user || !user.emailVerified || !isInFirestore) return;
+      const path = `legalEvidenceVault/${safeId}`;
+      try {
+        await updateDoc(doc(db, 'legalEvidenceVault', safeId), { includeInExports });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, path);
+      }
+    },
+    [user, firestoreVaultExhibits]
+  );
+
+  // Merge Firestore exhibits + local session exhibits, attaching cached screenshot preview data URLs
+  const legalVaultExhibits: PersistedLegalVaultExhibit[] = React.useMemo(() => {
+    const mergedMap = new Map<string, PersistedLegalVaultExhibit>();
+    for (const item of localVaultExhibits) {
+      mergedMap.set(item.id, {
+        ...item,
+        previewDataUrl: item.previewDataUrl || vaultPreviewCache[item.id],
+      });
+    }
+    for (const item of firestoreVaultExhibits) {
+      mergedMap.set(item.id, {
+        ...item,
+        previewDataUrl: vaultPreviewCache[item.id],
+      });
+    }
+    return Array.from(mergedMap.values()).sort((a, b) =>
+      b.signedAtUtc.localeCompare(a.signedAtUtc)
+    );
+  }, [firestoreVaultExhibits, localVaultExhibits, vaultPreviewCache]);
+
   return (
     <FirebaseContext.Provider
       value={{
@@ -973,7 +1200,9 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         isSigningIn,
         authError,
         isAdmin,
+        googleSheetsAccessToken,
         signInWithGoogle,
+        connectGoogleSheets,
         signOutUser,
         socConfig,
         saveSocConfig,
@@ -989,6 +1218,9 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         privilegedSessions,
         requestPrivilegedSession,
         updatePrivilegedSessionStatus,
+        legalVaultExhibits,
+        saveLegalVaultExhibit,
+        toggleLegalVaultExhibitExport,
       }}
     >
       {children}

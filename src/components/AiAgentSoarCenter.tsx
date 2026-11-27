@@ -43,11 +43,14 @@ import {
   SoarPlaybook, 
   SoarPlaybookStep, 
   IncidentAnalysisResult, 
-  TelemetryEvent 
+  TelemetryEvent,
+  FirewallNode,
+  EdrSensor,
 } from '../types/security';
 import { IncidentTimeline } from './IncidentTimeline';
 import { SupportTicketingWorkbench } from './SupportTicketingWorkbench';
 import { RedBluePurpleConsole } from './RedBluePurpleConsole';
+import { LegalEvidenceExportButton } from './LegalEvidenceExportButton';
 import { useI18n } from '../i18n/translations';
 import { useFirebase } from '../context/FirebaseContext';
 
@@ -79,6 +82,8 @@ interface AiAgentSoarCenterProps {
   onToggleAutonomousMode: () => void;
   latestAnalysis?: IncidentAnalysisResult | null;
   telemetryEvents?: TelemetryEvent[];
+  firewalls?: FirewallNode[];
+  edrSensors?: EdrSensor[];
   onQuarantineIp?: (ip: string) => void;
 }
 
@@ -96,6 +101,8 @@ export const AiAgentSoarCenter: React.FC<AiAgentSoarCenterProps> = ({
   onToggleAutonomousMode,
   latestAnalysis,
   telemetryEvents = [],
+  firewalls = [],
+  edrSensors = [],
   onQuarantineIp,
 }) => {
   const { lang } = useI18n();
@@ -424,6 +431,19 @@ export const AiAgentSoarCenter: React.FC<AiAgentSoarCenterProps> = ({
               {isAutonomousMode ? 'ENABLED (Zero Delay)' : 'SUPERVISED (Human-in-Loop)'}
             </button>
           </div>
+
+          <LegalEvidenceExportButton
+            sourceModule="AI Agent SOAR Center"
+            latestAnalysis={latestAnalysis || null}
+            telemetryEvents={telemetryEvents}
+            playbooks={playbooks}
+            activePlaybookId={activePlaybookId}
+            agents={agents}
+            firewalls={firewalls}
+            edrSensors={edrSensors}
+            isAutonomousMode={isAutonomousMode}
+            variant="primary"
+          />
 
           <button
             type="button"
@@ -757,8 +777,21 @@ export const AiAgentSoarCenter: React.FC<AiAgentSoarCenterProps> = ({
                 </div>
               </div>
 
-              {/* Action Buttons: Download JSON & Copy */}
+              {/* Action Buttons: Legal Evidence Export PDF, Download JSON & Copy */}
               <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
+                <LegalEvidenceExportButton
+                  sourceModule="AI Agent SOAR Center"
+                  latestAnalysis={latestAnalysis || null}
+                  telemetryEvents={telemetryEvents}
+                  playbooks={playbooks}
+                  activePlaybookId={activePlaybookId}
+                  agents={agents}
+                  firewalls={firewalls}
+                  edrSensors={edrSensors}
+                  isAutonomousMode={isAutonomousMode}
+                  variant="secondary"
+                />
+
                 <button
                   type="button"
                   onClick={handleCopyJson}

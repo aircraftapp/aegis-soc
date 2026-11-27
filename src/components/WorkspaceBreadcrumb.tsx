@@ -20,12 +20,15 @@ const PARENT_DASHBOARD_MAP: Partial<Record<AppNavTab, AppNavTab>> = {
   cti_maps: 'overview',
   infra_status: 'cti_maps',
   threat_intel: 'cti_maps',
+  dark_web_intel: 'threat_intel',
+  zero_day_intel: 'threat_intel',
 
   // Architecture & Zero Trust
   architecture: 'overview',
   topology: 'architecture',
   ztna: 'architecture',
   file_gateway: 'ztna',
+  pqc_readiness: 'ztna',
 
   // Fleet & Perimeter
   firewalls: 'overview',
@@ -41,7 +44,12 @@ const PARENT_DASHBOARD_MAP: Partial<Record<AppNavTab, AppNavTab>> = {
   training: 'predictive',
 
   // Compliance, ESG & Investors
-  health: 'overview',
+  dora_compliance: 'overview',
+  legal_vault: 'dora_compliance',
+  chain_of_custody: 'legal_vault',
+  six_sigma_qc: 'dora_compliance',
+  crisis_sectors: 'dora_compliance',
+  health: 'dora_compliance',
   green_dc: 'health',
   knowledge: 'health',
   billing: 'overview',
