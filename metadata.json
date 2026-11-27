@@ -1,0 +1,8 @@
+{
+  "name": "AegisCore XDR & Unified Firewall Command Center",
+  "description": "Enterprise autonomous security operations platform orchestrating OpenBSD, FreeBSD, Linux eBPF, and commercial firewalls (Palo Alto, Fortinet, Cisco) with real-time EDR/XDR telemetry, predictive behavioral modeling, and AI agent SOAR incident response.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

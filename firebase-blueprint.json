@@ -1,0 +1,720 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Signed-in SOC operator or prospective partner profile (PII restricted to owner and admin).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "role": {
+          "type": "string",
+          "enum": ["operator", "admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "role", "createdAt", "updatedAt"]
+    },
+    "ComplianceAuditLog": {
+      "title": "ComplianceAuditLog",
+      "description": "Tamper-evident automated compliance scan result stored for DORA and PCI-DSS v4.0.1 traceability.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "scanId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "timestamp": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "trigger": {
+          "type": "string",
+          "enum": [
+            "Scheduled Automated Scan",
+            "On-Demand Compliance Scan",
+            "Post-Remediation Verification"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PASS", "FAIL"]
+        },
+        "assetsScanned": {
+          "type": "integer"
+        },
+        "controlsPassed": {
+          "type": "integer"
+        },
+        "controlsTotal": {
+          "type": "integer"
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "frameworks": {
+          "type": "array",
+          "description": "Bounded list of compliance frameworks (max 6)."
+        },
+        "remediatedCvesCount": {
+          "type": "integer"
+        },
+        "remediatedCveIds": {
+          "type": "array",
+          "description": "Bounded list of remediated CVE identifiers (max 20)."
+        },
+        "chainHash": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128
+        },
+        "previousHash": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "scanId",
+        "timestamp",
+        "trigger",
+        "status",
+        "assetsScanned",
+        "controlsPassed",
+        "controlsTotal",
+        "summary",
+        "frameworks",
+        "remediatedCvesCount",
+        "remediatedCveIds",
+        "chainHash",
+        "previousHash",
+        "createdAt"
+      ]
+    },
+    "DoraEvidenceArchive": {
+      "title": "DoraEvidenceArchive",
+      "description": "Weekly DORA (EU 2022/2554) Compliance Evidence Locker package archiving incident response KPIs, uptime, and cross-platform scan results.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "archiveId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "weekLabel": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 48
+        },
+        "periodStart": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 32
+        },
+        "periodEnd": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 32
+        },
+        "avgUptimePct": {
+          "type": "number"
+        },
+        "meanMttdSec": {
+          "type": "integer"
+        },
+        "meanMttcSec": {
+          "type": "integer"
+        },
+        "scansPassed": {
+          "type": "integer"
+        },
+        "scansTotal": {
+          "type": "integer"
+        },
+        "cvesRemediated": {
+          "type": "integer"
+        },
+        "frameworks": {
+          "type": "array",
+          "description": "Bounded list of covered regulatory frameworks (max 6)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["SEALED_READY", "SUBMITTED_REGULATOR"]
+        },
+        "sealHash": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128
+        },
+        "summaryNotes": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "archiveId",
+        "weekLabel",
+        "periodStart",
+        "periodEnd",
+        "avgUptimePct",
+        "meanMttdSec",
+        "meanMttcSec",
+        "scansPassed",
+        "scansTotal",
+        "cvesRemediated",
+        "frameworks",
+        "status",
+        "sealHash",
+        "summaryNotes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SocConfiguration": {
+      "title": "SocConfiguration",
+      "description": "Persisted per-operator SOC workspace and Green Data Center optimization settings.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "enum": ["en", "fr", "de", "es", "ja"]
+        },
+        "carbonAwareEnabled": {
+          "type": "boolean"
+        },
+        "defaultCarbonTargetPct": {
+          "type": "integer"
+        },
+        "autonomousSoarMode": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "preferredLanguage",
+        "carbonAwareEnabled",
+        "defaultCarbonTargetPct",
+        "autonomousSoarMode",
+        "updatedAt"
+      ]
+    },
+    "PartnerInquiry": {
+      "title": "PartnerInquiry",
+      "description": "Verified investor data-room or founding MVP design-partner inquiry.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "organization": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "contactEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "inquiryType": {
+          "type": "string",
+          "enum": ["INVESTOR_DATA_ROOM", "DESIGN_PARTNER_PILOT"]
+        },
+        "fleetScale": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "primaryStack": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "status": {
+          "type": "string",
+          "enum": ["NEW", "REVIEWED"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "organization",
+        "contactEmail",
+        "inquiryType",
+        "fleetScale",
+        "primaryStack",
+        "status",
+        "createdAt"
+      ]
+    },
+    "IncidentBriefingRecord": {
+      "title": "IncidentBriefingRecord",
+      "description": "Persisted Gemini-generated SOC shift-handover incident briefing scoped to the owning verified operator.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "briefingId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "briefingTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 180
+        },
+        "postureLevel": {
+          "type": "string",
+          "enum": ["CRITICAL", "ELEVATED", "GUARDED", "NOMINAL"]
+        },
+        "shiftWindow": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "audience": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "executiveSummary": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1200
+        },
+        "activeIncidentBullets": {
+          "type": "array",
+          "description": "Concise active SOC incident bullet points (max 10)."
+        },
+        "containmentBullets": {
+          "type": "array",
+          "description": "Completed and in-progress SOAR containment steps (max 10)."
+        },
+        "handoverActions": {
+          "type": "array",
+          "description": "Prioritized actions for the incoming SOC shift (max 10)."
+        },
+        "watchListIndicators": {
+          "type": "array",
+          "description": "Bounded IoCs, hosts, and MITRE IDs (max 15)."
+        },
+        "model": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "briefingId",
+        "briefingTitle",
+        "postureLevel",
+        "shiftWindow",
+        "audience",
+        "executiveSummary",
+        "activeIncidentBullets",
+        "containmentBullets",
+        "handoverActions",
+        "watchListIndicators",
+        "model",
+        "createdAt"
+      ]
+    },
+    "ExecutiveScenarioRecord": {
+      "title": "ExecutiveScenarioRecord",
+      "description": "Persisted CFO financial ROI & Pan-European crisis budget justification scenario.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "scenarioId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "scenarioName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "sector": {
+          "type": "string",
+          "enum": ["FINANCIAL_DORA", "ENERGY_NIS2", "TELECOM_SUBSEA", "INDUSTRIAL_OT", "AEROSPACE_MARITIME_MILITARY"]
+        },
+        "annualRevenueEurM": {
+          "type": "number"
+        },
+        "managedNodes": {
+          "type": "integer"
+        },
+        "legacyToolSpendEurK": {
+          "type": "number"
+        },
+        "aegisAnnualCostEur": {
+          "type": "number"
+        },
+        "totalAnnualBenefitEur": {
+          "type": "number"
+        },
+        "netRoiPct": {
+          "type": "number"
+        },
+        "paybackMonths": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "scenarioId",
+        "scenarioName",
+        "sector",
+        "annualRevenueEurM",
+        "managedNodes",
+        "legacyToolSpendEurK",
+        "aegisAnnualCostEur",
+        "totalAnnualBenefitEur",
+        "netRoiPct",
+        "paybackMonths",
+        "createdAt"
+      ]
+    },
+    "SupportTicketRecord": {
+      "title": "SupportTicketRecord",
+      "description": "Multi-tier SOC/NetOps/DFIR/CISO support ticket with Wireshark PCAP display filter, kernel flow traceability, and SLA escalation state.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ticketId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 180
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["P1_CRITICAL", "P2_HIGH", "P3_MEDIUM", "P4_LOW"]
+        },
+        "escalationTier": {
+          "type": "string",
+          "enum": ["L1_SOC_NETOPS", "L2_DFIR_KERNEL", "L3_VENDOR_ARCH", "L4_CISO_EXEC"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["OPEN", "TRIAGING", "ESCALATED", "CONTAINED", "RESOLVED"]
+        },
+        "affectedAsset": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "srcIp": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "dstIp": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "protocol": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 24
+        },
+        "wiresharkFilter": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 240
+        },
+        "ebpfTraceId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "chainHash": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128
+        },
+        "assignee": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 1200
+        },
+        "resolutionNotes": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "ticketId",
+        "title",
+        "priority",
+        "escalationTier",
+        "status",
+        "affectedAsset",
+        "srcIp",
+        "dstIp",
+        "protocol",
+        "wiresharkFilter",
+        "ebpfTraceId",
+        "chainHash",
+        "assignee",
+        "summary",
+        "resolutionNotes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PrivilegedSessionRecord": {
+      "title": "PrivilegedSessionRecord",
+      "description": "Just-In-Time (JIT) PAM privileged elevation request and Four-Eyes break-glass audit record aligned with NIST, NIS2, DORA, PCI-DSS v4.0.1, and French LPM.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "requester": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "targetAsset": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "targetTier": {
+          "type": "string",
+          "enum": [
+            "TIER0_FIREWALL_KERNEL",
+            "TRANSATLANTIC_BACKHAUL",
+            "HSM_KMS_ROOT",
+            "OT_SCADA_DIODE",
+            "AERO_MARITIME_NAV"
+          ]
+        },
+        "protocol": {
+          "type": "string",
+          "enum": ["SSH_CERT", "HTTPS_MTLS", "HSM_QUORUM", "OT_DIODE_CONSOLE"]
+        },
+        "ttlMinutes": {
+          "type": "integer"
+        },
+        "justification": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 600
+        },
+        "approver": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING_APPROVAL", "ACTIVE", "REVOKED", "EXPIRED"]
+        },
+        "complianceFrameworks": {
+          "type": "array",
+          "description": "Bounded list of mapped compliance frameworks (max 8)."
+        },
+        "auditHash": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "sessionId",
+        "requester",
+        "targetAsset",
+        "targetTier",
+        "protocol",
+        "ttlMinutes",
+        "justification",
+        "approver",
+        "status",
+        "complianceFrameworks",
+        "auditHash",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private operator profile records strictly restricted to the owning user or verified admin."
+    },
+    "/complianceAuditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ComplianceAuditLog" },
+      "description": "Immutable append-only compliance audit scan logs scoped by ownerId."
+    },
+    "/doraEvidenceArchives/{archiveId}": {
+      "schema": { "$ref": "#/entities/DoraEvidenceArchive" },
+      "description": "Weekly DORA Compliance Evidence Locker archives with terminal regulatory submission lock."
+    },
+    "/socConfigurations/{userId}": {
+      "schema": { "$ref": "#/entities/SocConfiguration" },
+      "description": "Per-user saved SOC and Green Data Center optimization settings."
+    },
+    "/partnerInquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/PartnerInquiry" },
+      "description": "Investor data-room and founding MVP design-partner inquiries isolated per submitter and admin."
+    },
+    "/incidentBriefings/{briefingId}": {
+      "schema": { "$ref": "#/entities/IncidentBriefingRecord" },
+      "description": "Append-only Gemini SOC shift-handover incident briefings scoped by ownerId."
+    },
+    "/executiveScenarios/{scenarioId}": {
+      "schema": { "$ref": "#/entities/ExecutiveScenarioRecord" },
+      "description": "Append-only CFO ROI & Pan-European crisis budget justification scenarios scoped by ownerId."
+    },
+    "/supportTickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicketRecord" },
+      "description": "Multi-tier SOC/DFIR/CISO support tickets with Wireshark PCAP display filters and cryptographic traceability."
+    },
+    "/privilegedSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/PrivilegedSessionRecord" },
+      "description": "PAM Just-In-Time privileged sessions and Four-Eyes approval audit trails scoped by ownerId."
+    }
+  }
+}

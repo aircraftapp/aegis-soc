@@ -1,0 +1,519 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ------------------------------------------------------------------------
+    // Global Hardened Primitives
+    // ------------------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    // Zero-DB-read admin check safe for use inside allow list rules
+    function isBootstrapAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'umoorjani.msv@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    // ------------------------------------------------------------------------
+    // Entity Validation Blueprints (Synchronized with firebase-blueprint.json)
+    // ------------------------------------------------------------------------
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'role', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 512))
+        && data.role in ['operator', 'admin']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidComplianceAuditLog(data) {
+      return data.keys().hasAll([
+          'ownerId', 'scanId', 'timestamp', 'trigger', 'status',
+          'assetsScanned', 'controlsPassed', 'controlsTotal', 'summary',
+          'frameworks', 'remediatedCvesCount', 'remediatedCveIds',
+          'chainHash', 'previousHash', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'scanId', 'timestamp', 'trigger', 'status',
+          'assetsScanned', 'controlsPassed', 'controlsTotal', 'summary',
+          'frameworks', 'remediatedCvesCount', 'remediatedCveIds',
+          'chainHash', 'previousHash', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.scanId is string && data.scanId.size() >= 3 && data.scanId.size() <= 64 && data.scanId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.timestamp is string && data.timestamp.size() >= 10 && data.timestamp.size() <= 40
+        && data.trigger in [
+          'Scheduled Automated Scan',
+          'On-Demand Compliance Scan',
+          'Post-Remediation Verification'
+        ]
+        && data.status in ['PASS', 'FAIL']
+        && data.assetsScanned is int && data.assetsScanned >= 0 && data.assetsScanned <= 100000
+        && data.controlsPassed is int && data.controlsPassed >= 0 && data.controlsPassed <= 1000
+        && data.controlsTotal is int && data.controlsTotal >= 1 && data.controlsTotal <= 1000
+        && data.controlsPassed <= data.controlsTotal
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 600
+        && data.frameworks is list && data.frameworks.size() >= 1 && data.frameworks.size() <= 6 && data.frameworks[0] is string
+        && data.remediatedCvesCount is int && data.remediatedCvesCount >= 0 && data.remediatedCvesCount <= 500
+        && data.remediatedCveIds is list && data.remediatedCveIds.size() <= 20
+        && (data.remediatedCveIds.size() == 0 || data.remediatedCveIds[0] is string)
+        && data.chainHash is string && data.chainHash.size() >= 8 && data.chainHash.size() <= 128
+        && data.previousHash is string && data.previousHash.size() >= 8 && data.previousHash.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    function isValidDoraEvidenceArchive(data) {
+      return data.keys().hasAll([
+          'ownerId', 'archiveId', 'weekLabel', 'periodStart', 'periodEnd',
+          'avgUptimePct', 'meanMttdSec', 'meanMttcSec', 'scansPassed',
+          'scansTotal', 'cvesRemediated', 'frameworks', 'status',
+          'sealHash', 'summaryNotes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'archiveId', 'weekLabel', 'periodStart', 'periodEnd',
+          'avgUptimePct', 'meanMttdSec', 'meanMttcSec', 'scansPassed',
+          'scansTotal', 'cvesRemediated', 'frameworks', 'status',
+          'sealHash', 'summaryNotes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.archiveId is string && data.archiveId.size() >= 3 && data.archiveId.size() <= 64 && data.archiveId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.weekLabel is string && data.weekLabel.size() >= 4 && data.weekLabel.size() <= 48
+        && data.periodStart is string && data.periodStart.size() >= 8 && data.periodStart.size() <= 32
+        && data.periodEnd is string && data.periodEnd.size() >= 8 && data.periodEnd.size() <= 32
+        && data.avgUptimePct is number && data.avgUptimePct >= 0 && data.avgUptimePct <= 100
+        && data.meanMttdSec is int && data.meanMttdSec >= 0 && data.meanMttdSec <= 86400
+        && data.meanMttcSec is int && data.meanMttcSec >= 0 && data.meanMttcSec <= 86400
+        && data.scansPassed is int && data.scansPassed >= 0 && data.scansPassed <= 10000
+        && data.scansTotal is int && data.scansTotal >= 1 && data.scansTotal <= 10000
+        && data.scansPassed <= data.scansTotal
+        && data.cvesRemediated is int && data.cvesRemediated >= 0 && data.cvesRemediated <= 10000
+        && data.frameworks is list && data.frameworks.size() >= 1 && data.frameworks.size() <= 6 && data.frameworks[0] is string
+        && data.status in ['SEALED_READY', 'SUBMITTED_REGULATOR']
+        && data.sealHash is string && data.sealHash.size() >= 8 && data.sealHash.size() <= 128
+        && data.summaryNotes is string && data.summaryNotes.size() >= 1 && data.summaryNotes.size() <= 600
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSocConfiguration(data) {
+      return data.keys().hasAll([
+          'ownerId', 'preferredLanguage', 'carbonAwareEnabled',
+          'defaultCarbonTargetPct', 'autonomousSoarMode', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'preferredLanguage', 'carbonAwareEnabled',
+          'defaultCarbonTargetPct', 'autonomousSoarMode', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.preferredLanguage in ['en', 'fr', 'de', 'es', 'ja']
+        && data.carbonAwareEnabled is bool
+        && data.defaultCarbonTargetPct is int && data.defaultCarbonTargetPct >= 5 && data.defaultCarbonTargetPct <= 95
+        && data.autonomousSoarMode is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPartnerInquiry(data) {
+      return data.keys().hasAll([
+          'ownerId', 'organization', 'contactEmail', 'inquiryType',
+          'fleetScale', 'primaryStack', 'status', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'organization', 'contactEmail', 'inquiryType',
+          'fleetScale', 'primaryStack', 'status', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.organization is string && data.organization.size() >= 2 && data.organization.size() <= 160
+        && data.contactEmail is string && data.contactEmail.size() >= 5 && data.contactEmail.size() <= 160
+        && data.inquiryType in ['INVESTOR_DATA_ROOM', 'DESIGN_PARTNER_PILOT']
+        && data.fleetScale is string && data.fleetScale.size() >= 1 && data.fleetScale.size() <= 120
+        && data.primaryStack is string && data.primaryStack.size() >= 1 && data.primaryStack.size() <= 160
+        && data.status in ['NEW', 'REVIEWED']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidIncidentBriefing(data) {
+      return data.keys().hasAll([
+          'ownerId', 'briefingId', 'briefingTitle', 'postureLevel', 'shiftWindow',
+          'audience', 'executiveSummary', 'activeIncidentBullets', 'containmentBullets',
+          'handoverActions', 'watchListIndicators', 'model', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'briefingId', 'briefingTitle', 'postureLevel', 'shiftWindow',
+          'audience', 'executiveSummary', 'activeIncidentBullets', 'containmentBullets',
+          'handoverActions', 'watchListIndicators', 'model', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.briefingId is string && data.briefingId.size() >= 3 && data.briefingId.size() <= 64 && data.briefingId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.briefingTitle is string && data.briefingTitle.size() >= 2 && data.briefingTitle.size() <= 180
+        && data.postureLevel in ['CRITICAL', 'ELEVATED', 'GUARDED', 'NOMINAL']
+        && data.shiftWindow is string && data.shiftWindow.size() >= 2 && data.shiftWindow.size() <= 120
+        && data.audience is string && data.audience.size() >= 2 && data.audience.size() <= 120
+        && data.executiveSummary is string && data.executiveSummary.size() >= 5 && data.executiveSummary.size() <= 1200
+        && data.activeIncidentBullets is list && data.activeIncidentBullets.size() >= 1 && data.activeIncidentBullets.size() <= 10 && data.activeIncidentBullets[0] is string
+        && data.containmentBullets is list && data.containmentBullets.size() >= 1 && data.containmentBullets.size() <= 10 && data.containmentBullets[0] is string
+        && data.handoverActions is list && data.handoverActions.size() >= 1 && data.handoverActions.size() <= 10 && data.handoverActions[0] is string
+        && data.watchListIndicators is list && data.watchListIndicators.size() <= 15
+        && (data.watchListIndicators.size() == 0 || data.watchListIndicators[0] is string)
+        && data.model is string && data.model.size() >= 2 && data.model.size() <= 64
+        && data.createdAt is timestamp;
+    }
+
+    function isValidExecutiveScenario(data) {
+      return data.keys().hasAll([
+          'ownerId', 'scenarioId', 'scenarioName', 'sector', 'annualRevenueEurM',
+          'managedNodes', 'legacyToolSpendEurK', 'aegisAnnualCostEur',
+          'totalAnnualBenefitEur', 'netRoiPct', 'paybackMonths', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'scenarioId', 'scenarioName', 'sector', 'annualRevenueEurM',
+          'managedNodes', 'legacyToolSpendEurK', 'aegisAnnualCostEur',
+          'totalAnnualBenefitEur', 'netRoiPct', 'paybackMonths', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.scenarioId is string && data.scenarioId.size() >= 3 && data.scenarioId.size() <= 64 && data.scenarioId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.scenarioName is string && data.scenarioName.size() >= 2 && data.scenarioName.size() <= 160
+        && data.sector in ['FINANCIAL_DORA', 'ENERGY_NIS2', 'TELECOM_SUBSEA', 'INDUSTRIAL_OT', 'AEROSPACE_MARITIME_MILITARY']
+        && data.annualRevenueEurM is number && data.annualRevenueEurM >= 1 && data.annualRevenueEurM <= 500000
+        && data.managedNodes is int && data.managedNodes >= 10 && data.managedNodes <= 500000
+        && data.legacyToolSpendEurK is number && data.legacyToolSpendEurK >= 0 && data.legacyToolSpendEurK <= 500000
+        && data.aegisAnnualCostEur is number && data.aegisAnnualCostEur >= 0 && data.aegisAnnualCostEur <= 500000000
+        && data.totalAnnualBenefitEur is number && data.totalAnnualBenefitEur >= 0 && data.totalAnnualBenefitEur <= 5000000000
+        && data.netRoiPct is number && data.netRoiPct >= -100 && data.netRoiPct <= 100000
+        && data.paybackMonths is number && data.paybackMonths >= 0 && data.paybackMonths <= 1200
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSupportTicket(data) {
+      return data.keys().hasAll([
+          'ownerId', 'ticketId', 'title', 'priority', 'escalationTier', 'status',
+          'affectedAsset', 'srcIp', 'dstIp', 'protocol', 'wiresharkFilter',
+          'ebpfTraceId', 'chainHash', 'assignee', 'summary', 'resolutionNotes',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'ticketId', 'title', 'priority', 'escalationTier', 'status',
+          'affectedAsset', 'srcIp', 'dstIp', 'protocol', 'wiresharkFilter',
+          'ebpfTraceId', 'chainHash', 'assignee', 'summary', 'resolutionNotes',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ticketId is string && data.ticketId.size() >= 3 && data.ticketId.size() <= 64 && data.ticketId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 180
+        && data.priority in ['P1_CRITICAL', 'P2_HIGH', 'P3_MEDIUM', 'P4_LOW']
+        && data.escalationTier in ['L1_SOC_NETOPS', 'L2_DFIR_KERNEL', 'L3_VENDOR_ARCH', 'L4_CISO_EXEC']
+        && data.status in ['OPEN', 'TRIAGING', 'ESCALATED', 'CONTAINED', 'RESOLVED']
+        && data.affectedAsset is string && data.affectedAsset.size() >= 2 && data.affectedAsset.size() <= 120
+        && data.srcIp is string && data.srcIp.size() >= 2 && data.srcIp.size() <= 64
+        && data.dstIp is string && data.dstIp.size() >= 2 && data.dstIp.size() <= 64
+        && data.protocol is string && data.protocol.size() >= 2 && data.protocol.size() <= 24
+        && data.wiresharkFilter is string && data.wiresharkFilter.size() >= 2 && data.wiresharkFilter.size() <= 240
+        && data.ebpfTraceId is string && data.ebpfTraceId.size() >= 2 && data.ebpfTraceId.size() <= 120
+        && data.chainHash is string && data.chainHash.size() >= 8 && data.chainHash.size() <= 128
+        && data.assignee is string && data.assignee.size() >= 2 && data.assignee.size() <= 120
+        && data.summary is string && data.summary.size() >= 4 && data.summary.size() <= 1200
+        && data.resolutionNotes is string && data.resolutionNotes.size() <= 1200
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPrivilegedSession(data) {
+      return data.keys().hasAll([
+          'ownerId', 'sessionId', 'requester', 'targetAsset', 'targetTier',
+          'protocol', 'ttlMinutes', 'justification', 'approver', 'status',
+          'complianceFrameworks', 'auditHash', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'sessionId', 'requester', 'targetAsset', 'targetTier',
+          'protocol', 'ttlMinutes', 'justification', 'approver', 'status',
+          'complianceFrameworks', 'auditHash', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.sessionId is string && data.sessionId.size() >= 3 && data.sessionId.size() <= 64 && data.sessionId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.requester is string && data.requester.size() >= 3 && data.requester.size() <= 160
+        && data.targetAsset is string && data.targetAsset.size() >= 2 && data.targetAsset.size() <= 160
+        && data.targetTier in [
+          'TIER0_FIREWALL_KERNEL',
+          'TRANSATLANTIC_BACKHAUL',
+          'HSM_KMS_ROOT',
+          'OT_SCADA_DIODE',
+          'AERO_MARITIME_NAV'
+        ]
+        && data.protocol in ['SSH_CERT', 'HTTPS_MTLS', 'HSM_QUORUM', 'OT_DIODE_CONSOLE']
+        && data.ttlMinutes is int && data.ttlMinutes >= 5 && data.ttlMinutes <= 240
+        && data.justification is string && data.justification.size() >= 4 && data.justification.size() <= 600
+        && data.approver is string && data.approver.size() >= 2 && data.approver.size() <= 160
+        && data.status in ['PENDING_APPROVAL', 'ACTIVE', 'REVOKED', 'EXPIRED']
+        && data.complianceFrameworks is list && data.complianceFrameworks.size() >= 1 && data.complianceFrameworks.size() <= 8 && data.complianceFrameworks[0] is string
+        && data.auditHash is string && data.auditHash.size() >= 8 && data.auditHash.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ------------------------------------------------------------------------
+    // Collection Rules
+    // ------------------------------------------------------------------------
+
+    // Admin registry (read-only self check; managed out-of-band)
+    match /admins/{adminId} {
+      allow get: if isVerifiedUser() && isValidId(adminId) && request.auth.uid == adminId;
+      allow list, create, update, delete: if false;
+    }
+
+    // 1. Users (PII strictly isolated to owner or verified admin)
+    match /users/{userId} {
+      allow get: if isVerifiedUser() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isBootstrapAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().role == 'operator'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // 2. Compliance Audit Logs (Append-only immutability for DORA / PCI-DSS)
+    match /complianceAuditLogs/{logId} {
+      allow get: if isVerifiedUser() && isValidId(logId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isBootstrapAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(logId)
+        && isValidComplianceAuditLog(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(logId);
+    }
+
+    // 3. DORA Compliance Evidence Locker Archives (Terminal lock once submitted to regulator)
+    match /doraEvidenceArchives/{archiveId} {
+      allow get: if isVerifiedUser() && isValidId(archiveId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isBootstrapAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(archiveId)
+        && isValidDoraEvidenceArchive(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().status == 'SEALED_READY'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(archiveId)
+        && isValidDoraEvidenceArchive(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().archiveId == existing().archiveId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid
+            && existing().status == 'SEALED_READY'
+            && incoming().status == 'SUBMITTED_REGULATOR'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'summaryNotes', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(archiveId);
+    }
+
+    // 4. Saved SOC & Green DC Configurations (Owner-only single doc, no list)
+    match /socConfigurations/{userId} {
+      allow get: if isVerifiedUser() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidSocConfiguration(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidSocConfiguration(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'preferredLanguage',
+              'carbonAwareEnabled',
+              'defaultCarbonTargetPct',
+              'autonomousSoarMode',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // 5. Investor & Founding Design-Partner Inquiries (PII isolated per submitter + admin)
+    match /partnerInquiries/{inquiryId} {
+      allow get: if isVerifiedUser() && isValidId(inquiryId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isBootstrapAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(inquiryId)
+        && isValidPartnerInquiry(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().status == 'NEW'
+        && incoming().createdAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(inquiryId)
+        && isValidPartnerInquiry(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isAdmin() && isValidId(inquiryId);
+    }
+
+    // 6. Gemini SOC Shift-Handover Incident Briefings (Append-only, owner/admin isolated)
+    match /incidentBriefings/{briefingId} {
+      allow get: if isVerifiedUser() && isValidId(briefingId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isBootstrapAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(briefingId)
+        && isValidIncidentBriefing(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(briefingId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // 7. CFO ROI & Pan-European Crisis Executive Scenarios (Append-only, owner/admin isolated)
+    match /executiveScenarios/{scenarioId} {
+      allow get: if isVerifiedUser() && isValidId(scenarioId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isBootstrapAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(scenarioId)
+        && isValidExecutiveScenario(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(scenarioId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // 8. Multi-Tier Support Tickets with Wireshark & Kernel Traceability
+    match /supportTickets/{ticketId} {
+      allow get: if isVerifiedUser() && isValidId(ticketId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isBootstrapAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(ticketId)
+        && isValidSupportTicket(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(ticketId)
+        && isValidSupportTicket(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().ticketId == existing().ticketId
+        && incoming().chainHash == existing().chainHash
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status',
+              'escalationTier',
+              'assignee',
+              'resolutionNotes',
+              'wiresharkFilter',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(ticketId);
+    }
+
+    // 9. PAM Just-In-Time Privileged Elevation Sessions (Terminal lock once REVOKED or EXPIRED)
+    match /privilegedSessions/{sessionId} {
+      allow get: if isVerifiedUser() && isValidId(sessionId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isBootstrapAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(sessionId)
+        && isValidPrivilegedSession(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().status == 'PENDING_APPROVAL'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(sessionId)
+        && isValidPrivilegedSession(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().sessionId == existing().sessionId
+        && incoming().requester == existing().requester
+        && incoming().targetAsset == existing().targetAsset
+        && incoming().auditHash == existing().auditHash
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid
+            && existing().status == 'PENDING_APPROVAL'
+            && incoming().status == 'ACTIVE'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'approver', 'updatedAt'])
+          ) ||
+          (
+            existing().ownerId == request.auth.uid
+            && existing().status in ['PENDING_APPROVAL', 'ACTIVE']
+            && incoming().status in ['REVOKED', 'EXPIRED']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(sessionId);
+    }
+  }
+}
