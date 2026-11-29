@@ -323,7 +323,7 @@ export interface FirewallAssetLifecycle {
   eosDate: string;
   daysUntilEol: number;
   lifecycleStage: 'Mainstream' | 'Extended Support' | 'Approaching EOL' | 'Legacy';
-  updateCycleStatus: 'Up to Date' | 'Staging Validation' | 'Sandbox Canary' | 'Pilot Rollout' | 'Production Deployment';
+  updateCycleStatus: 'Up to Date' | 'Staging Validation' | 'Sandbox Canary' | 'Pilot Rollout' | 'Production Deployment' | 'Quarantined (VLAN 999)';
   deploymentProgressPct: number;
   lastPatchAudit: string;
 }

@@ -9,11 +9,20 @@ import {
   FileCheck,
   Briefcase,
   Cloud,
+  FileDown,
 } from 'lucide-react';
 import { CAPITALIZATION_STATUS, TARGET_MVP_BLUEPRINTS } from '../data/knowledgeAndEnterpriseData';
+import {
+  INVESTOR_FINANCIAL_SCENARIOS,
+  InvestorScenarioId,
+} from '../data/investorFinancialTrajectory';
+import { generateInvestorPitchDeckPdf } from '../utils/investorPitchDeckPdf';
 import { useI18n } from '../i18n/translations';
 import { useFirebase } from '../context/FirebaseContext';
 import { InvestorRelationsDeck } from './InvestorRelationsDeck';
+import { InvestorAlertBanner } from './InvestorAlertBanner';
+import { RevenueForecastD3Tab } from './RevenueForecastD3Tab';
+import { ArrVsMitigationCostChart } from './ArrVsMitigationCostChart';
 import { EuropeanCrisisAndCfoRoiView } from './EuropeanCrisisAndCfoRoiView';
 import { PurchaseTermsPanel } from './PurchaseTermsPanel';
 import { ErpGovernanceThesisPanel } from './ErpGovernanceThesisPanel';
@@ -86,7 +95,7 @@ export const EnterpriseBillingAndInvestors: React.FC<EnterpriseBillingAndInvesto
 }) => {
   const { t } = useI18n();
   const { user, signInWithGoogle, submitPartnerInquiry, partnerInquiries } = useFirebase();
-  const [viewSection, setViewSection] = useState<'all' | 'cfo_roi' | 'investor_relations' | 'licensing' | 'erp_governance' | 'terms'>('all');
+  const [viewSection, setViewSection] = useState<'all' | 'revenue_forecast' | 'cfo_roi' | 'investor_relations' | 'licensing' | 'erp_governance' | 'terms'>('all');
   const [termsAccepted, setTermsAccepted] = useState<boolean>(false);
   const [planId, setPlanId] = useState<string>('sovereign_enterprise');
   const [nodeCount, setNodeCount] = useState<number>(500);
@@ -108,6 +117,35 @@ export const EnterpriseBillingAndInvestors: React.FC<EnterpriseBillingAndInvesto
   const [investorSubmitted, setInvestorSubmitted] = useState<boolean>(false);
   const [investorRecordId, setInvestorRecordId] = useState<string | null>(null);
   const [isSavingInvestor, setIsSavingInvestor] = useState<boolean>(false);
+  const [selectedInvestorScenario, setSelectedInvestorScenario] =
+    useState<InvestorScenarioId>('b2g_secnumcloud');
+  const [isExportingPitchDeck, setIsExportingPitchDeck] = useState<boolean>(false);
+  const [lastPitchDeckFile, setLastPitchDeckFile] = useState<string | null>(null);
+
+  const handleDownloadPitchDeck = () => {
+    setIsExportingPitchDeck(true);
+    try {
+      const activeScenario = INVESTOR_FINANCIAL_SCENARIOS[selectedInvestorScenario];
+      const liveInvoiceVolumeEur = invoices.reduce((sum, inv) => sum + (inv.totalAmount || 0), 0);
+      const fileName = generateInvestorPitchDeckPdf({
+        scenario: activeScenario,
+        pciBoundary,
+        liveInvoiceCount: invoices.length,
+        liveInvoiceVolumeEur,
+        partnerInquiryCount: partnerInquiries.length,
+        plans: PLAN_DESCRIPTIONS.map((p) => ({
+          name: p.name,
+          audience: p.audience,
+          baseMonthlyEur: p.baseMonthlyEur,
+          perNodeMonthlyEur: p.perNodeMonthlyEur,
+          highlights: p.highlights,
+        })),
+      });
+      setLastPitchDeckFile(fileName);
+    } finally {
+      setIsExportingPitchDeck(false);
+    }
+  };
 
   const handleInvestorInquiry = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -231,6 +269,7 @@ export const EnterpriseBillingAndInvestors: React.FC<EnterpriseBillingAndInvesto
             {(
               [
                 { id: 'all', label: 'Full Overview' },
+                { id: 'revenue_forecast', label: 'Revenue Forecast' },
                 { id: 'erp_governance', label: 'ERP · Paiements · SAS/SASU · Thèse' },
                 { id: 'cfo_roi', label: 'Pan-EU Crisis & CFO ROI' },
                 { id: 'investor_relations', label: 'Investor Relations Pitch' },
@@ -252,12 +291,42 @@ export const EnterpriseBillingAndInvestors: React.FC<EnterpriseBillingAndInvesto
               </button>
             ))}
           </div>
+          <button
+            type="button"
+            onClick={handleDownloadPitchDeck}
+            disabled={isExportingPitchDeck}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-950 bg-cyan-400 hover:bg-cyan-300 rounded-lg transition-colors disabled:opacity-50 whitespace-nowrap"
+          >
+            <FileDown className="w-4 h-4 shrink-0" />
+            <span>
+              {isExportingPitchDeck ? 'Generating PDF...' : 'Download Investor Pitch Deck'}
+            </span>
+          </button>
           <div className="text-xs font-mono text-emerald-400 flex items-center gap-1.5">
             <ShieldCheck className="w-4 h-4 shrink-0" />
             <span>{pciBoundary}</span>
           </div>
         </div>
       </div>
+
+      {/* REAL-TIME INVESTOR ALERT BANNER FOR SECURITY & SOVEREIGN MILESTONES */}
+      <InvestorAlertBanner />
+
+      {/* D3.JS 12-24 MONTH REVENUE FORECAST TAB (SECNUMCLOUD & B2G ADOPTION) */}
+      {(viewSection === 'revenue_forecast' || viewSection === 'all') && (
+        <RevenueForecastD3Tab onDownloadPitchDeck={handleDownloadPitchDeck} />
+      )}
+
+      {/* ARR GROWTH VS. SECURITY INCIDENT MITIGATION COSTS & BRANDED PITCH DECK EXPORT */}
+      {(viewSection === 'all' || viewSection === 'investor_relations' || viewSection === 'cfo_roi') && (
+        <ArrVsMitigationCostChart
+          selectedScenarioId={selectedInvestorScenario}
+          onSelectScenario={setSelectedInvestorScenario}
+          onDownloadPitchDeck={handleDownloadPitchDeck}
+          isExportingPdf={isExportingPitchDeck}
+          lastExportFileName={lastPitchDeckFile}
+        />
+      )}
 
       {/* PAN-EUROPEAN CRISIS COMMAND, CFO BUDGET JUSTIFICATION & AERO/MARITIME/MILITARY READINESS */}
       {(viewSection === 'all' || viewSection === 'cfo_roi') && (

@@ -15,212 +15,62 @@ import {
   FileCode2,
 } from 'lucide-react';
 import { EdrSensor, FirewallAssetLifecycle } from '../types/security';
-
-interface SbomPackageComponent {
-  name: string;
-  version: string;
-  license: string;
-  purl: string;
-  supplier: string;
-  cpe?: string;
-}
-
-interface FirmwareSbomRecord {
-  assetId: string;
-  assetName: string;
-  assetKind: 'FIREWALL' | 'EDR_SENSOR';
-  platform: string;
-  hardwareModel: string;
-  firmwareVersion: string;
-  bomFormat: 'CycloneDX 1.6' | 'SPDX 2.3';
-  bomSerialNumber: string;
-  manufacturer: string;
-  signingKeyAuthority: string;
-  trustedManufacturerSha256: string;
-  deployedObservedSha256: string;
-  tpmPcrBaseline: string;
-  lastVerifiedUtc: string;
-  tamperDetail?: string;
-  components: SbomPackageComponent[];
-}
+import {
+  buildInitialFirmwareSbomRecords,
+  computeWebCryptoSha256,
+  deterministicHexHash,
+  FirmwareSbomRecord,
+} from '../utils/firmwareIntegrity';
 
 interface SupplyChainSbomModuleProps {
   assets: FirewallAssetLifecycle[];
   edrSensors?: EdrSensor[];
-}
-
-// Deterministic 64-char hex digest generator for initial realistic vendor hashes
-function deterministicHexHash(seed: string): string {
-  let h1 = 0x811c9dc5;
-  let h2 = 0x9e3779b9;
-  let h3 = 0x85ebca6b;
-  let h4 = 0xc2b2ae35;
-  for (let i = 0; i < seed.length; i++) {
-    const ch = seed.charCodeAt(i);
-    h1 = Math.imul(h1 ^ ch, 0x01000193) >>> 0;
-    h2 = Math.imul(h2 ^ (ch + i), 0x85ebca6b) >>> 0;
-    h3 = Math.imul(h3 ^ (ch * 31), 0xc2b2ae35) >>> 0;
-    h4 = Math.imul(h4 ^ (ch + 17), 0x27d4eb2f) >>> 0;
-  }
-  const part = (v: number) => v.toString(16).padStart(8, '0');
-  return `${part(h1)}${part(h2)}${part(h3)}${part(h4)}${part(h1 ^ h3)}${part(h2 ^ h4)}${part(h1 ^ h4)}${part(h2 ^ h3)}`;
-}
-
-async function computeWebCryptoSha256(payload: string): Promise<string> {
-  const bytes = new TextEncoder().encode(payload);
-  const digest = await crypto.subtle.digest('SHA-256', bytes);
-  return Array.from(new Uint8Array(digest))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
-}
-
-function buildComponentsForPlatform(platform: string, firmware: string): SbomPackageComponent[] {
-  const lower = platform.toLowerCase();
-  if (lower.includes('openbsd')) {
-    return [
-      { name: 'openbsd-kernel-pf', version: '7.6-MP', license: 'ISC', purl: 'pkg:generic/openbsd/kernel@7.6', supplier: 'OpenBSD Foundation' },
-      { name: 'openssh', version: '9.9p1', license: 'BSD-2-Clause', purl: 'pkg:generic/openssh@9.9p1', supplier: 'OpenBSD Project' },
-      { name: 'libressl', version: '4.0.0', license: 'ISC', purl: 'pkg:generic/libressl@4.0.0', supplier: 'OpenBSD Project' },
-      { name: 'suricata-ot-dpi', version: '7.0.7', license: 'GPL-2.0-only', purl: 'pkg:generic/suricata@7.0.7', supplier: 'OISF' },
-      { name: 'wireguard-pqc-kem', version: '1.0.2026', license: 'MIT', purl: 'pkg:generic/wireguard-pqc@1.0.2026', supplier: 'AegisCore Sovereign' },
-    ];
-  }
-  if (lower.includes('freebsd')) {
-    return [
-      { name: 'freebsd-kernel-ipfw', version: '14.1-RELEASE-p6', license: 'BSD-2-Clause', purl: 'pkg:generic/freebsd/kernel@14.1-p6', supplier: 'The FreeBSD Project' },
-      { name: 'openssl-mlkem', version: '3.3.2', license: 'Apache-2.0', purl: 'pkg:generic/openssl@3.3.2', supplier: 'OpenSSL Software Foundation' },
-      { name: 'netmap-dummynet', version: '14.1', license: 'BSD-2-Clause', purl: 'pkg:generic/freebsd/netmap@14.1', supplier: 'The FreeBSD Project' },
-      { name: 'zeek-icsnpp', version: '6.2.1', license: 'BSD-3-Clause', purl: 'pkg:generic/zeek@6.2.1', supplier: 'Zeek Project / CISA ICSNPP' },
-    ];
-  }
-  if (lower.includes('linux') || lower.includes('ebpf') || lower.includes('ubuntu') || lower.includes('debian') || lower.includes('rhel')) {
-    return [
-      { name: 'linux-kernel', version: firmware.includes('6.11') ? '6.11.2' : '6.8.12-lts', license: 'GPL-2.0-only', purl: 'pkg:generic/linux/kernel@6.11.2', supplier: 'Linux Kernel Organization' },
-      { name: 'libbpf-xdp', version: '1.4.6', license: 'LGPL-2.1-only', purl: 'pkg:generic/libbpf@1.4.6', supplier: 'Linux BPF Maintainers' },
-      { name: 'nftables', version: '1.1.0', license: 'GPL-2.0-only', purl: 'pkg:generic/netfilter/nftables@1.1.0', supplier: 'Netfilter Core Team' },
-      { name: 'openssl', version: '3.2.2', license: 'Apache-2.0', purl: 'pkg:generic/openssl@3.2.2', supplier: 'OpenSSL Software Foundation' },
-      { name: 'glibc', version: '2.39', license: 'LGPL-2.1-or-later', purl: 'pkg:generic/gnu/glibc@2.39', supplier: 'GNU Project' },
-    ];
-  }
-  if (lower.includes('palo alto') || lower.includes('pan-os')) {
-    return [
-      { name: 'pan-os-core', version: '11.1.2-h3', license: 'Commercial', purl: 'pkg:vendor/paloaltonetworks/pan-os@11.1.2-h3', supplier: 'Palo Alto Networks' },
-      { name: 'globalprotect-gw', version: '11.1.2', license: 'Commercial', purl: 'pkg:vendor/paloaltonetworks/globalprotect@11.1.2', supplier: 'Palo Alto Networks' },
-      { name: 'openssl-fips', version: '3.0.14', license: 'Apache-2.0', purl: 'pkg:generic/openssl@3.0.14', supplier: 'OpenSSL Software Foundation' },
-      { name: 'openssh', version: '9.6p1', license: 'BSD-2-Clause', purl: 'pkg:generic/openssh@9.6p1', supplier: 'OpenBSD Project' },
-    ];
-  }
-  if (lower.includes('forti')) {
-    return [
-      { name: 'fortios-kernel', version: firmware.includes('7.6') ? '7.6.2' : '7.4.3', license: 'Commercial', purl: 'pkg:vendor/fortinet/fortios@7.4.3', supplier: 'Fortinet Inc.' },
-      { name: 'sslvpnd-daemon', version: firmware.includes('7.6') ? '7.6.2' : '7.4.3', license: 'Commercial', purl: 'pkg:vendor/fortinet/sslvpnd@7.4.3', supplier: 'Fortinet Inc.' },
-      { name: 'zlib', version: '1.3.1', license: 'Zlib', purl: 'pkg:generic/zlib@1.3.1', supplier: 'Jean-loup Gailly & Mark Adler' },
-    ];
-  }
-  if (lower.includes('cisco')) {
-    return [
-      { name: 'cisco-ftd-engine', version: '7.4.2', license: 'Commercial', purl: 'pkg:vendor/cisco/ftd@7.4.2', supplier: 'Cisco Systems' },
-      { name: 'snort3-ips', version: '3.1.82.0', license: 'GPL-2.0-only', purl: 'pkg:generic/snort@3.1.82.0', supplier: 'Cisco Talos' },
-      { name: 'openssl', version: '3.0.13', license: 'Apache-2.0', purl: 'pkg:generic/openssl@3.0.13', supplier: 'OpenSSL Software Foundation' },
-    ];
-  }
-  return [
-    { name: 'industrial-rtos-core', version: firmware.slice(0, 18), license: 'Commercial', purl: `pkg:vendor/industrial/firmware@${firmware.replace(/\s+/g, '-')}`, supplier: 'Industrial OEM' },
-    { name: 'modbus-dpi-enforcer', version: '3.5.0', license: 'Commercial', purl: 'pkg:vendor/industrial/modbus-dpi@3.5.0', supplier: 'Industrial OEM' },
-    { name: 'busybox', version: '1.36.1', license: 'GPL-2.0-only', purl: 'pkg:generic/busybox@1.36.1', supplier: 'BusyBox Project' },
-    { name: 'dropbear-ssh', version: '2024.85', license: 'MIT', purl: 'pkg:generic/dropbear@2024.85', supplier: 'Matt Johnston' },
-  ];
-}
-
-function inferManufacturer(platform: string): { manufacturer: string; authority: string } {
-  const lower = platform.toLowerCase();
-  if (lower.includes('openbsd')) return { manufacturer: 'OpenBSD Foundation', authority: 'signify-openbsd76-base.pub + ML-DSA-65' };
-  if (lower.includes('freebsd')) return { manufacturer: 'The FreeBSD Project', authority: 'FreeBSD Security Officer PGP + ML-DSA-65' };
-  if (lower.includes('linux') || lower.includes('ebpf')) return { manufacturer: 'Linux Kernel Org / AegisCore', authority: 'Sigstore Cosign + Kernel IMA X.509' };
-  if (lower.includes('palo alto')) return { manufacturer: 'Palo Alto Networks', authority: 'PAN-OS Code Signing Root CA v4' };
-  if (lower.includes('forti')) return { manufacturer: 'Fortinet Inc.', authority: 'Fortinet Firmware Signing Authority' };
-  if (lower.includes('cisco')) return { manufacturer: 'Cisco Systems', authority: 'Cisco Abraxas Hardware Trust Anchor' };
-  if (lower.includes('moxa')) return { manufacturer: 'Moxa Inc.', authority: 'Moxa IEC 62443 Secure Boot Root' };
-  return { manufacturer: 'Belden / Hirschmann (Legacy Monitored)', authority: 'Vendor Hardware Signing Key (Proprietary)' };
+  records?: FirmwareSbomRecord[];
+  isVerifying?: boolean;
+  lastBatchProof?: string | null;
+  onVerifyAllHashes?: () => Promise<void> | void;
+  onSimulateModification?: (assetId: string) => void;
+  onRestoreTrustedImage?: (assetId: string) => void;
+  onQuarantineAsset?: (record: FirmwareSbomRecord) => void;
 }
 
 export const SupplyChainSbomModule: React.FC<SupplyChainSbomModuleProps> = ({
   assets,
   edrSensors = [],
+  records: propRecords,
+  isVerifying: propIsVerifying,
+  lastBatchProof: propLastBatchProof,
+  onVerifyAllHashes,
+  onSimulateModification,
+  onRestoreTrustedImage,
+  onQuarantineAsset,
 }) => {
-  const initialRecords = useMemo<FirmwareSbomRecord[]>(() => {
-    const fwRecords: FirmwareSbomRecord[] = assets.map((asset, idx) => {
-      const { manufacturer, authority } = inferManufacturer(asset.platform);
-      const trustedHash = deterministicHexHash(`${asset.id}:${asset.currentFirmware}:TRUSTED_OEM_V1`);
-      // Flag Moxa industrial OT asset by default to demonstrate live unauthorized firmware modification detection
-      const isInitiallyTampered = asset.id === 'lc-moxa-ot-01';
-      const observedHash = isInitiallyTampered
-        ? deterministicHexHash(`${asset.id}:${asset.currentFirmware}:ROGUE_BOOTLOADER_PATCH`)
-        : trustedHash;
+  const initialRecords = useMemo<FirmwareSbomRecord[]>(
+    () => buildInitialFirmwareSbomRecords(assets, edrSensors),
+    [assets, edrSensors]
+  );
 
-      return {
-        assetId: asset.id,
-        assetName: asset.nodeName,
-        assetKind: 'FIREWALL',
-        platform: asset.platform,
-        hardwareModel: asset.hardwareModel,
-        firmwareVersion: asset.currentFirmware,
-        bomFormat: idx % 2 === 0 ? 'CycloneDX 1.6' : 'SPDX 2.3',
-        bomSerialNumber: `urn:uuid:aegis-sbom-fw-${asset.id}`,
-        manufacturer,
-        signingKeyAuthority: authority,
-        trustedManufacturerSha256: trustedHash,
-        deployedObservedSha256: observedHash,
-        tpmPcrBaseline: isInitiallyTampered ? 'PCR0 OK · PCR4 DRIFT' : 'PCR0+PCR4 MATCHED',
-        lastVerifiedUtc: '2026-11-27T11:45:00Z',
-        tamperDetail: isInitiallyTampered
-          ? 'Unsigned 14 KB delta detected in /sbin/modbus-proxy and SPI flash boot partition (TPM PCR-4 mismatch against Moxa Secure Boot manifest).'
-          : undefined,
-        components: buildComponentsForPlatform(asset.platform, asset.currentFirmware),
-      };
-    });
+  const [internalRecords, setInternalRecords] = useState<FirmwareSbomRecord[]>(initialRecords);
+  const records = propRecords || internalRecords;
 
-    const edrRecords: FirmwareSbomRecord[] = edrSensors.map((sensor) => {
-      const { manufacturer, authority } = inferManufacturer(sensor.os);
-      const trustedHash = deterministicHexHash(`${sensor.id}:${sensor.kernelEngine}:EDR_AGENT_V3`);
-      return {
-        assetId: sensor.id,
-        assetName: sensor.hostname,
-        assetKind: 'EDR_SENSOR',
-        platform: `${sensor.os} (${sensor.kernelEngine})`,
-        hardwareModel: `Endpoint Sensor · ${sensor.ip}`,
-        firmwareVersion: `AegisEDR v3.4.2 (${sensor.kernelEngine})`,
-        bomFormat: 'CycloneDX 1.6',
-        bomSerialNumber: `urn:uuid:aegis-sbom-edr-${sensor.id}`,
-        manufacturer,
-        signingKeyAuthority: authority,
-        trustedManufacturerSha256: trustedHash,
-        deployedObservedSha256: trustedHash,
-        tpmPcrBaseline: 'IMA + PCR7 MATCHED',
-        lastVerifiedUtc: '2026-11-27T11:45:00Z',
-        components: buildComponentsForPlatform(sensor.os, sensor.kernelEngine),
-      };
-    });
-
-    return [...fwRecords, ...edrRecords];
-  }, [assets, edrSensors]);
-
-  const [records, setRecords] = useState<FirmwareSbomRecord[]>(initialRecords);
   const [selectedAssetId, setSelectedAssetId] = useState<string>(
-    initialRecords.find((r) => r.deployedObservedSha256 !== r.trustedManufacturerSha256)?.assetId ||
-      initialRecords[0]?.assetId ||
+    records.find((r) => r.deployedObservedSha256 !== r.trustedManufacturerSha256)?.assetId ||
+      records[0]?.assetId ||
       ''
   );
   const [kindFilter, setKindFilter] = useState<'ALL' | 'FIREWALL' | 'EDR_SENSOR' | 'FLAGGED'>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
-  const [isVerifying, setIsVerifying] = useState(false);
-  const [lastBatchProof, setLastBatchProof] = useState<string | null>(null);
+  const [internalIsVerifying, setInternalIsVerifying] = useState(false);
+  const [internalLastBatchProof, setInternalLastBatchProof] = useState<string | null>(null);
   const [statusBanner, setStatusBanner] = useState<{ type: 'ok' | 'warn'; text: string } | null>(null);
   const [manualHashInput, setManualHashInput] = useState('');
   const [manualCheckResult, setManualCheckResult] = useState<{
     verdict: 'MATCH' | 'MISMATCH';
     detail: string;
   } | null>(null);
+
+  const isVerifying = propIsVerifying ?? internalIsVerifying;
+  const lastBatchProof = propLastBatchProof ?? internalLastBatchProof;
 
   const selectedRecord = useMemo(
     () => records.find((r) => r.assetId === selectedAssetId) || records[0],
@@ -255,7 +105,26 @@ export const SupplyChainSbomModule: React.FC<SupplyChainSbomModuleProps> = ({
   }, [records, kindFilter, searchQuery]);
 
   const handleVerifyAllHashes = useCallback(async () => {
-    setIsVerifying(true);
+    if (onVerifyAllHashes) {
+      await onVerifyAllHashes();
+      const mismatches = records.filter(
+        (r) => r.deployedObservedSha256 !== r.trustedManufacturerSha256
+      );
+      setStatusBanner(
+        mismatches.length > 0
+          ? {
+              type: 'warn',
+              text: `SHA-256 verification completed across ${records.length} assets: ${mismatches.length} unauthorized firmware/hardware modification(s) flagged (${mismatches.map((m) => m.assetName).join(', ')}).`,
+            }
+          : {
+              type: 'ok',
+              text: `All ${records.length} firewall & EDR firmware images matched trusted manufacturer SHA-256 hashes (0 modifications detected).`,
+            }
+      );
+      return;
+    }
+
+    setInternalIsVerifying(true);
     setStatusBanner(null);
     try {
       const nowIso = new Date().toISOString();
@@ -264,8 +133,8 @@ export const SupplyChainSbomModule: React.FC<SupplyChainSbomModuleProps> = ({
         .join('\n');
       const batchDigest = await computeWebCryptoSha256(canonicalSummary);
 
-      setRecords((prev) => prev.map((r) => ({ ...r, lastVerifiedUtc: nowIso })));
-      setLastBatchProof(batchDigest);
+      setInternalRecords((prev) => prev.map((r) => ({ ...r, lastVerifiedUtc: nowIso })));
+      setInternalLastBatchProof(batchDigest);
 
       const mismatches = records.filter(
         (r) => r.deployedObservedSha256 !== r.trustedManufacturerSha256
@@ -282,13 +151,18 @@ export const SupplyChainSbomModule: React.FC<SupplyChainSbomModuleProps> = ({
         });
       }
     } finally {
-      setIsVerifying(false);
+      setInternalIsVerifying(false);
     }
-  }, [records]);
+  }, [records, onVerifyAllHashes]);
 
   const handleSimulateModification = (assetId: string) => {
+    if (onSimulateModification) {
+      onSimulateModification(assetId);
+      setSelectedAssetId(assetId);
+      return;
+    }
     const nowIso = new Date().toISOString();
-    setRecords((prev) =>
+    setInternalRecords((prev) =>
       prev.map((r) => {
         if (r.assetId !== assetId) return r;
         return {
@@ -309,8 +183,12 @@ export const SupplyChainSbomModule: React.FC<SupplyChainSbomModuleProps> = ({
   };
 
   const handleRestoreTrustedImage = (assetId: string) => {
+    if (onRestoreTrustedImage) {
+      onRestoreTrustedImage(assetId);
+      return;
+    }
     const nowIso = new Date().toISOString();
-    setRecords((prev) =>
+    setInternalRecords((prev) =>
       prev.map((r) => {
         if (r.assetId !== assetId) return r;
         return {
@@ -319,6 +197,7 @@ export const SupplyChainSbomModule: React.FC<SupplyChainSbomModuleProps> = ({
           tpmPcrBaseline: r.assetKind === 'EDR_SENSOR' ? 'IMA + PCR7 MATCHED' : 'PCR0+PCR4 MATCHED',
           lastVerifiedUtc: nowIso,
           tamperDetail: undefined,
+          isQuarantined: false,
         };
       })
     );
@@ -695,14 +574,26 @@ export const SupplyChainSbomModule: React.FC<SupplyChainSbomModuleProps> = ({
                       <p className="text-rose-200/90 leading-relaxed">
                         {selectedRecord.tamperDetail}
                       </p>
-                      <button
-                        type="button"
-                        onClick={() => handleRestoreTrustedImage(selectedRecord.assetId)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs transition-colors"
-                      >
-                        <Wrench className="w-3.5 h-3.5" />
-                        <span>Quarantine Node &amp; Re-Flash Signed Manufacturer Image</span>
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {onQuarantineAsset && !selectedRecord.isQuarantined && (
+                          <button
+                            type="button"
+                            onClick={() => onQuarantineAsset(selectedRecord)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-500 hover:bg-rose-400 text-slate-950 font-bold text-xs transition-colors"
+                          >
+                            <ShieldAlert className="w-3.5 h-3.5" />
+                            <span>Quarantine Asset</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleRestoreTrustedImage(selectedRecord.assetId)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs transition-colors"
+                        >
+                          <Wrench className="w-3.5 h-3.5" />
+                          <span>Re-Flash Signed Manufacturer Image</span>
+                        </button>
+                      </div>
                     </div>
                   )}
 

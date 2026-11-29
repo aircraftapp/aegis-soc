@@ -13,6 +13,9 @@ import {
   Copy,
   ArrowRight,
   Radar,
+  Clock,
+  Globe,
+  Cpu,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -28,8 +31,62 @@ import {
   FirewallAssetLifecycle,
   FirewallNode,
 } from '../types/security';
+import { INITIAL_DISCOVERED_IOT_DEVICES } from '../data/iotDiscoveryData';
+import { SecurityNewsScraperPanel } from './SecurityNewsScraperPanel';
+import { DarknetThreatIntelModule, SimulatedDarknetAlert } from './DarknetThreatIntelModule';
 
-type ManagedOsFamily = 'OpenBSD' | 'FreeBSD' | 'Linux' | 'Commercial Perimeter';
+type ManagedOsFamily = 'OpenBSD' | 'FreeBSD' | 'Linux' | 'Commercial Perimeter' | 'IoT / OT-ICS';
+
+interface DailyScrapedVulnerability {
+  id: string;
+  cveId: string;
+  source: 'CISA KEV Daily' | 'NIST NVD v2.0 Daily' | 'Abuse.ch Botnet CTI';
+  vendorProject: string;
+  product: string;
+  title: string;
+  summary: string;
+  cvssScore: number;
+  severity: 'CRITICAL' | 'HIGH' | 'MEDIUM';
+  inCisaKev: boolean;
+  knownRansomwareUse: boolean;
+  publishedDate: string;
+  dueDate?: string;
+  targetPlatforms: ManagedOsFamily[];
+  referenceUrl: string;
+  isNewlyDiscovered: boolean;
+}
+
+interface DailyDarkwebOsintSignal {
+  id: string;
+  source: string;
+  threatActorOrFamily: string;
+  targetSectorOrTech: string;
+  summary: string;
+  observedUtc: string;
+  severity: 'CRITICAL' | 'HIGH';
+  iocOrReference: string;
+  isLiveScraped: boolean;
+}
+
+interface DailyScraperBundleState {
+  schedulerActive: boolean;
+  scheduleIntervalHours: number;
+  lastRunUtc: string;
+  nextScheduledRunUtc: string;
+  runCount: number;
+  triggerMode: string;
+  newEntriesDetected: number;
+  legalNotice: string;
+  sourceStatuses: {
+    name: string;
+    feedType: string;
+    status: 'live' | 'snapshot_fallback';
+    itemCount: number;
+    latencyMs: number;
+  }[];
+  vulnerabilities: DailyScrapedVulnerability[];
+  darkwebSignals: DailyDarkwebOsintSignal[];
+}
 
 interface ZeroDayAdvisory {
   id: string;
@@ -41,8 +98,16 @@ interface ZeroDayAdvisory {
   fixedVersion: string;
   cvssScore: number;
   severity: 'CRITICAL' | 'HIGH' | 'MEDIUM';
-  sourceFeed: 'CISA KEV Live' | 'NIST NVD v2.0' | 'GitHub GHSA' | 'OS Security Errata';
+  sourceFeed:
+    | 'CISA KEV Live'
+    | 'CISA KEV Daily Scraper'
+    | 'NIST NVD v2.0'
+    | 'NIST NVD Daily Scraper'
+    | 'GitHub GHSA'
+    | 'OS Security Errata'
+    | 'Darknet Threat Intel (Sim)';
   inCisaKev: boolean;
+  knownRansomwareUse?: boolean;
   exploitStatus: 'ACTIVE_ZERO_DAY' | 'KEV_EXPLOITED' | 'POC_AVAILABLE';
   publishedDate: string;
   summary: string;
@@ -207,16 +272,24 @@ const MANAGED_OS_ZERO_DAY_BASE: ZeroDayAdvisory[] = [
 interface ManagedInfrastructureAsset {
   id: string;
   name: string;
-  role: 'Firewall' | 'EDR Sensor' | 'Lifecycle Appliance';
+  role: 'Firewall' | 'EDR Sensor' | 'Lifecycle Appliance' | 'IoT / OT Endpoint';
   osFamily: ManagedOsFamily;
   version: string;
   ipOrModel: string;
+  linkedCves?: string[];
 }
 
 function detectOsFamily(text: string): ManagedOsFamily {
   const lower = text.toLowerCase();
   if (lower.includes('openbsd')) return 'OpenBSD';
   if (lower.includes('freebsd')) return 'FreeBSD';
+  if (
+    /\biot\b|camera|hikvision|dahua|axis|modbus|plc|moxa|siemens|schneider|unitronics|mqtt|sensor|scada|rtu/.test(
+      lower
+    )
+  ) {
+    return 'IoT / OT-ICS';
+  }
   if (
     lower.includes('linux') ||
     lower.includes('ubuntu') ||
@@ -231,6 +304,10 @@ function detectOsFamily(text: string): ManagedOsFamily {
 }
 
 function doesAdvisoryMatchAsset(adv: ZeroDayAdvisory, asset: ManagedInfrastructureAsset): boolean {
+  // Direct CVE correlation (e.g., IoT devices or appliances with known linked CVEs)
+  if (asset.linkedCves && asset.linkedCves.includes(adv.cveId)) {
+    return true;
+  }
   if (adv.osFamily !== asset.osFamily) return false;
   const v = `${asset.name} ${asset.version} ${asset.ipOrModel}`.toLowerCase();
   if (adv.osFamily === 'OpenBSD') {
@@ -241,6 +318,16 @@ function doesAdvisoryMatchAsset(adv: ZeroDayAdvisory, asset: ManagedInfrastructu
   }
   if (adv.osFamily === 'Linux') {
     return !v.includes('6.12.9');
+  }
+  if (adv.osFamily === 'IoT / OT-ICS') {
+    const advHay = `${adv.title} ${adv.affectedComponent} ${adv.summary}`.toLowerCase();
+    if (/plc|modbus|siemens|moxa|unitronics|rtu|ics|scada/.test(advHay)) {
+      return /plc|rtu|moxa|siemens|unitronics|modbus|controller/.test(v);
+    }
+    if (/camera|hikvision|dahua|onvif|rtsp/.test(advHay)) {
+      return /cam|hikvision|dahua|axis/.test(v);
+    }
+    return !v.includes('up_to_date') && !v.includes('keros 6.1.2') && !v.includes('v2.2.6.4');
   }
   // Commercial perimeter vendor matching
   if (adv.cveId === 'CVE-2024-3400') return v.includes('pan-os') && !v.includes('11.2.4');
@@ -265,6 +352,8 @@ export const ProactiveZeroDayIntelligence: React.FC<ProactiveZeroDayIntelligence
   const [copiedCmd, setCopiedCmd] = useState(false);
   const [simTargetOs, setSimTargetOs] = useState<'OpenBSD' | 'FreeBSD' | 'Linux'>('OpenBSD');
   const [isSyncing, setIsSyncing] = useState(false);
+  const [isRunningDailyScrape, setIsRunningDailyScrape] = useState(false);
+  const [dailyBundle, setDailyBundle] = useState<DailyScraperBundleState | null>(null);
   const [actionToast, setActionToast] = useState<string | null>(null);
   const [feedStatus, setFeedStatus] = useState<FeedSyncStatus>({
     kevMode: 'loading',
@@ -325,21 +414,100 @@ export const ProactiveZeroDayIntelligence: React.FC<ProactiveZeroDayIntelligence
       }
     });
 
+    INITIAL_DISCOVERED_IOT_DEVICES.forEach((iot) => {
+      const key = iot.hostname.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        items.push({
+          id: iot.id,
+          name: iot.hostname,
+          role: 'IoT / OT Endpoint',
+          osFamily: 'IoT / OT-ICS',
+          version: `${iot.installedFirmware} (${iot.firmwareStatus})`,
+          ipOrModel: `${iot.vendor} ${iot.model} · ${iot.ipAddress}`,
+          linkedCves: iot.linkedCves,
+        });
+      }
+    });
+
     return items;
   }, [firewalls, edrSensors, lifecycleAssets]);
 
-  // Live sync against CISA KEV, NIST NVD v2.0, and GitHub GHSA proxy routes
-  const syncOpenSourceFeeds = useCallback(async () => {
+  // Helper to merge daily scraped vulnerabilities into advisories list
+  const mergeDailyScrapedVulnerabilities = useCallback(
+    (bundle: DailyScraperBundleState, baseMap: Map<string, ZeroDayAdvisory>) => {
+      bundle.vulnerabilities.forEach((v, idx) => {
+        if (!v.cveId || baseMap.has(v.cveId)) return;
+        const primaryPlatform: ManagedOsFamily = v.targetPlatforms[0] || 'Linux';
+        baseMap.set(v.cveId, {
+          id: `daily-scrape-${idx}-${v.cveId}`,
+          cveId: v.cveId,
+          osFamily: primaryPlatform,
+          title: v.title,
+          affectedComponent: `${v.vendorProject} ${v.product}`.trim(),
+          affectedVersionPattern: v.inCisaKev
+            ? `Daily CISA KEV Entry (${v.product})`
+            : `Daily NVD v2.0 CVE (CVSS ${v.cvssScore.toFixed(1)})`,
+          fixedVersion: v.dueDate ? `CISA Patch Due ${v.dueDate}` : 'Upgrade to latest vendor LTS build',
+          cvssScore: v.cvssScore,
+          severity: v.severity,
+          sourceFeed: v.source === 'CISA KEV Daily' ? 'CISA KEV Daily Scraper' : 'NIST NVD Daily Scraper',
+          inCisaKev: v.inCisaKev,
+          knownRansomwareUse: v.knownRansomwareUse,
+          exploitStatus: v.knownRansomwareUse
+            ? 'ACTIVE_ZERO_DAY'
+            : v.inCisaKev
+              ? 'KEV_EXPLOITED'
+              : 'POC_AVAILABLE',
+          publishedDate: v.publishedDate,
+          summary: v.summary,
+          mitigationCommand:
+            primaryPlatform === 'IoT / OT-ICS'
+              ? 'Isolate IoT endpoint to VLAN 999, rotate factory credentials, and apply signed vendor LTS firmware.'
+              : primaryPlatform === 'OpenBSD'
+                ? 'syspatch && pfctl -f /etc/pf.conf && rcctl restart sshd'
+                : primaryPlatform === 'FreeBSD'
+                  ? 'freebsd-update fetch install && service ipfw reload'
+                  : primaryPlatform === 'Linux'
+                    ? 'apt-get update && apt-get upgrade -y && bpftool prog show'
+                    : 'Verify perimeter firewall SBOM SHA-256 hash, restrict management plane to ZTNA, and install vendor hotfix.',
+          isNewAlert: v.isNewlyDiscovered || v.inCisaKev,
+        });
+      });
+    },
+    []
+  );
+
+  // Live sync against CISA KEV, NIST NVD v2.0, GitHub GHSA, and Automated Daily Scraper
+  const syncOpenSourceFeeds = useCallback(async (triggerManualDailyRun = false) => {
     setIsSyncing(true);
+    if (triggerManualDailyRun) setIsRunningDailyScrape(true);
     try {
-      const [kevRes, cveRes, zdRes] = await Promise.all([
+      const [kevRes, cveRes, zdRes, dailyRes] = await Promise.all([
         fetch('/api/live-security/kev').then((r) => (r.ok ? r.json() : null)).catch(() => null),
         fetch('/api/live-security/cves').then((r) => (r.ok ? r.json() : null)).catch(() => null),
         fetch('/api/live-security/zero-days').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        fetch(
+          triggerManualDailyRun ? '/api/threat-intel/daily-scrape/run' : '/api/threat-intel/daily-scrape',
+          triggerManualDailyRun ? { method: 'POST' } : undefined
+        )
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
       ]);
 
       const mergedMap = new Map<string, ZeroDayAdvisory>();
       MANAGED_OS_ZERO_DAY_BASE.forEach((item) => mergedMap.set(item.cveId, item));
+
+      if (dailyRes && Array.isArray(dailyRes.vulnerabilities)) {
+        setDailyBundle(dailyRes);
+        mergeDailyScrapedVulnerabilities(dailyRes, mergedMap);
+        if (triggerManualDailyRun) {
+          setActionToast(
+            `Daily threat scraper completed (Run #${dailyRes.runCount}): ${dailyRes.vulnerabilities.length} KEV/CVE entries & ${dailyRes.darkwebSignals?.length || 0} clearnet darkweb/botnet signals correlated.`
+          );
+          setTimeout(() => setActionToast(null), 5000);
+        }
+      }
 
       // Enrich with live CISA KEV entries affecting managed OS/network platforms
       const kevVulns = Array.isArray(kevRes?.vulnerabilities) ? kevRes.vulnerabilities : [];
@@ -416,8 +584,10 @@ export const ProactiveZeroDayIntelligence: React.FC<ProactiveZeroDayIntelligence
         : [];
 
       setAdvisories((prev) => {
-        // Keep any simulated zero-days already triggered in this session
-        const simulated = prev.filter((a) => a.id.startsWith('sim-zd-'));
+        // Keep any simulated zero-days or escalated darknet alerts already triggered in this session
+        const simulated = prev.filter(
+          (a) => a.id.startsWith('sim-zd-') || a.id.startsWith('dn-escalated-')
+        );
         const nextList = [...simulated, ...Array.from(mergedMap.values())];
         return nextList.sort((a, b) => Number(b.isNewAlert) - Number(a.isNewAlert) || b.cvssScore - a.cvssScore);
       });
@@ -432,11 +602,56 @@ export const ProactiveZeroDayIntelligence: React.FC<ProactiveZeroDayIntelligence
       });
     } finally {
       setIsSyncing(false);
+      setIsRunningDailyScrape(false);
     }
+  }, [mergeDailyScrapedVulnerabilities]);
+
+  // Escalate simulated darknet hidden-service alerts directly into the Zero-Day Alerts Panel & Matrix
+  const handleEscalateDarknetAlert = useCallback((dnAlert: SimulatedDarknetAlert) => {
+    const escalatedId = `dn-escalated-${dnAlert.id}`;
+    const newAdv: ZeroDayAdvisory = {
+      id: escalatedId,
+      cveId: dnAlert.cveOrHandle,
+      osFamily: dnAlert.targetOs,
+      title: dnAlert.title,
+      affectedComponent: `${dnAlert.targetOs} Infrastructure (${dnAlert.simulatedChannel})`,
+      affectedVersionPattern: dnAlert.redactedIndicator,
+      fixedVersion:
+        dnAlert.intelCategory === 'LEAKED_CREDENTIALS'
+          ? 'Immediate Key/Password Revocation & FIDO2 MFA'
+          : `Emergency ${dnAlert.targetOs} Hotfix / Hardening`,
+      cvssScore: dnAlert.cvssEquivalent,
+      severity: dnAlert.confidence === 'CRITICAL' ? 'CRITICAL' : 'HIGH',
+      sourceFeed: 'Darknet Threat Intel (Sim)',
+      inCisaKev: false,
+      knownRansomwareUse: dnAlert.confidence === 'CRITICAL',
+      exploitStatus: 'ACTIVE_ZERO_DAY',
+      publishedDate: dnAlert.observedUtc.slice(0, 10),
+      summary: dnAlert.summary,
+      mitigationCommand: dnAlert.mitigationCommand,
+      isNewAlert: true,
+    };
+
+    setAdvisories((prev) => {
+      if (prev.some((a) => a.id === escalatedId || a.cveId === dnAlert.cveOrHandle)) {
+        return prev;
+      }
+      return [newAdv, ...prev];
+    });
+    setSelectedAdvisoryId(escalatedId);
+    setActionToast(
+      `DARKNET ALERT INTEGRATED: ${dnAlert.cveOrHandle} (${dnAlert.targetOs}) escalated into Managed OS Zero-Day Alerts Panel.`
+    );
+    setTimeout(() => setActionToast(null), 5500);
   }, []);
 
   useEffect(() => {
-    void syncOpenSourceFeeds();
+    void syncOpenSourceFeeds(false);
+    // Automatically poll the daily scraper state every 15 minutes so open dashboards reflect daily refreshes
+    const pollId = setInterval(() => {
+      void syncOpenSourceFeeds(false);
+    }, 15 * 60 * 1000);
+    return () => clearInterval(pollId);
   }, [syncOpenSourceFeeds]);
 
   // Cross-reference every advisory against deployed infrastructure
@@ -493,19 +708,57 @@ export const ProactiveZeroDayIntelligence: React.FC<ProactiveZeroDayIntelligence
     [crossReferencedAdvisories, filteredAdvisories, selectedAdvisoryId]
   );
 
-  // Chart summary by OS platform
+  // Chart summary by OS & IoT platform
   const chartData = useMemo(() => {
-    const families: ManagedOsFamily[] = ['OpenBSD', 'FreeBSD', 'Linux', 'Commercial Perimeter'];
+    const families: ManagedOsFamily[] = [
+      'OpenBSD',
+      'FreeBSD',
+      'Linux',
+      'Commercial Perimeter',
+      'IoT / OT-ICS',
+    ];
     return families.map((family) => {
       const items = crossReferencedAdvisories.filter((a) => a.osFamily === family);
       const exposed = items.filter((a) => a.matchedAssets.length > 0 && !a.isMitigated).length;
       const mitigated = items.filter((a) => a.isMitigated || a.matchedAssets.length === 0).length;
       return {
-        platform: family === 'Commercial Perimeter' ? 'Perimeter FW' : family,
+        platform:
+          family === 'Commercial Perimeter'
+            ? 'Perimeter FW'
+            : family === 'IoT / OT-ICS'
+              ? 'IoT / OT'
+              : family,
         Exposed: exposed,
         Mitigated: mitigated,
       };
     });
+  }, [crossReferencedAdvisories]);
+
+  // All internal infrastructure assets flagged by any active unmitigated KEV/CVE advisory
+  const flaggedInternalAssetsSummary = useMemo(() => {
+    const assetMatchMap = new Map<
+      string,
+      { asset: ManagedInfrastructureAsset; matchedCves: string[]; hasRansomwareFlag: boolean }
+    >();
+    crossReferencedAdvisories.forEach((adv) => {
+      if (adv.isMitigated) return;
+      adv.matchedAssets.forEach((asset) => {
+        const existing = assetMatchMap.get(asset.id);
+        if (existing) {
+          if (!existing.matchedCves.includes(adv.cveId)) existing.matchedCves.push(adv.cveId);
+          if (adv.knownRansomwareUse || adv.inCisaKev) existing.hasRansomwareFlag = true;
+        } else {
+          assetMatchMap.set(asset.id, {
+            asset,
+            matchedCves: [adv.cveId],
+            hasRansomwareFlag: Boolean(adv.knownRansomwareUse || adv.inCisaKev),
+          });
+        }
+      });
+    });
+    return Array.from(assetMatchMap.values()).sort(
+      (a, b) => b.matchedCves.length - a.matchedCves.length
+    );
   }, [crossReferencedAdvisories]);
 
   const handleSimulateZeroDay = () => {
@@ -709,15 +962,169 @@ export const ProactiveZeroDayIntelligence: React.FC<ProactiveZeroDayIntelligence
         </div>
 
         <div className="p-4 col-span-2 lg:col-span-1">
-          <div className="text-xs text-slate-400">Last Feed Correlation</div>
-          <div className="text-sm font-bold font-mono tabular-nums text-emerald-400 mt-2">
-            {feedStatus.lastSyncedUtc.slice(11, 19)} UTC
+          <div className="text-xs text-slate-400">Flagged Internal Assets</div>
+          <div
+            className={`text-2xl font-bold font-mono tabular-nums mt-1 ${
+              flaggedInternalAssetsSummary.length > 0 ? 'text-rose-400' : 'text-emerald-400'
+            }`}
+          >
+            {flaggedInternalAssetsSummary.length}
           </div>
           <div className="text-[11px] font-mono text-slate-500">
-            {feedStatus.ghsaCount > 0 ? `+${feedStatus.ghsaCount} GHSA live` : 'KEV + NVD synced'}
+            Auto-matched vs daily KEV/CVE
           </div>
         </div>
       </div>
+
+      {/* AUTOMATED DAILY WEB-SCRAPING UTILITY + CLEARNET DARKWEB/BOTNET CTI */}
+      <section className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 pb-3 border-b border-slate-800">
+          <div>
+            <div className="text-[11px] font-mono text-cyan-300 flex items-center gap-1.5">
+              <Clock className="w-3.5 h-3.5 shrink-0" />
+              <span>
+                AUTOMATED 24-HOUR THREAT SCRAPER ACTIVE · Run #{dailyBundle?.runCount ?? 1} · Last Run{' '}
+                {dailyBundle?.lastRunUtc ? dailyBundle.lastRunUtc.slice(0, 19).replace('T', ' ') : 'Syncing...'} UTC
+              </span>
+            </div>
+            <h2 className="text-sm font-bold text-slate-100 mt-1 flex items-center gap-2">
+              <Globe className="w-4 h-4 text-cyan-400 shrink-0" />
+              <span>Automated Daily CISA KEV, CVE &amp; Clearnet Darkweb/Botnet Intelligence Utility</span>
+            </h2>
+            <p className="text-xs text-slate-400 mt-0.5">
+              Runs automatically every 24 hours to scrape allowlisted public threat feeds and immediately flag matching internal firewalls, OpenBSD/FreeBSD/Linux nodes, and IoT controllers.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <span className="text-[11px] font-mono text-slate-400 tabular-nums">
+              Next auto-run:{' '}
+              <span className="text-slate-200">
+                {dailyBundle?.nextScheduledRunUtc
+                  ? dailyBundle.nextScheduledRunUtc.slice(0, 16).replace('T', ' ')
+                  : 'Scheduled +24h'}{' '}
+                UTC
+              </span>
+            </span>
+            <button
+              type="button"
+              disabled={isRunningDailyScrape}
+              onClick={() => void syncOpenSourceFeeds(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-400 hover:bg-cyan-300 disabled:opacity-60 text-slate-950 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isRunningDailyScrape ? 'animate-spin' : ''}`} />
+              <span>{isRunningDailyScrape ? 'Scraping Daily Feeds...' : 'Run Daily Scrape Now'}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Feed Health Strip */}
+        {dailyBundle && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs font-mono">
+            {dailyBundle.sourceStatuses.map((src) => (
+              <div
+                key={src.name}
+                className="p-3 rounded-lg bg-slate-950 border border-slate-800 flex items-center justify-between gap-2"
+              >
+                <div className="min-w-0">
+                  <div className="text-slate-200 font-semibold truncate">{src.name}</div>
+                  <div className="text-[10px] text-slate-400 tabular-nums">
+                    {src.itemCount} entries · {src.latencyMs} ms
+                  </div>
+                </div>
+                <span
+                  className={`text-[10px] font-bold shrink-0 ${
+                    src.status === 'live' ? 'text-emerald-400' : 'text-amber-300'
+                  }`}
+                >
+                  {src.status === 'live' ? 'LIVE' : 'SNAPSHOT'}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Split: Flagged Internal Infrastructure vs Clearnet Darkweb/Botnet Threat Signals */}
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+          {/* Flagged Internal Infrastructure Matches */}
+          <div className="xl:col-span-6 bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-800">
+              <div className="text-xs font-bold text-slate-100 flex items-center gap-1.5">
+                <Cpu className="w-3.5 h-3.5 text-rose-400" />
+                <span>Flagged Internal Infrastructure ({flaggedInternalAssetsSummary.length} Hosts)</span>
+              </div>
+              <span className="text-[10px] font-mono text-rose-400">
+                Auto-Correlated vs Daily KEV/CVE
+              </span>
+            </div>
+
+            {flaggedInternalAssetsSummary.length === 0 ? (
+              <div className="text-xs text-emerald-400 font-mono py-2">
+                No internal infrastructure currently flagged by daily scraped advisories.
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-800/80 max-h-[220px] overflow-y-auto text-xs font-mono">
+                {flaggedInternalAssetsSummary.map(({ asset, matchedCves, hasRansomwareFlag }) => (
+                  <div key={asset.id} className="py-2 flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-slate-100 font-semibold truncate">
+                        {asset.name}{' '}
+                        <span className="text-[10px] text-cyan-300 font-normal">({asset.role})</span>
+                      </div>
+                      <div className="text-[10px] text-slate-400 truncate">
+                        {asset.osFamily} · {asset.version}
+                      </div>
+                      <div className="text-[10px] text-rose-400 mt-0.5">
+                        Matched: {matchedCves.slice(0, 4).join(' · ')}
+                        {matchedCves.length > 4 ? ` (+${matchedCves.length - 4})` : ''}
+                      </div>
+                    </div>
+                    <span
+                      className={`text-[10px] font-bold shrink-0 ${
+                        hasRansomwareFlag ? 'text-rose-400' : 'text-amber-300'
+                      }`}
+                    >
+                      {hasRansomwareFlag ? 'KEV / EXPLOITED' : 'PATCH DUE'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Clearnet Darkweb & Botnet Intelligence Feed */}
+          <div className="xl:col-span-6 bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-800">
+              <div className="text-xs font-bold text-slate-100 flex items-center gap-1.5">
+                <ShieldAlert className="w-3.5 h-3.5 text-amber-400" />
+                <span>Clearnet Darkweb Leak &amp; Botnet C2 Watch</span>
+              </div>
+              <span className="text-[10px] font-mono text-slate-400">
+                Ransomware.live · Abuse.ch Feodo
+              </span>
+            </div>
+
+            <div className="divide-y divide-slate-800/80 max-h-[220px] overflow-y-auto text-xs">
+              {(dailyBundle?.darkwebSignals || []).map((sig) => (
+                <div key={sig.id} className="py-2 space-y-0.5">
+                  <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
+                    <span className="font-bold text-rose-400 truncate">{sig.threatActorOrFamily}</span>
+                    <span className="text-[10px] text-slate-500 shrink-0">
+                      {sig.source} · {sig.observedUtc.slice(0, 10)}
+                    </span>
+                  </div>
+                  <div className="text-[11px] font-mono text-cyan-300">{sig.targetSectorOrTech}</div>
+                  <p className="text-[11px] text-slate-300 leading-relaxed">{sig.summary}</p>
+                </div>
+              ))}
+            </div>
+            <div className="text-[10px] font-mono text-slate-500 pt-1">
+              {dailyBundle?.legalNotice ||
+                'Uses legal clearnet defensive OSINT aggregators only; does not crawl Tor/.onion hidden services.'}
+            </div>
+          </div>
+        </div>
+      </section>
 
       {/* VISUAL ALERTS PANEL: Managed OS Platforms (OpenBSD · FreeBSD · Linux) */}
       <section className="bg-slate-900 border border-rose-900/60 rounded-xl p-5 space-y-4">
@@ -889,12 +1296,12 @@ export const ProactiveZeroDayIntelligence: React.FC<ProactiveZeroDayIntelligence
 
           {/* Platform Filter Tabs */}
           <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-950 border border-slate-800 rounded-lg text-xs font-mono">
-            {(['ALL', 'OpenBSD', 'FreeBSD', 'Linux', 'Commercial Perimeter'] as const).map((fam) => (
+            {(['ALL', 'OpenBSD', 'FreeBSD', 'Linux', 'Commercial Perimeter', 'IoT / OT-ICS'] as const).map((fam) => (
               <button
                 key={fam}
                 type="button"
                 onClick={() => setOsFilter(fam)}
-                className={`px-3 py-1.5 rounded-md transition-colors whitespace-nowrap ${
+                className={`px-3 py-1.5 rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                   osFilter === fam
                     ? 'bg-slate-800 text-cyan-300 font-semibold'
                     : 'text-slate-400 hover:text-slate-200'
@@ -1112,6 +1519,12 @@ export const ProactiveZeroDayIntelligence: React.FC<ProactiveZeroDayIntelligence
           </section>
         </div>
       </div>
+
+      {/* Darknet Threat Intel Module (Simulated Hidden-Service Credentials & OpenBSD/Linux 0-Day Monitor) */}
+      <DarknetThreatIntelModule onEscalateToZeroDay={handleEscalateDarknetAlert} />
+
+      {/* Live Security News & Zero-Day / CVE / IoT Feed Scraper */}
+      <SecurityNewsScraperPanel />
     </div>
   );
 };

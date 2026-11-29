@@ -20,7 +20,30 @@ import {
 } from 'lucide-react';
 import { EdrSensor, FirewallAssetLifecycle } from '../types/security';
 import { INITIAL_FIREWALL_LIFECYCLES } from '../data/lifecycleAndSandboxData';
+import { auth } from '../firebase';
 import { SupplyChainSbomModule } from './SupplyChainSbomModule';
+import { FirmwareTamperAlertBanner } from './FirmwareTamperAlertBanner';
+import { HardwareIntegrityPanel } from './HardwareIntegrityPanel';
+import { PredictiveIntegrityRiskChart } from './PredictiveIntegrityRiskChart';
+import { ComplianceHistoryLogTab } from './ComplianceHistoryLogTab';
+import { HardwareArchitectureComparison } from './HardwareArchitectureComparison';
+import { SecurityNewsScraperPanel } from './SecurityNewsScraperPanel';
+import { IotDeviceDiscoveryModule } from './IotDeviceDiscoveryModule';
+import {
+  buildInitialComplianceHistoryLog,
+  buildInitialFirmwareSbomRecords,
+  buildIsolationPlaybookSteps,
+  ComplianceIntegrityLogEntry,
+  computeWebCryptoSha256,
+  createSignedComplianceLogEntry,
+  deterministicHexHash,
+  FirmwareSbomRecord,
+  generateGnuPgpAuditorKeypair,
+  GnuPgpAuditorKeyBundle,
+  QuarantineAssetRequest,
+  QuarantineExecutionResult,
+  signComplianceEntryWithGnuPgp,
+} from '../utils/firmwareIntegrity';
 import {
   REGULATORY_FRAMEWORKS,
   PQC_DATA_SECURITY_LAYERS,
@@ -33,6 +56,8 @@ interface AssetLifecycleDashboardProps {
   edrSensors?: EdrSensor[];
   onScheduleUpdate?: (assetId: string) => void;
   onNavigateToDiscovery?: () => void;
+  onQuarantineAsset?: (request: QuarantineAssetRequest) => string | void;
+  onInspectSoarPlaybook?: (playbookId: string) => void;
 }
 
 interface DispatchedEmailRecord {
@@ -101,6 +126,8 @@ export const AssetLifecycleDashboard: React.FC<AssetLifecycleDashboardProps> = (
   assets: propAssets,
   setAssets: propSetAssets,
   edrSensors = [],
+  onQuarantineAsset,
+  onInspectSoarPlaybook,
 }) => {
   const [internalAssets, setInternalAssets] = useState<FirewallAssetLifecycle[]>(INITIAL_FIREWALL_LIFECYCLES);
   const assets = propAssets || internalAssets;
@@ -110,6 +137,392 @@ export const AssetLifecycleDashboard: React.FC<AssetLifecycleDashboardProps> = (
   const [searchTerm, setSearchTerm] = useState('');
   const [activeCycleStage, setActiveCycleStage] = useState<number>(3);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const [activeLifecycleTab, setActiveLifecycleTab] = useState<'overview' | 'iot_discovery' | 'compliance_history'>('overview');
+
+  const operatorEmail = auth.currentUser?.email || 'secops-ciso@aegiscore.eu';
+
+  // Immutable SecNumCloud Compliance History Log (SHA-256 hash-chained with user-signed timestamps)
+  const [complianceHistoryLog, setComplianceHistoryLog] = useState<ComplianceIntegrityLogEntry[]>(() =>
+    buildInitialComplianceHistoryLog(auth.currentUser?.email || 'secops-ciso@aegiscore.eu')
+  );
+  const complianceLogRef = useRef<ComplianceIntegrityLogEntry[]>(complianceHistoryLog);
+  complianceLogRef.current = complianceHistoryLog;
+
+  // Lifted Hardware Integrity & SBOM Firmware Hash State (shared across Banner, Hardware Integrity & SBOM Module)
+  const [sbomRecords, setSbomRecords] = useState<FirmwareSbomRecord[]>(() =>
+    buildInitialFirmwareSbomRecords(propAssets || INITIAL_FIREWALL_LIFECYCLES, edrSensors)
+  );
+  const [isRescanningIntegrity, setIsRescanningIntegrity] = useState<boolean>(false);
+  const [lastRescanRootHash, setLastRescanRootHash] = useState<string | null>(null);
+  const [lastRescanUtc, setLastRescanUtc] = useState<string | null>('2026-11-29T10:30:00Z');
+  const [quarantiningAssetId, setQuarantiningAssetId] = useState<string | null>(null);
+  const [highlightedIntegrityAssetId, setHighlightedIntegrityAssetId] = useState<string | null>(null);
+  const [latestPlaybookRun, setLatestPlaybookRun] = useState<{
+    assetName: string;
+    result: QuarantineExecutionResult;
+  } | null>(null);
+
+  const [pgpKeyBundle, setPgpKeyBundle] = useState<GnuPgpAuditorKeyBundle | null>(null);
+  const pgpKeyBundleRef = useRef<GnuPgpAuditorKeyBundle | null>(pgpKeyBundle);
+  pgpKeyBundleRef.current = pgpKeyBundle;
+  const [isSigningAuditTrail, setIsSigningAuditTrail] = useState<boolean>(false);
+
+  const appendImmutableAuditEntry = async (
+    params: Omit<Parameters<typeof createSignedComplianceLogEntry>[0], 'previousEntries'>
+  ) => {
+    const baseEntry = await createSignedComplianceLogEntry({
+      previousEntries: complianceLogRef.current,
+      ...params,
+    });
+    const finalEntry = pgpKeyBundleRef.current
+      ? await signComplianceEntryWithGnuPgp(baseEntry, pgpKeyBundleRef.current)
+      : baseEntry;
+    setComplianceHistoryLog((prev) => [...prev, finalEntry]);
+  };
+
+  // Sign every entry in the Compliance History Log with GNU PGP (OpenPGP Ed25519)
+  const handleSignAuditTrailWithGnuPgp = async (signerEmail: string, signerRole: string) => {
+    setIsSigningAuditTrail(true);
+    try {
+      let activeBundle = pgpKeyBundleRef.current;
+      if (!activeBundle || activeBundle.signerEmail !== signerEmail) {
+        activeBundle = await generateGnuPgpAuditorKeypair(signerRole, signerEmail);
+        setPgpKeyBundle(activeBundle);
+        pgpKeyBundleRef.current = activeBundle;
+      }
+
+      const currentEntries = complianceLogRef.current;
+      const signedEntries = await Promise.all(
+        currentEntries.map((entry) => signComplianceEntryWithGnuPgp(entry, activeBundle!))
+      );
+
+      setComplianceHistoryLog(signedEntries);
+      setActionNotice(
+        `GNU PGP Audit Trail signed & verified (${signedEntries.length}/${signedEntries.length} entries · Key ID 0x${activeBundle.keyId}).`
+      );
+      setTimeout(() => setActionNotice(null), 5000);
+    } finally {
+      setIsSigningAuditTrail(false);
+    }
+  };
+
+  // Ensure a specific Compliance History entry has a valid GNU PGP signature before exporting JSON-LD SBOM
+  const handleEnsureEntryPgpSigned = async (
+    entry: ComplianceIntegrityLogEntry,
+    signerEmail: string,
+    signerRole: string
+  ): Promise<{ entry: ComplianceIntegrityLogEntry; keyBundle: GnuPgpAuditorKeyBundle }> => {
+    let activeBundle = pgpKeyBundleRef.current;
+    if (!activeBundle || activeBundle.signerEmail !== signerEmail) {
+      activeBundle = await generateGnuPgpAuditorKeypair(signerRole, signerEmail);
+      setPgpKeyBundle(activeBundle);
+      pgpKeyBundleRef.current = activeBundle;
+    }
+
+    const signedEntry = await signComplianceEntryWithGnuPgp(entry, activeBundle);
+    setComplianceHistoryLog((prev) =>
+      prev.map((item) => (item.id === signedEntry.id ? signedEntry : item))
+    );
+    setActionNotice(
+      `Signed Verified SBOM JSON-LD generated for Record #${String(signedEntry.sequenceNumber).padStart(3, '0')} (PGP Key 0x${activeBundle.keyId}).`
+    );
+    setTimeout(() => setActionNotice(null), 4500);
+    return { entry: signedEntry, keyBundle: activeBundle };
+  };
+
+  // Sync any newly added firewalls/EDR sensors into SBOM integrity records while preserving tamper/quarantine state
+  useEffect(() => {
+    const baseline = buildInitialFirmwareSbomRecords(assets, edrSensors);
+    setSbomRecords((prev) => {
+      const prevMap = new Map(prev.map((r) => [r.assetId, r]));
+      return baseline.map((fresh) => {
+        const existing = prevMap.get(fresh.assetId);
+        if (!existing) return fresh;
+        return {
+          ...fresh,
+          deployedObservedSha256: existing.deployedObservedSha256,
+          tpmPcrBaseline: existing.tpmPcrBaseline,
+          lastVerifiedUtc: existing.lastVerifiedUtc,
+          tamperDetail: existing.tamperDetail,
+          isQuarantined: existing.isQuarantined,
+          quarantinedAtUtc: existing.quarantinedAtUtc,
+          isolationPlaybookId: existing.isolationPlaybookId,
+        };
+      });
+    });
+  }, [assets, edrSensors]);
+
+  const tamperedSbomRecords = useMemo(
+    () =>
+      sbomRecords.filter(
+        (r) => r.deployedObservedSha256 !== r.trustedManufacturerSha256
+      ),
+    [sbomRecords]
+  );
+
+  // Rescan all firmware images using WebCrypto SHA-256 attestation
+  const handleRescanAllFirmwareHashes = async () => {
+    setIsRescanningIntegrity(true);
+    try {
+      const nowIso = new Date().toISOString();
+      const canonicalSummary = sbomRecords
+        .map(
+          (r) =>
+            `${r.assetId}|${r.firmwareVersion}|${r.trustedManufacturerSha256}|${r.deployedObservedSha256}|${nowIso}`
+        )
+        .join('\n');
+      const [batchDigest] = await Promise.all([
+        computeWebCryptoSha256(canonicalSummary),
+        new Promise((resolve) => setTimeout(resolve, 420)),
+      ]);
+
+      setSbomRecords((prev) => prev.map((r) => ({ ...r, lastVerifiedUtc: nowIso })));
+      setLastRescanRootHash(batchDigest);
+      setLastRescanUtc(nowIso);
+
+      const mismatches = sbomRecords.filter(
+        (r) => r.deployedObservedSha256 !== r.trustedManufacturerSha256
+      );
+
+      await appendImmutableAuditEntry({
+        eventType: 'RESCAN_SWEEP',
+        targetScope: `Full Fleet Hardware Integrity Rescan (${sbomRecords.length} devices)`,
+        devicesCheckedCount: sbomRecords.length,
+        mismatchesDetectedCount: mismatches.length,
+        verdict: mismatches.length > 0 ? 'TAMPERED' : 'VERIFIED',
+        attackVector: mismatches.length > 0 ? 'SPI Flash / Bootloader' : undefined,
+        summary:
+          mismatches.length > 0
+            ? `WebCrypto SHA-256 rescan flagged ${mismatches.length} mismatch(es) on ${mismatches.map((m) => m.assetName).join(', ')} (Attestation Root ${batchDigest.slice(0, 16)}...).`
+            : `All ${sbomRecords.length} managed firewall and EDR firmware images matched trusted SBOM SHA-256 hashes (Attestation Root ${batchDigest.slice(0, 16)}...).`,
+        authorizedBy: operatorEmail,
+        secNumCloudControlRef: 'SecNumCloud 3.2 §12.4 / §19.6',
+      });
+
+      if (mismatches.length > 0) {
+        setActionNotice(
+          `Integrity rescan complete: ${mismatches.length} firmware tamper hash mismatch${mismatches.length === 1 ? '' : 'es'} detected (${mismatches.map((m) => m.assetName).join(', ')}).`
+        );
+      } else {
+        setActionNotice(
+          `Integrity rescan complete: All ${sbomRecords.length} firewall & EDR hardware devices verified.`
+        );
+      }
+      setTimeout(() => setActionNotice(null), 5000);
+    } finally {
+      setIsRescanningIntegrity(false);
+    }
+  };
+
+  // Trigger automated SOAR isolation playbook for a specific tampered hardware device
+  const handleQuarantineTamperedAsset = (record: FirmwareSbomRecord) => {
+    setQuarantiningAssetId(record.assetId);
+
+    const request: QuarantineAssetRequest = {
+      assetId: record.assetId,
+      assetName: record.assetName,
+      assetKind: record.assetKind,
+      platform: record.platform,
+      hardwareModel: record.hardwareModel,
+      firmwareVersion: record.firmwareVersion,
+      trustedSha256: record.trustedManufacturerSha256,
+      observedSha256: record.deployedObservedSha256,
+      tamperDetail: record.tamperDetail,
+    };
+
+    setTimeout(() => {
+      const externalPlaybookId = onQuarantineAsset?.(request);
+      const playbookId =
+        externalPlaybookId ||
+        `PB-ISO-${record.assetId.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 10)}`;
+      const nowIso = new Date().toISOString();
+      const steps = buildIsolationPlaybookSteps(request);
+
+      setSbomRecords((prev) =>
+        prev.map((r) =>
+          r.assetId === record.assetId
+            ? {
+                ...r,
+                isQuarantined: true,
+                quarantinedAtUtc: nowIso,
+                isolationPlaybookId: playbookId,
+                isolationSummary: `Isolated to Quarantine VLAN 999 via ${playbookId}`,
+              }
+            : r
+        )
+      );
+
+      setLatestPlaybookRun({
+        assetName: record.assetName,
+        result: {
+          playbookId,
+          executedAtUtc: nowIso,
+          vlanId: 'VLAN 999 (Quarantine)',
+          executedSteps: steps.map((s) => ({
+            stepNumber: s.stepNumber,
+            phase: s.phase,
+            name: s.name,
+            command: s.command,
+            result: s.result,
+          })),
+        },
+      });
+
+      setQuarantiningAssetId(null);
+      void appendImmutableAuditEntry({
+        eventType: 'QUARANTINE_ISOLATION',
+        targetScope: `${record.assetName} (${record.hardwareModel})`,
+        devicesCheckedCount: 1,
+        mismatchesDetectedCount: 1,
+        verdict: 'QUARANTINED',
+        attackVector: record.assetKind === 'EDR_SENSOR' ? 'Kernel LSM / eBPF Drift' : 'SPI Flash / Bootloader',
+        summary: `Authorized SOAR isolation playbook ${playbookId} quarantined ${record.assetName} to VLAN 999, revoked mTLS/WireGuard credentials, and captured SPI flash forensic dump.`,
+        authorizedBy: operatorEmail,
+        secNumCloudControlRef: 'SecNumCloud 3.2 §12.4 · NIS2 Art. 23',
+      });
+      setActionNotice(
+        `Isolation playbook ${playbookId} executed: ${record.assetName} quarantined to VLAN 999 and credentials revoked.`
+      );
+      setTimeout(() => setActionNotice(null), 5500);
+    }, 550);
+  };
+
+  const handleSimulateFirmwareTamper = (assetId: string) => {
+    const nowIso = new Date().toISOString();
+    const targetRec = sbomRecords.find((r) => r.assetId === assetId);
+    const targetName = targetRec?.assetName || assetId;
+    setSbomRecords((prev) =>
+      prev.map((r) => {
+        if (r.assetId !== assetId) return r;
+        return {
+          ...r,
+          deployedObservedSha256: deterministicHexHash(
+            `${r.assetId}:UNAUTHORIZED_IMPLANT:${Date.now()}`
+          ),
+          tpmPcrBaseline: 'PCR0 OK · PCR4 DRIFT',
+          lastVerifiedUtc: nowIso,
+          isQuarantined: false,
+          quarantinedAtUtc: undefined,
+          isolationPlaybookId: undefined,
+          tamperDetail:
+            'Unauthorized firmware modification detected: runtime SPI flash / kernel module digest diverged from trusted manufacturer SBOM hash.',
+        };
+      })
+    );
+    void appendImmutableAuditEntry({
+      eventType: 'TAMPER_DETECTED',
+      targetScope: `${targetName} (${targetRec?.hardwareModel || 'Managed Appliance'})`,
+      devicesCheckedCount: sbomRecords.length,
+      mismatchesDetectedCount: 1,
+      verdict: 'TAMPERED',
+      attackVector: targetRec?.assetKind === 'EDR_SENSOR' ? 'Kernel LSM / eBPF Drift' : 'SPI Flash / Bootloader',
+      summary: `Firmware hash mismatch flagged on ${targetName}: observed SHA-256 diverged from signed manufacturer SBOM manifest.`,
+      authorizedBy: 'aegis-attestation-daemon@aegiscore.eu',
+      signerRole: 'Automated TPM 2.0 Attestation Engine',
+      secNumCloudControlRef: 'SecNumCloud 3.2 §12.4',
+    });
+    setActionNotice(
+      `Urgent tamper alert triggered on ${targetName}: observed SHA-256 diverged from SBOM manifest.`
+    );
+    setTimeout(() => setActionNotice(null), 4500);
+  };
+
+  const handleRestoreGoldenFirmwareImage = (assetId: string) => {
+    const nowIso = new Date().toISOString();
+    const targetRec = sbomRecords.find((r) => r.assetId === assetId);
+    const targetName = targetRec?.assetName || assetId;
+    setSbomRecords((prev) =>
+      prev.map((r) => {
+        if (r.assetId !== assetId) return r;
+        return {
+          ...r,
+          deployedObservedSha256: r.trustedManufacturerSha256,
+          tpmPcrBaseline: r.assetKind === 'EDR_SENSOR' ? 'IMA + PCR7 MATCHED' : 'PCR0+PCR4 MATCHED',
+          lastVerifiedUtc: nowIso,
+          tamperDetail: undefined,
+          isQuarantined: false,
+          quarantinedAtUtc: undefined,
+          isolationPlaybookId: undefined,
+        };
+      })
+    );
+    setAssets((prev) =>
+      prev.map((a) =>
+        a.id === assetId && a.updateCycleStatus === 'Quarantined (VLAN 999)'
+          ? { ...a, updateCycleStatus: 'Staging Validation' }
+          : a
+      )
+    );
+    void appendImmutableAuditEntry({
+      eventType: 'GOLDEN_RESTORE',
+      targetScope: `${targetName} (${targetRec?.firmwareVersion || 'Signed Golden Image'})`,
+      devicesCheckedCount: 1,
+      mismatchesDetectedCount: 0,
+      verdict: 'VERIFIED',
+      summary: `Administrator authorized out-of-band re-flash of signed manufacturer golden firmware on ${targetName}; SHA-256 integrity restored to Verified.`,
+      authorizedBy: operatorEmail,
+      secNumCloudControlRef: 'SecNumCloud 3.2 §12.4 / §19.6',
+    });
+    setActionNotice(
+      `Signed manufacturer golden firmware re-flashed and verified on ${targetName}. Integrity status restored to Verified.`
+    );
+    setTimeout(() => setActionNotice(null), 4500);
+  };
+
+  const handleAddManualSignedAttestation = async (
+    note: string,
+    signerEmail: string,
+    signerRole: string
+  ) => {
+    await appendImmutableAuditEntry({
+      eventType: 'ADMIN_ATTESTATION',
+      targetScope: `SecNumCloud Regulatory Archive Sign-Off (${sbomRecords.length} assets)`,
+      devicesCheckedCount: sbomRecords.length,
+      mismatchesDetectedCount: tamperedSbomRecords.length,
+      verdict: 'ATTESTED',
+      summary: note,
+      authorizedBy: signerEmail,
+      signerRole,
+      secNumCloudControlRef: 'SecNumCloud 3.2 §19.6 (5-Year WORM)',
+    });
+    setActionNotice(
+      `Signed SecNumCloud compliance attestation archived by ${signerEmail}.`
+    );
+    setTimeout(() => setActionNotice(null), 4500);
+  };
+
+  const handleIotDiscoveryAuditEvent = (
+    summary: string,
+    targetScope: string,
+    verdict: 'VERIFIED' | 'TAMPERED' | 'QUARANTINED'
+  ) => {
+    void appendImmutableAuditEntry({
+      eventType:
+        verdict === 'QUARANTINED'
+          ? 'QUARANTINE_ISOLATION'
+          : verdict === 'TAMPERED'
+            ? 'TAMPER_DETECTED'
+            : 'RESCAN_SWEEP',
+      targetScope,
+      devicesCheckedCount: 1,
+      mismatchesDetectedCount: verdict === 'VERIFIED' ? 0 : 1,
+      verdict,
+      attackVector: verdict === 'VERIFIED' ? undefined : 'Unsigned OT Proxy',
+      summary,
+      authorizedBy: operatorEmail,
+      secNumCloudControlRef: 'SecNumCloud 3.2 §12.4 · NIS2 Art. 21',
+    });
+  };
+
+  const handleJumpToIntegrityDevice = (assetId: string) => {
+    setActiveLifecycleTab('overview');
+    setHighlightedIntegrityAssetId(assetId);
+    setTimeout(() => {
+      const el = document.getElementById('hardware-integrity-panel');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+    setTimeout(() => setHighlightedIntegrityAssetId(null), 3000);
+  };
 
   // Automated Admin Notification Toggle State
   const [autoNotifyEnabled, setAutoNotifyEnabled] = useState<boolean>(false);
@@ -380,7 +793,7 @@ export const AssetLifecycleDashboard: React.FC<AssetLifecycleDashboardProps> = (
       .attr('stroke-width', 2)
       .style('cursor', 'pointer')
       .on('mouseenter', (_event, d) => setHoveredBucket(d));
-  }, [eosBuckets]);
+  }, [eosBuckets, activeLifecycleTab]);
 
   // Dispatch Simulated 'Firmware Update Available' Admin Email via Backend Route
   const dispatchFirmwareAlertEmail = async (overrideAssets?: FirewallAssetLifecycle[]) => {
@@ -520,6 +933,89 @@ export const AssetLifecycleDashboard: React.FC<AssetLifecycleDashboardProps> = (
         )}
       </div>
 
+      {/* Urgent Firmware Tamper Notification Banner (shown whenever SBOM hash mismatch exists) */}
+      <FirmwareTamperAlertBanner
+        tamperedRecords={tamperedSbomRecords}
+        quarantiningAssetId={quarantiningAssetId}
+        onQuarantineAsset={handleQuarantineTamperedAsset}
+        onRestoreGoldenImage={handleRestoreGoldenFirmwareImage}
+        onInspectPlaybook={onInspectSoarPlaybook}
+        onJumpToIntegrity={handleJumpToIntegrityDevice}
+      />
+
+      {/* Dashboard View Switcher: Lifecycle & Hardware Integrity vs. SecNumCloud Compliance History Log */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+        <div
+          role="tablist"
+          aria-label="Asset Lifecycle sections"
+          className="inline-flex items-center gap-1 p-1 bg-slate-900 border border-slate-800 rounded-lg text-xs font-medium"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeLifecycleTab === 'overview'}
+            onClick={() => setActiveLifecycleTab('overview')}
+            className={`px-3.5 py-2 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              activeLifecycleTab === 'overview'
+                ? 'bg-slate-800 text-cyan-300 font-semibold'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            Lifecycle &amp; Hardware Integrity
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeLifecycleTab === 'iot_discovery'}
+            onClick={() => setActiveLifecycleTab('iot_discovery')}
+            className={`px-3.5 py-2 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              activeLifecycleTab === 'iot_discovery'
+                ? 'bg-slate-800 text-cyan-300 font-semibold'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            IoT Device Discovery
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeLifecycleTab === 'compliance_history'}
+            onClick={() => setActiveLifecycleTab('compliance_history')}
+            className={`px-3.5 py-2 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-2 ${
+              activeLifecycleTab === 'compliance_history'
+                ? 'bg-slate-800 text-cyan-300 font-semibold'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <span>Compliance History Log</span>
+            <span className="font-mono text-[11px] tabular-nums text-slate-400">
+              ({complianceHistoryLog.length})
+            </span>
+          </button>
+        </div>
+
+        <div className="text-[11px] font-mono text-slate-400">
+          SecNumCloud 3.2 Archiving Active · Signer: <span className="text-slate-200">{operatorEmail}</span>
+        </div>
+      </div>
+
+      {activeLifecycleTab === 'iot_discovery' ? (
+        <IotDeviceDiscoveryModule onAuditEvent={handleIotDiscoveryAuditEvent} />
+      ) : activeLifecycleTab === 'compliance_history' ? (
+        <ComplianceHistoryLogTab
+          entries={complianceHistoryLog}
+          sbomRecords={sbomRecords}
+          operatorEmail={operatorEmail}
+          pgpKeyBundle={pgpKeyBundle}
+          isSigningAuditTrail={isSigningAuditTrail}
+          onSignAuditTrail={handleSignAuditTrailWithGnuPgp}
+          onEnsureEntryPgpSigned={handleEnsureEntryPgpSigned}
+          onAddSignedAttestation={handleAddManualSignedAttestation}
+          onTriggerRescan={handleRescanAllFirmwareHashes}
+          isRescanning={isRescanningIntegrity}
+        />
+      ) : (
+        <>
       {/* Aggregate KPI Strip (Flat Hairline Grid, Tabular Numerals) */}
       <div className="grid grid-cols-2 lg:grid-cols-5 border border-slate-800 rounded-xl bg-slate-900 divide-y lg:divide-y-0 lg:divide-x divide-slate-800">
         <div className="p-4">
@@ -570,6 +1066,34 @@ export const AssetLifecycleDashboard: React.FC<AssetLifecycleDashboardProps> = (
           </div>
         </div>
       </div>
+
+      {/* Visual Hardware Integrity Component (Firewall & EDR Firmware SBOM Verification + Rescan) */}
+      <HardwareIntegrityPanel
+        records={sbomRecords}
+        isRescanning={isRescanningIntegrity}
+        lastRescanRootHash={lastRescanRootHash}
+        lastRescanUtc={lastRescanUtc}
+        quarantiningAssetId={quarantiningAssetId}
+        latestPlaybookRun={latestPlaybookRun}
+        onRescanAll={() => void handleRescanAllFirmwareHashes()}
+        onQuarantineAsset={handleQuarantineTamperedAsset}
+        onSimulateTamper={handleSimulateFirmwareTamper}
+        onRestoreGoldenImage={handleRestoreGoldenFirmwareImage}
+        onInspectPlaybook={onInspectSoarPlaybook}
+        highlightedAssetId={highlightedIntegrityAssetId}
+      />
+
+      {/* IoT Device Discovery Module (IP Cameras, Sensors & Industrial Controllers) */}
+      <IotDeviceDiscoveryModule onAuditEvent={handleIotDiscoveryAuditEvent} />
+
+      {/* Recharts Predictive Integrity Risk Chart (Firmware Hash Mismatches Over Time & Attack Vectors) */}
+      <PredictiveIntegrityRiskChart
+        records={sbomRecords}
+        auditLog={complianceHistoryLog}
+      />
+
+      {/* Hardware Architecture Comparison: RISC-V Sovereign Firewalls vs NVIDIA & ARM Counterparts */}
+      <HardwareArchitectureComparison />
 
       {/* ROW 1: D3 24-Month End-of-Support Aging Distribution Chart + Automated Admin Notification Control */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
@@ -855,7 +1379,20 @@ export const AssetLifecycleDashboard: React.FC<AssetLifecycleDashboardProps> = (
       </div>
 
       {/* ROW 2.5: Supply Chain Security Module (SBOM & Manufacturer Firmware Hash Verification) */}
-      <SupplyChainSbomModule assets={assets} edrSensors={edrSensors} />
+      <SupplyChainSbomModule
+        assets={assets}
+        edrSensors={edrSensors}
+        records={sbomRecords}
+        isVerifying={isRescanningIntegrity}
+        lastBatchProof={lastRescanRootHash}
+        onVerifyAllHashes={handleRescanAllFirmwareHashes}
+        onSimulateModification={handleSimulateFirmwareTamper}
+        onRestoreTrustedImage={handleRestoreGoldenFirmwareImage}
+        onQuarantineAsset={handleQuarantineTamperedAsset}
+      />
+
+      {/* ROW 2.75: Live Security News & Zero-Day / CVE / IoT Feed Scraper */}
+      <SecurityNewsScraperPanel />
 
       {/* ROW 3: Live Authoritative CISA KEV Cross-Reference Feed */}
       <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
@@ -1145,6 +1682,8 @@ export const AssetLifecycleDashboard: React.FC<AssetLifecycleDashboardProps> = (
           </table>
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 };

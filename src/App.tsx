@@ -13,6 +13,10 @@ import { RuleConverterModal } from './components/RuleConverterModal';
 import { ExportComplianceReportModal } from './components/ExportComplianceReportModal';
 import { VirtualSandboxModule } from './components/VirtualSandboxModule';
 import { AssetLifecycleDashboard } from './components/AssetLifecycleDashboard';
+import {
+  buildIsolationPlaybookSteps,
+  QuarantineAssetRequest,
+} from './utils/firmwareIntegrity';
 import { NetworkDiscoveryTool } from './components/NetworkDiscoveryTool';
 import { MultiTenantTopologyGraph } from './components/MultiTenantTopologyGraph';
 import { ThreatDensityHeatmap } from './components/ThreatDensityHeatmap';
@@ -564,6 +568,104 @@ function AppContent() {
   // Handler: Execute Multi-Firewall SOAR Remediation
   const handleExecuteSoarRemediation = () => {
     executePlaybookRemediation(activePlaybookId);
+  };
+
+  // Handler: Automated Isolation Playbook Trigger for Firmware Tamper Quarantine
+  const handleQuarantineFirmwareAsset = (request: QuarantineAssetRequest): string => {
+    const playbookId = `PB-ISO-${request.assetId.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 10)}`;
+    const nowIso = new Date().toISOString();
+    const rawSteps = buildIsolationPlaybookSteps(request);
+
+    const isolationPlaybook: SoarPlaybook = {
+      playbookId,
+      title: `Firmware Tamper Isolation — ${request.assetName}`,
+      scenarioType: 'ransomware_lateral',
+      objective: `Immediately quarantine ${request.assetName} (${request.hardwareModel}, ${request.firmwareVersion}) following SBOM SHA-256 firmware hash mismatch detection.`,
+      triggerCondition: `Observed SHA-256 (${request.observedSha256.slice(0, 14)}...) != Trusted SBOM Hash (${request.trustedSha256.slice(0, 14)}...)`,
+      autoExecuteOnScore: 95,
+      estimatedContainmentSeconds: 8,
+      mitreCoverage: ['T1542.001 (System Firmware)', 'T1195.003 (Compromise Hardware Supply Chain)', 'T1014 (Rootkit)'],
+      lastExecutionTimestamp: nowIso,
+      executionStatus: 'completed',
+      steps: rawSteps.map((s) => ({
+        stepNumber: s.stepNumber,
+        phase: s.phase,
+        name: s.name,
+        targetPlatform: s.targetPlatform,
+        executionType: 'Automated',
+        command: s.command,
+        expectedOutcome: `Device ${request.assetName} isolated to Quarantine VLAN 999 with cryptographic evidence sealed.`,
+        rollbackAction: `Re-flash verified golden firmware image matching SHA-256 ${request.trustedSha256.slice(0, 16)}... and release from VLAN 999.`,
+        status: 'completed',
+        logOutput: s.result,
+      })),
+    };
+
+    // 1. Register & select the device-specific isolation playbook in SOAR Agent Center
+    setPlaybooks((prev) => {
+      const filtered = prev.filter((pb) => pb.playbookId !== playbookId);
+      return [isolationPlaybook, ...filtered];
+    });
+    setActivePlaybookId(playbookId);
+
+    // 2. Isolate EDR sensor or inject peer firewall containment entry
+    if (request.assetKind === 'EDR_SENSOR') {
+      setEdrSensors((prev) =>
+        prev.map((s) =>
+          s.id === request.assetId
+            ? { ...s, status: 'quarantined', anomalyScore: 5 }
+            : s
+        )
+      );
+    } else {
+      const quarantineToken = `quarantine:${request.assetName}`;
+      setFirewalls((prev) =>
+        prev.map((fw) => {
+          if (fw.activeDynamicTables.length === 0) return fw;
+          const updatedTables = fw.activeDynamicTables.map((t, idx) => {
+            if (idx === 0 && !t.sampleEntries.includes(quarantineToken)) {
+              return {
+                ...t,
+                entryCount: t.entryCount + 1,
+                sampleEntries: [quarantineToken, ...t.sampleEntries],
+              };
+            }
+            return t;
+          });
+          return { ...fw, activeDynamicTables: updatedTables };
+        })
+      );
+
+      setLifecycleAssets((prev) =>
+        prev.map((a) =>
+          a.id === request.assetId
+            ? { ...a, updateCycleStatus: 'Quarantined (VLAN 999)' }
+            : a
+        )
+      );
+    }
+
+    // 3. Emit a CRITICAL QUARANTINE event to the live SOC telemetry stream
+    const tamperEvent: TelemetryEvent = {
+      id: `evt-tamper-${Date.now()}`,
+      timestamp: nowIso,
+      device: request.assetName,
+      platform: request.assetKind === 'EDR_SENSOR' ? 'EDR' : 'OpenBSD',
+      severity: 'critical',
+      srcIp: '10.99.9.1',
+      srcPort: 443,
+      dstIp: '10.0.0.1',
+      dstPort: 8443,
+      proto: 'TLS',
+      action: 'QUARANTINE',
+      message: `Firmware tamper detected on ${request.assetName} (${request.firmwareVersion}). Automated isolation playbook ${playbookId} quarantined device to VLAN 999.`,
+      mitreTactic: 'Persistence / Supply Chain',
+      mitreTechnique: 'T1542.001',
+      anomalyDelta: 96,
+    };
+    setTelemetryEvents((prev) => [tamperEvent, ...prev].slice(0, 120));
+
+    return playbookId;
   };
 
   // Handler: Inject Real-World Attack Scenarios with Autonomous Playbook Trigger
@@ -1421,6 +1523,11 @@ function AppContent() {
             setAssets={setLifecycleAssets}
             edrSensors={edrSensors}
             onNavigateToDiscovery={() => handleSetActiveTab('discovery')}
+            onQuarantineAsset={handleQuarantineFirmwareAsset}
+            onInspectSoarPlaybook={(playbookId) => {
+              setActivePlaybookId(playbookId);
+              handleSetActiveTab('soar');
+            }}
           />
         )}
 
