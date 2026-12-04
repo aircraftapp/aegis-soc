@@ -11,17 +11,24 @@ import { AiAgentSoarCenter } from './components/AiAgentSoarCenter';
 import { LiveTelemetryStreamDrawer } from './components/LiveTelemetryStreamDrawer';
 import { RuleConverterModal } from './components/RuleConverterModal';
 import { ExportComplianceReportModal } from './components/ExportComplianceReportModal';
+import { ComplianceArtifactsDrawer } from './components/ComplianceArtifactsDrawer';
 import { VirtualSandboxModule } from './components/VirtualSandboxModule';
 import { AssetLifecycleDashboard } from './components/AssetLifecycleDashboard';
+import { PhysicalHardwareAuditView } from './components/PhysicalHardwareAuditView';
 import {
   buildIsolationPlaybookSteps,
   QuarantineAssetRequest,
 } from './utils/firmwareIntegrity';
 import { NetworkDiscoveryTool } from './components/NetworkDiscoveryTool';
 import { MultiTenantTopologyGraph } from './components/MultiTenantTopologyGraph';
+import { VxlanGeneveMultiTenancyGuide } from './components/VxlanGeneveMultiTenancyGuide';
+import { DarkFiberResiliencyTopology } from './components/DarkFiberResiliencyTopology';
+import { GlobalFiberConnectivityAudit } from './components/GlobalFiberConnectivityAudit';
 import { ThreatDensityHeatmap } from './components/ThreatDensityHeatmap';
 import { GlobalThreatGeoHeatmap } from './components/GlobalThreatGeoHeatmap';
+import { GlobalCtiIntelligenceMap } from './components/GlobalCtiIntelligenceMap';
 import { TelemetrySurfaceMatrix } from './components/TelemetrySurfaceMatrix';
+import { SecuritySolutionsFlowMatrix } from './components/SecuritySolutionsFlowMatrix';
 import { OtItPqcFileGateway } from './components/OtItPqcFileGateway';
 import { ZtnaManagementConsole } from './components/ZtnaManagementConsole';
 import { ThreatIntelFeed } from './components/ThreatIntelFeed';
@@ -41,6 +48,7 @@ import { SystemArchitectureView } from './components/SystemArchitectureView';
 import { LandingPage } from './components/LandingPage';
 import { I18nProvider, useI18n, LanguageCode } from './i18n/translations';
 import { FirebaseProvider, useFirebase } from './context/FirebaseContext';
+import { ThemeProvider } from './context/ThemeContext';
 import { FirestoreErrorBoundary } from './components/FirestoreErrorBoundary';
 import { 
   INITIAL_FIREWALL_NODES, 
@@ -90,6 +98,7 @@ const VALID_TABS: AppNavTab[] = [
   'firewalls',
   'sandbox',
   'lifecycle',
+  'hardware_audit',
   'edr',
   'predictive',
   'training',
@@ -183,13 +192,16 @@ function AppContent() {
 
   const [selectedFwId, setSelectedFwId] = useState<string>('fw-openbsd-01');
   const [selectedSensorId, setSelectedSensorId] = useState<string>('edr-lin-k8s01');
-  const [topologySubView, setTopologySubView] = useState<'threat_heatmap' | 'microsegmentation'>('threat_heatmap');
+  const [topologySubView, setTopologySubView] = useState<'threat_heatmap' | 'microsegmentation' | 'vxlan_geneve' | 'dark_fiber_resiliency' | 'global_fiber_audit'>('threat_heatmap');
+  const [ctiMapSubView, setCtiMapSubView] = useState<'cti_intelligence' | 'geo_heatmap'>('cti_intelligence');
+  const [matrixSubView, setMatrixSubView] = useState<'flow_matrix' | 'telemetry_surface'>('flow_matrix');
   
   // Real-time streaming controls
   const [isStreaming, setIsStreaming] = useState<boolean>(true);
   const [streamSpeed, setStreamSpeed] = useState<number>(1);
   const [isRuleConverterOpen, setIsRuleConverterOpen] = useState<boolean>(false);
   const [isExportReportOpen, setIsExportReportOpen] = useState<boolean>(false);
+  const [isComplianceArtifactsOpen, setIsComplianceArtifactsOpen] = useState<boolean>(false);
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
   const [isSoarExecuting, setIsSoarExecuting] = useState<boolean>(false);
   const [isPinging, setIsPinging] = useState<boolean>(false);
@@ -1205,6 +1217,7 @@ function AppContent() {
         setActiveTab={handleSetActiveTab}
         onOpenRuleSynthesizer={() => setIsRuleConverterOpen(true)}
         onOpenExportReport={() => setIsExportReportOpen(true)}
+        onOpenComplianceArtifacts={() => setIsComplianceArtifactsOpen(true)}
         onTriggerThreatSweep={handleTriggerThreatSweep}
         onReturnToLanding={handleReturnToLanding}
         isAnalyzing={isAnalyzing}
@@ -1255,17 +1268,66 @@ function AppContent() {
               handleSetActiveTab('edr');
             }}
             onNavigateTab={handleSetActiveTab}
+            onOpenComplianceArtifacts={() => setIsComplianceArtifactsOpen(true)}
             isSoarExecuting={isSoarExecuting}
           />
         )}
 
         {activeTab === 'cti_maps' && (
           <div className="space-y-4">
-            <GlobalThreatGeoHeatmap
-              telemetryEvents={telemetryEvents}
-              isStandalone={true}
-              onNavigateToInfraStatus={() => handleSetActiveTab('infra_status')}
-            />
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h1 className="text-xl font-bold text-slate-100">
+                  {ctiMapSubView === 'cti_intelligence'
+                    ? 'Global CTI Intelligence Map — Attribution & Source Clustering'
+                    : 'Global Geo-Heatmap, Subsea Cables & Sovereign Geo-Fence Monitor'}
+                </h1>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  {ctiMapSubView === 'cti_intelligence'
+                    ? 'D3.js global threat actor attribution and localized ASN attack clustering mapped onto AegisCore-monitored sovereign infrastructure.'
+                    : '3D globe & geo-heatmap tracking active sovereign geo-fence violations, satellite links, and GCF/ARCOS-1 subsea routes.'}
+                </p>
+              </div>
+              <div className="inline-flex p-1 bg-slate-900 border border-slate-800 rounded-lg font-mono text-xs shrink-0 self-start">
+                <button
+                  type="button"
+                  onClick={() => setCtiMapSubView('cti_intelligence')}
+                  className={`px-3 py-1.5 rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                    ctiMapSubView === 'cti_intelligence'
+                      ? 'bg-cyan-500/15 text-cyan-200 font-semibold border border-cyan-500/40'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  Global CTI Intelligence Map (D3)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCtiMapSubView('geo_heatmap')}
+                  className={`px-3 py-1.5 rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                    ctiMapSubView === 'geo_heatmap'
+                      ? 'bg-cyan-500/15 text-cyan-200 font-semibold border border-cyan-500/40'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  Geo-Heatmap &amp; Geo-Fence Globe
+                </button>
+              </div>
+            </div>
+
+            {ctiMapSubView === 'cti_intelligence' ? (
+              <GlobalCtiIntelligenceMap
+                telemetryEvents={telemetryEvents}
+                onQuarantineIp={(ip) =>
+                  handleInjectIpToTable('fw-openbsd-01', '<bruteforce>', ip)
+                }
+              />
+            ) : (
+              <GlobalThreatGeoHeatmap
+                telemetryEvents={telemetryEvents}
+                isStandalone={true}
+                onNavigateToInfraStatus={() => handleSetActiveTab('infra_status')}
+              />
+            )}
           </div>
         )}
 
@@ -1304,19 +1366,31 @@ function AppContent() {
                 <h1 className="text-xl font-bold text-slate-100 flex items-center gap-2">
                   {topologySubView === 'threat_heatmap'
                     ? 'Global Network Topology & Real-Time Threat Density Heatmap'
-                    : '4-Domain Microsegmentation Topology: IT, Datacenters, DMZ & OT/ICS'}
+                    : topologySubView === 'microsegmentation'
+                    ? '4-Domain Microsegmentation Topology: IT, Datacenters, DMZ & OT/ICS'
+                    : topologySubView === 'dark_fiber_resiliency'
+                    ? 'Dark Fiber Resiliency Topology — DWDM, VXLAN & EVPN-BGP (D3.js)'
+                    : topologySubView === 'global_fiber_audit'
+                    ? 'Global Fiber Connectivity Audit — Subsea & Terrestrial Routes'
+                    : 'VXLAN & GENEVE Multi-Tenancy Overlay Reference Topologies'}
                 </h1>
                 <p className="text-xs text-slate-400 mt-0.5">
                   {topologySubView === 'threat_heatmap'
                     ? 'Real-time incident density overlaid on sovereign European, APAC, LATAM, Caribbean (GCF/SCF) & NAP of the Americas backbone links with regional zoom.'
-                    : 'Zero-trust East-West microsegmentation across Enterprise IT Campus, Sovereign Spine-Leaf / Kubernetes Datacenters, Industrial DMZ (L3.5), and Purdue L0–L3 OT/ICS cells'}
+                    : topologySubView === 'microsegmentation'
+                    ? 'Zero-trust East-West microsegmentation across Enterprise IT Campus, Sovereign Spine-Leaf / Kubernetes Datacenters, Industrial DMZ (L3.5), and Purdue L0–L3 OT/ICS cells'
+                    : topologySubView === 'dark_fiber_resiliency'
+                    ? 'D3.js physical-layer topology illustrating redundant North/South Dark Fiber conduits between data centers with VXLAN/EVPN-BGP traffic separation and sub-50ms failover.'
+                    : topologySubView === 'global_fiber_audit'
+                    ? 'Latency, physical diversity, and consortium/private ownership audit across EllaLink, Amitié, MAREA, Dunant, Grace Hopper, 2Africa, SEA-ME-WE 6, JUPITER, and European Dark Fiber.'
+                    : 'Interactive reader guide and 4 complexity-tiered sample network topology maps comparing VXLAN (RFC 7348) and GENEVE (RFC 8926) multi-tenant overlays, packet encapsulation, and PQC underlay hardening.'}
                 </p>
               </div>
-              <div className="inline-flex p-1 bg-slate-900 border border-slate-800 rounded-lg font-mono text-xs shrink-0 self-start">
+              <div className="inline-flex flex-wrap p-1 bg-slate-900 border border-slate-800 rounded-lg font-mono text-xs shrink-0 self-start gap-1">
                 <button
                   type="button"
                   onClick={() => setTopologySubView('threat_heatmap')}
-                  className={`px-3 py-1.5 rounded-md transition-colors whitespace-nowrap ${
+                  className={`px-3 py-1.5 rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                     topologySubView === 'threat_heatmap'
                       ? 'bg-cyan-500/15 text-cyan-200 font-semibold border border-cyan-500/40'
                       : 'text-slate-400 hover:text-slate-200'
@@ -1327,13 +1401,46 @@ function AppContent() {
                 <button
                   type="button"
                   onClick={() => setTopologySubView('microsegmentation')}
-                  className={`px-3 py-1.5 rounded-md transition-colors whitespace-nowrap ${
+                  className={`px-3 py-1.5 rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                     topologySubView === 'microsegmentation'
                       ? 'bg-cyan-500/15 text-cyan-200 font-semibold border border-cyan-500/40'
                       : 'text-slate-400 hover:text-slate-200'
                   }`}
                 >
                   4-Domain Microsegmentation
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTopologySubView('vxlan_geneve')}
+                  className={`px-3 py-1.5 rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                    topologySubView === 'vxlan_geneve'
+                      ? 'bg-cyan-500/15 text-cyan-200 font-semibold border border-cyan-500/40'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  VXLAN / GENEVE Overlay Maps
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTopologySubView('dark_fiber_resiliency')}
+                  className={`px-3 py-1.5 rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                    topologySubView === 'dark_fiber_resiliency'
+                      ? 'bg-cyan-500/15 text-cyan-200 font-semibold border border-cyan-500/40'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  Dark Fiber Resiliency (D3)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTopologySubView('global_fiber_audit')}
+                  className={`px-3 py-1.5 rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                    topologySubView === 'global_fiber_audit'
+                      ? 'bg-cyan-500/15 text-cyan-200 font-semibold border border-cyan-500/40'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  Global Fiber Connectivity Audit
                 </button>
               </div>
             </div>
@@ -1350,12 +1457,18 @@ function AppContent() {
                 onInspectEdr={() => handleSetActiveTab('edr')}
                 onSimulateEuropeSurge={handleSimulateEuropeSurge}
               />
-            ) : (
+            ) : topologySubView === 'microsegmentation' ? (
               <MultiTenantTopologyGraph
                 telemetryEvents={telemetryEvents}
                 latestAnalysis={latestAnalysis}
                 edrSensors={edrSensors}
               />
+            ) : topologySubView === 'dark_fiber_resiliency' ? (
+              <DarkFiberResiliencyTopology />
+            ) : topologySubView === 'global_fiber_audit' ? (
+              <GlobalFiberConnectivityAudit />
+            ) : (
+              <VxlanGeneveMultiTenancyGuide />
             )}
           </div>
         )}
@@ -1443,27 +1556,63 @@ function AppContent() {
               setTopologySubView('threat_heatmap');
               handleSetActiveTab('topology');
             }}
+            onOpenComplianceArtifacts={() => setIsComplianceArtifactsOpen(true)}
+            firewalls={firewalls}
+            edrSensors={edrSensors}
+            lifecycleAssets={lifecycleAssets}
           />
         )}
 
         {activeTab === 'telemetry_matrix' && (
           <div className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div>
                 <h1 className="text-xl font-bold text-slate-100 flex items-center gap-2">
-                  Telemetry Surface Health Matrix
+                  {matrixSubView === 'flow_matrix'
+                    ? 'Security Solutions Flow & Feature-Set Matrix'
+                    : 'Telemetry Surface Health Matrix'}
                 </h1>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Real-time color-coded incident frequency & anomaly delta grid mapped by origin platform and severity level
+                  {matrixSubView === 'flow_matrix'
+                    ? 'End-to-end security architecture flow matrix comparing commercial & open-source firewalls, ZTNA, EDR/XDR, NDR, SIEM/SOAR, HSM/PAM, and QKD solutions by ports, crypto, and capabilities.'
+                    : 'Real-time color-coded incident frequency & anomaly delta grid mapped by origin platform and severity level'}
                 </p>
               </div>
+              <div className="inline-flex p-1 bg-slate-900 border border-slate-800 rounded-lg font-mono text-xs shrink-0 self-start gap-1">
+                <button
+                  type="button"
+                  onClick={() => setMatrixSubView('flow_matrix')}
+                  className={`px-3 py-1.5 rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                    matrixSubView === 'flow_matrix'
+                      ? 'bg-cyan-500/15 text-cyan-200 font-semibold border border-cyan-500/40'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  Security Solutions Flow Matrix
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMatrixSubView('telemetry_surface')}
+                  className={`px-3 py-1.5 rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                    matrixSubView === 'telemetry_surface'
+                      ? 'bg-cyan-500/15 text-cyan-200 font-semibold border border-cyan-500/40'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  Telemetry Surface Health Matrix
+                </button>
+              </div>
             </div>
-            <TelemetrySurfaceMatrix
-              telemetryEvents={telemetryEvents}
-              onQuarantineIp={(ip) => {
-                handleInjectIpToTable('fw-openbsd-01', '<bruteforce>', ip);
-              }}
-            />
+            {matrixSubView === 'flow_matrix' ? (
+              <SecuritySolutionsFlowMatrix />
+            ) : (
+              <TelemetrySurfaceMatrix
+                telemetryEvents={telemetryEvents}
+                onQuarantineIp={(ip) => {
+                  handleInjectIpToTable('fw-openbsd-01', '<bruteforce>', ip);
+                }}
+              />
+            )}
           </div>
         )}
 
@@ -1484,6 +1633,7 @@ function AppContent() {
             <ZtnaManagementConsole 
               firewalls={firewalls}
               edrSensors={edrSensors}
+              onOpenComplianceArtifacts={() => setIsComplianceArtifactsOpen(true)}
             />
           </div>
         )}
@@ -1528,6 +1678,14 @@ function AppContent() {
               setActivePlaybookId(playbookId);
               handleSetActiveTab('soar');
             }}
+          />
+        )}
+
+        {activeTab === 'hardware_audit' && (
+          <PhysicalHardwareAuditView
+            firewalls={firewalls}
+            lifecycleAssets={lifecycleAssets}
+            onNavigateTab={handleSetActiveTab}
           />
         )}
 
@@ -1618,6 +1776,15 @@ function AppContent() {
         firewalls={firewalls}
         edrSensors={edrSensors}
       />
+
+      {/* Encrypted SecNumCloud Compliance Artifacts Archival Drawer */}
+      <ComplianceArtifactsDrawer
+        isOpen={isComplianceArtifactsOpen}
+        onClose={() => setIsComplianceArtifactsOpen(false)}
+        lifecycleAssets={lifecycleAssets}
+        telemetryEvents={telemetryEvents}
+        latestAnalysis={latestAnalysis}
+      />
     </>
   );
 }
@@ -1625,11 +1792,13 @@ function AppContent() {
 export default function App() {
   return (
     <FirestoreErrorBoundary>
-      <FirebaseProvider>
-        <I18nProvider>
-          <AppContent />
-        </I18nProvider>
-      </FirebaseProvider>
+      <ThemeProvider>
+        <FirebaseProvider>
+          <I18nProvider>
+            <AppContent />
+          </I18nProvider>
+        </FirebaseProvider>
+      </ThemeProvider>
     </FirestoreErrorBoundary>
   );
 }

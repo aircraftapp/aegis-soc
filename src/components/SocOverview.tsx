@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { 
   ShieldAlert, 
   Cpu, 
@@ -10,7 +10,9 @@ import {
   Play,
   ArrowRight,
   ExternalLink,
-  Maximize2
+  Maximize2,
+  ShieldCheck,
+  Lock
 } from 'lucide-react';
 import {
   FirewallNode,
@@ -25,6 +27,10 @@ import { GlobalThreatGeoHeatmap } from './GlobalThreatGeoHeatmap';
 import { TelemetrySurfaceMatrix } from './TelemetrySurfaceMatrix';
 import { NetworkStabilityTrend } from './NetworkStabilityTrend';
 import { LegalEvidenceExportButton } from './LegalEvidenceExportButton';
+import { CloudSovereignPartnerModule } from './CloudSovereignPartnerModule';
+import { CybersecurityMaturityScorecard } from './CybersecurityMaturityScorecard';
+import { Nis2ComplianceAuditorPanel } from './Nis2ComplianceAuditorPanel';
+import { GlobalThreatIntelSummaryWidget } from './GlobalThreatIntelSummaryWidget';
 
 interface SocOverviewProps {
   firewalls: FirewallNode[];
@@ -39,6 +45,7 @@ interface SocOverviewProps {
   onViewFirewall: (fwId: string) => void;
   onViewEdr: (edrId: string) => void;
   onNavigateTab: (tab: any) => void;
+  onOpenComplianceArtifacts?: () => void;
   isSoarExecuting: boolean;
 }
 
@@ -55,8 +62,10 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
   onViewFirewall,
   onViewEdr,
   onNavigateTab,
+  onOpenComplianceArtifacts,
   isSoarExecuting,
 }) => {
+  const [radarDomainMode, setRadarDomainMode] = useState<'SPLIT' | 'IT_ONLY' | 'OT_ONLY'>('SPLIT');
   const totalBlocked = firewalls.reduce((acc, f) => acc + f.blockedToday, 0);
   const totalThroughput = firewalls.reduce((acc, f) => acc + f.throughputMbps, 0);
   const criticalEventsCount = telemetryEvents.filter(e => e.severity === 'critical').length;
@@ -201,6 +210,13 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
               >
                 Asset Lifecycle
               </button>
+              <button
+                type="button"
+                onClick={() => onNavigateTab('hardware_audit')}
+                className="text-emerald-300 hover:text-emerald-200 bg-emerald-950/70 hover:bg-emerald-900/80 px-2.5 py-1 rounded-md border border-emerald-800/80 font-mono text-[11px] transition-colors font-semibold"
+              >
+                Physical Hardware Audit [SBOM]
+              </button>
             </div>
             <button
               type="button"
@@ -212,21 +228,21 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
           </div>
         </div>
 
-        {/* Right: Live Interactive Global Topology Radar & Enclave Status */}
+        {/* Right: Live Dual-Domain IT Perimeter & OT/ICS Topology Radar */}
         <div className="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-xl overflow-hidden flex flex-col justify-between">
-          <div className="relative p-4 bg-slate-950 border-b border-slate-800 flex flex-col justify-between min-h-[220px]">
-            {/* Top Bar with live status & expand action */}
-            <div className="flex items-center justify-between mb-2 z-10">
+          <div className="relative p-4 bg-slate-950 border-b border-slate-800 flex flex-col justify-between space-y-3">
+            {/* Top Bar with Domain Switcher & Full Graph CTA */}
+            <div className="flex flex-wrap items-center justify-between gap-2 z-10">
               <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                <ShieldCheck className="w-4 h-4 text-cyan-400 shrink-0" />
                 <span className="text-xs font-bold text-slate-100 font-mono">
-                  LIVE PERIMETER & OT/ICS TOPOLOGY RADAR
+                  LIVE PERIMETER &amp; OT/ICS TOPOLOGY RADAR
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => onNavigateTab('topology')}
-                className="text-[11px] font-mono text-cyan-400 hover:text-cyan-300 flex items-center gap-1 bg-slate-900 hover:bg-slate-850 px-2 py-0.5 rounded border border-slate-700/60 transition-colors"
+                className="text-[11px] font-mono text-cyan-400 hover:text-cyan-300 flex items-center gap-1 bg-slate-900 hover:bg-slate-800 px-2 py-0.5 rounded border border-slate-700/60 transition-colors cursor-pointer"
                 title="Expand to Full Global Multi-Tenant Topology Graph"
               >
                 <span>Full Graph</span>
@@ -234,9 +250,44 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
               </button>
             </div>
 
-            {/* Interactive Vector Topology Mini-Radar */}
-            <div className="relative my-auto flex items-center justify-center py-2">
-              <svg viewBox="0 0 380 120" className="w-full h-28 select-none font-mono">
+            {/* Segmented Mode Switcher: Split IT / OT vs Dedicated Best-Practice Focus */}
+            <div
+              role="group"
+              aria-label="Topology radar domain architecture mode"
+              className="grid grid-cols-3 gap-1 bg-slate-900 border border-slate-800 rounded-lg p-0.5 text-[10.5px] font-mono"
+            >
+              {(
+                [
+                  { id: 'SPLIT', label: 'Split IT / OT' },
+                  { id: 'IT_ONLY', label: 'IT Zero-Trust' },
+                  { id: 'OT_ONLY', label: 'OT/ICS Purdue' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setRadarDomainMode(tab.id)}
+                  className={`py-1 px-2 rounded-md font-semibold transition-colors cursor-pointer ${
+                    radarDomainMode === tab.id
+                      ? tab.id === 'OT_ONLY'
+                        ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                        : 'bg-cyan-500/20 text-cyan-200 border border-cyan-500/40'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Separated Dual-Domain Vector Topology Radar SVG */}
+            <div className="relative flex items-center justify-center">
+              <svg
+                viewBox="0 0 420 144"
+                className="w-full h-36 select-none font-mono"
+                role="img"
+                aria-label="Separated IT Enterprise Zero-Trust Perimeter and OT/ICS Purdue Model Topology across a Level 3.5 Hardware Data Diode"
+              >
                 <defs>
                   <filter id="miniGlow" x="-20%" y="-20%" width="140%" height="140%">
                     <feGaussianBlur stdDeviation="2" result="blur" />
@@ -244,59 +295,174 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
                   </filter>
                 </defs>
 
-                {/* Radar Grid Circles */}
-                <circle cx="190" cy="60" r="50" fill="none" stroke="#1e293b" strokeWidth="0.8" strokeDasharray="3 3" />
-                <circle cx="190" cy="60" r="28" fill="none" stroke="#1e293b" strokeWidth="0.8" />
+                {/* IT Enterprise Domain Backdrop (Purdue L4-L5) */}
+                <rect
+                  x="6"
+                  y="6"
+                  width="174"
+                  height="132"
+                  rx="8"
+                  fill="#0c192c"
+                  fillOpacity={radarDomainMode === 'OT_ONLY' ? 0.25 : 0.72}
+                  stroke="#0284c7"
+                  strokeOpacity={radarDomainMode === 'OT_ONLY' ? 0.25 : 0.55}
+                  strokeWidth="1"
+                />
+                <text
+                  x="16"
+                  y="20"
+                  fill="#38bdf8"
+                  fillOpacity={radarDomainMode === 'OT_ONLY' ? 0.35 : 1}
+                  fontSize="7.5"
+                  fontWeight="bold"
+                >
+                  IT ENTERPRISE (L4-L5 · C-I-A)
+                </text>
 
-                {/* Sweeping Radar Line */}
-                <line x1="190" y1="60" x2="238" y2="42" stroke="#22d3ee" strokeWidth="1.2" strokeOpacity="0.7" />
+                {/* Level 3.5 Industrial DMZ / Unidirectional Optical Data Diode Demarcation */}
+                <rect
+                  x="186"
+                  y="6"
+                  width="48"
+                  height="132"
+                  rx="6"
+                  fill="#052e2b"
+                  fillOpacity="0.85"
+                  stroke="#10b981"
+                  strokeDasharray="3 2"
+                  strokeWidth="1.2"
+                />
+                <text x="210" y="20" textAnchor="middle" fill="#34d399" fontSize="6.8" fontWeight="bold">
+                  L3.5 IDMZ
+                </text>
+                <line x1="210" y1="27" x2="210" y2="122" stroke="#10b981" strokeWidth="1" strokeDasharray="2 2" strokeOpacity="0.55" />
+                <rect x="192" y="54" width="36" height="32" rx="4" fill="#020617" stroke="#34d399" strokeWidth="1.4" />
+                <text x="210" y="68" textAnchor="middle" fill="#34d399" fontSize="6.5" fontWeight="bold">
+                  DIODE
+                </text>
+                <text x="210" y="79" textAnchor="middle" fill="#a7f3d0" fontSize="5.8">
+                  1-WAY TX
+                </text>
+                <text x="210" y="131" textAnchor="middle" fill="#6ee7b7" fontSize="5.8">
+                  NO L4→L1
+                </text>
 
-                {/* Connecting Links */}
-                <line x1="60" y1="60" x2="130" y2="60" stroke="#0e7490" strokeWidth="1.5" strokeDasharray="4 2" />
-                <line x1="130" y1="60" x2="190" y2="35" stroke="#0e7490" strokeWidth="1.5" />
-                <line x1="130" y1="60" x2="190" y2="85" stroke="#0e7490" strokeWidth="1.5" />
-                <line x1="190" y1="35" x2="260" y2="60" stroke="#0e7490" strokeWidth="1.5" />
-                <line x1="190" y1="85" x2="260" y2="60" stroke="#0e7490" strokeWidth="1.5" />
-                <line x1="260" y1="60" x2="330" y2="60" stroke="#0e7490" strokeWidth="1.5" strokeDasharray="4 2" />
+                {/* OT/ICS Industrial Domain Backdrop (Purdue L0-L3) */}
+                <rect
+                  x="240"
+                  y="6"
+                  width="174"
+                  height="132"
+                  rx="8"
+                  fill="#1f160c"
+                  fillOpacity={radarDomainMode === 'IT_ONLY' ? 0.25 : 0.72}
+                  stroke="#d97706"
+                  strokeOpacity={radarDomainMode === 'IT_ONLY' ? 0.25 : 0.6}
+                  strokeWidth="1"
+                />
+                <text
+                  x="250"
+                  y="20"
+                  fill="#fbbf24"
+                  fillOpacity={radarDomainMode === 'IT_ONLY' ? 0.35 : 1}
+                  fontSize="7.5"
+                  fontWeight="bold"
+                >
+                  OT/ICS PURDUE (L0-L3 · S-A-I-C)
+                </text>
 
-                {/* Nodes with Badges */}
-                {/* Node 1: Cloud WAN */}
-                <circle cx="60" cy="60" r="14" fill="#0f172a" stroke="#38bdf8" strokeWidth="1.5" />
-                <text x="60" y="63" textAnchor="middle" fill="#38bdf8" fontSize="7" fontWeight="bold">WAN</text>
-                <text x="60" y="84" textAnchor="middle" fill="#64748b" fontSize="7">Level 4</text>
+                {/* IT Domain Links & Nodes */}
+                <g opacity={radarDomainMode === 'OT_ONLY' ? 0.3 : 1}>
+                  <line x1="42" y1="70" x2="94" y2="70" stroke="#38bdf8" strokeWidth="1.4" strokeDasharray="3 2" />
+                  <line x1="94" y1="70" x2="148" y2="47" stroke="#38bdf8" strokeWidth="1.4" />
+                  <line x1="94" y1="70" x2="148" y2="96" stroke="#818cf8" strokeWidth="1.4" />
+                  <line x1="148" y1="47" x2="192" y2="66" stroke="#10b981" strokeWidth="1.3" strokeDasharray="2 2" />
 
-                {/* Node 2: OpenBSD IDMZ */}
-                <circle cx="130" cy="60" r="16" fill="#0f172a" stroke="#06b6d4" strokeWidth="1.8" filter="url(#miniGlow)" />
-                <text x="130" y="63" textAnchor="middle" fill="#22d3ee" fontSize="7.5" fontWeight="bold">OpenBSD</text>
-                <text x="130" y="85" textAnchor="middle" fill="#0891b2" fontSize="7">IDMZ PF</text>
+                  <circle cx="42" cy="70" r="14" fill="#0f172a" stroke="#38bdf8" strokeWidth="1.5" />
+                  <text x="42" y="72.5" textAnchor="middle" fill="#38bdf8" fontSize="6.8" fontWeight="bold">WAN</text>
+                  <text x="42" y="95" textAnchor="middle" fill="#94a3b8" fontSize="6">TLS 1.3 PQC</text>
 
-                {/* Node 3: FortiGate SCADA */}
-                <circle cx="190" cy="35" r="14" fill="#0f172a" stroke="#10b981" strokeWidth="1.5" />
-                <text x="190" y="38" textAnchor="middle" fill="#34d399" fontSize="6.5" fontWeight="bold">FortiGate</text>
+                  <circle cx="94" cy="70" r="15" fill="#0f172a" stroke="#06b6d4" strokeWidth="1.7" filter="url(#miniGlow)" />
+                  <text x="94" y="72.5" textAnchor="middle" fill="#22d3ee" fontSize="6.8" fontWeight="bold">NGFW/PF</text>
+                  <text x="94" y="96" textAnchor="middle" fill="#67e8f9" fontSize="6">Zero-Trust</text>
 
-                {/* Node 4: Linux eBPF */}
-                <circle cx="190" cy="85" r="14" fill="#0f172a" stroke="#6366f1" strokeWidth="1.5" />
-                <text x="190" y="88" textAnchor="middle" fill="#818cf8" fontSize="7" fontWeight="bold">eBPF</text>
+                  <circle cx="148" cy="47" r="13" fill="#0f172a" stroke="#34d399" strokeWidth="1.4" />
+                  <text x="148" y="49.5" textAnchor="middle" fill="#34d399" fontSize="6.5" fontWeight="bold">EDR/XDR</text>
 
-                {/* Node 5: Siemens / Moxa */}
-                <circle cx="260" cy="60" r="15" fill="#0f172a" stroke="#0891b2" strokeWidth="1.5" />
-                <text x="260" y="63" textAnchor="middle" fill="#22d3ee" fontSize="7" fontWeight="bold">SCADA</text>
-                <text x="260" y="85" textAnchor="middle" fill="#64748b" fontSize="7">Level 2</text>
+                  <circle cx="148" cy="96" r="13" fill="#0f172a" stroke="#818cf8" strokeWidth="1.4" />
+                  <text x="148" y="98.5" textAnchor="middle" fill="#a5b4fc" fontSize="6.5" fontWeight="bold">eBPF</text>
+                  <text x="148" y="121" textAnchor="middle" fill="#94a3b8" fontSize="6">Auto-Patch</text>
+                </g>
 
-                {/* Node 6: Tofino / PLC */}
-                <circle cx="330" cy="60" r="14" fill="#0f172a" stroke="#f59e0b" strokeWidth="1.5" />
-                <text x="330" y="63" textAnchor="middle" fill="#fbbf24" fontSize="6.5" fontWeight="bold">Tofino</text>
-                <text x="330" y="84" textAnchor="middle" fill="#d97706" fontSize="7">OT PLC</text>
+                {/* OT/ICS Domain Links & Nodes */}
+                <g opacity={radarDomainMode === 'IT_ONLY' ? 0.3 : 1}>
+                  <line x1="228" y1="70" x2="274" y2="70" stroke="#10b981" strokeWidth="1.4" strokeDasharray="2 2" />
+                  <line x1="274" y1="70" x2="328" y2="48" stroke="#f59e0b" strokeWidth="1.4" />
+                  <line x1="274" y1="70" x2="328" y2="96" stroke="#2dd4bf" strokeWidth="1.3" strokeDasharray="3 2" />
+                  <line x1="328" y1="48" x2="384" y2="70" stroke="#f59e0b" strokeWidth="1.4" />
+
+                  <circle cx="274" cy="70" r="14" fill="#0f172a" stroke="#f59e0b" strokeWidth="1.6" />
+                  <text x="274" y="72.5" textAnchor="middle" fill="#fbbf24" fontSize="6.5" fontWeight="bold">SCADA</text>
+                  <text x="274" y="95" textAnchor="middle" fill="#fcd34d" fontSize="6">L2-L3 HMI</text>
+
+                  <circle cx="328" cy="48" r="13.5" fill="#0f172a" stroke="#fb923c" strokeWidth="1.4" />
+                  <text x="328" y="50.5" textAnchor="middle" fill="#fdba74" fontSize="6.3" fontWeight="bold">Tofino</text>
+
+                  <circle cx="328" cy="96" r="13.5" fill="#0f172a" stroke="#2dd4bf" strokeWidth="1.4" />
+                  <text x="328" y="98.5" textAnchor="middle" fill="#5eead4" fontSize="6.2" fontWeight="bold">SPAN DPI</text>
+                  <text x="328" y="121" textAnchor="middle" fill="#99f6e4" fontSize="5.8">Passive Only</text>
+
+                  <circle cx="384" cy="70" r="14" fill="#0f172a" stroke="#f59e0b" strokeWidth="1.5" />
+                  <text x="384" y="72.5" textAnchor="middle" fill="#fbbf24" fontSize="6.5" fontWeight="bold">PLC/SIS</text>
+                  <text x="384" y="95" textAnchor="middle" fill="#d97706" fontSize="6">L0-L1 Safe</text>
+                </g>
               </svg>
             </div>
 
+            {/* Separate IT vs OT/ICS Best-Practice Enforcement Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+              {(radarDomainMode === 'SPLIT' || radarDomainMode === 'IT_ONLY') && (
+                <div
+                  className={`rounded-lg bg-slate-900/90 border border-cyan-500/30 p-2.5 space-y-1 ${
+                    radarDomainMode === 'IT_ONLY' ? 'sm:col-span-2' : ''
+                  }`}
+                >
+                  <div className="flex items-center justify-between font-mono text-[10px] text-cyan-300 font-bold">
+                    <span>IT BEST PRACTICES (NIST ZTA)</span>
+                    <span className="text-slate-400">C-I-A</span>
+                  </div>
+                  <ul className="space-y-0.5 text-slate-300 text-[10.5px] leading-snug">
+                    <li>• Active EDR/eBPF blocking &amp; continuous TLS 1.3 + ML-KEM-768 PQC</li>
+                    <li>• Identity-driven micro-segmentation &amp; automated rapid CVE patching</li>
+                  </ul>
+                </div>
+              )}
+
+              {(radarDomainMode === 'SPLIT' || radarDomainMode === 'OT_ONLY') && (
+                <div
+                  className={`rounded-lg bg-slate-900/90 border border-amber-500/35 p-2.5 space-y-1 ${
+                    radarDomainMode === 'OT_ONLY' ? 'sm:col-span-2' : ''
+                  }`}
+                >
+                  <div className="flex items-center justify-between font-mono text-[10px] text-amber-300 font-bold">
+                    <span>OT/ICS BEST PRACTICES (IEC 62443)</span>
+                    <span className="text-slate-400">S-A-I-C</span>
+                  </div>
+                  <ul className="space-y-0.5 text-slate-300 text-[10.5px] leading-snug">
+                    <li>• Passive SPAN DPI only — zero active vulnerability scans on L0–L1 PLCs</li>
+                    <li>• Modbus/DNP3 allowlisting, hardware data diode &amp; maintenance-window patching</li>
+                  </ul>
+                </div>
+              )}
+            </div>
+
             {/* Bottom Stream Bar */}
-            <div className="flex items-center justify-between text-xs text-slate-300 pt-2 border-t border-slate-900 font-mono">
-              <span className="flex items-center gap-1.5 text-cyan-400">
-                <Activity className="w-3.5 h-3.5 animate-pulse" />
-                <span>Purdue Segments Active</span>
+            <div className="flex items-center justify-between text-[11px] text-slate-300 pt-2 border-t border-slate-900 font-mono">
+              <span className="flex items-center gap-1.5 text-emerald-400">
+                <Lock className="w-3.5 h-3.5" />
+                <span>L3.5 Optical Diode Enforced</span>
               </span>
-              <span className="text-emerald-400 tabular-nums">0.02ms latency · 0% loss</span>
+              <span className="text-cyan-300 tabular-nums">IT 0.02ms · OT 0 active probes</span>
             </div>
           </div>
 
@@ -375,6 +541,18 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
           <div className="text-[11px] text-slate-400 mt-1">Ingest · Model · Hunt · SOAR</div>
         </div>
       </div>
+
+      {/* Global Threat Intelligence Summary (Top 3 Emerging CVEs + Fleet Impact + GPU Security Use Cases) */}
+      <GlobalThreatIntelSummaryWidget
+        firewalls={firewalls}
+        edrSensors={edrSensors}
+        telemetryEvents={telemetryEvents}
+        onViewFirewall={onViewFirewall}
+        onViewEdr={onViewEdr}
+        onNavigateTab={onNavigateTab}
+        onExecuteSoarRemediation={onExecuteSoarRemediation}
+        isSoarExecuting={isSoarExecuting}
+      />
 
       {/* Synchronized Threat Prediction & Automated Playbook Summary */}
       {latestAnalysis && (
@@ -466,6 +644,35 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
           </div>
         </div>
       )}
+
+      {/* Cloud Sovereign Partner: 3DS OUTSCALE IaaS/PaaS SecNumCloud 3.2 Telemetry */}
+      <CloudSovereignPartnerModule onOpenComplianceArtifacts={onOpenComplianceArtifacts} />
+
+      {/* NIST CSF 2.0 Dynamic Cybersecurity Maturity Scorecard (Govern · Identify · Protect · Detect · Respond · Recover) */}
+      <CybersecurityMaturityScorecard
+        firewalls={firewalls}
+        edrSensors={edrSensors}
+        telemetryEvents={telemetryEvents}
+        playbooks={playbooks}
+        aiAgents={aiAgents}
+        latestAnalysis={latestAnalysis}
+        isAutonomousMode={isAutonomousMode}
+        onNavigateTab={onNavigateTab}
+        onExecuteSoarRemediation={onExecuteSoarRemediation}
+      />
+
+      {/* EU NIS2 Fleet Compliance Auditor (Supply Chain · Incident Reporting · Network Management) */}
+      <Nis2ComplianceAuditorPanel
+        firewalls={firewalls}
+        edrSensors={edrSensors}
+        telemetryEvents={telemetryEvents}
+        playbooks={playbooks}
+        aiAgents={aiAgents}
+        latestAnalysis={latestAnalysis}
+        isAutonomousMode={isAutonomousMode}
+        onNavigateTab={onNavigateTab}
+        onExecuteSoarRemediation={onExecuteSoarRemediation}
+      />
 
       {/* Elaborated PANEL 01: Global Topology Graph on Multi-Tenant Basis with OT/ICS Industrial Firewalls */}
       <MultiTenantTopologyGraph

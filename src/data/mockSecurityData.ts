@@ -293,6 +293,156 @@ access-list SI-DROP line 2 extended deny ip object-group Blacklist-Dynamic any l
 snort-engine inspect-all --snort3-mode --alert-fast`,
     cliCommandSample: 'show access-list SI-DROP | include deny',
   },
+  {
+    id: 'fw-stormshield-01',
+    name: 'sns-4100-oiv-paris',
+    type: 'stormshield_sns',
+    osVersion: 'Stormshield SNS 4.8.3 LTSB (ANSSI Qual. Standard · EAL4+)',
+    ip: '194.26.29.40',
+    location: 'Sovereign OIV OT/IT Demarcation - Paris La Défense',
+    status: 'enforcing',
+    uptime: '198 days, 07:14',
+    uptimeSeconds: 17133240,
+    cpuUsage: 19.4,
+    memoryUsage: 33.8,
+    latencyMs: 0.9,
+    packetLossPct: 0.00,
+    activeRulesCount: 248,
+    blockedToday: 53420,
+    throughputMbps: 9400,
+    interfaces: [
+      { name: 'in (OT-SCADA-VLAN20)', speed: '10 Gbps SFP+', rxBytes: '64.2 TB', txBytes: '58.9 TB' },
+      { name: 'out (WAN-Sovereign)', speed: '10 Gbps SFP+', rxBytes: '91.4 TB', txBytes: '86.1 TB' },
+      { name: 'ha0 (Active-Passive)', speed: '1 Gbps', rxBytes: '610 GB', txBytes: '610 GB' },
+    ],
+    activeDynamicTables: [
+      {
+        tableName: 'SNS Blacklist: AegisCore_OIV_Quarantine',
+        entryCount: 164,
+        sampleEntries: ['198.51.100.187', '185.220.101.5', '91.240.118.172'],
+      },
+      {
+        tableName: 'OT IPS Profile: Modbus_OPCUA_Strict',
+        entryCount: 38,
+        sampleEntries: ['TCP/502 (Read-Only)', 'TCP/4840 (mTLS)'],
+      },
+    ],
+    configPreview: `# Stormshield SNS 4.8 LTSB — ANSSI Qualification Standard Policy
+CONFIG FILTER RULE INSERT index=10 state=on action=block log=all \\
+  srctarget=AegisCore_OIV_Quarantine dsttarget=any comment="AegisCore SOAR Dynamic Quarantine"
+CONFIG PROTOCOL MODBUS PROFILE index=01 state=on ReadOnly=1
+CONFIG FILTER ACTIVATE`,
+    cliCommandSample: 'MONITOR BLACKLIST LIST && CONFIG FILTER RULE SHOW index=10',
+  },
+  {
+    id: 'fw-opnsense-01',
+    name: 'opnsense-eu-edge02',
+    type: 'opnsense',
+    osVersion: 'OPNsense 25.1 Business (FreeBSD PF + Suricata IPS)',
+    ip: '194.26.29.55',
+    location: 'EU Sovereign Branch Edge - Frankfurt',
+    status: 'enforcing',
+    uptime: '76 days, 11:28',
+    uptimeSeconds: 6607680,
+    cpuUsage: 16.8,
+    memoryUsage: 29.4,
+    latencyMs: 1.1,
+    packetLossPct: 0.00,
+    activeRulesCount: 142,
+    blockedToday: 27840,
+    throughputMbps: 3650,
+    interfaces: [
+      { name: 'igb0 (WAN-EU)', speed: '10 Gbps SFP+', rxBytes: '39.5 TB', txBytes: '37.2 TB' },
+      { name: 'igb1 (LAN-Corp)', speed: '10 Gbps SFP+', rxBytes: '34.1 TB', txBytes: '31.9 TB' },
+      { name: 'wg0 (PQC-Mesh)', speed: 'WireGuard Kernel', rxBytes: '11.8 TB', txBytes: '11.4 TB' },
+    ],
+    activeDynamicTables: [
+      {
+        tableName: 'Alias: AegisCore_Blocklist_API',
+        entryCount: 215,
+        sampleEntries: ['198.51.100.187', '203.0.113.88', '45.154.255.8'],
+      },
+    ],
+    configPreview: `# OPNsense REST Alias Sync & PF Enforcement
+POST /api/firewall/alias_util/add/AegisCore_Blocklist_API
+  {"address": "198.51.100.187"}
+# Active PF Table Hook
+block in quick log from <AegisCore_Blocklist_API> to any label "AegisCore SOAR"`,
+    cliCommandSample: 'pfctl -t AegisCore_Blocklist_API -T show | head -n 15',
+  },
+  {
+    id: 'fw-checkpoint-01',
+    name: 'cp-quantum-9400-fin',
+    type: 'checkpoint_quantum',
+    osVersion: 'Check Point Gaia R81.20 (Take 78 · Quantum Threat Prevention)',
+    ip: '198.51.100.240',
+    location: 'Financial Clearing Gateway - London',
+    status: 'enforcing',
+    uptime: '214 days, 05:09',
+    uptimeSeconds: 18508140,
+    cpuUsage: 32.6,
+    memoryUsage: 54.1,
+    latencyMs: 1.9,
+    packetLossPct: 0.01,
+    activeRulesCount: 388,
+    blockedToday: 59120,
+    throughputMbps: 12800,
+    interfaces: [
+      { name: 'eth1-01 (Untrust-FIX)', speed: '25 Gbps SFP28', rxBytes: '295 TB', txBytes: '281 TB' },
+      { name: 'eth1-02 (Clearing-Core)', speed: '25 Gbps SFP28', rxBytes: '240 TB', txBytes: '236 TB' },
+    ],
+    activeDynamicTables: [
+      {
+        tableName: 'SAM Dynamic Block: AegisCore_ThreatFeed',
+        entryCount: 318,
+        sampleEntries: ['198.51.100.187', '185.190.141.2', '193.106.191.10'],
+      },
+    ],
+    configPreview: `# Check Point Quantum Dynamic SAM & Management API Enforcement
+fw sam -s localhost -t 3600 -i src 198.51.100.187 -J drop -l
+mgmt_cli add access-rule layer "Network" position top name "AegisCore-SOAR-Drop" \\
+  source "AegisCore_ThreatFeed" destination "Any" action "Drop" track "Log"`,
+    cliCommandSample: 'fw sam_policy get && cpstat fw -f policy',
+  },
+  {
+    id: 'fw-cilium-01',
+    name: 'cilium-tetragon-oks01',
+    type: 'cilium_tetragon',
+    osVersion: 'Cilium 1.16.4 + Tetragon 1.2 (eBPF L7 Identity Firewall)',
+    ip: '10.42.10.1',
+    location: '3DS OUTSCALE OKS Sovereign K8s - cloudgouv-eu-west-1',
+    status: 'enforcing',
+    uptime: '64 days, 19:52',
+    uptimeSeconds: 5601120,
+    cpuUsage: 11.9,
+    memoryUsage: 24.6,
+    latencyMs: 0.2,
+    packetLossPct: 0.00,
+    activeRulesCount: 294,
+    blockedToday: 112400,
+    throughputMbps: 16400,
+    interfaces: [
+      { name: 'cilium_net (eBPF Veth)', speed: '40 Gbps Kernel', rxBytes: '320 TB', txBytes: '318 TB' },
+      { name: 'cilium_wg0 (WireGuard PQC)', speed: '25 Gbps Encrypted', rxBytes: '142 TB', txBytes: '141 TB' },
+    ],
+    activeDynamicTables: [
+      {
+        tableName: 'CiliumClusterwideNetworkPolicy: aegis-zero-trust',
+        entryCount: 128,
+        sampleEntries: ['198.51.100.187/32 (DenyCIDR)', '185.220.101.5/32 (DenyCIDR)'],
+      },
+    ],
+    configPreview: `apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: aegis-soar-egress-quarantine
+spec:
+  endpointSelector:
+    matchLabels: { enclave: secnumcloud-prod }
+  egressDeny:
+    - toCIDR: ["198.51.100.187/32", "185.220.101.5/32"]`,
+    cliCommandSample: 'cilium status --brief && hubble observe --verdict DROPPED --last 10',
+  },
 ];
 
 export const INITIAL_EDR_SENSORS: EdrSensor[] = [

@@ -22,6 +22,7 @@ import {
   HardDrive,
   SlidersHorizontal,
   Hash,
+  Plug,
 } from 'lucide-react';
 import {
   EdrSensor,
@@ -30,6 +31,7 @@ import {
   EdrYaraRule,
 } from '../types/security';
 import { INITIAL_YARA_RULES } from '../data/mockSecurityData';
+import { EdrXdrVendorConnectorsPanel } from './EdrXdrVendorConnectorsPanel';
 
 interface EdrXdrTelemetryViewProps {
   sensors: EdrSensor[];
@@ -45,7 +47,12 @@ interface EdrXdrTelemetryViewProps {
   onTogglePolicy: (hostId: string, policyKey: keyof EdrPreventionPolicy) => void;
 }
 
-type WorkspaceTab = 'process_tree' | 'live_response' | 'yara_hunt' | 'fim_policies';
+type WorkspaceTab =
+  | 'process_tree'
+  | 'live_response'
+  | 'yara_hunt'
+  | 'fim_policies'
+  | 'vendor_connectors';
 
 interface TerminalLine {
   id: string;
@@ -1056,7 +1063,20 @@ export const EdrXdrTelemetryView: React.FC<EdrXdrTelemetryViewProps> = ({
               }`}
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
-              FIM, Policies & Vault
+              FIM, Policies &amp; Vault
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveWorkspaceTab('vendor_connectors')}
+              className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                activeWorkspaceTab === 'vendor_connectors'
+                  ? 'bg-slate-800 text-emerald-300 font-semibold'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Plug className="w-3.5 h-3.5" />
+              EDR / XDR / NDR Connectors (9)
             </button>
           </div>
 
@@ -1638,6 +1658,18 @@ export const EdrXdrTelemetryView: React.FC<EdrXdrTelemetryViewProps> = ({
                   </div>
                 )}
               </div>
+            </div>
+          )}
+
+          {/* TAB 5: Multi-Vendor EDR / XDR / NDR / PAM Connector Hub */}
+          {activeWorkspaceTab === 'vendor_connectors' && (
+            <div className="p-5">
+              <EdrXdrVendorConnectorsPanel
+                onFeedback={(msg) => {
+                  setActionNotice(msg);
+                  window.setTimeout(() => setActionNotice(null), 5000);
+                }}
+              />
             </div>
           )}
         </div>

@@ -16,6 +16,7 @@ import {
   Activity,
   Wrench,
 } from 'lucide-react';
+import { LegalRedPurpleBlueGovernance } from './LegalRedPurpleBlueGovernance';
 
 type TeamConsoleMode = 'red' | 'purple' | 'blue';
 
@@ -650,6 +651,9 @@ export const RedBluePurpleConsole: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Legal Red · Purple · Blue Team Command SOC Governance & RoE */}
+      <LegalRedPurpleBlueGovernance />
 
       {/* Live Shared Exercise Telemetry Feed */}
       <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2.5">

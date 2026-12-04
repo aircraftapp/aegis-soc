@@ -5,7 +5,7 @@
   body {
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   }
-  
+
   code, pre, .font-mono {
     font-family: 'JetBrains Mono', monospace;
     font-variant-numeric: tabular-nums;
@@ -34,4 +34,296 @@
 }
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+/* ============================================================================
+   HIGH-CONTRAST "SOC LIGHT" MODE
+   Engineered for bright SOC floors, forensic evidence log auditing,
+   and crisp daylight readability on D3 / SVG / Recharts network graphs.
+   ============================================================================ */
+html.soc-light {
+  color-scheme: light;
+}
+
+html.soc-light body {
+  background-color: #eef2f6;
+  color: #0f172a;
+}
+
+/* Scrollbar in SOC Light */
+html.soc-light ::-webkit-scrollbar-track {
+  background: #e2e8f0;
+}
+html.soc-light ::-webkit-scrollbar-thumb {
+  background: #94a3b8;
+}
+html.soc-light ::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+}
+
+/* Surface & Container Remapping (Single-Elevation High-Contrast Slate Paper) */
+html.soc-light .bg-slate-950,
+html.soc-light .bg-slate-950\/95,
+html.soc-light .bg-slate-950\/90,
+html.soc-light .bg-slate-950\/80,
+html.soc-light .bg-slate-950\/75,
+html.soc-light .bg-slate-950\/70,
+html.soc-light .bg-slate-950\/60,
+html.soc-light .bg-slate-950\/50 {
+  background-color: #eef2f6 !important;
+}
+
+html.soc-light .bg-slate-900,
+html.soc-light .bg-slate-900\/95,
+html.soc-light .bg-slate-900\/90,
+html.soc-light .bg-slate-900\/80,
+html.soc-light .bg-slate-900\/70,
+html.soc-light .bg-slate-900\/60,
+html.soc-light .bg-slate-900\/50 {
+  background-color: #ffffff !important;
+}
+
+html.soc-light .bg-slate-800,
+html.soc-light .bg-slate-800\/90,
+html.soc-light .bg-slate-800\/80,
+html.soc-light .bg-slate-800\/70,
+html.soc-light .bg-slate-800\/60 {
+  background-color: #e2e8f0 !important;
+}
+
+html.soc-light .hover\:bg-slate-900:hover,
+html.soc-light .hover\:bg-slate-950\/50:hover {
+  background-color: #e2e8f0 !important;
+}
+
+html.soc-light .hover\:bg-slate-800:hover,
+html.soc-light .hover\:bg-slate-800\/70:hover,
+html.soc-light .hover\:bg-slate-800\/60:hover {
+  background-color: #cbd5e1 !important;
+}
+
+/* Crisp Technical Borders */
+html.soc-light .border-slate-800,
+html.soc-light .border-slate-800\/90,
+html.soc-light .border-slate-800\/80,
+html.soc-light .border-slate-800\/70 {
+  border-color: #cbd5e1 !important;
+}
+
+html.soc-light .border-slate-700,
+html.soc-light .border-slate-700\/90,
+html.soc-light .border-slate-700\/80 {
+  border-color: #94a3b8 !important;
+}
+
+html.soc-light .divide-slate-800 > :not(:last-child),
+html.soc-light .divide-slate-800\/70 > :not(:last-child) {
+  border-color: #cbd5e1 !important;
+}
+
+/* High-Contrast Typography (WCAG AAA Ink on Daylight Surfaces) */
+html.soc-light .text-slate-100,
+html.soc-light .text-white {
+  color: #020617 !important;
+}
+
+html.soc-light .text-slate-200 {
+  color: #0f172a !important;
+}
+
+html.soc-light .text-slate-300 {
+  color: #1e293b !important;
+}
+
+html.soc-light .text-slate-400 {
+  color: #334155 !important;
+}
+
+html.soc-light .text-slate-500 {
+  color: #475569 !important;
+}
+
+html.soc-light .hover\:text-white:hover,
+html.soc-light .hover\:text-slate-100:hover,
+html.soc-light .hover\:text-slate-200:hover {
+  color: #020617 !important;
+}
+
+/* High-Contrast Semantic Accent Ink (Optimized for Forensic Alert Parsing) */
+html.soc-light .text-cyan-400,
+html.soc-light .text-cyan-300,
+html.soc-light .text-cyan-200,
+html.soc-light .text-sky-400,
+html.soc-light .text-sky-300 {
+  color: #0369a1 !important;
+}
+
+html.soc-light .text-emerald-400,
+html.soc-light .text-emerald-300,
+html.soc-light .text-emerald-200 {
+  color: #047857 !important;
+}
+
+html.soc-light .text-amber-400,
+html.soc-light .text-amber-300,
+html.soc-light .text-amber-200 {
+  color: #b45309 !important;
+}
+
+html.soc-light .text-rose-400,
+html.soc-light .text-rose-300,
+html.soc-light .text-rose-200,
+html.soc-light .text-red-400,
+html.soc-light .text-red-300 {
+  color: #be123c !important;
+}
+
+html.soc-light .text-purple-400,
+html.soc-light .text-purple-300,
+html.soc-light .text-purple-200 {
+  color: #6d28d9 !important;
+}
+
+/* Semantic Status Tints & Active Selection States */
+html.soc-light .bg-cyan-950,
+html.soc-light .bg-cyan-950\/80,
+html.soc-light .bg-cyan-950\/50,
+html.soc-light .bg-cyan-950\/40,
+html.soc-light .bg-cyan-500\/15,
+html.soc-light .bg-cyan-500\/12 {
+  background-color: #e0f2fe !important;
+}
+
+html.soc-light .bg-emerald-950,
+html.soc-light .bg-emerald-950\/50,
+html.soc-light .bg-emerald-950\/40,
+html.soc-light .bg-emerald-950\/30,
+html.soc-light .bg-emerald-950\/20,
+html.soc-light .bg-emerald-500\/12 {
+  background-color: #d1fae5 !important;
+}
+
+html.soc-light .bg-amber-950,
+html.soc-light .bg-amber-950\/60,
+html.soc-light .bg-amber-950\/40,
+html.soc-light .bg-amber-500\/12 {
+  background-color: #fef3c7 !important;
+}
+
+html.soc-light .bg-rose-950,
+html.soc-light .bg-rose-950\/45,
+html.soc-light .bg-rose-950\/30,
+html.soc-light .bg-rose-950\/25,
+html.soc-light .bg-rose-950\/20 {
+  background-color: #ffe4e6 !important;
+}
+
+html.soc-light .bg-purple-950,
+html.soc-light .bg-purple-500\/12 {
+  background-color: #f3e8ff !important;
+}
+
+html.soc-light .border-cyan-800,
+html.soc-light .border-cyan-800\/80,
+html.soc-light .border-cyan-700,
+html.soc-light .border-cyan-600 {
+  border-color: #0284c7 !important;
+}
+
+html.soc-light .border-emerald-800,
+html.soc-light .border-emerald-800\/80,
+html.soc-light .border-emerald-700 {
+  border-color: #059669 !important;
+}
+
+html.soc-light .border-rose-800,
+html.soc-light .border-rose-700,
+html.soc-light .border-rose-700\/80 {
+  border-color: #e11d48 !important;
+}
+
+html.soc-light .border-amber-700,
+html.soc-light .border-amber-700\/70 {
+  border-color: #d97706 !important;
+}
+
+/* Primary Action CTAs stay crisp and unmistakable in SOC Light */
+html.soc-light .bg-cyan-400 {
+  background-color: #0284c7 !important;
+  color: #ffffff !important;
+}
+html.soc-light .bg-cyan-400:hover {
+  background-color: #0369a1 !important;
+}
+html.soc-light .bg-cyan-400 span,
+html.soc-light .bg-cyan-400 svg {
+  color: #ffffff !important;
+}
+
+html.soc-light .bg-emerald-500 {
+  background-color: #047857 !important;
+  color: #ffffff !important;
+}
+
+/* Forensic Evidence Logs, Code Blocks & Terminal Snippets:
+   Ultra-crisp daylight high-contrast ink (> 14:1 ratio) */
+html.soc-light pre,
+html.soc-light code {
+  color: #0f172a !important;
+  background-color: #f8fafc !important;
+  border-color: #94a3b8 !important;
+}
+
+html.soc-light table thead tr {
+  background-color: #f1f5f9;
+}
+html.soc-light table thead th {
+  color: #0f172a !important;
+}
+html.soc-light table tbody tr:hover {
+  background-color: #f1f5f9 !important;
+}
+
+/* Form Inputs & Selects in SOC Light */
+html.soc-light input,
+html.soc-light select,
+html.soc-light textarea {
+  background-color: #ffffff !important;
+  color: #020617 !important;
+  border-color: #94a3b8 !important;
+}
+html.soc-light input::placeholder,
+html.soc-light textarea::placeholder {
+  color: #64748b !important;
+}
+
+/* Network Graphs, D3 Visualizations & Recharts High-Contrast Optimization */
+html.soc-light .recharts-cartesian-grid line {
+  stroke: #cbd5e1 !important;
+}
+html.soc-light .recharts-cartesian-axis-tick text,
+html.soc-light .recharts-legend-item-text {
+  fill: #0f172a !important;
+  color: #0f172a !important;
+}
+html.soc-light .recharts-default-tooltip {
+  background-color: #ffffff !important;
+  border-color: #64748b !important;
+  color: #0f172a !important;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14) !important;
+}
+
+/* Optimize generic dark-styled SVG network topology graphs without breaking custom light-aware D3 canvases */
+html.soc-light svg:not([data-theme-aware="true"]) text[fill="#94a3b8"],
+html.soc-light svg:not([data-theme-aware="true"]) text[fill="#cbd5e1"],
+html.soc-light svg:not([data-theme-aware="true"]) text[fill="#e2e8f0"],
+html.soc-light svg:not([data-theme-aware="true"]) text[fill="#f1f5f9"],
+html.soc-light svg:not([data-theme-aware="true"]) text[fill="#ffffff"] {
+  fill: #0f172a !important;
+}
+
+html.soc-light svg:not([data-theme-aware="true"]) rect[fill="#020617"],
+html.soc-light svg:not([data-theme-aware="true"]) rect[fill="#0f172a"] {
+  fill: #f8fafc !important;
+  stroke: #64748b !important;
 }

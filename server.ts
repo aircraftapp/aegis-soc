@@ -4487,6 +4487,432 @@ Produce crisp, board-ready, factually grounded prose with concrete milestones, a
   }
 });
 
+// ============================================================================
+// AI Role-Based Compliance Checklist Generator (Knowledge Hub Best Practices)
+// ============================================================================
+app.post('/api/gemini/compliance-checklist', async (req, res) => {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    return res.status(503).json({
+      error:
+        'Gemini API key is not configured on the server. Add GEMINI_API_KEY in Settings > Secrets to generate AI compliance checklists.',
+      code: 'API_KEY_MISSING',
+    });
+  }
+
+  const client =
+    ai ||
+    new GoogleGenAI({
+      apiKey,
+      httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+    });
+
+  const b = req.body || {};
+  const role = String(b.role || 'SOC Operator (L1-L3)').trim().slice(0, 100);
+  const rawFrameworks = Array.isArray(b.frameworks) ? b.frameworks : ['NIS2', 'DORA'];
+  const frameworks = rawFrameworks
+    .map((fw: unknown) => String(fw || '').trim().slice(0, 60))
+    .filter(Boolean)
+    .slice(0, 6);
+  const environmentScope = String(
+    b.environmentScope || 'Sovereign multi-OS firewall fleet, PQC/QKD trunks, and regulated IT/OT enclaves'
+  )
+    .trim()
+    .slice(0, 600);
+  const itemCount = Math.min(14, Math.max(6, Number(b.itemCount) || 10));
+
+  if (frameworks.length === 0) {
+    return res.status(400).json({ error: 'Select at least one compliance framework.' });
+  }
+
+  try {
+    const response = await callWithTimeout(
+      client.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents: `Generate a practical, technically verifiable security best-practices compliance checklist.
+Target Persona / Role: ${role}
+Selected Statutory Frameworks: ${frameworks.join(', ')}
+Operational Environment & Custom Focus: ${environmentScope}
+Required Number of Checklist Controls: ${itemCount}
+
+Ensure every control item is concrete, operational (suited to AegisCore multi-OS firewalls, eBPF/nftables, SOAR playbooks, TPM 2.0 rack hardware audits, QKD/PQC tunnels, subsea/dark-fiber resilience, or DORA/NIS2/SecNumCloud evidence vaults), and includes an exact verification procedure or audit artifact to collect.`,
+        config: {
+          systemInstruction:
+            'You are a Principal Sovereign Cybersecurity Auditor (ISO 27001 Lead Auditor, ANSSI SecNumCloud, EU NIS2/DORA, and SOC/SOAR Architect). Produce crisp, actionable, non-generic compliance checklist items with exact regulatory article references, concrete verification commands or audit evidence steps, and realistic remediation guidance.',
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              checklistTitle: { type: Type.STRING },
+              executiveGuidance: { type: Type.STRING },
+              roleFocusSummary: { type: Type.STRING },
+              items: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    id: { type: Type.STRING },
+                    domain: { type: Type.STRING },
+                    title: { type: Type.STRING },
+                    priority: { type: Type.STRING },
+                    frameworkRef: { type: Type.STRING },
+                    bestPracticeDetail: { type: Type.STRING },
+                    verificationProcedure: { type: Type.STRING },
+                    expectedEvidenceArtifact: { type: Type.STRING },
+                    recommendedConsoleModule: { type: Type.STRING },
+                  },
+                  required: [
+                    'id',
+                    'domain',
+                    'title',
+                    'priority',
+                    'frameworkRef',
+                    'bestPracticeDetail',
+                    'verificationProcedure',
+                    'expectedEvidenceArtifact',
+                    'recommendedConsoleModule',
+                  ],
+                },
+              },
+            },
+            required: ['checklistTitle', 'executiveGuidance', 'roleFocusSummary', 'items'],
+          },
+        },
+      }),
+      25000
+    );
+
+    const parsed = JSON.parse((response.text ?? '{}').trim());
+    return res.json({
+      ...parsed,
+      role,
+      frameworks,
+      environmentScope,
+      model: 'gemini-4-hydrogen',
+      generatedAtUtc: new Date().toISOString(),
+    });
+  } catch (error: any) {
+    console.error('Error in compliance-checklist:', error);
+    const status = Number(error?.status || error?.statusCode || 502);
+    return res.status(status >= 400 && status < 600 ? status : 502).json({
+      error: String(error?.message || 'Failed to generate AI compliance checklist.'),
+    });
+  }
+});
+
+// ============================================================================
+// AI Forensic Evidence Artifact Compiler + Server-Side Ed25519 Signature
+// ============================================================================
+app.post('/api/gemini/forensic-evidence-artifact', async (req, res) => {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    return res.status(503).json({
+      error:
+        'Gemini API key is not configured on the server. Add GEMINI_API_KEY in Settings > Secrets to compile AI forensic evidence artifacts.',
+      code: 'API_KEY_MISSING',
+    });
+  }
+
+  const client =
+    ai ||
+    new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        headers: {
+          'User-Agent': 'aistudio-build',
+        },
+      },
+    });
+
+  const b = req.body || {};
+  const incidentId = String(b.incidentId || 'INC-2026-8910').trim().slice(0, 64);
+  const incidentTitle = String(
+    b.incidentTitle || 'Correlated Multi-Vector Enterprise Intrusion'
+  )
+    .trim()
+    .slice(0, 180);
+  const severity = String(b.severity || 'CRITICAL').trim().slice(0, 24);
+  const jurisdiction = String(
+    b.jurisdiction || 'EU eIDAS Art. 41 · ISO/IEC 27037 · DORA Art. 19'
+  )
+    .trim()
+    .slice(0, 160);
+  const custodianName = String(b.custodianName || 'Lead DFIR Custodian')
+    .trim()
+    .slice(0, 120);
+  const chainIntact = Boolean(b.chainIntact ?? true);
+  const terminalHash = String(b.terminalHash || '').trim().slice(0, 128);
+
+  const alertTelemetry = Array.isArray(b.alertTelemetry)
+    ? b.alertTelemetry.slice(0, 18).map((ev: any) => ({
+        timestamp: String(ev?.timestamp || '').slice(0, 40),
+        device: String(ev?.device || '').slice(0, 64),
+        platform: String(ev?.platform || '').slice(0, 32),
+        severity: String(ev?.severity || 'info').slice(0, 16),
+        srcIp: String(ev?.srcIp || '').slice(0, 48),
+        dstIp: String(ev?.dstIp || '').slice(0, 48),
+        dstPort: Number(ev?.dstPort || 0),
+        proto: String(ev?.proto || '').slice(0, 16),
+        action: String(ev?.action || '').slice(0, 20),
+        message: String(ev?.message || '').slice(0, 200),
+        mitreTechnique: ev?.mitreTechnique ? String(ev.mitreTechnique).slice(0, 40) : undefined,
+      }))
+    : [];
+
+  const mitreMappings = Array.isArray(b.mitreMappings)
+    ? b.mitreMappings.slice(0, 12).map((m: any) => ({
+        tactic: String(m?.tactic || '').slice(0, 80),
+        techniqueId: String(m?.techniqueId || '').slice(0, 32),
+        techniqueName: String(m?.techniqueName || '').slice(0, 100),
+        description: String(m?.description || '').slice(0, 220),
+      }))
+    : [];
+
+  const remediationLogs = Array.isArray(b.remediationLogs)
+    ? b.remediationLogs.slice(0, 16).map((r: any) => ({
+        source: String(r?.source || '').slice(0, 80),
+        action: String(r?.action || '').slice(0, 160),
+        commandOrRule: String(r?.commandOrRule || '').slice(0, 220),
+        status: String(r?.status || 'EXECUTED').slice(0, 40),
+        timestamp: String(r?.timestamp || '').slice(0, 40),
+      }))
+    : [];
+
+  const custodyBlocks = Array.isArray(b.custodyBlocks)
+    ? b.custodyBlocks.slice(0, 20).map((blk: any, idx: number) => ({
+        stageIndex: Number(blk?.stageIndex ?? idx + 1),
+        phase: String(blk?.phase || '').slice(0, 48),
+        timestampUtc: String(blk?.timestampUtc || '').slice(0, 40),
+        custodian: String(blk?.custodian || '').slice(0, 100),
+        systemRef: String(blk?.systemRef || '').slice(0, 100),
+        actionSummary: String(blk?.actionSummary || '').slice(0, 320),
+        artifactRef: String(blk?.artifactRef || '').slice(0, 160),
+        linkValid: Boolean(blk?.linkValid ?? true),
+      }))
+    : [];
+
+  const systemInstruction = `You are a Principal Digital Forensics & Incident Response (DFIR) Investigator and ISO/IEC 27037 Court Evidence Compiler.
+Compile a structured, court-admissible forensic evidence dossier grounded strictly in the provided incident record, alert telemetry, MITRE ATT&CK mappings, remediation logs, and SHA-256 chain-of-custody blocks.
+Never fabricate IP addresses, hostnames, CVEs, or remediation actions that are not present in the provided input.
+Keep each finding and summary concise, authoritative, and suitable for a formal judicial/regulatory PDF dossier.`;
+
+  const contents = `Compile a signed Forensic Evidence Artifact for:
+- Incident ID: ${incidentId}
+- Incident Title: ${incidentTitle}
+- Severity: ${severity}
+- Regulatory / Legal Jurisdiction: ${jurisdiction}
+- Lead Custodian: ${custodianName}
+- SHA-256 Custody Chain Integrity: ${chainIntact ? 'INTACT' : 'TAMPERING_DETECTED'}
+- Terminal Chain Hash: ${terminalHash || 'N/A'}
+
+Current Alert Telemetry (${alertTelemetry.length} records):
+${JSON.stringify(alertTelemetry)}
+
+MITRE ATT&CK Mappings (${mitreMappings.length} techniques):
+${JSON.stringify(mitreMappings)}
+
+Remediation & SOAR Enforcement Logs (${remediationLogs.length} entries):
+${JSON.stringify(remediationLogs)}
+
+Hash-Chained Custody Blocks (${custodyBlocks.length} stages):
+${JSON.stringify(custodyBlocks)}`;
+
+  const maxAttempts = 3;
+  let lastError: any = null;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const response = await callWithTimeout(
+        client.models.generateContent({
+          model: 'gemini-4-hydrogen',
+          contents,
+          config: {
+            systemInstruction,
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                artifactTitle: {
+                  type: Type.STRING,
+                  description: 'Formal dossier title for the forensic evidence artifact.',
+                },
+                caseExecutiveNarrative: {
+                  type: Type.STRING,
+                  description: 'Concise 2-4 sentence court-ready narrative of the incident scope, detection, and containment.',
+                },
+                chainOfCustodyAssessment: {
+                  type: Type.STRING,
+                  description: 'Concise assessment of SHA-256 hash-chain integrity, preservation standards, and evidentiary admissibility.',
+                },
+                telemetryFindings: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      timestamp: { type: Type.STRING },
+                      sourceHost: { type: Type.STRING },
+                      severity: { type: Type.STRING },
+                      findingSummary: { type: Type.STRING },
+                      forensicRelevance: { type: Type.STRING },
+                    },
+                    required: [
+                      'timestamp',
+                      'sourceHost',
+                      'severity',
+                      'findingSummary',
+                      'forensicRelevance',
+                    ],
+                  },
+                },
+                mitreAttributionMatrix: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      techniqueId: { type: Type.STRING },
+                      tactic: { type: Type.STRING },
+                      techniqueName: { type: Type.STRING },
+                      observedEvidence: { type: Type.STRING },
+                      confidenceLevel: { type: Type.STRING },
+                    },
+                    required: [
+                      'techniqueId',
+                      'tactic',
+                      'techniqueName',
+                      'observedEvidence',
+                      'confidenceLevel',
+                    ],
+                  },
+                },
+                remediationVerificationLog: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      platformOrSystem: { type: Type.STRING },
+                      actionTaken: { type: Type.STRING },
+                      verificationStatus: { type: Type.STRING },
+                      containmentImpact: { type: Type.STRING },
+                    },
+                    required: [
+                      'platformOrSystem',
+                      'actionTaken',
+                      'verificationStatus',
+                      'containmentImpact',
+                    ],
+                  },
+                },
+                recommendedFollowUpControls: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
+                  description: '3-5 post-incident forensic hardening and regulatory compliance actions.',
+                },
+              },
+              required: [
+                'artifactTitle',
+                'caseExecutiveNarrative',
+                'chainOfCustodyAssessment',
+                'telemetryFindings',
+                'mitreAttributionMatrix',
+                'remediationVerificationLog',
+                'recommendedFollowUpControls',
+              ],
+            },
+          },
+        }),
+        25000
+      );
+
+      const rawText = (response.text ?? '').trim();
+      if (!rawText) {
+        throw new Error('Gemini API returned an empty forensic artifact compilation.');
+      }
+
+      const compiledArtifact = JSON.parse(rawText);
+      const signedAtUtc = new Date().toISOString();
+      const artifactSealId = `FEA-SEAL-${new Date().getUTCFullYear()}-${crypto
+        .randomBytes(3)
+        .toString('hex')
+        .toUpperCase()}`;
+
+      const canonicalEnvelope = JSON.stringify({
+        artifactSealId,
+        incidentId,
+        jurisdiction,
+        custodianName,
+        chainIntact,
+        terminalHash,
+        signedAtUtc,
+        model: 'gemini-4-hydrogen',
+        compiledArtifact,
+      });
+
+      const artifactSha256 = crypto.createHash('sha256').update(canonicalEnvelope).digest('hex');
+      const artifactSha3 = crypto.createHash('sha3-256').update(canonicalEnvelope).digest('hex');
+      const ed25519SignatureBase64 = crypto
+        .sign(null, Buffer.from(canonicalEnvelope, 'utf8'), FORENSIC_SIGNER_KEYPAIR.privateKey)
+        .toString('base64');
+      const rfc3161Imprint = `urn:ietf:rfc3161:sha256:${artifactSha256.slice(0, 32)}`;
+
+      return res.json({
+        compiledArtifact,
+        signatureReceipt: {
+          artifactSealId,
+          signedAtUtc,
+          chainIntact,
+          artifactSha256,
+          artifactSha3,
+          ed25519SignatureBase64,
+          signerKeyId: FORENSIC_SIGNER_KID,
+          signerAlgorithm: 'Ed25519 (RFC 8032) + SHA-256 / SHA3-256 Forensic Seal',
+          rfc3161Imprint,
+        },
+        model: 'gemini-4-hydrogen',
+        generatedAtUtc: signedAtUtc,
+      });
+    } catch (error: any) {
+      lastError = error;
+      const status = Number(error?.status || error?.statusCode || 0);
+      const isTransient = status === 429 || status >= 500 || status === 0;
+      if (attempt < maxAttempts && isTransient) {
+        await new Promise((resolve) => setTimeout(resolve, 400 * Math.pow(2, attempt - 1)));
+        continue;
+      }
+      break;
+    }
+  }
+
+  console.error('Error in forensic-evidence-artifact:', lastError);
+  const upstreamStatus = Number(lastError?.status || lastError?.statusCode || 500);
+  const rawMessage = String(lastError?.message || 'Failed to compile forensic evidence artifact.');
+
+  if (upstreamStatus === 403 || upstreamStatus === 400 || rawMessage.includes('API_KEY_INVALID')) {
+    return res.status(upstreamStatus === 403 ? 403 : 400).json({
+      error:
+        'Gemini API authentication failed. Please verify your GEMINI_API_KEY in Settings > Secrets.',
+      details: rawMessage,
+    });
+  }
+  if (upstreamStatus === 429 || rawMessage.includes('RESOURCE_EXHAUSTED')) {
+    return res.status(429).json({
+      error:
+        'Gemini API quota exceeded (429). Please retry shortly or select a billing-enabled API key in Settings > Secrets.',
+      details: rawMessage,
+    });
+  }
+  if (upstreamStatus === 404 || rawMessage.includes('NOT_FOUND')) {
+    return res.status(404).json({
+      error: 'Requested Gemini model was not found. Please verify model availability.',
+      details: rawMessage,
+    });
+  }
+  return res.status(502).json({
+    error: rawMessage,
+  });
+});
+
 // Ensure unmatched API routes always return JSON 404 instead of SPA HTML
 app.all('/api/*', (req, res) => {
   res.status(404).json({ error: `API endpoint not found: ${req.method} ${req.path}` });

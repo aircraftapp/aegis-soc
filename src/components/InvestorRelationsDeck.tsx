@@ -81,13 +81,13 @@ const TRACTION_ROADMAP: RoadmapMilestone[] = [
     phase: 'Stage 0 · Built',
     window: 'Q1–Q2 2026',
     status: 'Completed (Live MVP)',
-    title: 'Interactive Pre-Seed MVP & QuantumGate v3.0 Blueprint',
+    title: 'Interactive Pre-Seed MVP & QuantumGate v3.0 Sovereign Suite',
     capitalSharePct: 0,
     deliverables: [
-      'Working multi-OS SOC console (OpenBSD PF, FreeBSD IPFW, Linux eBPF/XDP, PAN-OS)',
-      'DORA Readiness Scorecard, Risk Matrix, Evidence Locker & Firestore Cloud Persistence',
-      'D3 Green Data Center Telemetry & 24h Predictive Carbon-Aware Workload Optimization',
-      '39-page QuantumGate v3.0 PQC-ZTNA technical architecture white paper (EU + India)',
+      'Multi-OS SOC console (OpenBSD PF, FreeBSD IPFW, Linux eBPF/nftables, PAN-OS), ZTNA Micro-Segmentation Rule Builder & segregated IT/OT perimeter radar with 2D/3D SOC ticketing',
+      'Physical Hardware Audit suite: Bulk OOB Vendor Firmware Scan, ≤90-day Warranty Expiry Alerts, 24-month Monte Carlo Predictive Failure Engine, NIS2 Supply Chain Graph, Equinix Fabric <15ms Monitor & Signed Audit Trail PDF',
+      'Quantum & Optical Backbone: Live ETSI GS QKD 014 Heartbeat & Key Rotation Monitor (ID Quantique, Toshiba, NEC + Open-Source QKD Simulators), Global Subsea Consortium Health (EllaLink, Amitié, Grace Hopper + SecNumCloud v3.2) & VXLAN/GENEVE EVPN-BGP Dark Fiber Topology',
+      'Regional NIS2/LPM Compliance Heatmap, DORA Scorecard, 48h Predictive Sovereign Cloud SLA Forecasting (Outscale/Scaleway/IONIS >80% alert), On-Prem OpenStack/VMware VCF Controls & Green Datacenter Telemetry',
     ],
     exitGateKpi: 'Live verifiable MVP with 0 fabricated clients & full technical diligence dossier.',
   },
@@ -242,12 +242,13 @@ export const InvestorRelationsDeck: React.FC<InvestorRelationsDeckProps> = ({
 
   <h2>2. Solution &amp; Technical Defensibility (QuantumGate v3.0)</h2>
   <p style="font-size: 13px;">
-    AegisCore unifies a 3-plane Post-Quantum Zero-Trust architecture (<code>qg-pdp</code>, <code>qg-pki</code>, <code>qg-pep</code>, <code>qg-psk</code>, <code>qg-audit</code>) with kernel-level EDR/XDR and carbon-aware datacenter telemetry across OpenBSD 7.5+, FreeBSD 14.1+, Linux Debian 12 / Ubuntu 24.04 (eBPF/XDP), and commercial firewalls:
+    AegisCore unifies a 3-plane Post-Quantum Zero-Trust architecture (<code>qg-pdp</code>, <code>qg-pki</code>, <code>qg-pep</code>, <code>qg-psk</code>, <code>qg-audit</code>) with ETSI GS QKD 014 optical key monitoring, physical rack hardware auditing, subsea/dark-fiber resilience, and kernel-level EDR/XDR across OpenBSD 7.5+, FreeBSD 14.1+, Linux Debian 12 / Ubuntu 24.04 (eBPF/nftables), commercial firewalls, and on-premises OpenStack / VMware VCF:
   </p>
   <ul>
-    <li><strong>Mandatory Hybrid Cryptography:</strong> HKDF-SHA384 combiner pairing X25519 + ML-KEM-768 (TLS 1.3), RFC 9370 IKEv2 AKE (P-384 + ML-KEM-1024), ML-DSA-65 short-lived SVIDs via FIPS 140-3 Level 3 HSMs (PKCS#11 v3.0), and SLH-DSA-SHA2-128s immutable audit chains.</li>
-    <li><strong>Kernel-Bypass eBPF-to-Hardware Offload:</strong> Drops volumetric/CISA KEV threats in 84 ns on NIC RX DMA rings (1M-entry LRU map) at 0.27 W/Gbps before sk_buff allocation, while eBPF LSM blocks fileless <code>memfd_create</code> execution synchronously.</li>
-    <li><strong>Dual-Region Regulatory Automation:</strong> Native audit evidence lockers and policy templates covering EU NIS2, DORA (Art. 9/17/25/26), ANSSI Phase 2, PCI-DSS v4.0.1, EU EED 2023/1791, plus India DPDPA 2023, CERT-In (6h reporting / 180d logs), and RBI mandates.</li>
+    <li><strong>Mandatory Hybrid PQC + Optical QKD:</strong> HKDF-SHA384 combiner pairing X25519 + ML-KEM-768 (TLS 1.3), RFC 9370 IKEv2 AKE (P-384 + ML-KEM-1024), ML-DSA-65 SVIDs via FIPS 140-3 Level 3 HSMs, plus live ID Quantique / Toshiba / NEC ETSI GS QKD 014 heartbeat &amp; key-rotation telemetry.</li>
+    <li><strong>Physical Hardware, Bulk OOB &amp; Subsea Resilience:</strong> Automated bulk manufacturer firmware DB sweeps, ≤90-day warranty expiry alerts, 24-month Monte Carlo failure forecasting, Equinix Fabric &lt;15ms EU interconnect alerts, EllaLink/Amitié/Grace Hopper subsea SecNumCloud landing-point audits, and VXLAN/GENEVE EVPN-BGP dark-fiber topology.</li>
+    <li><strong>Kernel-Bypass eBPF Offload &amp; Sovereign Cloud Intelligence:</strong> Drops volumetric/CISA KEV threats in 84 ns at 0.27 W/Gbps, auto-generates ZTNA nftables rules, and forecasts 48-hour SLA breaches (&gt;80% alert threshold) across 3DS OUTSCALE, Scaleway, and IONIS.</li>
+    <li><strong>Dual-Region Regulatory Automation:</strong> Interactive European Regional NIS2/LPM Compliance Heatmap, DORA (Art. 9/17/25/26) &amp; ANSSI SecNumCloud 3.2 evidence vaults, signed Asset Integrity &amp; Audit Trail PDFs, plus India DPDPA 2023, CERT-In (6h reporting), and RBI mandates.</li>
   </ul>
 
   <h2>3. Traction, Engineering Roadmap &amp; Capital Deployment (Q3 2026 – Q2 2027)</h2>
@@ -319,7 +320,7 @@ export const InvestorRelationsDeck: React.FC<InvestorRelationsDeckProps> = ({
       '',
       `## Executive Highlights`,
       `- **Problem**: Legacy commercial NGFW/ZTNA stacks are vulnerable to Harvest-Now, Decrypt-Later (HNDL) quantum threats, fragmented across IT/Datacenter/OT domains, and burn ~0.96 W/Gbps in userspace DPI.`,
-      `- **Solution**: Unified 3-Plane Post-Quantum ZTNA (qg-pdp, qg-pki, qg-pep, qg-psk, qg-audit) + Kernel eBPF/XDP & LSM EDR + Carbon-Aware Green Datacenter Telemetry.`,
+      `- **Solution**: Unified 3-Plane Post-Quantum ZTNA + ETSI GS QKD 014 Optical Link Monitor (ID Quantique/Toshiba/NEC) + ZTNA nftables Rule Builder + Physical Hardware Audit (Bulk OOB Firmware Scan, ≤90d Warranty Alerts, 24m Monte Carlo Engine, Equinix <15ms) + Subsea Consortium Health (EllaLink/Amitié/Grace Hopper SecNumCloud) + VXLAN/EVPN-BGP Dark Fiber & 48h Sovereign Cloud SLA Forecasting.`,
       `- **2030E Combined TAM**: €91.1B (PQC Hybrid €21.8B + Sovereign ZTNA €31.9B + Regulated IT/OT XDR €37.4B) | **EU-India Regulated SAM**: €14.8B.`,
       `- **Target 3-Year SOM**: €18M–€32M ARR via 150–250 Tier-1/Tier-2 regulated financial, energy & sovereign datacenter accounts.`,
       '',

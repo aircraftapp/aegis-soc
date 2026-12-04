@@ -39,6 +39,8 @@ import {
 } from 'lucide-react';
 import { TelemetryEvent, IncidentAnalysisResult, EdrSensor } from '../types/security';
 import { FOUR_DOMAIN_MICROSEGMENTATION, MicrosegmentationDomain } from '../data/complianceAndSustainabilityData';
+import { SubseaFailoverMode } from '../data/pqcTunnelAndSubseaData';
+import { GlobalConnectivitySubseaPanel } from './GlobalConnectivitySubseaPanel';
 
 export interface DeviceAnomalyInfo {
   score: number;
@@ -1160,6 +1162,10 @@ export const MultiTenantTopologyGraph: React.FC<MultiTenantTopologyGraphProps> =
   const [zoomLevel, setZoomLevel] = useState<number>(1.0);
   const [panOffset, setPanOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
 
+  // Global Connectivity (GCF & ARCOS-1 subsea failover telemetry) toggle
+  const [showGlobalConnectivity, setShowGlobalConnectivity] = useState<boolean>(true);
+  const [subseaFailoverMode, setSubseaFailoverMode] = useState<SubseaFailoverMode>('DUAL_ACTIVE_NOMINAL');
+
   // Periodic flow animation ticker
   useEffect(() => {
     const timer = setInterval(() => {
@@ -1487,6 +1493,30 @@ export const MultiTenantTopologyGraph: React.FC<MultiTenantTopologyGraphProps> =
             </select>
           </div>
 
+          {/* Global Connectivity Toggle (GCF & ARCOS-1 Subsea Routes) */}
+          <button
+            type="button"
+            onClick={() => setShowGlobalConnectivity((prev) => !prev)}
+            aria-pressed={showGlobalConnectivity}
+            className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-mono font-semibold transition-colors whitespace-nowrap ${
+              showGlobalConnectivity
+                ? 'bg-cyan-950/80 border-cyan-500 text-cyan-200'
+                : 'bg-slate-950 border-slate-700 text-slate-300 hover:border-cyan-700 hover:text-cyan-300'
+            }`}
+          >
+            <Globe className={`w-3.5 h-3.5 shrink-0 ${showGlobalConnectivity ? 'text-cyan-400' : 'text-slate-400'}`} />
+            <span>Global Connectivity (GCF / ARCOS-1)</span>
+            <span
+              className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                showGlobalConnectivity
+                  ? 'bg-cyan-400 text-slate-950'
+                  : 'bg-slate-800 text-slate-400'
+              }`}
+            >
+              {showGlobalConnectivity ? 'ON' : 'OFF'}
+            </span>
+          </button>
+
           {/* Real-Time Predictive Anomaly Alert Status Pill */}
           {totalMsspAnomalies > 0 && (
             <div className="flex items-center gap-2 px-3 py-1 bg-red-950/70 border border-red-700/80 rounded-lg text-xs font-mono text-red-200 shadow-sm animate-pulse">
@@ -1545,6 +1575,13 @@ export const MultiTenantTopologyGraph: React.FC<MultiTenantTopologyGraphProps> =
           <CheckCircle2 className="w-4 h-4 text-cyan-400 shrink-0" />
           <span>{actionNotice}</span>
         </div>
+      )}
+
+      {showGlobalConnectivity && (
+        <GlobalConnectivitySubseaPanel
+          failoverMode={subseaFailoverMode}
+          onChangeFailoverMode={setSubseaFailoverMode}
+        />
       )}
 
       {/* MSSP AGGREGATE FLEET STRIP */}

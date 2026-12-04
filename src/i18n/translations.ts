@@ -53,6 +53,7 @@ export interface TranslationDictionary {
       telemetry_matrix: string;
       discovery: string;
       lifecycle: string;
+      hardware_audit: string;
       predictive: string;
       soar: string;
       sandbox: string;
@@ -214,6 +215,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         telemetry_matrix: 'Surface Matrix',
         discovery: 'Network Discovery',
         lifecycle: 'Asset Lifecycle',
+        hardware_audit: 'Physical Hardware Audit',
         predictive: 'Predictive AI',
         soar: 'AI SOAR Playbooks',
         sandbox: 'Virtual Sandbox',
@@ -375,6 +377,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         telemetry_matrix: 'Matrice de Surface',
         discovery: 'Découverte Réseau',
         lifecycle: 'Cycle de Vie Actifs',
+        hardware_audit: 'Audit Matériel & SBOM',
         predictive: 'IA Prédictive',
         soar: 'Playbooks SOAR',
         sandbox: 'Bac à Sable',
@@ -536,6 +539,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         telemetry_matrix: 'Oberflächenmatrix',
         discovery: 'Netzwerkerkennung',
         lifecycle: 'Asset-Lebenszyklus',
+        hardware_audit: 'Physisches Hardware-Audit',
         predictive: 'Prädiktive KI',
         soar: 'KI-SOAR-Playbooks',
         sandbox: 'Virtuelle Sandbox',
@@ -697,6 +701,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         telemetry_matrix: 'Matriz de Superficie',
         discovery: 'Descubrimiento de Red',
         lifecycle: 'Ciclo de Vida',
+        hardware_audit: 'Auditoría Hardware Físico',
         predictive: 'IA Predictiva',
         soar: 'Playbooks SOAR',
         sandbox: 'Sandbox Virtual',
@@ -858,6 +863,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         telemetry_matrix: 'サーフェスマトリクス',
         discovery: 'ネットワーク探索',
         lifecycle: '資産ライフサイクル',
+        hardware_audit: '物理ハードウェア監査 (SBOM)',
         predictive: '予測AI',
         soar: 'AI SOAR',
         sandbox: '仮想サンドボックス',

@@ -44,9 +44,13 @@ import {
   ShieldAlert,
   KeyRound,
   Link2,
+  Archive,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { useI18n, SUPPORTED_LANGUAGES, LanguageCode } from '../i18n/translations';
 import { useFirebase } from '../context/FirebaseContext';
+import { useTheme } from '../context/ThemeContext';
 import { AegisCoreLogo } from './AegisCoreLogo';
 import {
   FirewallNode,
@@ -81,6 +85,7 @@ export type AppNavTab =
   | 'firewalls'
   | 'sandbox'
   | 'lifecycle'
+  | 'hardware_audit'
   | 'edr'
   | 'predictive'
   | 'training'
@@ -93,6 +98,7 @@ interface TopNavProps {
   setActiveTab: (tab: AppNavTab) => void;
   onOpenRuleSynthesizer: () => void;
   onOpenExportReport: () => void;
+  onOpenComplianceArtifacts?: () => void;
   onTriggerThreatSweep: () => void;
   onReturnToLanding?: () => void;
   isAnalyzing: boolean;
@@ -144,7 +150,7 @@ const NAV_GROUPS: NavGroupConfig[] = [
     groupKey: 'architectureZtna',
     items: [
       { id: 'architecture', icon: Layers, iconColor: 'text-cyan-400', accent: 'cyan', keywords: 'system architecture diagram svg ebpf xdp offload ha clustering ztna gateway sovereign eu datacenter zip upload pqc ml-kem deploy secnumcloud' },
-      { id: 'topology', icon: Network, iconColor: 'text-purple-400', accent: 'purple', keywords: 'topology threat density heatmap microsegmentation purdue ot ics dmz graph europe caribbean nap americas zoom worldwide attack origins ioc arcs' },
+      { id: 'topology', icon: Network, iconColor: 'text-purple-400', accent: 'purple', keywords: 'topology threat density heatmap microsegmentation purdue ot ics dmz graph europe caribbean nap americas zoom worldwide attack origins ioc arcs vxlan geneve vni evpn tlv multi-tenancy overlay spine leaf vtep' },
       { id: 'ztna', icon: Lock, iconColor: 'text-cyan-400', accent: 'cyan', keywords: 'zero trust ztna pqc enclave posture identity ml-kem iam pam jit vault four eyes break glass wireguard gnu pgp gnupg openpgp oauth oidc x25519 presharedkey nist nis2 dora pci-dss lpm anssi iso27001 iec62443 soc2' },
       { id: 'file_gateway', icon: ArrowRightLeft, iconColor: 'text-purple-400', accent: 'purple', keywords: 'ot it diode air-gap file gateway quarantine pqc ml-kem-768 tunnel lifespan emergency rekey transatlantic gcf scf nap' },
       { id: 'pqc_readiness', icon: KeyRound, iconColor: 'text-purple-400', accent: 'purple', keywords: 'pqc readiness scorecard nist sp 800-227 fips 203 ml-kem ml-dsa quantum resistance encrypted tunnels migration hndl rsa ecdh anssi hybrid' },
@@ -158,6 +164,7 @@ const NAV_GROUPS: NavGroupConfig[] = [
       { id: 'telemetry_matrix', icon: Grid, iconColor: 'text-cyan-400', accent: 'cyan', keywords: 'surface health matrix heatmap severity telemetry' },
       { id: 'discovery', icon: Radar, iconColor: 'text-sky-400', accent: 'cyan', keywords: 'network discovery arp snmp iot fingerprint scanner' },
       { id: 'lifecycle', icon: History, iconColor: 'text-slate-400', accent: 'cyan', keywords: 'asset lifecycle firmware eol eos patch compliance cve supply chain security sbom cyclonedx spdx sha256 manufacturer hash verification tamper hardware' },
+      { id: 'hardware_audit', icon: Server, iconColor: 'text-emerald-400', accent: 'emerald', keywords: 'physical hardware audit rack appliances sbom cyclonedx spdx firmware integrity sha256 cve cisa kev tpm pcr0 pcr7 attestation sweep redfish ipmi bmc' },
     ],
   },
   {
@@ -179,8 +186,8 @@ const NAV_GROUPS: NavGroupConfig[] = [
       { id: 'crisis_sectors', icon: ShieldAlert, iconColor: 'text-rose-400', accent: 'purple', keywords: 'postgresql acid pitr rollback checkpoint sql github schema scaleway tls hardening dora nis2 nist pci-dss anssi bsi c5 finma mas trm fedramp country jurisdiction blood bank train rail ertms aeronautics maritime subsea water power grid nuclear smr space gnss critical infrastructure crisis' },
       { id: 'health', icon: HeartPulse, iconColor: 'text-emerald-400', accent: 'emerald', keywords: 'health dora evidence locker nis2 anssi pci-dss uptime compliance audit' },
       { id: 'green_dc', icon: Leaf, iconColor: 'text-emerald-400', accent: 'emerald', keywords: 'green datacenter energy pue carbon cooling sustainability esg pdf' },
-      { id: 'knowledge', icon: BookOpen, iconColor: 'text-emerald-400', accent: 'emerald', keywords: 'knowledge research whitepaper glossary academic isbn doi nist' },
-      { id: 'billing', icon: CreditCard, iconColor: 'text-amber-400', accent: 'amber', keywords: 'investors pitch traction roadmap market pricing licensing billing cfo roi budget justification europe crisis ciso board aeronautical maritime military terms conditions purchase limitation of liability contract legal erp open source dolibarr odoo tryton erpnext ofbiz fec factur-x chorus pro mandat administratif cour des comptes acpr dgfip sepa b2b sasu sas statuts siren siret expert comptable oec commissaire aux comptes cac cncc these memoire project finance trade finance letter of credit sblc cession dailly factoring bpifrance eib red purple blue team legal evidence sha256 multilingual eu invoice sbom dspm llm firewall easm deception worm tpm security clearance verification igi 1300 drsd dgsi nato eu secret fsc hpm google sheets microsoft word docx lawyer judge legal audit' },
+      { id: 'knowledge', icon: BookOpen, iconColor: 'text-emerald-400', accent: 'emerald', keywords: 'knowledge research whitepaper glossary academic isbn doi nist vxlan geneve vni evpn tlv multi-tenancy overlay topology primer' },
+      { id: 'billing', icon: CreditCard, iconColor: 'text-amber-400', accent: 'amber', keywords: 'investors pitch traction roadmap market pricing licensing billing cfo roi budget justification europe crisis ciso board aeronautical maritime military terms conditions purchase limitation of liability contract legal erp open source dolibarr odoo tryton erpnext ofbiz fec factur-x chorus pro mandat administratif cour des comptes acpr dgfip sepa b2b sasu sas statuts siren siret expert comptable oec commissaire aux comptes cac cncc these memoire project finance trade finance letter of credit sblc cession dailly factoring bpifrance eib red purple blue team legal evidence sha256 multilingual eu invoice sbom dspm llm firewall easm deception worm tpm security clearance verification igi 1300 drsd dgsi nato eu secret fsc hpm google sheets microsoft word docx lawyer judge legal audit stakeholder esg impact pdf sfdr csrd eu taxonomy dscr covenant stability' },
     ],
   },
 ];
@@ -219,6 +226,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   setActiveTab,
   onOpenRuleSynthesizer,
   onOpenExportReport,
+  onOpenComplianceArtifacts,
   onTriggerThreatSweep,
   onReturnToLanding,
   isAnalyzing,
@@ -235,6 +243,7 @@ export const TopNav: React.FC<TopNavProps> = ({
 }) => {
   const { lang, setLang, t } = useI18n();
   const { user, signInWithGoogle, signOutUser, isSigningIn, socConfig, saveSocConfig } = useFirebase();
+  const { theme, setTheme } = useTheme();
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
@@ -988,6 +997,48 @@ export const TopNav: React.FC<TopNavProps> = ({
             </nav>
 
             <div className="shrink-0 border-t border-slate-800 p-3 space-y-2.5 bg-slate-950">
+              {/* Theme Mode Switcher (Mobile) */}
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-mono text-slate-400 flex items-center gap-1.5">
+                  {theme === 'soc-light' ? (
+                    <Sun className="w-3.5 h-3.5 text-amber-400" />
+                  ) : (
+                    <Moon className="w-3.5 h-3.5 text-cyan-400" />
+                  )}
+                  <span>Display Theme</span>
+                </span>
+                <div
+                  role="group"
+                  aria-label="Global theme controller"
+                  className="inline-flex items-center p-0.5 bg-slate-900 border border-slate-800 rounded-lg font-mono text-[11px]"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setTheme('dark')}
+                    aria-pressed={theme === 'dark'}
+                    className={`px-2 py-0.5 rounded transition-colors whitespace-nowrap ${
+                      theme === 'dark'
+                        ? 'bg-cyan-500/15 text-cyan-200 font-bold border border-cyan-500/40'
+                        : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                    }`}
+                  >
+                    Dark
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTheme('soc-light')}
+                    aria-pressed={theme === 'soc-light'}
+                    className={`px-2 py-0.5 rounded transition-colors whitespace-nowrap ${
+                      theme === 'soc-light'
+                        ? 'bg-cyan-500/15 text-cyan-200 font-bold border border-cyan-500/40'
+                        : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                    }`}
+                  >
+                    SOC Light
+                  </button>
+                </div>
+              </div>
+
               {/* Language Switcher */}
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-mono text-slate-400 flex items-center gap-1.5">
@@ -1037,6 +1088,19 @@ export const TopNav: React.FC<TopNavProps> = ({
                   <span className="truncate">{t.nav.exportReport}</span>
                 </button>
               </div>
+              {onOpenComplianceArtifacts && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMobileDrawerOpen(false);
+                    onOpenComplianceArtifacts();
+                  }}
+                  className="w-full px-2.5 py-2 rounded-lg bg-slate-900 border border-cyan-800/80 text-xs font-medium text-cyan-300 flex items-center justify-center gap-1.5"
+                >
+                  <Archive className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                  <span className="truncate">Compliance Artifacts</span>
+                </button>
+              )}
 
               {/* Cloud Sync + Website */}
               <div className="flex items-center gap-2">
@@ -1221,6 +1285,41 @@ export const TopNav: React.FC<TopNavProps> = ({
                   <Search className="w-4 h-4" />
                 </button>
 
+                {/* Global Theme Controller (Dark vs. High-Contrast SOC Light) */}
+                <div
+                  role="group"
+                  aria-label="Global theme mode"
+                  title="Switch between Default Dark mode and High-Contrast SOC Light mode (optimized for forensic logs & network graphs)"
+                  className="inline-flex items-center p-0.5 bg-slate-900 border border-slate-800 rounded-lg font-mono text-[11px] shrink-0"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setTheme('dark')}
+                    aria-pressed={theme === 'dark'}
+                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                      theme === 'dark'
+                        ? 'bg-cyan-500/15 text-cyan-200 font-semibold border border-cyan-500/40'
+                        : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                    }`}
+                  >
+                    <Moon className="w-3 h-3 shrink-0" />
+                    <span className="hidden xl:inline">Dark</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTheme('soc-light')}
+                    aria-pressed={theme === 'soc-light'}
+                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                      theme === 'soc-light'
+                        ? 'bg-cyan-500/15 text-cyan-200 font-semibold border border-cyan-500/40'
+                        : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                    }`}
+                  >
+                    <Sun className="w-3 h-3 shrink-0" />
+                    <span className="hidden xl:inline">SOC Light</span>
+                  </button>
+                </div>
+
                 {/* Language Switcher */}
                 <div className="hidden sm:flex items-center gap-1 bg-slate-900 border border-slate-800 rounded-lg px-2 py-1.5">
                   <Languages className="w-3.5 h-3.5 text-slate-400 shrink-0" />
@@ -1248,6 +1347,19 @@ export const TopNav: React.FC<TopNavProps> = ({
                   <Terminal className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                   <span className="hidden 2xl:inline">{t.consoleNav.actions.ruleSynthesizer}</span>
                 </button>
+
+                {/* Compliance Artifacts Vault Drawer */}
+                {onOpenComplianceArtifacts && (
+                  <button
+                    type="button"
+                    onClick={onOpenComplianceArtifacts}
+                    title="Export encrypted SecNumCloud compliance archive (PQC certs, signed SBOMs, incident reports)"
+                    className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-cyan-300 bg-slate-900 hover:bg-slate-800 rounded-lg border border-cyan-800/80 hover:border-cyan-600 transition-colors whitespace-nowrap"
+                  >
+                    <Archive className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                    <span className="hidden 2xl:inline">Compliance Vault</span>
+                  </button>
+                )}
 
                 {/* Export Report */}
                 <button

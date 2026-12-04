@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { 
   Radar, 
   Search, 
@@ -333,24 +333,71 @@ export const NetworkDiscoveryTool: React.FC<NetworkDiscoveryToolProps> = ({
   const [entropyScanProgress, setEntropyScanProgress] = useState<number>(0);
   const [inspectedFingerprint, setInspectedFingerprint] = useState<IotDeviceFingerprint | null>(null);
 
-  // Periodic ARP/SNMP Scanner Timer
+  const manualScanIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const entropyScanIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const noticeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showTransientNotice = useCallback((message: string, durationMs: number = 4000) => {
+    setActionNotice(message);
+    if (noticeTimeoutRef.current) {
+      clearTimeout(noticeTimeoutRef.current);
+    }
+    noticeTimeoutRef.current = setTimeout(() => {
+      setActionNotice(null);
+      noticeTimeoutRef.current = null;
+    }, durationMs);
+  }, []);
+
   useEffect(() => {
-    if (!isPeriodicActive) return;
+    return () => {
+      if (manualScanIntervalRef.current) clearInterval(manualScanIntervalRef.current);
+      if (entropyScanIntervalRef.current) clearInterval(entropyScanIntervalRef.current);
+      if (noticeTimeoutRef.current) clearTimeout(noticeTimeoutRef.current);
+    };
+  }, []);
 
-    const timer = setInterval(() => {
-      setPeriodicCountdown(prev => {
-        if (prev <= 1) {
-          triggerBackgroundScan();
-          return 25; // Reset countdown
-        }
-        return prev - 1;
-      });
-    }, 1000);
+  const enrollAssetToLifecycle = useCallback(
+    (asset: DiscoveredAsset, showBanner: boolean = true) => {
+      const lifecycleItem: FirewallAssetLifecycle = {
+        id: `lifecycle-${asset.id}`,
+        nodeName: asset.hostname,
+        platform: asset.vendor.includes('Belden') || asset.vendor.includes('Hirschmann')
+          ? 'Hirschmann Tofino OS'
+          : asset.vendor.includes('Siemens')
+            ? 'Siemens SCALANCE OS'
+            : asset.vendor.includes('Fortinet')
+              ? 'FortiOS Rugged'
+              : asset.vendor.includes('VMware') || asset.vendor.includes('FreeBSD')
+                ? 'FreeBSD IPFW'
+                : 'Linux nftables/OT',
+        hardwareModel: asset.vendor + ' (' + asset.deviceType + ')',
+        currentFirmware: 'Unverified / Discovered v1.0',
+        targetLtsFirmware: 'LTS-2026.4 Enforced',
+        patchCompliance: 'PENDING_REVIEW',
+        unpatchedCvesCount: 2,
+        eolDate: '2028-06-30',
+        eosDate: '2027-12-31',
+        daysUntilEol: 720,
+        lifecycleStage: 'Approaching EOL',
+        updateCycleStatus: 'Staging Validation',
+        deploymentProgressPct: 15,
+        lastPatchAudit: 'Pending Initial Security Scan',
+      };
 
-    return () => clearInterval(timer);
-  }, [isPeriodicActive, autoEnrollToLifecycle]);
+      onAddAssetToLifecycle(lifecycleItem);
+      setDiscoveredAssets(prev => prev.map(a => a.id === asset.id ? { ...a, status: 'Enrolled' } : a));
 
-  const triggerBackgroundScan = () => {
+      if (showBanner) {
+        showTransientNotice(
+          `Asset "${asset.hostname}" (${asset.ip}) added to Asset Lifecycle Dashboard with "Pending Review" status.`,
+          4000
+        );
+      }
+    },
+    [onAddAssetToLifecycle, showTransientNotice]
+  );
+
+  const triggerBackgroundScan = useCallback(() => {
     const randomOctet = Math.floor(Math.random() * 200) + 20;
     const vendors = [
       { name: 'Moxa Technologies', type: 'Industrial Gateway' as const, desc: 'Moxa EDR-810 Industrial Multiport Secure Router v5.1', prefix: '00:90:E8' },
@@ -383,88 +430,87 @@ export const NetworkDiscoveryTool: React.FC<NetworkDiscoveryToolProps> = ({
     if (autoEnrollToLifecycle) {
       enrollAssetToLifecycle(newAsset, false);
     }
-  };
+  }, [autoEnrollToLifecycle, enrollAssetToLifecycle]);
+
+  // Periodic ARP/SNMP Scanner Timer (pure countdown updater; side effect runs in separate effect)
+  useEffect(() => {
+    if (!isPeriodicActive) return;
+
+    const timer = setInterval(() => {
+      setPeriodicCountdown(prev => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [isPeriodicActive]);
+
+  useEffect(() => {
+    if (!isPeriodicActive || periodicCountdown !== 0) return;
+    triggerBackgroundScan();
+    setPeriodicCountdown(25);
+  }, [isPeriodicActive, periodicCountdown, triggerBackgroundScan]);
 
   const handleManualScan = () => {
+    if (manualScanIntervalRef.current) {
+      clearInterval(manualScanIntervalRef.current);
+    }
     setIsScanning(true);
     setScanProgress(0);
+    let progress = 0;
 
-    const interval = setInterval(() => {
-      setScanProgress(p => {
-        if (p >= 100) {
-          clearInterval(interval);
-          setIsScanning(false);
-          triggerBackgroundScan();
-          setActionNotice(`Network-wide ARP/SNMP sweep completed on ${selectedSubnet}. Discovered assets staged.`);
-          setTimeout(() => setActionNotice(null), 4000);
-          return 100;
+    manualScanIntervalRef.current = setInterval(() => {
+      progress += 20;
+      if (progress >= 100) {
+        if (manualScanIntervalRef.current) {
+          clearInterval(manualScanIntervalRef.current);
+          manualScanIntervalRef.current = null;
         }
-        return p + 20;
-      });
+        setScanProgress(100);
+        setIsScanning(false);
+        triggerBackgroundScan();
+        showTransientNotice(
+          `Network-wide ARP/SNMP sweep completed on ${selectedSubnet}. Discovered assets staged.`,
+          4000
+        );
+      } else {
+        setScanProgress(progress);
+      }
     }, 250);
   };
 
   // Packet Header Entropy & OUI Fingerprint Sweeper
   const handleRunEntropyScan = () => {
+    if (entropyScanIntervalRef.current) {
+      clearInterval(entropyScanIntervalRef.current);
+    }
     setIsEntropyScanning(true);
     setEntropyScanProgress(0);
+    let progress = 0;
 
-    const interval = setInterval(() => {
-      setEntropyScanProgress(p => {
-        if (p >= 100) {
-          clearInterval(interval);
-          setIsEntropyScanning(false);
-          setFingerprints(prev => prev.map(fp => ({
-            ...fp,
-            lastAnalyzedAt: 'Just now',
-            packetEntropy: {
-              ...fp.packetEntropy,
-              shannonEntropyScore: parseFloat((fp.packetEntropy.shannonEntropyScore + (Math.random() * 0.08 - 0.04)).toFixed(2))
-            }
-          })));
-          setActionNotice('Packet header entropy analysis completed across all OT/ICS enclaves. OUI signatures matched.');
-          setTimeout(() => setActionNotice(null), 4000);
-          return 100;
+    entropyScanIntervalRef.current = setInterval(() => {
+      progress += 25;
+      if (progress >= 100) {
+        if (entropyScanIntervalRef.current) {
+          clearInterval(entropyScanIntervalRef.current);
+          entropyScanIntervalRef.current = null;
         }
-        return p + 25;
-      });
+        setEntropyScanProgress(100);
+        setIsEntropyScanning(false);
+        setFingerprints(prev => prev.map(fp => ({
+          ...fp,
+          lastAnalyzedAt: 'Just now',
+          packetEntropy: {
+            ...fp.packetEntropy,
+            shannonEntropyScore: parseFloat((fp.packetEntropy.shannonEntropyScore + (Math.random() * 0.08 - 0.04)).toFixed(2))
+          }
+        })));
+        showTransientNotice(
+          'Packet header entropy analysis completed across all OT/ICS enclaves. OUI signatures matched.',
+          4000
+        );
+      } else {
+        setEntropyScanProgress(progress);
+      }
     }, 300);
-  };
-
-  const enrollAssetToLifecycle = (asset: DiscoveredAsset, showBanner: boolean = true) => {
-    const lifecycleItem: FirewallAssetLifecycle = {
-      id: `lifecycle-${asset.id}`,
-      nodeName: asset.hostname,
-      platform: asset.vendor.includes('Belden') || asset.vendor.includes('Hirschmann') 
-        ? 'Hirschmann Tofino OS'
-        : asset.vendor.includes('Siemens')
-          ? 'Siemens SCALANCE OS'
-          : asset.vendor.includes('Fortinet')
-            ? 'FortiOS Rugged'
-            : asset.vendor.includes('VMware') || asset.vendor.includes('FreeBSD')
-              ? 'FreeBSD IPFW'
-              : 'Linux nftables/OT',
-      hardwareModel: asset.vendor + ' (' + asset.deviceType + ')',
-      currentFirmware: 'Unverified / Discovered v1.0',
-      targetLtsFirmware: 'LTS-2026.4 Enforced',
-      patchCompliance: 'PENDING_REVIEW',
-      unpatchedCvesCount: 2,
-      eolDate: '2028-06-30',
-      eosDate: '2027-12-31',
-      daysUntilEol: 720,
-      lifecycleStage: 'Approaching EOL',
-      updateCycleStatus: 'Staging Validation',
-      deploymentProgressPct: 15,
-      lastPatchAudit: 'Pending Initial Security Scan',
-    };
-
-    onAddAssetToLifecycle(lifecycleItem);
-    setDiscoveredAssets(prev => prev.map(a => a.id === asset.id ? { ...a, status: 'Enrolled' } : a));
-
-    if (showBanner) {
-      setActionNotice(`Asset "${asset.hostname}" (${asset.ip}) added to Asset Lifecycle Dashboard with "Pending Review" status.`);
-      setTimeout(() => setActionNotice(null), 4000);
-    }
   };
 
   const enrollFingerprintToLifecycle = (fp: IotDeviceFingerprint) => {
@@ -493,20 +539,26 @@ export const NetworkDiscoveryTool: React.FC<NetworkDiscoveryToolProps> = ({
     };
 
     onAddAssetToLifecycle(lifecycleItem);
-    setActionNotice(`Fingerprinted ${fp.hardwareCategory} (${fp.ip}) successfully enrolled into Purdue Lifecycle.`);
-    setTimeout(() => setActionNotice(null), 4000);
+    showTransientNotice(
+      `Fingerprinted ${fp.hardwareCategory} (${fp.ip}) successfully enrolled into Purdue Lifecycle.`,
+      4000
+    );
   };
 
   const handleQuarantineAsset = (assetId: string) => {
     setDiscoveredAssets(prev => prev.map(a => a.id === assetId ? { ...a, status: 'Quarantined' } : a));
-    setActionNotice('Rogue asset isolated at layer 2 via ARP poisoning deterrence and firewall dynamic drop table.');
-    setTimeout(() => setActionNotice(null), 3500);
+    showTransientNotice(
+      'Rogue asset isolated at layer 2 via ARP poisoning deterrence and firewall dynamic drop table.',
+      3500
+    );
   };
 
   const handleQuarantineFingerprint = (fpId: string) => {
     setFingerprints(prev => prev.map(fp => fp.id === fpId ? { ...fp, riskRating: 'critical', quarantineRecommended: true } : fp));
-    setActionNotice('Zero Trust MAC isolation order dispatched to Hirschmann Tofino & OpenBSD PF table <bruteforce>.');
-    setTimeout(() => setActionNotice(null), 3500);
+    showTransientNotice(
+      'Zero Trust MAC isolation order dispatched to Hirschmann Tofino & OpenBSD PF table <bruteforce>.',
+      3500
+    );
   };
 
   // Filtered Fingerprints

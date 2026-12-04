@@ -43,7 +43,7 @@ interface ThreatIntelFeedProps {
 }
 
 // Initial Authoritative Global Threat Intelligence Indicators (Factual Locations & Coordinates)
-const INITIAL_IOCS: ThreatIntelIoc[] = [
+export const INITIAL_IOCS: ThreatIntelIoc[] = [
   {
     id: 'IOC-2026-901',
     indicatorValue: '198.51.100.187',

@@ -27,9 +27,11 @@ import {
 } from '../data/knowledgeAndEnterpriseData';
 import { AppNavTab } from './TopNav';
 import { useI18n } from '../i18n/translations';
+import { VxlanGeneveMultiTenancyGuide } from './VxlanGeneveMultiTenancyGuide';
+import { InteractiveSecurityBestPracticesGuide } from './InteractiveSecurityBestPracticesGuide';
 
 interface KnowledgeHubViewProps {
-  initialSection?: 'academic_whitepapers' | 'glossary' | 'blog';
+  initialSection?: 'best_practices' | 'academic_whitepapers' | 'vxlan_geneve' | 'glossary' | 'blog';
   onNavigateTab?: (tab: AppNavTab) => void;
 }
 
@@ -94,13 +96,13 @@ function buildBibtexEntry(src: AcademicSource): string {
 }
 
 export const KnowledgeHubView: React.FC<KnowledgeHubViewProps> = ({
-  initialSection = 'academic_whitepapers',
+  initialSection = 'best_practices',
   onNavigateTab,
 }) => {
   const { t } = useI18n();
-  const [activeTab, setActiveTab] = useState<'academic_whitepapers' | 'glossary' | 'blog'>(
-    initialSection
-  );
+  const [activeTab, setActiveTab] = useState<
+    'best_practices' | 'academic_whitepapers' | 'vxlan_geneve' | 'glossary' | 'blog'
+  >(initialSection);
   const [selectedPublication, setSelectedPublication] = useState<ResearchPublication | null>(null);
 
   // Automated Compliance Glossary state
@@ -269,21 +271,43 @@ export const KnowledgeHubView: React.FC<KnowledgeHubViewProps> = ({
             <span>{t.knowledge.title}</span>
           </h1>
           <p className="text-xs text-slate-400 mt-0.5">
-            Structured access to the QuantumGate ZTNA v3.0 white paper, DORA/NIS2 technical guidelines, automated compliance-to-architecture glossary, and verified ISBN/DOI bibliography.
+            AI role-based compliance checklists with signed PDF export, QuantumGate ZTNA v3.0 white papers, DORA/NIS2 guidelines, VXLAN/GENEVE maps, and verified ISBN/DOI bibliography.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-900 border border-slate-800 rounded-lg font-mono text-xs">
           <button
             type="button"
+            onClick={() => setActiveTab('best_practices')}
+            className={`px-3 py-1.5 rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+              activeTab === 'best_practices'
+                ? 'bg-cyan-950 text-cyan-300 font-bold border border-cyan-800'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            Interactive Best Practices (AI)
+          </button>
+          <button
+            type="button"
             onClick={() => setActiveTab('academic_whitepapers')}
-            className={`px-3 py-1.5 rounded-md transition-colors whitespace-nowrap ${
+            className={`px-3 py-1.5 rounded-md transition-colors whitespace-nowrap cursor-pointer ${
               activeTab === 'academic_whitepapers'
                 ? 'bg-cyan-950 text-cyan-300 font-bold border border-cyan-800'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
             Academic Resources &amp; Whitepapers ({whitepapers.length + ACADEMIC_AND_STANDARD_SOURCES.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('vxlan_geneve')}
+            className={`px-3 py-1.5 rounded-md transition-colors whitespace-nowrap ${
+              activeTab === 'vxlan_geneve'
+                ? 'bg-cyan-950 text-cyan-300 font-bold border border-cyan-800'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            VXLAN &amp; GENEVE Multi-Tenancy (4 Maps)
           </button>
           <button
             type="button"
@@ -315,6 +339,11 @@ export const KnowledgeHubView: React.FC<KnowledgeHubViewProps> = ({
           <ShieldCheck className="w-4 h-4 shrink-0" />
           <span>{exportNotice}</span>
         </div>
+      )}
+
+      {/* TAB 0: INTERACTIVE SECURITY BEST PRACTICES & AI CHECKLIST GENERATOR */}
+      {activeTab === 'best_practices' && (
+        <InteractiveSecurityBestPracticesGuide onNavigateTab={onNavigateTab} />
       )}
 
       {/* TAB 1: ACADEMIC RESOURCES & WHITEPAPERS */}
@@ -692,6 +721,9 @@ export const KnowledgeHubView: React.FC<KnowledgeHubViewProps> = ({
           </section>
         </div>
       )}
+
+      {/* TAB 1.5: VXLAN & GENEVE MULTI-TENANCY READER GUIDE & COMPLEXITY TOPOLOGY MAPS */}
+      {activeTab === 'vxlan_geneve' && <VxlanGeneveMultiTenancyGuide />}
 
       {/* TAB 2: AUTOMATED COMPLIANCE GLOSSARY (DYNAMIC REGULATORY -> ARCHITECTURE MAPPING) */}
       {activeTab === 'glossary' && (

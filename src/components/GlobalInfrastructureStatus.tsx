@@ -30,7 +30,10 @@ import {
   FileText,
   Check
 } from 'lucide-react';
+import * as d3 from 'd3';
 import { AeroMaritimeSecurityOverlay } from './AeroMaritimeSecurityOverlay';
+import { GlobalFiberSubseaPartnersDirectory } from './GlobalFiberSubseaPartnersDirectory';
+import { factualWorldLand, factualCountryBorders } from '../utils/geoCartography';
 import { 
   GLOBAL_SUBSEA_CABLES, 
   GLOBAL_SATELLITE_FLEET, 
@@ -116,6 +119,72 @@ export const GlobalInfrastructureStatus: React.FC<GlobalInfrastructureStatusProp
   const [selectedLeoNode, setSelectedLeoNode] = useState<LeoConstellationNode | null>(null);
   const [downloadToast, setDownloadToast] = useState<{ show: boolean; filename: string }>({ show: false, filename: '' });
   const [pulseFilter, setPulseFilter] = useState<'ALL' | 'STABLE' | 'DEGRADED'>('ALL');
+
+  // Coherent Natural Earth 1 2D Cartographic Engine for the Active LEO Constellation Map
+  const leoMapGeo = useMemo(() => {
+    const projection = d3
+      .geoNaturalEarth1()
+      .fitExtent(
+        [
+          [18, 18],
+          [982, 482],
+        ],
+        { type: 'Sphere' }
+      );
+    const pathGen = d3.geoPath(projection);
+
+    const buildParallel = (lat: number): string =>
+      pathGen({
+        type: 'LineString',
+        coordinates: Array.from({ length: 73 }, (_, i) => [-180 + i * 5, lat]),
+      }) || '';
+
+    const buildSinusoidOrbit = (inclinationDeg: number, phaseDeg: number): string =>
+      pathGen({
+        type: 'LineString',
+        coordinates: Array.from({ length: 73 }, (_, i) => {
+          const lng = -180 + i * 5;
+          const lat = inclinationDeg * Math.sin(((lng + phaseDeg) * Math.PI) / 180);
+          return [lng, lat];
+        }),
+      }) || '';
+
+    const buildPolarOrbit = (lngDeg: number): string =>
+      pathGen({
+        type: 'LineString',
+        coordinates: Array.from({ length: 35 }, (_, i) => [lngDeg, -85 + i * 5]),
+      }) || '';
+
+    const projectPoint = (lng: number, lat: number): [number, number] => {
+      const clampedLat = Math.max(-85, Math.min(85, lat));
+      const pt = projection([lng, clampedLat]);
+      return pt ? [pt[0], pt[1]] : [500, 250];
+    };
+
+    const projectCablePath = (coords: [number, number][]): string =>
+      pathGen({ type: 'LineString', coordinates: coords }) || '';
+
+    return {
+      spherePath: pathGen({ type: 'Sphere' }) || '',
+      graticulePath: pathGen(d3.geoGraticule10()) || '',
+      landPath: pathGen(factualWorldLand) || '',
+      bordersPath: pathGen(factualCountryBorders) || '',
+      equatorPath: buildParallel(0),
+      arcticPath: buildParallel(66.5),
+      antarcticPath: buildParallel(-66.5),
+      primeMeridianPath: buildPolarOrbit(0),
+      orbit53Primary: buildSinusoidOrbit(53, 18),
+      orbit53Secondary: buildSinusoidOrbit(53, 198),
+      orbitPolarEu: buildPolarOrbit(18),
+      orbitPolarPacific: buildPolarOrbit(148),
+      equatorLabelPt: projectPoint(-170, 0),
+      arcticLabelPt: projectPoint(-145, 66.5),
+      antarcticLabelPt: projectPoint(-145, -66.5),
+      primeMeridianLabelPt: projectPoint(0, -82),
+      projectPoint,
+      projectCablePath,
+    };
+  }, []);
 
   // Dynamic ISL Telemetry with Solar Storm degradation
   const islTelemetry = useMemo(() => {
@@ -1233,56 +1302,115 @@ export const GlobalInfrastructureStatus: React.FC<GlobalInfrastructureStatusProp
               </linearGradient>
             </defs>
 
-            {/* Background Grid Lines & Graticules */}
-            <g stroke="#1e3a5f" strokeWidth="0.65" strokeDasharray="3,4" opacity="0.65">
-              {[100, 250, 400, 500, 600, 750, 900].map(x => (
-                <line key={`x-${x}`} x1={x} y1="15" x2={x} y2="485" />
-              ))}
-              {[75, 150, 250, 350, 425].map(y => (
-                <line key={`y-${y}`} x1="10" y1={y} x2="990" y2={y} />
-              ))}
-            </g>
+            {/* Coherent Natural Earth 1 Projection: Ocean Sphere, Graticule & Factual 110m Landmasses */}
+            <path
+              d={leoMapGeo.spherePath}
+              fill="#071327"
+              stroke="#1e3a5f"
+              strokeWidth="1.1"
+            />
+            <path
+              d={leoMapGeo.graticulePath}
+              fill="none"
+              stroke="#1e3a5f"
+              strokeWidth="0.6"
+              strokeDasharray="2.5,3.5"
+              opacity="0.55"
+            />
 
-            {/* Equator & Reference Axes */}
-            <line x1="10" y1="250" x2="990" y2="250" stroke="#38bdf8" strokeWidth="1.2" strokeDasharray="6,4" strokeOpacity="0.55" />
-            <text x="18" y="244" fill="#38bdf8" fontSize="9.5" fontWeight="bold" opacity="0.8">EQUATOR 0°00'</text>
-            <text x="18" y="70" fill="#94a3b8" fontSize="8.5" opacity="0.85">ARCTIC 66.5°N</text>
-            <text x="18" y="420" fill="#94a3b8" fontSize="8.5" opacity="0.85">ANTARCTIC 66.5°S</text>
-            <text x="500" y="490" fill="#94a3b8" fontSize="8.5" textAnchor="middle" opacity="0.85">PRIME MERIDIAN 0°</text>
+            {/* Factual Natural Earth 110m Continents & Sovereign Borders */}
+            <path
+              d={leoMapGeo.landPath}
+              fill="#162544"
+              stroke="#38bdf8"
+              strokeOpacity="0.5"
+              strokeWidth="0.95"
+            />
+            <path
+              d={leoMapGeo.bordersPath}
+              fill="none"
+              stroke="#38bdf8"
+              strokeOpacity="0.22"
+              strokeWidth="0.55"
+            />
 
-            {/* High-Contrast Stylized Continental Outlines (Equirectangular) */}
-            <g fill="#162544" stroke="#38bdf8" strokeOpacity="0.45" strokeWidth="1.15">
-              {/* North America */}
-              <path d="M 115 72 L 220 62 L 292 88 L 298 145 L 262 178 L 232 208 L 212 228 L 190 205 L 140 185 L 105 135 Z" />
-              {/* Greenland */}
-              <path d="M 332 45 L 392 40 L 412 78 L 362 98 L 332 72 Z" />
-              {/* South America */}
-              <path d="M 230 245 L 298 250 L 338 300 L 322 385 L 292 438 L 260 395 L 240 292 Z" />
-              {/* Europe */}
-              <path d="M 460 72 L 535 66 L 566 115 L 522 146 L 470 146 L 442 118 Z" />
-              {/* Africa */}
-              <path d="M 460 168 L 562 168 L 594 230 L 562 365 L 522 390 L 470 292 L 440 208 Z" />
-              {/* Eurasia / Asia */}
-              <path d="M 572 72 L 785 66 L 875 98 L 865 168 L 772 190 L 712 220 L 642 200 L 582 135 Z" />
-              {/* Australia */}
-              <path d="M 782 302 L 892 292 L 922 355 L 882 402 L 802 385 L 772 345 Z" />
-              {/* Japan & East Asian Arc */}
-              <path d="M 868 146 L 888 168 L 878 198 L 858 178 Z" />
-              {/* New Zealand */}
-              <path d="M 946 380 L 972 396 L 962 432 L 936 416 Z" />
-            </g>
+            {/* Mathematically Projected Equator, Polar Circles & Prime Meridian */}
+            <path
+              d={leoMapGeo.equatorPath}
+              fill="none"
+              stroke="#38bdf8"
+              strokeWidth="1.15"
+              strokeDasharray="6,4"
+              strokeOpacity="0.55"
+            />
+            <path
+              d={leoMapGeo.arcticPath}
+              fill="none"
+              stroke="#64748b"
+              strokeWidth="0.75"
+              strokeDasharray="3,4"
+              strokeOpacity="0.5"
+            />
+            <path
+              d={leoMapGeo.antarcticPath}
+              fill="none"
+              stroke="#64748b"
+              strokeWidth="0.75"
+              strokeDasharray="3,4"
+              strokeOpacity="0.5"
+            />
+            <path
+              d={leoMapGeo.primeMeridianPath}
+              fill="none"
+              stroke="#64748b"
+              strokeWidth="0.75"
+              strokeDasharray="3,4"
+              strokeOpacity="0.45"
+            />
+            <text
+              x={leoMapGeo.equatorLabelPt[0] + 6}
+              y={leoMapGeo.equatorLabelPt[1] - 6}
+              fill="#38bdf8"
+              fontSize="9"
+              fontWeight="bold"
+              opacity="0.85"
+            >
+              EQUATOR 0°00&apos;
+            </text>
+            <text
+              x={leoMapGeo.arcticLabelPt[0] + 4}
+              y={leoMapGeo.arcticLabelPt[1] - 5}
+              fill="#94a3b8"
+              fontSize="8"
+              opacity="0.85"
+            >
+              ARCTIC 66.5°N
+            </text>
+            <text
+              x={leoMapGeo.antarcticLabelPt[0] + 4}
+              y={leoMapGeo.antarcticLabelPt[1] - 5}
+              fill="#94a3b8"
+              fontSize="8"
+              opacity="0.85"
+            >
+              ANTARCTIC 66.5°S
+            </text>
+            <text
+              x={leoMapGeo.primeMeridianLabelPt[0]}
+              y={leoMapGeo.primeMeridianLabelPt[1] + 10}
+              fill="#94a3b8"
+              fontSize="8"
+              textAnchor="middle"
+              opacity="0.85"
+            >
+              NATURAL EARTH 1 · PRIME MERIDIAN 0°
+            </text>
 
-            {/* Active Subsea Optical Fiber Cable Corridors (High-Visibility Ocean Assets) */}
+            {/* Active Subsea Optical Fiber Cable Corridors (GeoJSON Natural Earth Projected) */}
             <g filter="url(#cableGlow)">
               {GLOBAL_SUBSEA_CABLES.map(cable => {
                 const isCut = simulatedCuts[cable.id];
-                const dPath = cable.path
-                  .map(([lng, lat], idx) => {
-                    const px = ((lng + 180) / 360) * 1000;
-                    const py = ((85 - Math.max(-80, Math.min(80, lat))) / 170) * 450 + 25;
-                    return `${idx === 0 ? 'M' : 'L'} ${px.toFixed(1)} ${py.toFixed(1)}`;
-                  })
-                  .join(' ');
+                const dPath = leoMapGeo.projectCablePath(cable.path);
                 const strokeColor = isCut
                   ? '#f43f5e'
                   : cable.strategicRisk === 'CRITICAL'
@@ -1315,10 +1443,9 @@ export const GlobalInfrastructureStatus: React.FC<GlobalInfrastructureStatusProp
               })}
             </g>
 
-            {/* Active EW Satellite Jamming Corridors (Visible Hazard Rings) */}
+            {/* Active EW Satellite Jamming Corridors (Natural Earth Projected) */}
             {GLOBAL_SATELLITE_JAMMING_ZONES.map(zone => {
-              const jx = ((zone.lng + 180) / 360) * 1000;
-              const jy = ((85 - Math.max(-80, Math.min(80, zone.lat))) / 170) * 450 + 25;
+              const [jx, jy] = leoMapGeo.projectPoint(zone.lng, zone.lat);
               const isCrit = zone.severity === 'CRITICAL';
               return (
                 <g key={`jam-halo-${zone.id}`} transform={`translate(${jx}, ${jy})`}>
@@ -1334,31 +1461,43 @@ export const GlobalInfrastructureStatus: React.FC<GlobalInfrastructureStatusProp
               );
             })}
 
-            {/* Stylized LEO Constellation Orbital Trajectory Curves */}
+            {/* Geographically Projected LEO 53° & Polar 97° Orbital Ground Tracks */}
             <path
-              d="M 10 155 Q 250 52, 500 250 T 990 155"
+              d={leoMapGeo.orbit53Primary}
               fill="none"
               stroke="url(#orbitLineGrad53)"
-              strokeWidth="1.8"
+              strokeWidth="1.7"
               strokeDasharray="6,5"
             />
             <path
-              d="M 10 345 Q 250 448, 500 250 T 990 345"
+              d={leoMapGeo.orbit53Secondary}
               fill="none"
               stroke="url(#orbitLineGrad53)"
-              strokeWidth="1.8"
+              strokeWidth="1.7"
               strokeDasharray="6,5"
             />
-            <line x1="550" y1="20" x2="550" y2="480" stroke="url(#orbitLineGradPolar)" strokeWidth="1.5" strokeDasharray="4,4" />
-            <line x1="960" y1="20" x2="960" y2="480" stroke="url(#orbitLineGradPolar)" strokeWidth="1.5" strokeDasharray="4,4" />
+            <path
+              d={leoMapGeo.orbitPolarEu}
+              fill="none"
+              stroke="url(#orbitLineGradPolar)"
+              strokeWidth="1.4"
+              strokeDasharray="4,4"
+            />
+            <path
+              d={leoMapGeo.orbitPolarPacific}
+              fill="none"
+              stroke="url(#orbitLineGradPolar)"
+              strokeWidth="1.4"
+              strokeDasharray="4,4"
+            />
 
-            {/* Ground Teleports Markers & Downlink Feeder Rays */}
+            {/* Ground Teleports Markers & Downlink Feeder Rays (Natural Earth Projected) */}
             {filteredLeoNodes.map(node => {
-              const cx = ((node.currentLng + 180) / 360) * 1000;
-              const cy = ((85 - Math.max(-80, Math.min(80, node.currentLat))) / 170) * 450 + 25;
-
-              const tx = ((node.downlinkTarget.lng + 180) / 360) * 1000;
-              const ty = ((85 - Math.max(-80, Math.min(80, node.downlinkTarget.lat))) / 170) * 450 + 25;
+              const [cx, cy] = leoMapGeo.projectPoint(node.currentLng, node.currentLat);
+              const [tx, ty] = leoMapGeo.projectPoint(
+                node.downlinkTarget.lng,
+                node.downlinkTarget.lat
+              );
 
               const isSelected = selectedLeoNode?.id === node.id;
               const statusColor =
@@ -1442,8 +1581,7 @@ export const GlobalInfrastructureStatus: React.FC<GlobalInfrastructureStatusProp
 
             {/* Active LEO Constellation Nodes with Enlarged Spacecraft Icons & Signal Integrity Pulse */}
             {filteredLeoNodes.map(node => {
-              const cx = ((node.currentLng + 180) / 360) * 1000;
-              const cy = ((85 - Math.max(-80, Math.min(80, node.currentLat))) / 170) * 450 + 25;
+              const [cx, cy] = leoMapGeo.projectPoint(node.currentLng, node.currentLat);
               const isSelected = selectedLeoNode?.id === node.id;
 
               const statusColor =
@@ -2546,6 +2684,9 @@ export const GlobalInfrastructureStatus: React.FC<GlobalInfrastructureStatusProp
           </div>
         </div>
       </div>
+
+      {/* Worldwide Researched Subsea Cable & Terrestrial Dark Fiber Partner Directory */}
+      <GlobalFiberSubseaPartnersDirectory />
 
       {/* Download Health Log Notification Toast */}
       {downloadToast.show && (

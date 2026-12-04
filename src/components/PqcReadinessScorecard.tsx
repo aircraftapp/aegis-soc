@@ -25,6 +25,7 @@ import {
 } from 'recharts';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { QkdEcosystemConsole } from './QkdEcosystemConsole';
 
 type TunnelComplianceStatus = 'COMPLIANT' | 'TRANSITION' | 'MIGRATION_REQUIRED';
 
@@ -647,6 +648,9 @@ export const PqcReadinessScorecard: React.FC = () => {
           </table>
         </div>
       </section>
+
+      {/* Quantum Key Distribution (QKD) Vendors, Open-Source Stack & ETSI GS QKD 014 Monitor */}
+      <QkdEcosystemConsole />
     </div>
   );
 };

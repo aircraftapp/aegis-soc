@@ -16,6 +16,8 @@ import {
 } from 'lucide-react';
 import { FirewallNode, EdrSensor } from '../types/security';
 import { SovereignEuDeploymentPanel } from './SovereignEuDeploymentPanel';
+import { SecuritySolutionsFlowMatrix } from './SecuritySolutionsFlowMatrix';
+import { OnPremCloudSecurityConsole } from './OnPremCloudSecurityConsole';
 
 interface SystemArchitectureViewProps {
   firewalls: FirewallNode[];
@@ -2009,6 +2011,12 @@ flowchart TB
       {(diagramScope === 'all' || diagramScope === 'sovereign_eu_deploy') && (
         <SovereignEuDeploymentPanel />
       )}
+
+      {/* Security Solutions Network Flow & Feature-Set Matrix */}
+      <SecuritySolutionsFlowMatrix />
+
+      {/* On-Premises Private Cloud Security (OpenStack & VMware VCF / NSX-T) */}
+      <OnPremCloudSecurityConsole />
 
       {/* Explicit Pre-Seed Architecture Honesty Note */}
       <div className="flex items-start gap-2.5 text-xs text-slate-400 px-1">

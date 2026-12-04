@@ -220,6 +220,118 @@ export const RuleConverterModal: React.FC<RuleConverterModalProps> = ({
                   <p className="text-[11px] text-slate-400">{conversionResult.commercialPaloAlto.explanation}</p>
                 </div>
               )}
+
+              {/* Sovereign EU: Stormshield SNS (ANSSI Qualification Standard) */}
+              {(() => {
+                const snsRule = `# Stormshield SNS 4.8 LTSB (ANSSI Qualification Standard / SMC CLI)\nCONFIG OBJECT HOST NEW name="Aegis_Quarantine_${sourceIp.replace(/[^0-9a-zA-Z]/g, '_')}" ip="${sourceIp}"\nCONFIG FILTER RULE INSERT index=10 state=on action=block log=all srctarget="Aegis_Quarantine_${sourceIp.replace(/[^0-9a-zA-Z]/g, '_')}" dstport="${port}" proto="${protocol}" comment="AegisCore SOAR"\nCONFIG FILTER ACTIVATE`;
+                return (
+                  <div className="bg-slate-950 border border-slate-800 rounded-lg p-3.5 space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-bold text-emerald-400">
+                        Sovereign EU: Stormshield SNS (ANSSI Qualification Standard · SMC CLI)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(snsRule, 'sns')}
+                        className="text-slate-400 hover:text-slate-200 flex items-center gap-1 text-[11px]"
+                      >
+                        {copiedKey === 'sns' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                        Copy SNS CLI
+                      </button>
+                    </div>
+                    <pre className="text-xs font-mono text-emerald-300 overflow-x-auto bg-slate-900 p-2.5 rounded">
+                      {snsRule}
+                    </pre>
+                    <p className="text-[11px] text-slate-400">
+                      Inserts a top-priority logged block object into Stormshield Network Security with immediate SMC policy activation for LPM/OIV and NIS2 compliance.
+                    </p>
+                  </div>
+                );
+              })()}
+
+              {/* Sovereign Open-Source BSD: OPNsense REST Alias + PF */}
+              {(() => {
+                const opnRule = `# OPNsense 25.1 Business REST API + PF Dynamic Alias\ncurl -X POST -u "$OPN_KEY:$OPN_SECRET" -H "Content-Type: application/json" \\\n  -d '{"address":"${sourceIp}"}' \\\n  https://opnsense.eu.local/api/firewall/alias_util/add/AegisCore_Blocklist_API\n# PF rule: block in quick log proto ${protocol} from <AegisCore_Blocklist_API> to any port ${port}`;
+                return (
+                  <div className="bg-slate-950 border border-slate-800 rounded-lg p-3.5 space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-bold text-cyan-400">
+                        Open-Source BSD: OPNsense REST Alias &amp; PF Hook
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(opnRule, 'opn')}
+                        className="text-slate-400 hover:text-slate-200 flex items-center gap-1 text-[11px]"
+                      >
+                        {copiedKey === 'opn' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                        Copy OPNsense
+                      </button>
+                    </div>
+                    <pre className="text-xs font-mono text-cyan-300 overflow-x-auto bg-slate-900 p-2.5 rounded">
+                      {opnRule}
+                    </pre>
+                    <p className="text-[11px] text-slate-400">
+                      Appends the offending CIDR directly into the live OPNsense PF table via authenticated REST without reloading the full ruleset.
+                    </p>
+                  </div>
+                );
+              })()}
+
+              {/* Enterprise: Check Point Quantum SAM + Management API */}
+              {(() => {
+                const cpRule = `# Check Point Quantum Gaia R81.20 — Immediate SAM Enforcement\nfw sam -s localhost -t 3600 -i src ${sourceIp} -J drop -l\nmgmt_cli add access-rule layer "Network" position top name "AegisCore-Block-${port}" \\\n  source "${sourceIp}" destination "Any" service "${protocol.toUpperCase()}_${port}" action "Drop" track "Log"`;
+                return (
+                  <div className="bg-slate-950 border border-slate-800 rounded-lg p-3.5 space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-bold text-cyan-400">
+                        Enterprise: Check Point Quantum (fw sam &amp; Management API)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(cpRule, 'cp')}
+                        className="text-slate-400 hover:text-slate-200 flex items-center gap-1 text-[11px]"
+                      >
+                        {copiedKey === 'cp' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                        Copy Check Point
+                      </button>
+                    </div>
+                    <pre className="text-xs font-mono text-cyan-300 overflow-x-auto bg-slate-900 p-2.5 rounded">
+                      {cpRule}
+                    </pre>
+                    <p className="text-[11px] text-slate-400">
+                      Applies immediate sub-second Suspicious Activity Monitoring (SAM) drops while staging a permanent logged Management API rule.
+                    </p>
+                  </div>
+                );
+              })()}
+
+              {/* Cloud-Native eBPF: Cilium / Tetragon Kubernetes Policy */}
+              {(() => {
+                const ciliumRule = `apiVersion: cilium.io/v2\nkind: CiliumClusterwideNetworkPolicy\nmetadata:\n  name: aegis-soar-deny-${port}\nspec:\n  endpointSelector:\n    matchLabels: { enclave: secnumcloud-prod }\n  ingressDeny:\n    - fromCIDR: ["${sourceIp.includes('/') ? sourceIp : `${sourceIp}/32`}"]\n      toPorts:\n        - ports: [{ port: "${port}", protocol: "${protocol.toUpperCase()}" }]`;
+                return (
+                  <div className="bg-slate-950 border border-slate-800 rounded-lg p-3.5 space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-bold text-emerald-400">
+                        Cloud-Native eBPF: Cilium / Tetragon (CiliumClusterwideNetworkPolicy)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(ciliumRule, 'cilium')}
+                        className="text-slate-400 hover:text-slate-200 flex items-center gap-1 text-[11px]"
+                      >
+                        {copiedKey === 'cilium' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                        Copy Cilium YAML
+                      </button>
+                    </div>
+                    <pre className="text-xs font-mono text-emerald-300 overflow-x-auto bg-slate-900 p-2.5 rounded">
+                      {ciliumRule}
+                    </pre>
+                    <p className="text-[11px] text-slate-400">
+                      Enforces kernel-level L3/L4/L7 eBPF drops across sovereign Kubernetes pods on 3DS OUTSCALE OKS and Scaleway Kapsule.
+                    </p>
+                  </div>
+                );
+              })()}
             </div>
           )}
         </div>

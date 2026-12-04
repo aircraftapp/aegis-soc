@@ -10,6 +10,7 @@ import {
   Briefcase,
   Cloud,
   FileDown,
+  Archive,
 } from 'lucide-react';
 import { CAPITALIZATION_STATUS, TARGET_MVP_BLUEPRINTS } from '../data/knowledgeAndEnterpriseData';
 import {
@@ -22,14 +23,27 @@ import { useFirebase } from '../context/FirebaseContext';
 import { InvestorRelationsDeck } from './InvestorRelationsDeck';
 import { InvestorAlertBanner } from './InvestorAlertBanner';
 import { RevenueForecastD3Tab } from './RevenueForecastD3Tab';
+import { TamPenetrationD3Widget } from './TamPenetrationD3Widget';
+import { InfrastructureInvestmentSecurityView } from './InfrastructureInvestmentSecurityView';
+import { InvestmentSecurityRoiCalculator } from './InvestmentSecurityRoiCalculator';
+import { StakeholderEsgImpactExport } from './StakeholderEsgImpactExport';
 import { ArrVsMitigationCostChart } from './ArrVsMitigationCostChart';
 import { EuropeanCrisisAndCfoRoiView } from './EuropeanCrisisAndCfoRoiView';
 import { PurchaseTermsPanel } from './PurchaseTermsPanel';
 import { ErpGovernanceThesisPanel } from './ErpGovernanceThesisPanel';
+import {
+  EdrSensor,
+  FirewallAssetLifecycle,
+  FirewallNode,
+} from '../types/security';
 
 interface EnterpriseBillingAndInvestorsProps {
   onSimulateEuropeSurge?: () => void;
   onNavigateToHeatmap?: () => void;
+  onOpenComplianceArtifacts?: () => void;
+  firewalls?: FirewallNode[];
+  edrSensors?: EdrSensor[];
+  lifecycleAssets?: FirewallAssetLifecycle[];
 }
 
 interface ServerInvoice {
@@ -92,10 +106,14 @@ const CURRENCY_MULT: Record<string, { symbol: string; mult: number }> = {
 export const EnterpriseBillingAndInvestors: React.FC<EnterpriseBillingAndInvestorsProps> = ({
   onSimulateEuropeSurge,
   onNavigateToHeatmap,
+  onOpenComplianceArtifacts,
+  firewalls = [],
+  edrSensors = [],
+  lifecycleAssets = [],
 }) => {
   const { t } = useI18n();
   const { user, signInWithGoogle, submitPartnerInquiry, partnerInquiries } = useFirebase();
-  const [viewSection, setViewSection] = useState<'all' | 'revenue_forecast' | 'cfo_roi' | 'investor_relations' | 'licensing' | 'erp_governance' | 'terms'>('all');
+  const [viewSection, setViewSection] = useState<'all' | 'infra_investment_security' | 'esg_impact' | 'roi_calculator' | 'revenue_forecast' | 'cfo_roi' | 'investor_relations' | 'licensing' | 'erp_governance' | 'terms'>('all');
   const [termsAccepted, setTermsAccepted] = useState<boolean>(false);
   const [planId, setPlanId] = useState<string>('sovereign_enterprise');
   const [nodeCount, setNodeCount] = useState<number>(500);
@@ -269,6 +287,9 @@ export const EnterpriseBillingAndInvestors: React.FC<EnterpriseBillingAndInvesto
             {(
               [
                 { id: 'all', label: 'Full Overview' },
+                { id: 'infra_investment_security', label: 'Infrastructure Investment Security' },
+                { id: 'esg_impact', label: 'Stakeholder ESG Impact PDF' },
+                { id: 'roi_calculator', label: 'Investment Security ROI' },
                 { id: 'revenue_forecast', label: 'Revenue Forecast' },
                 { id: 'erp_governance', label: 'ERP · Paiements · SAS/SASU · Thèse' },
                 { id: 'cfo_roi', label: 'Pan-EU Crisis & CFO ROI' },
@@ -291,6 +312,16 @@ export const EnterpriseBillingAndInvestors: React.FC<EnterpriseBillingAndInvesto
               </button>
             ))}
           </div>
+          {onOpenComplianceArtifacts && (
+            <button
+              type="button"
+              onClick={onOpenComplianceArtifacts}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-mono font-semibold text-cyan-300 bg-slate-900 hover:bg-slate-800 border border-cyan-800 rounded-lg transition-colors whitespace-nowrap"
+            >
+              <Archive className="w-3.5 h-3.5 shrink-0" />
+              <span>Compliance Vault</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={handleDownloadPitchDeck}
@@ -311,6 +342,49 @@ export const EnterpriseBillingAndInvestors: React.FC<EnterpriseBillingAndInvesto
 
       {/* REAL-TIME INVESTOR ALERT BANNER FOR SECURITY & SOVEREIGN MILESTONES */}
       <InvestorAlertBanner />
+
+      {/* INFRASTRUCTURE INVESTMENT SECURITY: ACTIVE HARDWARE MAPPED TO PROJECT & TRADE FINANCE AGREEMENTS */}
+      {(viewSection === 'all' || viewSection === 'infra_investment_security' || viewSection === 'investor_relations') && (
+        <InfrastructureInvestmentSecurityView
+          firewalls={firewalls}
+          edrSensors={edrSensors}
+          lifecycleAssets={lifecycleAssets}
+          onOpenComplianceArtifacts={onOpenComplianceArtifacts}
+        />
+      )}
+
+      {/* STAKEHOLDER ESG IMPACT PDF EXPORT TEMPLATE: SECURITY POSTURE TO INVESTMENT STABILITY */}
+      {(viewSection === 'all' ||
+        viewSection === 'esg_impact' ||
+        viewSection === 'infra_investment_security' ||
+        viewSection === 'investor_relations') && (
+        <StakeholderEsgImpactExport
+          firewalls={firewalls}
+          edrSensors={edrSensors}
+          lifecycleAssets={lifecycleAssets}
+        />
+      )}
+
+      {/* INVESTMENT SECURITY ROI CALCULATOR: INCIDENT RESPONSE SAVINGS + PREVENTED BREACH COSTS */}
+      {(viewSection === 'all' ||
+        viewSection === 'roi_calculator' ||
+        viewSection === 'infra_investment_security' ||
+        viewSection === 'cfo_roi' ||
+        viewSection === 'investor_relations') && (
+        <InvestmentSecurityRoiCalculator
+          onApplyNodesToLicensing={(nodes) => {
+            setPlanId(nodes >= 1500 ? 'critical_infra_mssp' : 'sovereign_enterprise');
+            setNodeCount(nodes);
+            setBillingCycle('annual');
+            setViewSection('licensing');
+          }}
+        />
+      )}
+
+      {/* D3.JS TOTAL ADDRESSABLE MARKET (TAM) PENETRATION WIDGET (B2G VS SECNUMCLOUD SPEND) */}
+      {(viewSection === 'all' || viewSection === 'revenue_forecast' || viewSection === 'investor_relations') && (
+        <TamPenetrationD3Widget />
+      )}
 
       {/* D3.JS 12-24 MONTH REVENUE FORECAST TAB (SECNUMCLOUD & B2G ADOPTION) */}
       {(viewSection === 'revenue_forecast' || viewSection === 'all') && (

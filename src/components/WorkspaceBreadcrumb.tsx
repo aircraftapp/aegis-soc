@@ -34,6 +34,7 @@ const PARENT_DASHBOARD_MAP: Partial<Record<AppNavTab, AppNavTab>> = {
   firewalls: 'overview',
   discovery: 'firewalls',
   lifecycle: 'firewalls',
+  hardware_audit: 'firewalls',
   sandbox: 'firewalls',
   edr: 'overview',
   telemetry_matrix: 'edr',

@@ -25,6 +25,7 @@ import {
 } from 'recharts';
 import { IncidentAnalysisResult, TelemetryEvent } from '../types/security';
 import { NetworkStabilityTrend } from './NetworkStabilityTrend';
+import { IncidentEvolutionTimeline } from './IncidentEvolutionTimeline';
 
 interface PredictiveBehavioralViewProps {
   latestAnalysis: IncidentAnalysisResult | null;
@@ -213,6 +214,13 @@ export const PredictiveBehavioralView: React.FC<PredictiveBehavioralViewProps> =
         telemetryEvents={telemetryEvents}
         title="Network Stability Trend & Kernel anomalyDelta Trajectory"
         description="Temporal moving average smoothing (SMA) and statistical variance tracking across telemetry events. Toggle between global aggregate or individual platform curves."
+      />
+
+      {/* Vertical Incident Evolution Timeline with Predicted Kill-Chain Phase Progress Bar */}
+      <IncidentEvolutionTimeline
+        latestAnalysis={latestAnalysis}
+        telemetryEvents={telemetryEvents}
+        onNavigateTab={onNavigateTab}
       />
 
       {/* Kill Chain Progression Step Tracker */}

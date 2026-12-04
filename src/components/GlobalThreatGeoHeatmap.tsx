@@ -44,9 +44,18 @@ import {
   Anchor,
   Wifi,
   Waves,
-  Server
+  Server,
+  Ticket,
+  Plus,
+  CheckCircle2
 } from 'lucide-react';
 import { TelemetryEvent } from '../types/security';
+import {
+  useFirebase,
+  SupportPriority,
+  SupportTier,
+  SupportTicketStatus,
+} from '../context/FirebaseContext';
 import { 
   factualWorldLand, 
   factualCountryBorders, 
@@ -808,6 +817,111 @@ export const METROPOLITAN_NIGHT_LIGHTS: { lat: number; lng: number; radius: numb
 // Continents, sovereign borders, and land point clouds are now powered by the
 // official Natural Earth 110m dataset via ../utils/geoCartography
 
+interface GeoSocTicket {
+  id: string;
+  ticketId: string;
+  title: string;
+  priority: SupportPriority;
+  escalationTier: SupportTier;
+  status: SupportTicketStatus;
+  affectedAsset: string;
+  city: string;
+  country: string;
+  lat: number;
+  lng: number;
+  srcIp: string;
+  dstIp: string;
+  protocol: string;
+  wiresharkFilter: string;
+  assignee: string;
+  summary: string;
+  createdAtLabel: string;
+  persistedToCloud?: boolean;
+}
+
+const INITIAL_GEO_SOC_TICKETS: GeoSocTicket[] = [
+  {
+    id: 'geo-tkt-eu-9412',
+    ticketId: 'SOC-EU-9412',
+    title: 'Rhône Dark Fiber >15ms Latency Spike & BGP Flap',
+    priority: 'P1_CRITICAL',
+    escalationTier: 'L2_DFIR_KERNEL',
+    status: 'OPEN',
+    affectedAsset: 'Interxion MRS2 · 2Africa CLS',
+    city: 'Marseille',
+    country: 'FR',
+    lat: 43.2965,
+    lng: 5.3698,
+    srcIp: '185.220.101.44',
+    dstIp: '10.44.12.2',
+    protocol: 'BGP / DWDM',
+    wiresharkFilter: 'bgp && ip.addr == 185.220.101.44',
+    assignee: 'L2 Sovereign NetOps',
+    summary: 'Cross-connect latency between PA4 Paris and MRS2 breached 15.0ms threshold (16.42ms observed).',
+    createdAtLabel: '14m ago',
+  },
+  {
+    id: 'geo-tkt-eu-9408',
+    ticketId: 'SOC-EU-9408',
+    title: 'Sandworm Modbus TCP Recon Blocked on PA4 IDMZ',
+    priority: 'P1_CRITICAL',
+    escalationTier: 'L3_VENDOR_ARCH',
+    status: 'TRIAGING',
+    affectedAsset: 'Equinix PA4 Sovereign Core',
+    city: 'Paris',
+    country: 'FR',
+    lat: 48.8566,
+    lng: 2.3522,
+    srcIp: '91.199.212.52',
+    dstIp: '10.10.35.14',
+    protocol: 'MODBUS/TCP',
+    wiresharkFilter: 'mbtcp && ip.src == 91.199.212.52',
+    assignee: 'L3 OT/ICS DFIR',
+    summary: 'Repeated unauthorized Modbus function code 0x05 write probes dropped by OpenBSD PF + Data Diode.',
+    createdAtLabel: '38m ago',
+  },
+  {
+    id: 'geo-tkt-eu-9394',
+    ticketId: 'SOC-EU-9394',
+    title: 'CVE-2024-21762 Edge SSL-VPN Probe Surge at DE-CIX',
+    priority: 'P2_HIGH',
+    escalationTier: 'L1_SOC_NETOPS',
+    status: 'ESCALATED',
+    affectedAsset: 'Equinix FR5 DE-CIX Edge',
+    city: 'Frankfurt',
+    country: 'DE',
+    lat: 50.1109,
+    lng: 8.6821,
+    srcIp: '45.142.120.19',
+    dstIp: '10.22.4.1',
+    protocol: 'HTTPS / TLS 1.3',
+    wiresharkFilter: 'tls.handshake && ip.src == 45.142.120.19',
+    assignee: 'L1 EU SOC Shift',
+    summary: 'High-velocity TLS boundary exploit scan mitigated at eBPF XDP ingress; firmware verification queued.',
+    createdAtLabel: '1h ago',
+  },
+  {
+    id: 'geo-tkt-ap-9381',
+    ticketId: 'SOC-AP-9381',
+    title: 'Lazarus SWIFT API Token Harvest Contained at SG3',
+    priority: 'P2_HIGH',
+    escalationTier: 'L2_DFIR_KERNEL',
+    status: 'CONTAINED',
+    affectedAsset: 'Equinix SG3 APAC Relay',
+    city: 'Singapore',
+    country: 'SG',
+    lat: 1.3521,
+    lng: 103.8198,
+    srcIp: '218.25.144.62',
+    dstIp: '10.88.1.9',
+    protocol: 'HTTPS / REST',
+    wiresharkFilter: 'http2 && ip.src == 218.25.144.62',
+    assignee: 'APAC Threat Hunt',
+    summary: 'Memory-resident loader beaconing blocked by Linux eBPF hooks and isolated in PF quarantine table.',
+    createdAtLabel: '2h ago',
+  },
+];
+
 interface GlobalThreatGeoHeatmapProps {
   telemetryEvents: TelemetryEvent[];
   isStandalone?: boolean;
@@ -829,7 +943,209 @@ export const GlobalThreatGeoHeatmap: React.FC<GlobalThreatGeoHeatmapProps> = ({
   const [selectedRiskZone, setSelectedRiskZone] = useState<InfrastructureTargetZone>(INFRASTRUCTURE_TARGET_ZONES[0]);
   const [selectedJammingZone, setSelectedJammingZone] = useState<SatelliteVulnerabilityZone>(GLOBAL_SATELLITE_JAMMING_ZONES[0]);
   const [hoveredCountry, setHoveredCountry] = useState<SovereignCountryMeta | null>(null);
-  const [dossierTab, setDossierTab] = useState<'threat_apt' | 'cve_density' | 'dark_web' | 'risk_density' | 'sat_space' | 'subsea_fiber' | 'sat_jamming' | 'seismic_risk' | 'landing_stations'>('risk_density');
+  const [dossierTab, setDossierTab] = useState<'threat_apt' | 'cve_density' | 'dark_web' | 'risk_density' | 'sat_space' | 'subsea_fiber' | 'sat_jamming' | 'seismic_risk' | 'landing_stations' | 'soc_tickets'>('risk_density');
+
+  // SOC Ticketing System State (Geo-Pinned on 2D Maps & 3D Globes)
+  const { user, supportTickets, createSupportTicket, updateSupportTicket } = useFirebase();
+  const [showSocTicketsOverlay, setShowSocTicketsOverlay] = useState<boolean>(true);
+  const [localGeoTickets, setLocalGeoTickets] = useState<GeoSocTicket[]>(INITIAL_GEO_SOC_TICKETS);
+  const [selectedGeoTicket, setSelectedGeoTicket] = useState<GeoSocTicket | null>(INITIAL_GEO_SOC_TICKETS[0]);
+  const [ticketDraftTitle, setTicketDraftTitle] = useState<string>('');
+  const [ticketDraftAsset, setTicketDraftAsset] = useState<string>('Equinix PA4 Sovereign Core');
+  const [ticketDraftCity, setTicketDraftCity] = useState<string>('Paris');
+  const [ticketDraftLat, setTicketDraftLat] = useState<number>(48.8566);
+  const [ticketDraftLng, setTicketDraftLng] = useState<number>(2.3522);
+  const [ticketDraftSrcIp, setTicketDraftSrcIp] = useState<string>('185.220.101.44');
+  const [ticketDraftPriority, setTicketDraftPriority] = useState<SupportPriority>('P1_CRITICAL');
+  const [ticketDraftTier, setTicketDraftTier] = useState<SupportTier>('L2_DFIR_KERNEL');
+  const [ticketDraftSummary, setTicketDraftSummary] = useState<string>('');
+  const [ticketStatusFilter, setTicketStatusFilter] = useState<'ALL' | 'ACTIVE' | 'RESOLVED'>('ALL');
+  const [ticketFeedback, setTicketFeedback] = useState<string | null>(null);
+  const [isCreatingTicket, setIsCreatingTicket] = useState<boolean>(false);
+
+  const allGeoTickets = useMemo<GeoSocTicket[]>(() => {
+    const existingIds = new Set(localGeoTickets.map((t) => t.ticketId));
+    const cloudMapped: GeoSocTicket[] = supportTickets
+      .filter((st) => !existingIds.has(st.ticketId))
+      .map((st, idx) => {
+        const assetLower = `${st.affectedAsset} ${st.title}`.toLowerCase();
+        const coords = assetLower.includes('marseille') || assetLower.includes('mrs')
+          ? { city: 'Marseille', country: 'FR', lat: 43.2965, lng: 5.3698 }
+          : assetLower.includes('frankfurt') || assetLower.includes('fr5')
+            ? { city: 'Frankfurt', country: 'DE', lat: 50.1109, lng: 8.6821 }
+            : assetLower.includes('london') || assetLower.includes('ld8')
+              ? { city: 'London', country: 'GB', lat: 51.5072, lng: -0.1276 }
+              : assetLower.includes('amsterdam') || assetLower.includes('am5')
+                ? { city: 'Amsterdam', country: 'NL', lat: 52.3676, lng: 4.9041 }
+                : assetLower.includes('singapore') || assetLower.includes('sg3')
+                  ? { city: 'Singapore', country: 'SG', lat: 1.3521, lng: 103.8198 }
+                  : { city: 'Paris', country: 'FR', lat: 48.8566 + (idx % 3) * 0.25, lng: 2.3522 + (idx % 3) * 0.25 };
+        return {
+          id: st.id,
+          ticketId: st.ticketId,
+          title: st.title,
+          priority: st.priority,
+          escalationTier: st.escalationTier,
+          status: st.status,
+          affectedAsset: st.affectedAsset,
+          city: coords.city,
+          country: coords.country,
+          lat: coords.lat,
+          lng: coords.lng,
+          srcIp: st.srcIp,
+          dstIp: st.dstIp,
+          protocol: st.protocol,
+          wiresharkFilter: st.wiresharkFilter,
+          assignee: st.assignee,
+          summary: st.summary,
+          createdAtLabel: st.createdAtLabel || 'Cloud Synced',
+          persistedToCloud: true,
+        };
+      });
+    return [...localGeoTickets, ...cloudMapped];
+  }, [localGeoTickets, supportTickets]);
+
+  const openTicketCount = useMemo(
+    () => allGeoTickets.filter((t) => t.status !== 'RESOLVED').length,
+    [allGeoTickets]
+  );
+
+  const openGeoTicketFromCurrentContext = () => {
+    if (dossierTab === 'landing_stations' && selectedStation) {
+      setTicketDraftTitle(`CLS/Teleport Anomaly: ${selectedStation.name}`);
+      setTicketDraftAsset(selectedStation.name);
+      setTicketDraftCity(selectedStation.city);
+      setTicketDraftLat(selectedStation.lat);
+      setTicketDraftLng(selectedStation.lng);
+      setTicketDraftSrcIp('198.51.100.24');
+      setTicketDraftSummary(
+        `Station ${selectedStation.name} (${selectedStation.operator}) RTT ${selectedStation.rttLatencyMs}ms — SOC verification requested.`
+      );
+    } else if (dossierTab === 'subsea_fiber' && selectedEdgeNode) {
+      setTicketDraftTitle(`Edge Node Telemetry Alert: ${selectedEdgeNode.name}`);
+      setTicketDraftAsset(selectedEdgeNode.name);
+      setTicketDraftCity(selectedEdgeNode.city);
+      setTicketDraftLat(selectedEdgeNode.lat);
+      setTicketDraftLng(selectedEdgeNode.lng);
+      setTicketDraftSrcIp(selectedThreat.recentIp);
+      setTicketDraftSummary(
+        `Investigate sovereign optical interconnect & threat vector targeting ${selectedEdgeNode.name} (${selectedEdgeNode.country}).`
+      );
+    } else if (dossierTab === 'risk_density' && selectedRiskZone) {
+      setTicketDraftTitle(`High-Risk Target Escalation: ${selectedRiskZone.name}`);
+      setTicketDraftAsset(selectedRiskZone.name);
+      setTicketDraftCity(selectedRiskZone.country);
+      setTicketDraftLat(selectedRiskZone.lat);
+      setTicketDraftLng(selectedRiskZone.lng);
+      setTicketDraftSrcIp(selectedThreat.recentIp);
+      setTicketDraftSummary(
+        `${selectedRiskZone.targetedSector} facility under elevated recon (Risk ${selectedRiskZone.riskDensityScore}/100, ${selectedRiskZone.activeAttackerClusters} active clusters).`
+      );
+    } else {
+      setTicketDraftTitle(`${selectedThreat.aptGroup}: ${selectedThreat.primaryVector}`);
+      setTicketDraftAsset(selectedThreat.primaryTarget);
+      setTicketDraftCity(selectedThreat.name);
+      setTicketDraftLat(selectedThreat.lat);
+      setTicketDraftLng(selectedThreat.lng);
+      setTicketDraftSrcIp(selectedThreat.recentIp);
+      setTicketDraftSummary(
+        `Attributed ${selectedThreat.aptGroup} campaign originating from ${selectedThreat.name} (${selectedThreat.recentIp}) targeting ${selectedThreat.primaryTarget}.`
+      );
+    }
+    setTicketFeedback(null);
+    setDossierTab('soc_tickets');
+  };
+
+  const handleCreateGeoSocTicket = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanTitle = ticketDraftTitle.trim();
+    if (!cleanTitle) return;
+
+    setIsCreatingTicket(true);
+    setTicketFeedback(null);
+    const localCode = `SOC-GEO-${Math.floor(1000 + Math.random() * 8999)}`;
+    const wiresharkFilter = `ip.addr == ${ticketDraftSrcIp || '10.0.0.1'}`;
+    let persisted = false;
+    let finalTicketId = localCode;
+
+    if (user && user.emailVerified) {
+      try {
+        const cloudId = await createSupportTicket({
+          title: cleanTitle,
+          priority: ticketDraftPriority,
+          escalationTier: ticketDraftTier,
+          affectedAsset: ticketDraftAsset || `${ticketDraftCity} Sovereign Node`,
+          srcIp: ticketDraftSrcIp || '0.0.0.0',
+          dstIp: '10.24.0.1',
+          protocol: 'TCP/TLS',
+          wiresharkFilter,
+          ebpfTraceId: `ebpf-geo-${Date.now().toString(36)}`,
+          chainHash: `sha256:${Math.random().toString(16).slice(2, 18)}`,
+          assignee: ticketDraftTier === 'L1_SOC_NETOPS' ? 'L1 SOC Watch' : 'L2 DFIR Unit',
+          summary:
+            ticketDraftSummary.trim() ||
+            `Geo-pinned SOC incident opened from 2D/3D threat map at (${ticketDraftLat.toFixed(2)}, ${ticketDraftLng.toFixed(2)}).`,
+        });
+        persisted = true;
+        finalTicketId = cloudId;
+      } catch {
+        persisted = false;
+      }
+    }
+
+    const newTicket: GeoSocTicket = {
+      id: `geo-tkt-${Date.now()}`,
+      ticketId: finalTicketId,
+      title: cleanTitle,
+      priority: ticketDraftPriority,
+      escalationTier: ticketDraftTier,
+      status: 'OPEN',
+      affectedAsset: ticketDraftAsset || `${ticketDraftCity} Node`,
+      city: ticketDraftCity || 'Paris',
+      country: 'EU',
+      lat: ticketDraftLat,
+      lng: ticketDraftLng,
+      srcIp: ticketDraftSrcIp || '0.0.0.0',
+      dstIp: '10.24.0.1',
+      protocol: 'TCP/TLS',
+      wiresharkFilter,
+      assignee: ticketDraftTier === 'L1_SOC_NETOPS' ? 'L1 SOC Watch' : 'L2 DFIR Unit',
+      summary:
+        ticketDraftSummary.trim() ||
+        `Geo-pinned SOC incident created at ${ticketDraftCity} (${ticketDraftLat.toFixed(2)}, ${ticketDraftLng.toFixed(2)}).`,
+      createdAtLabel: 'Just now',
+      persistedToCloud: persisted,
+    };
+
+    setLocalGeoTickets((prev) => [newTicket, ...prev]);
+    setSelectedGeoTicket(newTicket);
+    setShowSocTicketsOverlay(true);
+    setTicketDraftTitle('');
+    setTicketDraftSummary('');
+    setTicketFeedback(
+      persisted
+        ? `Ticket ${finalTicketId} pinned to map & synced to Firestore SOC queue.`
+        : `Ticket ${finalTicketId} pinned to 2D/3D maps (live session queue).`
+    );
+    setIsCreatingTicket(false);
+  };
+
+  const handleAdvanceGeoTicketStatus = async (
+    ticket: GeoSocTicket,
+    nextStatus: SupportTicketStatus
+  ) => {
+    setLocalGeoTickets((prev) =>
+      prev.map((t) => (t.id === ticket.id ? { ...t, status: nextStatus } : t))
+    );
+    setSelectedGeoTicket((prev) => (prev?.id === ticket.id ? { ...prev, status: nextStatus } : prev));
+    if (ticket.persistedToCloud && user && user.emailVerified) {
+      try {
+        await updateSupportTicket(ticket.id, { status: nextStatus });
+      } catch {
+        // Local state already updated cleanly
+      }
+    }
+  };
 
   // Critical Infrastructure, Satellite & Subsea States
   const [selectedEdgeNode, setSelectedEdgeNode] = useState<CriticalInfrastructureNode | null>(CRITICAL_EDGE_NODES[0]);
@@ -1900,6 +2216,83 @@ export const GlobalThreatGeoHeatmap: React.FC<GlobalThreatGeoHeatmapProps> = ({
       });
     }
 
+    // 7d. Geo-Pinned SOC Ticketing Overlay on D3 3D Globe
+    if (showSocTicketsOverlay) {
+      allGeoTickets.forEach((tkt) => {
+        const dist = d3.geoDistance([tkt.lng, tkt.lat], [-d3Rotation[0], -d3Rotation[1]]);
+        if (dist >= Math.PI / 2) return;
+        const projected = projection([tkt.lng, tkt.lat]);
+        if (!projected) return;
+        const [tx, ty] = projected;
+        const isSel = selectedGeoTicket?.id === tkt.id;
+        const pinColor =
+          tkt.status === 'RESOLVED'
+            ? '#10b981'
+            : tkt.priority === 'P1_CRITICAL'
+              ? '#f43f5e'
+              : tkt.priority === 'P2_HIGH'
+                ? '#f59e0b'
+                : '#38bdf8';
+
+        const tktG = g
+          .append('g')
+          .attr('transform', `translate(${tx}, ${ty})`)
+          .style('cursor', 'pointer')
+          .on('click', (event) => {
+            event.stopPropagation();
+            setSelectedGeoTicket(tkt);
+            setDossierTab('soc_tickets');
+          });
+
+        tktG
+          .append('rect')
+          .attr('x', -9)
+          .attr('y', -9)
+          .attr('width', 18)
+          .attr('height', 18)
+          .attr('rx', 4)
+          .attr('fill', '#020617')
+          .attr('fill-opacity', 0.94)
+          .attr('stroke', pinColor)
+          .attr('stroke-width', isSel ? 2.4 : 1.5);
+
+        tktG
+          .append('text')
+          .attr('y', 3)
+          .attr('text-anchor', 'middle')
+          .attr('fill', pinColor)
+          .attr('font-size', '8px')
+          .attr('font-weight', 'bold')
+          .attr('font-family', 'ui-monospace, monospace')
+          .text(tkt.priority.slice(0, 2));
+
+        const labelText = `${tkt.ticketId} · ${tkt.status}`;
+        const lw = labelText.length * 5.2 + 12;
+        g.append('rect')
+          .attr('x', tx - lw / 2)
+          .attr('y', ty - 25)
+          .attr('width', lw)
+          .attr('height', 13.5)
+          .attr('rx', 3)
+          .attr('fill', '#020617')
+          .attr('fill-opacity', 0.92)
+          .attr('stroke', pinColor)
+          .attr('stroke-width', 1)
+          .attr('pointer-events', 'none');
+
+        g.append('text')
+          .attr('x', tx)
+          .attr('y', ty - 15.5)
+          .attr('text-anchor', 'middle')
+          .attr('fill', '#f8fafc')
+          .attr('font-size', '8px')
+          .attr('font-weight', 'bold')
+          .attr('font-family', 'ui-monospace, monospace')
+          .attr('pointer-events', 'none')
+          .text(labelText);
+      });
+    }
+
     // 8. Outer Atmospheric Glow Overlay
     g.append('circle')
       .attr('cx', width / 2)
@@ -1933,7 +2326,7 @@ export const GlobalThreatGeoHeatmap: React.FC<GlobalThreatGeoHeatmapProps> = ({
     return () => {
       currentSvg.removeEventListener('wheel', handleWheel);
     };
-  }, [viewMode, d3Rotation, d3Scale, filteredThreats, selectedThreat, selectedCve, selectedDarkWeb, selectedRiskZone, showThreatVectors, showCveOverlay, showDarkWebOverlay, showRiskDensity, showCityPopovers, displayMetric, showCountryBorders, showSubseaCables, showEdgeNodes, selectedCable, selectedEdgeNode, showJammingZones, selectedJammingZone, showSeismicCableSegments, showStationsOverlay, selectedCableSegment, selectedSeismicFault, selectedStation, showSatelliteLayer, selectedSatellite]);
+  }, [viewMode, d3Rotation, d3Scale, filteredThreats, selectedThreat, selectedCve, selectedDarkWeb, selectedRiskZone, showThreatVectors, showCveOverlay, showDarkWebOverlay, showRiskDensity, showCityPopovers, displayMetric, showCountryBorders, showSubseaCables, showEdgeNodes, selectedCable, selectedEdgeNode, showJammingZones, selectedJammingZone, showSeismicCableSegments, showStationsOverlay, selectedCableSegment, selectedSeismicFault, selectedStation, showSatelliteLayer, selectedSatellite, showSocTicketsOverlay, allGeoTickets, selectedGeoTicket]);
 
   // Auto-Rotate Animation for D3 Globe (pauses cleanly while hovering so inspection/clicks never flicker)
   useEffect(() => {
@@ -2419,6 +2812,70 @@ export const GlobalThreatGeoHeatmap: React.FC<GlobalThreatGeoHeatmapProps> = ({
       });
     }
 
+    // 3D Composite SOC Ticket Beacons (Base Ring + Mast + Rotating Priority Octahedron)
+    const ticketBeaconMeshes: {
+      group: THREE.Group;
+      gem: THREE.Mesh;
+      geometries: THREE.BufferGeometry[];
+      materials: THREE.Material[];
+    }[] = [];
+
+    if (showSocTicketsOverlay) {
+      allGeoTickets.forEach((tkt) => {
+        const pos = latLngToVector3(tkt.lat, tkt.lng, EARTH_RADIUS * 1.005);
+        const normal = pos.clone().normalize();
+        const colorHex =
+          tkt.status === 'RESOLVED'
+            ? 0x10b981
+            : tkt.priority === 'P1_CRITICAL'
+              ? 0xf43f5e
+              : tkt.priority === 'P2_HIGH'
+                ? 0xf59e0b
+                : 0x38bdf8;
+
+        const beaconGroup = new THREE.Group();
+        beaconGroup.position.copy(pos);
+        beaconGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), normal);
+
+        const baseGeo = new THREE.RingGeometry(0.04, 0.085, 24);
+        baseGeo.rotateX(-Math.PI / 2);
+        const baseMat = new THREE.MeshBasicMaterial({
+          color: colorHex,
+          transparent: true,
+          opacity: 0.85,
+          side: THREE.DoubleSide,
+        });
+        const baseRing = new THREE.Mesh(baseGeo, baseMat);
+        beaconGroup.add(baseRing);
+
+        const mastGeo = new THREE.CylinderGeometry(0.012, 0.018, 0.28, 10);
+        mastGeo.translate(0, 0.14, 0);
+        const mastMat = new THREE.MeshBasicMaterial({
+          color: colorHex,
+          transparent: true,
+          opacity: 0.9,
+        });
+        const mast = new THREE.Mesh(mastGeo, mastMat);
+        beaconGroup.add(mast);
+
+        const gemGeo = new THREE.OctahedronGeometry(0.075, 0);
+        const gemMat = new THREE.MeshBasicMaterial({
+          color: colorHex,
+        });
+        const gem = new THREE.Mesh(gemGeo, gemMat);
+        gem.position.set(0, 0.34, 0);
+        beaconGroup.add(gem);
+
+        scene.add(beaconGroup);
+        ticketBeaconMeshes.push({
+          group: beaconGroup,
+          gem,
+          geometries: [baseGeo, mastGeo, gemGeo],
+          materials: [baseMat, mastMat, gemMat],
+        });
+      });
+    }
+
     const handleResize = () => {
       if (!mount3dWebglRef.current) return;
       const w = mount3dWebglRef.current.clientWidth || 800;
@@ -2454,6 +2911,12 @@ export const GlobalThreatGeoHeatmap: React.FC<GlobalThreatGeoHeatmapProps> = ({
         const pulse = 1 + Math.sin(elapsedTime * 3.5 + idx) * 0.25;
         j.disk.scale.set(pulse, pulse, pulse);
         j.spire.scale.set(1, 1 + pulse * 0.25, 1);
+      });
+
+      // Animate 3D SOC Ticket Beacons
+      ticketBeaconMeshes.forEach((tb, idx) => {
+        tb.gem.rotation.y = elapsedTime * 1.8 + idx;
+        tb.gem.position.y = 0.34 + Math.sin(elapsedTime * 3 + idx) * 0.03;
       });
 
       // Animate Orbiting Satellites, Signal Integrity Pulse Rings, and Downlink Laser Rays (zero GC churn)
@@ -2496,6 +2959,10 @@ export const GlobalThreatGeoHeatmap: React.FC<GlobalThreatGeoHeatmapProps> = ({
       cancelAnimationFrame(animId);
       window.removeEventListener('resize', handleResize);
       if (resizeObserver) resizeObserver.disconnect();
+      ticketBeaconMeshes.forEach((tb) => {
+        tb.geometries.forEach((geo) => geo.dispose());
+        tb.materials.forEach((mat) => mat.dispose());
+      });
       controls.dispose();
       renderer.dispose();
       scene.clear();
@@ -2503,7 +2970,7 @@ export const GlobalThreatGeoHeatmap: React.FC<GlobalThreatGeoHeatmapProps> = ({
         container.removeChild(renderer.domElement);
       }
     };
-  }, [viewMode, filteredThreats, autoRotate, showThreatVectors, showCveOverlay, showDarkWebOverlay, displayMetric, showCountryBorders, showSatelliteLayer, showSubseaCables, showEdgeNodes, showJammingZones, showSeismicCableSegments, showStationsOverlay]);
+  }, [viewMode, filteredThreats, autoRotate, showThreatVectors, showCveOverlay, showDarkWebOverlay, displayMetric, showCountryBorders, showSatelliteLayer, showSubseaCables, showEdgeNodes, showJammingZones, showSeismicCableSegments, showStationsOverlay, showSocTicketsOverlay, allGeoTickets]);
 
   // ==============================================================
   // 3. 2D Cartographic Natural Earth Map Engine
@@ -3343,7 +3810,82 @@ export const GlobalThreatGeoHeatmap: React.FC<GlobalThreatGeoHeatmapProps> = ({
           .text(`${satShort} · ${sat.orbitType}`);
       });
     }
-  }, [viewMode, filteredThreats, selectedThreat, selectedCve, selectedDarkWeb, selectedRiskZone, showThreatVectors, showCveOverlay, showDarkWebOverlay, showRiskDensity, showCityPopovers, displayMetric, projectionType2D, showCountryBorders, showSubseaCables, showEdgeNodes, selectedCable, selectedEdgeNode, showJammingZones, selectedJammingZone, showSeismicCableSegments, showStationsOverlay, selectedCableSegment, selectedSeismicFault, selectedStation, showSatelliteLayer, selectedSatellite]);
+
+    // Geo-Pinned SOC Ticketing Markers on 2D Cartographic Map
+    if (showSocTicketsOverlay) {
+      allGeoTickets.forEach((tkt) => {
+        const pt = projection([tkt.lng, tkt.lat]);
+        if (!pt) return;
+        const [tx, ty] = pt;
+        const isSel = selectedGeoTicket?.id === tkt.id;
+        const pinColor =
+          tkt.status === 'RESOLVED'
+            ? '#10b981'
+            : tkt.priority === 'P1_CRITICAL'
+              ? '#f43f5e'
+              : tkt.priority === 'P2_HIGH'
+                ? '#f59e0b'
+                : '#38bdf8';
+
+        const tktG = g
+          .append('g')
+          .attr('transform', `translate(${tx}, ${ty})`)
+          .style('cursor', 'pointer')
+          .on('click', (event) => {
+            event.stopPropagation();
+            setSelectedGeoTicket(tkt);
+            setDossierTab('soc_tickets');
+          });
+
+        tktG
+          .append('rect')
+          .attr('x', -9)
+          .attr('y', -9)
+          .attr('width', 18)
+          .attr('height', 18)
+          .attr('rx', 4)
+          .attr('fill', '#020617')
+          .attr('fill-opacity', 0.95)
+          .attr('stroke', pinColor)
+          .attr('stroke-width', isSel ? 2.4 : 1.5);
+
+        tktG
+          .append('text')
+          .attr('y', 3)
+          .attr('text-anchor', 'middle')
+          .attr('fill', pinColor)
+          .attr('font-size', '8px')
+          .attr('font-weight', 'bold')
+          .attr('font-family', 'ui-monospace, monospace')
+          .text(tkt.priority.slice(0, 2));
+
+        const tag = `${tkt.ticketId} · ${tkt.status}`;
+        const tw = tag.length * 5.2 + 12;
+        g.append('rect')
+          .attr('x', tx - tw / 2)
+          .attr('y', ty - 25)
+          .attr('width', tw)
+          .attr('height', 13.5)
+          .attr('rx', 3)
+          .attr('fill', '#020617')
+          .attr('fill-opacity', 0.94)
+          .attr('stroke', pinColor)
+          .attr('stroke-width', 1)
+          .attr('pointer-events', 'none');
+
+        g.append('text')
+          .attr('x', tx)
+          .attr('y', ty - 15.5)
+          .attr('text-anchor', 'middle')
+          .attr('fill', '#f8fafc')
+          .attr('font-size', '8px')
+          .attr('font-weight', 'bold')
+          .attr('font-family', 'ui-monospace, monospace')
+          .attr('pointer-events', 'none')
+          .text(tag);
+      });
+    }
+  }, [viewMode, filteredThreats, selectedThreat, selectedCve, selectedDarkWeb, selectedRiskZone, showThreatVectors, showCveOverlay, showDarkWebOverlay, showRiskDensity, showCityPopovers, displayMetric, projectionType2D, showCountryBorders, showSubseaCables, showEdgeNodes, selectedCable, selectedEdgeNode, showJammingZones, selectedJammingZone, showSeismicCableSegments, showStationsOverlay, selectedCableSegment, selectedSeismicFault, selectedStation, showSatelliteLayer, selectedSatellite, showSocTicketsOverlay, allGeoTickets, selectedGeoTicket]);
 
   return (
     <div className={`bg-slate-900 border border-slate-800 rounded-xl overflow-hidden flex flex-col ${
@@ -3757,6 +4299,21 @@ export const GlobalThreatGeoHeatmap: React.FC<GlobalThreatGeoHeatmapProps> = ({
           >
             <Server className="w-3.5 h-3.5 text-purple-400" />
             <span>Stations ({MAJOR_INFRASTRUCTURE_STATIONS.length})</span>
+          </button>
+
+          {/* Overlay 12 Toggle: Geo-Pinned SOC Ticketing Overlay */}
+          <button
+            type="button"
+            onClick={() => setShowSocTicketsOverlay(!showSocTicketsOverlay)}
+            className={`px-2.5 py-1 rounded-md border flex items-center gap-1.5 transition-all cursor-pointer ${
+              showSocTicketsOverlay
+                ? 'bg-rose-950/80 border-rose-500 text-rose-200 font-bold shadow-sm'
+                : 'bg-slate-900 border-slate-800 text-slate-500 hover:text-slate-300'
+            }`}
+            title="Toggle Geo-Pinned SOC Incident Tickets across 2D Maps & 3D Globes"
+          >
+            <Ticket className="w-3.5 h-3.5 text-rose-400" />
+            <span>SOC Tickets ({openTicketCount})</span>
           </button>
 
           {/* Satellite Cyber Research Dossier Action */}
@@ -4701,6 +5258,20 @@ export const GlobalThreatGeoHeatmap: React.FC<GlobalThreatGeoHeatmapProps> = ({
               >
                 <Server className="w-3 h-3 text-purple-400 shrink-0" />
                 <span className="truncate">Stations</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setDossierTab('soc_tickets')}
+                className={`py-1.5 px-2 text-[11px] font-mono font-semibold rounded-lg text-center transition-colors flex items-center justify-center gap-1 cursor-pointer ${
+                  dossierTab === 'soc_tickets'
+                    ? 'bg-rose-950 text-rose-200 border border-rose-700'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+                title="Geo-Pinned SOC Incident Ticketing Queue"
+              >
+                <Ticket className="w-3 h-3 text-rose-400 shrink-0" />
+                <span className="truncate">Tickets ({openTicketCount})</span>
               </button>
             </div>
 
@@ -5721,16 +6292,256 @@ export const GlobalThreatGeoHeatmap: React.FC<GlobalThreatGeoHeatmapProps> = ({
                 </div>
               </div>
             )}
+
+            {/* TAB 10: Geo-Pinned SOC Ticketing System */}
+            {dossierTab === 'soc_tickets' && (
+              <div className="space-y-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <span className="text-[10px] font-mono uppercase text-rose-400 font-semibold tracking-wider flex items-center gap-1">
+                      <Ticket className="w-3 h-3 text-rose-400" />
+                      <span>2D/3D Geo-Pinned SOC Dispatch</span>
+                    </span>
+                    <h3 className="text-sm font-bold text-slate-100 mt-0.5">
+                      Active Map Incident Tickets ({allGeoTickets.length})
+                    </h3>
+                  </div>
+                  <div className="inline-flex bg-slate-950 border border-slate-800 rounded-md p-0.5 text-[10px] font-mono">
+                    {(['ALL', 'ACTIVE', 'RESOLVED'] as const).map((f) => (
+                      <button
+                        key={f}
+                        type="button"
+                        onClick={() => setTicketStatusFilter(f)}
+                        className={`px-2 py-0.5 rounded transition-colors cursor-pointer ${
+                          ticketStatusFilter === f
+                            ? 'bg-slate-800 text-cyan-300 font-bold'
+                            : 'text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        {f}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Selected Ticket Inspector */}
+                {selectedGeoTicket && (
+                  <div className="p-3 rounded-lg bg-slate-950 border border-slate-800 space-y-2 text-xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="font-mono text-[10px] text-cyan-400 font-semibold">
+                          {selectedGeoTicket.ticketId} · {selectedGeoTicket.city}, {selectedGeoTicket.country}
+                        </div>
+                        <div className="font-bold text-slate-100 mt-0.5">
+                          {selectedGeoTicket.title}
+                        </div>
+                      </div>
+                      <span
+                        className={`font-mono text-[10px] font-bold uppercase px-1.5 py-0.5 rounded border shrink-0 ${
+                          selectedGeoTicket.status === 'RESOLVED'
+                            ? 'bg-emerald-950 text-emerald-300 border-emerald-700'
+                            : selectedGeoTicket.priority === 'P1_CRITICAL'
+                              ? 'bg-rose-950 text-rose-300 border-rose-700'
+                              : 'bg-amber-950 text-amber-300 border-amber-700'
+                        }`}
+                      >
+                        {selectedGeoTicket.priority.replace('_', ' ')}
+                      </span>
+                    </div>
+
+                    <p className="text-[11px] text-slate-300 leading-relaxed">
+                      {selectedGeoTicket.summary}
+                    </p>
+
+                    <div className="grid grid-cols-2 gap-1.5 text-[10px] font-mono text-slate-400 bg-slate-900/80 rounded p-2">
+                      <div>
+                        Asset: <span className="text-slate-200">{selectedGeoTicket.affectedAsset}</span>
+                      </div>
+                      <div>
+                        Coords:{' '}
+                        <span className="text-cyan-300 tabular-nums">
+                          {selectedGeoTicket.lat.toFixed(2)}, {selectedGeoTicket.lng.toFixed(2)}
+                        </span>
+                      </div>
+                      <div>
+                        Src IP: <span className="text-amber-300">{selectedGeoTicket.srcIp}</span>
+                      </div>
+                      <div>
+                        Tier: <span className="text-slate-200">{selectedGeoTicket.escalationTier}</span>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                      {(
+                        [
+                          { status: 'TRIAGING', label: 'Triage' },
+                          { status: 'CONTAINED', label: 'Contain' },
+                          { status: 'RESOLVED', label: 'Resolve' },
+                        ] as const
+                      ).map((action) => (
+                        <button
+                          key={action.status}
+                          type="button"
+                          disabled={selectedGeoTicket.status === action.status}
+                          onClick={() =>
+                            void handleAdvanceGeoTicketStatus(selectedGeoTicket, action.status)
+                          }
+                          className={`px-2 py-1 rounded text-[10px] font-mono font-semibold border transition-colors cursor-pointer ${
+                            selectedGeoTicket.status === action.status
+                              ? 'bg-emerald-950/60 border-emerald-700 text-emerald-300 cursor-default'
+                              : 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-200'
+                          }`}
+                        >
+                          {action.label}
+                        </button>
+                      ))}
+                      <span className="ml-auto text-[10px] font-mono text-slate-400">
+                        Status: <strong className="text-cyan-300">{selectedGeoTicket.status}</strong>
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {/* Live Geo Ticket Queue */}
+                <div className="space-y-1.5 max-h-[145px] overflow-y-auto pr-1">
+                  {allGeoTickets
+                    .filter((t) => {
+                      if (ticketStatusFilter === 'ACTIVE') return t.status !== 'RESOLVED';
+                      if (ticketStatusFilter === 'RESOLVED') return t.status === 'RESOLVED';
+                      return true;
+                    })
+                    .map((tkt) => (
+                      <button
+                        key={tkt.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedGeoTicket(tkt);
+                          if (viewMode === 'd3_globe') {
+                            setD3Rotation([-tkt.lng, -tkt.lat]);
+                          }
+                        }}
+                        className={`w-full p-2 rounded-lg text-left border transition-colors flex items-center justify-between gap-2 cursor-pointer ${
+                          selectedGeoTicket?.id === tkt.id
+                            ? 'bg-rose-950/50 border-rose-700 text-slate-100'
+                            : 'bg-slate-950/80 hover:bg-slate-800 border-slate-800 text-slate-300'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="text-[11px] font-mono font-bold truncate">
+                            {tkt.ticketId} · {tkt.city}
+                          </div>
+                          <div className="text-[10px] text-slate-400 truncate">{tkt.title}</div>
+                        </div>
+                        <span
+                          className={`text-[9.5px] font-mono font-semibold shrink-0 ${
+                            tkt.status === 'RESOLVED'
+                              ? 'text-emerald-400'
+                              : tkt.priority === 'P1_CRITICAL'
+                                ? 'text-rose-400'
+                                : 'text-amber-400'
+                          }`}
+                        >
+                          {tkt.status}
+                        </span>
+                      </button>
+                    ))}
+                </div>
+
+                {/* Inline Geo-Pinned SOC Ticket Creator */}
+                <form
+                  onSubmit={(e) => void handleCreateGeoSocTicket(e)}
+                  className="p-3 rounded-lg bg-slate-950 border border-slate-800 space-y-2 text-xs"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-cyan-400 font-semibold flex items-center gap-1">
+                      <Plus className="w-3 h-3" />
+                      <span>Pin New SOC Ticket to Map</span>
+                    </span>
+                    <span className="text-[10px] font-mono text-slate-500 tabular-nums">
+                      {ticketDraftLat.toFixed(2)}, {ticketDraftLng.toFixed(2)}
+                    </span>
+                  </div>
+
+                  <input
+                    type="text"
+                    required
+                    value={ticketDraftTitle}
+                    onChange={(e) => setTicketDraftTitle(e.target.value)}
+                    placeholder="Incident title (e.g. Marseille CLS Optical Flap)"
+                    className="w-full px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-slate-100 text-xs focus:outline-none focus:border-cyan-500"
+                  />
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <select
+                      aria-label="Ticket priority"
+                      value={ticketDraftPriority}
+                      onChange={(e) => setTicketDraftPriority(e.target.value as SupportPriority)}
+                      className="px-2 py-1.5 rounded bg-slate-900 border border-slate-700 text-slate-200 text-[11px] font-mono"
+                    >
+                      <option value="P1_CRITICAL">P1 Critical</option>
+                      <option value="P2_HIGH">P2 High</option>
+                      <option value="P3_MEDIUM">P3 Medium</option>
+                      <option value="P4_LOW">P4 Low</option>
+                    </select>
+                    <select
+                      aria-label="Escalation tier"
+                      value={ticketDraftTier}
+                      onChange={(e) => setTicketDraftTier(e.target.value as SupportTier)}
+                      className="px-2 py-1.5 rounded bg-slate-900 border border-slate-700 text-slate-200 text-[11px] font-mono"
+                    >
+                      <option value="L1_SOC_NETOPS">L1 SOC NetOps</option>
+                      <option value="L2_DFIR_KERNEL">L2 DFIR Kernel</option>
+                      <option value="L3_VENDOR_ARCH">L3 Vendor Arch</option>
+                      <option value="L4_CISO_EXEC">L4 CISO Exec</option>
+                    </select>
+                  </div>
+
+                  <textarea
+                    rows={2}
+                    value={ticketDraftSummary}
+                    onChange={(e) => setTicketDraftSummary(e.target.value)}
+                    placeholder="Forensic notes, affected fiber/node, or IOC summary..."
+                    className="w-full px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-slate-100 text-[11px] focus:outline-none focus:border-cyan-500 resize-none"
+                  />
+
+                  <button
+                    type="submit"
+                    disabled={isCreatingTicket}
+                    className="w-full py-1.5 px-3 rounded-lg bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white font-mono text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <Ticket className="w-3.5 h-3.5" />
+                    <span>{isCreatingTicket ? 'Dispatching...' : 'Dispatch & Pin SOC Ticket'}</span>
+                  </button>
+
+                  {ticketFeedback && (
+                    <div className="flex items-center gap-1.5 text-[10.5px] font-mono text-emerald-300 bg-emerald-950/40 border border-emerald-800/70 rounded px-2 py-1">
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                      <span>{ticketFeedback}</span>
+                    </div>
+                  )}
+                </form>
+              </div>
+            )}
           </div>
 
-          {/* Bottom SOAR Quarantine / Rule Correlation Action */}
-          <div className="pt-2 border-t border-slate-800 flex items-center gap-2">
+          {/* Bottom SOAR Quarantine & SOC Ticket Dispatch Actions */}
+          <div className="pt-2 border-t border-slate-800 flex flex-col sm:flex-row items-center gap-2">
             <button
               type="button"
-              className="w-full py-2 px-3 text-xs font-semibold text-slate-950 bg-cyan-400 hover:bg-cyan-300 active:bg-cyan-500 rounded-lg transition-colors flex items-center justify-center gap-2 shadow-sm font-mono"
+              onClick={openGeoTicketFromCurrentContext}
+              className="w-full sm:w-auto px-3 py-2 text-xs font-semibold text-rose-200 bg-rose-950/90 hover:bg-rose-900 border border-rose-700 rounded-lg transition-colors flex items-center justify-center gap-1.5 font-mono shrink-0 cursor-pointer"
+              title="Open a pre-filled geo-pinned SOC Ticket from the currently selected map node"
+            >
+              <Ticket className="w-3.5 h-3.5 text-rose-400" />
+              <span>Open SOC Ticket</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setDossierTab('threat_apt')}
+              className="w-full py-2 px-3 text-xs font-semibold text-slate-950 bg-cyan-400 hover:bg-cyan-300 active:bg-cyan-500 rounded-lg transition-colors flex items-center justify-center gap-2 shadow-sm font-mono cursor-pointer"
             >
               <Zap className="w-3.5 h-3.5" />
-              <span>Correlate Node Across Multi-OS Perimeter Fleet</span>
+              <span>Correlate Across Perimeter</span>
             </button>
           </div>
         </div>

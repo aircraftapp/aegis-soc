@@ -4,7 +4,11 @@ export type FirewallType =
   | 'linux_nftables' 
   | 'palo_alto' 
   | 'fortinet' 
-  | 'cisco_firepower';
+  | 'cisco_firepower'
+  | 'stormshield_sns'
+  | 'opnsense'
+  | 'checkpoint_quantum'
+  | 'cilium_tetragon';
 
 export interface FirewallNode {
   id: string;

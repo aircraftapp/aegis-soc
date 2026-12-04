@@ -30,6 +30,7 @@ import autoTable from 'jspdf-autotable';
 import { FirewallNode, EdrSensor, TelemetryEvent, SoarPlaybook } from '../types/security';
 import { useFirebase } from '../context/FirebaseContext';
 import { DoraBusinessRiskMatrix } from './DoraBusinessRiskMatrix';
+import { RegionalComplianceHeatmap } from './RegionalComplianceHeatmap';
 
 interface PqcAuditLogEntry {
   auditId: string;
@@ -511,6 +512,9 @@ export const DoraComplianceDashboard: React.FC<DoraComplianceDashboardProps> = (
         edrSensors={edrSensors}
         onSummaryChange={setRiskMatrixSummary}
       />
+
+      {/* Regional Compliance Heatmap — NIS2 & French LPM Adherence Across European Fibers */}
+      <RegionalComplianceHeatmap firewalls={firewalls} />
 
       {/* Live PQC Key Rotation Audit Logs (DORA Art. 9(2)) */}
       <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">

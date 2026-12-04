@@ -563,6 +563,140 @@ export const GLOBAL_SUBSEA_CABLES: SubmarineCable[] = [
       'Critical diverse bypass to Miami NAP routes linking MAREA (Europe) to Caribbean (GCF/SCF) and South America',
       'San Juan optical cross-connect dependency shared with GCF, SCF, ARCOS-1, AMX-1, and PCCS'
     ]
+  },
+  {
+    id: 'CABLE-DUNANT-EU',
+    name: 'Dunant Transatlantic Fiber (Virginia Beach — Saint-Hilaire-de-Riez, France)',
+    capacityTbps: 250,
+    lengthKm: 6600,
+    rfsYear: 2021,
+    owners: ['Google', 'Orange (French Landing Partner)'],
+    chokepoints: ['Bay of Biscay Continental Shelf', 'Mid-Atlantic Ridge'],
+    strategicRisk: 'ELEVATED',
+    landingStations: [
+      { city: 'Virginia Beach', country: 'United States', countryCode: 'US', lat: 36.8529, lng: -75.9780 },
+      { city: 'Saint-Hilaire-de-Riez', country: 'France', countryCode: 'FR', lat: 46.7214, lng: -1.9453 },
+      { city: 'Paris (Equinix PA4)', country: 'France', countryCode: 'FR', lat: 48.8943, lng: 2.4021 }
+    ],
+    path: [
+      [-75.9780, 36.8529],
+      [-50.2000, 41.8000],
+      [-24.6000, 45.4000],
+      [-1.9453, 46.7214],
+      [2.4021, 48.8943]
+    ],
+    vulnerabilities: [
+      'First long-haul Spatial Division Multiplexing (SDM) 12-fiber-pair transatlantic system feeding Paris & FLAP-D clouds',
+      'Terrestrial backhaul from Saint-Hilaire-de-Riez to Equinix PA4 / DATA4 Marcoussis requires dual-path fiber diversity'
+    ]
+  },
+  {
+    id: 'CABLE-AMITIE-EU',
+    name: 'Amitié Transatlantic System (Boston — Le Porge / Bordeaux & Bude)',
+    capacityTbps: 400,
+    lengthKm: 6793,
+    rfsYear: 2023,
+    owners: ['Meta', 'Microsoft', 'Orange', 'Vodafone', 'Amazon'],
+    chokepoints: ['Celtic Sea Branching Unit', 'Bay of Biscay Fishing Lanes'],
+    strategicRisk: 'ELEVATED',
+    landingStations: [
+      { city: 'Lynn / Boston', country: 'United States', countryCode: 'US', lat: 42.4668, lng: -70.9495 },
+      { city: 'Bude', country: 'United Kingdom', countryCode: 'GB', lat: 50.8266, lng: -4.5437 },
+      { city: 'Le Porge (Bordeaux)', country: 'France', countryCode: 'FR', lat: 44.8726, lng: -1.0928 }
+    ],
+    path: [
+      [-70.9495, 42.4668],
+      [-45.0000, 46.5000],
+      [-14.5000, 48.8000],
+      [-4.5437, 50.8266],
+      [-1.0928, 44.8726]
+    ],
+    vulnerabilities: [
+      'Ultra-high-capacity 16-fiber-pair transatlantic trunk interconnecting Equinix LD8 London and Paris PA4/DATA4',
+      'Shallow continental shelf trawling zones off Brittany and Cornwall'
+    ]
+  },
+  {
+    id: 'CABLE-2AFRICA-EU',
+    name: '2Africa Subsea Ring (Marseille — Barcelona — Lisbon — Bude)',
+    capacityTbps: 180,
+    lengthKm: 45000,
+    rfsYear: 2024,
+    owners: ['Orange', 'Meta', 'Vodafone', 'China Mobile International', 'MTN', 'Telecom Egypt'],
+    chokepoints: ['Strait of Gibraltar', 'Suez Corridor', 'Marseille Mediterranean Approach'],
+    strategicRisk: 'HIGH',
+    landingStations: [
+      { city: 'Marseille (Interxion MRS1/2)', country: 'France', countryCode: 'FR', lat: 43.3145, lng: 5.3698 },
+      { city: 'Barcelona', country: 'Spain', countryCode: 'ES', lat: 41.3874, lng: 2.1686 },
+      { city: 'Carcavelos (Lisbon)', country: 'Portugal', countryCode: 'PT', lat: 38.6855, lng: -9.3358 },
+      { city: 'Bude', country: 'United Kingdom', countryCode: 'GB', lat: 50.8266, lng: -4.5437 }
+    ],
+    path: [
+      [5.3698, 43.3145],
+      [2.1686, 41.3874],
+      [-5.3500, 36.0000],
+      [-9.3358, 38.6855],
+      [-4.5437, 50.8266]
+    ],
+    vulnerabilities: [
+      'Primary EMEA subsea artery terminating directly into Digital Realty Interxion MRS1/MRS2 carrier-neutral hub',
+      'Strait of Gibraltar and Red Sea anchor-drag exposure requiring automatic BGP rerouting'
+    ]
+  },
+  {
+    id: 'CABLE-PEACE-EU',
+    name: 'PEACE Cable (Marseille — Mediterranean — East Africa — Asia Express)',
+    capacityTbps: 192,
+    lengthKm: 15000,
+    rfsYear: 2022,
+    owners: ['PEACE Cable International', 'Orange (Marseille Landing)'],
+    chokepoints: ['Bab-el-Mandeb', 'Suez Canal Terrestrial Crossing', 'Marseille Gulf'],
+    strategicRisk: 'CRITICAL',
+    landingStations: [
+      { city: 'Marseille (MRS2)', country: 'France', countryCode: 'FR', lat: 43.3145, lng: 5.3698 },
+      { city: 'Abu Talat', country: 'Egypt', countryCode: 'EG', lat: 31.0694, lng: 29.7011 },
+      { city: 'Mombasa', country: 'Kenya', countryCode: 'KE', lat: -4.0435, lng: 39.6682 },
+      { city: 'Karachi', country: 'Pakistan', countryCode: 'PK', lat: 24.8607, lng: 67.0011 }
+    ],
+    path: [
+      [5.3698, 43.3145],
+      [15.2000, 36.4000],
+      [29.7011, 31.0694],
+      [43.1000, 12.6000],
+      [67.0011, 24.8607]
+    ],
+    vulnerabilities: [
+      'Shortest low-latency express route from Marseille France-IX into Indian Ocean markets; exposed to Red Sea geopolitical risk'
+    ]
+  },
+  {
+    id: 'CABLE-FLAPD-TERRESTRIAL',
+    name: 'FLAP-D Sovereign Terrestrial Fiber Ring (Frankfurt — Amsterdam — London — Paris — Marseille)',
+    capacityTbps: 480,
+    lengthKm: 3200,
+    rfsYear: 2025,
+    owners: ['Orange Wholesale', 'Colt Technology Services', 'euNetworks', 'Zayo Europe'],
+    chokepoints: ['Channel Tunnel Optical Crossing', 'Rhine-Main Corridor', 'Rhône Valley Backbone'],
+    strategicRisk: 'ELEVATED',
+    landingStations: [
+      { city: 'Frankfurt (Equinix FR5 / DE-CIX)', country: 'Germany', countryCode: 'DE', lat: 50.1109, lng: 8.6821 },
+      { city: 'Amsterdam (Equinix AM5 / AMS-IX)', country: 'Netherlands', countryCode: 'NL', lat: 52.3676, lng: 4.9041 },
+      { city: 'London (Equinix LD8 / LINX)', country: 'United Kingdom', countryCode: 'GB', lat: 51.5072, lng: -0.0176 },
+      { city: 'Paris (Equinix PA4 & DATA4)', country: 'France', countryCode: 'FR', lat: 48.8943, lng: 2.4021 },
+      { city: 'Marseille (Interxion MRS1/2)', country: 'France', countryCode: 'FR', lat: 43.3145, lng: 5.3698 }
+    ],
+    path: [
+      [8.6821, 50.1109],
+      [4.9041, 52.3676],
+      [-0.0176, 51.5072],
+      [2.4021, 48.8943],
+      [5.3698, 43.3145],
+      [8.6821, 50.1109]
+    ],
+    vulnerabilities: [
+      'Core European dark-fiber ring linking Equinix PA4/FR5/AM5/LD8, Interxion MRS1/2, and DATA4 Marcoussis with sub-10ms PQC encryption',
+      'Requires physical duct diversity across Rhine-Main and Rhône Valley corridors against coordinated fiber sabotage'
+    ]
   }
 ];
 
@@ -1874,6 +2008,109 @@ export const MAJOR_INFRASTRUCTURE_STATIONS: MajorInfrastructureStation[] = [
     operator: 'CYTA Global Wholesale',
     powerGridStatus: 'EAC Grid Nominal (Dual Substation)',
     physicalSecurityLevel: 'High Risk EW Interference Defense Zone'
+  },
+  // European Tier-1 Colocation Data Centers & IXP Interconnection Hubs
+  {
+    id: 'DC-EU-EQUINIX-PA4',
+    name: 'Equinix PA4 Pantin (Paris Core IBX & France-IX)',
+    type: 'SUBSEA_LANDING_STATION',
+    facilityName: 'Equinix PA4 International Business Exchange — Pantin',
+    city: 'Paris',
+    country: 'France',
+    countryCode: 'FR',
+    lat: 48.8943,
+    lng: 2.4021,
+    rttLatencyMs: 2.1,
+    connectionStatus: 'ONLINE_REDUNDANT',
+    connectedSystems: ['France-IX Paris', 'Dunant Backhaul', 'Amitié Backhaul', 'FLAP-D Terrestrial Ring', 'Outscale DirectLink'],
+    operator: 'Equinix France',
+    powerGridStatus: 'EDF 100% Nuclear/Renewable Dual-Feed (N+1 UPS)',
+    physicalSecurityLevel: 'ISO 27001 · PCI-DSS · Biometric Man-Trap & Sovereign Cage'
+  },
+  {
+    id: 'DC-EU-EQUINIX-FR5',
+    name: 'Equinix FR5 Frankfurt (DE-CIX & BSI C5 Campus)',
+    type: 'SUBSEA_LANDING_STATION',
+    facilityName: 'Equinix FR5 Kleyerstrasse — Frankfurt Core Campus',
+    city: 'Frankfurt',
+    country: 'Germany',
+    countryCode: 'DE',
+    lat: 50.1049,
+    lng: 8.6362,
+    rttLatencyMs: 6.4,
+    connectionStatus: 'ONLINE_REDUNDANT',
+    connectedSystems: ['DE-CIX Frankfurt (16+ Tbps Peak)', 'FLAP-D Terrestrial Ring', 'DORA Financial Cloud Core'],
+    operator: 'Equinix Germany',
+    powerGridStatus: 'Mainova Dual HV Utility Feeds (100% Renewable)',
+    physicalSecurityLevel: 'BSI C5 · ISO 27001 · Tier III+ 24/7 Armed Perimeter'
+  },
+  {
+    id: 'DC-EU-EQUINIX-AM5',
+    name: 'Equinix AM5 Amsterdam (AMS-IX Science Park)',
+    type: 'SUBSEA_LANDING_STATION',
+    facilityName: 'Equinix AM5 IBX — Amsterdam Zuidoost',
+    city: 'Amsterdam',
+    country: 'Netherlands',
+    countryCode: 'NL',
+    lat: 52.3017,
+    lng: 4.9416,
+    rttLatencyMs: 7.8,
+    connectionStatus: 'ONLINE_REDUNDANT',
+    connectedSystems: ['AMS-IX Core Switch Fabric', 'NL-ix', 'North Sea Subsea Landing Backhaul', 'FLAP-D Ring'],
+    operator: 'Equinix Netherlands',
+    powerGridStatus: 'Liander Dual Grid + Aquifer Thermal Cooling (PUE 1.18)',
+    physicalSecurityLevel: 'ISO 27001 · SOC 2 Type II · Biometric Access Control'
+  },
+  {
+    id: 'DC-EU-EQUINIX-LD8',
+    name: 'Equinix LD8 London Docklands (LINX & Transatlantic Hub)',
+    type: 'SUBSEA_LANDING_STATION',
+    facilityName: 'Equinix LD8 Harbour Exchange — Canary Wharf',
+    city: 'London',
+    country: 'United Kingdom',
+    countryCode: 'GB',
+    lat: 51.5008,
+    lng: -0.0176,
+    rttLatencyMs: 8.2,
+    connectionStatus: 'ONLINE_REDUNDANT',
+    connectedSystems: ['LINX LON1/LON2', 'Amitié UK Branch', 'Grace Hopper UK Backhaul', 'FLAP-D Channel Fiber'],
+    operator: 'Equinix UK',
+    powerGridStatus: 'UK Power Networks Dual Feed (2N Redundancy)',
+    physicalSecurityLevel: 'ISO 27001 · Cyber Essentials Plus · Financial Clearing Grade'
+  },
+  {
+    id: 'DC-EU-INTERXION-MRS12',
+    name: 'Digital Realty Interxion MRS1 / MRS2 (Marseille Subsea Hub)',
+    type: 'SUBSEA_LANDING_STATION',
+    facilityName: 'Interxion MRS1/MRS2 Campus — Port of Marseille',
+    city: 'Marseille',
+    country: 'France',
+    countryCode: 'FR',
+    lat: 43.3145,
+    lng: 5.3698,
+    rttLatencyMs: 9.6,
+    connectionStatus: 'ONLINE_REDUNDANT',
+    connectedSystems: ['SEA-ME-WE 6', '2Africa', 'PEACE Cable', 'France-IX Marseille', 'DE-CIX Marseille'],
+    operator: 'Digital Realty (Interxion France)',
+    powerGridStatus: 'EDF Dual Substation + River Cooling Loop (PUE 1.22)',
+    physicalSecurityLevel: 'SecNumCloud Hosting Eligible · 15+ Subsea Cable Termination Vault'
+  },
+  {
+    id: 'DC-EU-DATA4-PARIS',
+    name: 'DATA4 Paris-Saclay Campus (Marcoussis Sovereign DC)',
+    type: 'SUBSEA_LANDING_STATION',
+    facilityName: 'DATA4 Campus — Marcoussis (Essonne)',
+    city: 'Marcoussis (Paris)',
+    country: 'France',
+    countryCode: 'FR',
+    lat: 48.6416,
+    lng: 2.2297,
+    rttLatencyMs: 2.9,
+    connectionStatus: 'ONLINE_REDUNDANT',
+    connectedSystems: ['France-IX Direct', 'Outscale SecNumCloud Backbone', 'Dunant / Amitié Optical Links', 'DORA Sovereign Cloud'],
+    operator: 'DATA4 Group',
+    powerGridStatus: 'Dedicated 225kV RTE Private Substation (100% Carbon-Free)',
+    physicalSecurityLevel: 'ANSSI SecNumCloud Eligible · High-Security Sovereign Campus'
   }
 ];
 

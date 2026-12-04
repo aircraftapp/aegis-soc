@@ -16,6 +16,16 @@ import {
   Landmark,
   Ship,
   Scale,
+  ShieldCheck,
+  Cpu,
+  Radar,
+  Archive,
+  Cloud,
+  ExternalLink,
+  Radio,
+  Server,
+  Zap,
+  Sparkles,
 } from 'lucide-react';
 import { AppNavTab } from './TopNav';
 import {
@@ -32,10 +42,16 @@ import {
   INVESTOR_BANKABILITY_PILLARS,
   PROJECT_TRADE_FINANCE_VEHICLES,
 } from '../data/projectTradeFinanceData';
+import {
+  INFRASTRUCTURE_STAKEHOLDER_ASSURANCES,
+  STRATEGIC_PARTNER_BLUEPRINTS,
+  StrategicPartnerId,
+} from '../data/outscalePartnershipData';
 import { useI18n, SUPPORTED_LANGUAGES } from '../i18n/translations';
 import { useFirebase } from '../context/FirebaseContext';
 import { AegisCoreLogo } from './AegisCoreLogo';
-import heroProjectTradeFinanceImg from '../assets/images/hero_project_trade_finance_1795984748558.jpg';
+import { HeroNetworkTrafficCanvas } from './HeroNetworkTrafficCanvas';
+import defenseRackVaultImg from '../assets/images/defense_rack_hardware_vault_1796239627468.jpg';
 import tradeFinanceCorridorImg from '../assets/images/trade_finance_corridor_1795984748932.jpg';
 
 interface LandingPageProps {
@@ -47,16 +63,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
   const { user, signInWithGoogle, submitPartnerInquiry } = useFirebase();
   const [email, setEmail] = useState('');
   const [organization, setOrganization] = useState('');
-  const [investorRole, setInvestorRole] = useState('Infrastructure Lender / Development Bank');
-  const [fleetScale, setFleetScale] = useState('€2M – €10M Trade Credit / Senior Loan');
-  const [primaryStack, setPrimaryStack] = useState('European Low-Energy Data Center Fund (€45M)');
+  const [investorRole, setInvestorRole] = useState('CISO / Enterprise Security Architect');
+  const [fleetScale, setFleetScale] = useState('500 – 5,000 Critical Endpoints / Nodes');
+  const [primaryStack, setPrimaryStack] = useState('Sovereign Cybersecurity & PQC ZTNA Pilot');
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [persistedInquiryId, setPersistedInquiryId] = useState<string | null>(null);
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
-  const [activeSection, setActiveSection] = useState<string>('project-trade-finance');
+  const [activeSection, setActiveSection] = useState<string>('cybersecurity');
   const [activeVehicleId, setActiveVehicleId] = useState<string>(PROJECT_TRADE_FINANCE_VEHICLES[0].id);
+  const [activePartnerId, setActivePartnerId] = useState<StrategicPartnerId>('outscale');
+  const [activeBriefingIdx, setActiveBriefingIdx] = useState<number>(0);
 
   // Interactive Regulatory Compliance tab
   const [activeFrameworkId, setActiveFrameworkId] = useState<RegulatoryFrameworkSpec['id']>('NIS2');
@@ -92,10 +110,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
   // Scroll-spy for top navigation links
   useEffect(() => {
     const sectionIds = [
-      'project-trade-finance',
-      'architecture',
+      'cybersecurity',
       'pqc-compliance',
-      'sustainability',
+      'infrastructure-finance',
+      'outscale-partnership',
       'investors-billing',
     ];
     const observer = new IntersectionObserver(
@@ -131,6 +149,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
   const activeVehicle =
     PROJECT_TRADE_FINANCE_VEHICLES.find((v) => v.id === activeVehicleId) ||
     PROJECT_TRADE_FINANCE_VEHICLES[0];
+  const activePartner =
+    STRATEGIC_PARTNER_BLUEPRINTS.find((p) => p.id === activePartnerId) ||
+    STRATEGIC_PARTNER_BLUEPRINTS[0];
 
   const handleRequestDemo = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -189,11 +210,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
             className="hidden lg:flex items-center gap-6 xl:gap-8 text-sm font-medium"
           >
             {[
-              { id: 'project-trade-finance', label: 'Project & Trade Finance' },
-              { id: 'architecture', label: 'Risk Containment' },
-              { id: 'pqc-compliance', label: 'Regulatory & Legal' },
-              { id: 'sustainability', label: 'Energy Economics' },
-              { id: 'investors-billing', label: 'Investor Terms' },
+              { id: 'cybersecurity', label: 'Cyber Defense' },
+              { id: 'pqc-compliance', label: 'Quantum & Compliance' },
+              { id: 'infrastructure-finance', label: 'Infrastructure Assurance' },
+              { id: 'outscale-partnership', label: 'Cloud & Cyber Partners' },
+              { id: 'investors-billing', label: 'Investors & Licensing' },
             ].map((item) => {
               const isCurrent = activeSection === item.id;
               return (
@@ -247,11 +268,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
               {[
-                { id: 'project-trade-finance', label: 'Project & Trade Finance' },
-                { id: 'architecture', label: 'Risk Containment' },
-                { id: 'pqc-compliance', label: 'Regulatory & Legal' },
-                { id: 'sustainability', label: 'Energy Economics' },
-                { id: 'investors-billing', label: 'Investor Terms' },
+                { id: 'cybersecurity', label: 'Cyber Defense' },
+                { id: 'pqc-compliance', label: 'Quantum & Compliance' },
+                { id: 'infrastructure-finance', label: 'Infrastructure Assurance' },
+                { id: 'outscale-partnership', label: 'Cloud & Cyber Partners' },
+                { id: 'investors-billing', label: 'Investors & Licensing' },
               ].map((item) => {
                 const isCurrent = activeSection === item.id;
                 return (
@@ -321,13 +342,19 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
       </header>
 
       <main id="top">
-        {/* Section 1: Asymmetric Editorial Hero */}
-        <section className="max-w-7xl mx-auto px-6 pt-12 pb-16 lg:pt-20 lg:pb-20">
-          {/* Editorial Language Selector Bar (preserves strict 3-zone header contract) */}
-          <div className="flex flex-wrap items-center justify-between gap-4 pb-8 mb-8 border-b border-slate-800/70">
-            <p className="text-xs font-medium text-cyan-400 tracking-wide">
-              Project Finance · Trade Finance · Infrastructure Risk Management
-            </p>
+        {/* Section 1: Military-Grade Sovereign Defense Command Hero */}
+        <section className="max-w-7xl mx-auto px-6 pt-10 pb-16 lg:pt-16 lg:pb-20">
+          {/* Top Domain Metadata & Language Selector Bar (preserves strict 3-zone header contract) */}
+          <div className="flex flex-wrap items-center justify-between gap-4 pb-6 mb-10 border-b border-slate-800/80">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-mono text-slate-400">
+              <span className="text-amber-400 font-semibold">Sovereign Defense Architecture</span>
+              <span aria-hidden="true">·</span>
+              <span>LPM OIV &amp; SecNumCloud 3.2</span>
+              <span aria-hidden="true">·</span>
+              <span>NIST FIPS 203/204 &amp; ETSI QKD 014</span>
+              <span aria-hidden="true">·</span>
+              <span>NIS2 / DORA Compliance</span>
+            </div>
             <div className="flex items-center gap-1.5 text-xs font-mono">
               <Languages className="w-3.5 h-3.5 text-slate-500 mr-1" />
               {SUPPORTED_LANGUAGES.map((opt) => (
@@ -352,96 +379,111 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
             <div className="lg:col-span-6 flex flex-col justify-between space-y-8">
               <div className="space-y-6">
                 <h1
-                  className="font-bold tracking-tight text-slate-100 leading-[1.08]"
+                  className="font-bold tracking-tight text-slate-100 leading-[1.06]"
                   style={{
-                    fontSize: 'clamp(2.25rem, 4vw, 3.5rem)',
+                    fontSize: 'clamp(2.35rem, 4.1vw, 3.6rem)',
                     textWrap: 'balance',
                   }}
                 >
-                  Protecting Cash Flows Across European Infrastructure &amp; Trade Finance
+                  Military-Grade Cyber Defense for Sovereign &amp; Critical Infrastructure
                 </h1>
 
                 <p className="text-base text-slate-300 leading-relaxed max-w-xl">
-                  A single cyber outage can halt a port, freeze an energy grid, or trigger loan defaults. We structure bankable European data centers, power grids, and trade credit facilities with built-in automated cyber defense—lowering loss probability, cutting energy bills, and satisfying European regulators from day one.
+                  AegisCore delivers hardened command-and-control security for defense enclaves, sovereign datacenters, subsea fiber corridors, energy grids, and regulated operators. Unify multi-OS firewalls, ZTNA micro-segmentation, TPM 2.0 rack hardware &amp; bulk OOB firmware audits, ETSI GS QKD 014 optical key links, and post-quantum encrypted trunks in one European control plane.
                 </p>
+
+                {/* Operational Specifications Matrix */}
+                <div className="grid grid-cols-2 gap-x-6 gap-y-3 pt-2 text-xs border-t border-slate-800/80">
+                  <div>
+                    <div className="text-slate-500 font-mono">Quantum &amp; Optical Crypto</div>
+                    <div className="text-slate-200 font-semibold mt-0.5">
+                      NIST FIPS 203/204 PQC · ETSI GS QKD 014
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-slate-500 font-mono">Hardware Root of Trust</div>
+                    <div className="text-slate-200 font-semibold mt-0.5">
+                      TPM 2.0 PCR0/PCR7 · Bulk OOB Firmware Scan
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-slate-500 font-mono">Fabric &amp; Subsea Resilience</div>
+                    <div className="text-slate-200 font-semibold mt-0.5">
+                      VXLAN / GENEVE EVPN-BGP · Subsea Audit
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-slate-500 font-mono">Sovereign Jurisdiction</div>
+                    <div className="text-slate-200 font-semibold mt-0.5">
+                      EU SecNumCloud 3.2 · French LPM (OIV) &amp; NIS2
+                    </div>
+                  </div>
+                </div>
               </div>
 
-              <div className="space-y-6">
+              <div className="space-y-5">
                 <div className="flex flex-wrap items-center gap-5">
-                  <a
-                    href="#contact"
-                    className="px-6 py-3 text-sm font-semibold text-slate-950 bg-cyan-400 hover:bg-cyan-300 rounded-lg transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-2"
+                  <button
+                    type="button"
+                    onClick={() => onLaunchApp('overview')}
+                    className="px-6 py-3 text-sm font-semibold text-slate-950 bg-cyan-400 hover:bg-cyan-300 rounded-lg transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-2 cursor-pointer"
                   >
-                    <span>Request Investor Data Room</span>
+                    <span>Open Live Command Console</span>
                     <ArrowRight className="w-4 h-4" />
-                  </a>
+                  </button>
 
                   <button
                     type="button"
-                    onClick={() => onLaunchApp('billing')}
+                    onClick={() => onLaunchApp('hardware_audit')}
+                    className="text-sm font-medium text-slate-300 hover:text-emerald-300 transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 underline underline-offset-4 decoration-slate-700 hover:decoration-emerald-400 cursor-pointer"
+                  >
+                    <span>Inspect Hardware Audit</span>
+                    <ArrowUpRight className="w-4 h-4" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => onLaunchApp('telemetry_matrix')}
                     className="text-sm font-medium text-slate-300 hover:text-cyan-300 transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 underline underline-offset-4 decoration-slate-700 hover:decoration-cyan-400 cursor-pointer"
                   >
-                    <span>Open Revenue Forecast &amp; Investor Console</span>
+                    <span>QKD &amp; Flow Matrix</span>
                     <ArrowUpRight className="w-4 h-4" />
                   </button>
                 </div>
 
-                {/* Plain-English financial & regulatory standards strip */}
+                {/* Unboxed Sovereign Assurance Line */}
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-400 pt-4 border-t border-slate-800/80 font-mono">
-                  <span>Equator Principles (Lender Risk Rules)</span>
+                  <span>ID Quantique &amp; Toshiba QKD Ready</span>
                   <span aria-hidden="true">·</span>
-                  <span>European Green Financing Rules</span>
+                  <span>EllaLink / Amitié / Grace Hopper Audited</span>
                   <span aria-hidden="true">·</span>
-                  <span>French Sovereign Cloud Certification</span>
-                  <span aria-hidden="true">·</span>
-                  <span>European Financial Resilience Law</span>
+                  <span>Ed25519 Signed Forensic Custody</span>
                 </div>
               </div>
             </div>
 
             <div className="lg:col-span-6">
-              <div className="relative w-full h-80 sm:h-96 lg:h-full min-h-[400px] rounded-xl overflow-hidden border border-slate-800 bg-slate-900">
-                <img
-                  src={heroProjectTradeFinanceImg}
-                  alt="European deep-water maritime trade port, offshore wind energy corridor, and institutional financial district at dusk"
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover"
-                  onError={(e) => {
-                    (e.currentTarget as HTMLElement).style.display = 'none';
-                  }}
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/25 to-transparent pointer-events-none" />
-                <div className="absolute bottom-5 left-5 right-5 flex flex-col sm:flex-row sm:items-end justify-between gap-2 text-xs">
-                  <div>
-                    <div className="font-semibold text-slate-100">
-                      Real-Asset Infrastructure &amp; Cross-Border Trade Corridors
-                    </div>
-                    <div className="text-slate-300 mt-0.5">
-                      Low-energy data centers, maritime ports, and power grids structured for commercial lenders, development banks, export credit agencies, and equity funds.
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <HeroNetworkTrafficCanvas />
             </div>
           </div>
 
-          {/* 4-Column Financial & Risk-Management Math Strip */}
+          {/* 4-Column Quantified Defense Proof Strip */}
           <div className="mt-14 grid grid-cols-2 lg:grid-cols-4 border-y border-slate-800 divide-y lg:divide-y-0 lg:divide-x divide-slate-800">
             <div className="py-6 lg:pr-8">
-              <div className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-slate-100">
-                €135M
+              <div className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-cyan-300">
+                PQC + QKD
               </div>
               <div className="text-xs text-slate-400 mt-1.5 leading-relaxed">
-                Target financing pipeline across 3 structured infrastructure and trade-credit vehicles
+                ML-KEM-768 / Kyber-1024 hybrid tunnels paired with live ID Quantique &amp; Toshiba ETSI GS QKD 014 optical key rotation and zero RSA/ECC downgrade
               </div>
             </div>
 
             <div className="py-6 lg:px-8">
               <div className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-emerald-400">
-                1.38x–1.42x
+                10+ Platforms
               </div>
               <div className="text-xs text-slate-400 mt-1.5 leading-relaxed">
-                Target cash-flow coverage ratio above annual debt payments, paired with 90–180 day trade cycles
+                Heterogeneous enforcement across OpenBSD PF, FreeBSD IPFW, Linux eBPF/nftables, Stormshield SNS, Palo Alto, Fortinet, Cisco, Check Point, OpenStack &amp; VMware NSX-T
               </div>
             </div>
 
@@ -451,257 +493,426 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
               </div>
               <div className="text-xs text-slate-400 mt-1.5 leading-relaxed">
                 {kevSummary
-                  ? `Active global security threats checked daily (${kevSummary.sourceMode === 'live' ? 'live government feed' : `updated ${kevSummary.dateReleased}`}) to prevent asset shutdowns`
-                  : 'Daily automated global threat checks protecting infrastructure uptime and insurance coverage'}
+                  ? `CISA KEV advisories cross-referenced via Bulk OOB vendor firmware sweeps & 90-day warranty alerts (${kevSummary.sourceMode === 'live' ? 'live feed' : `updated ${kevSummary.dateReleased}`})`
+                  : 'Daily automated CISA KEV, bulk OOB manufacturer firmware database sweeps, and 90-day warranty expiry alerts'}
               </div>
             </div>
 
             <div className="py-6 lg:pl-8">
-              <div className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-cyan-300">
-                1.14 Ratio
+              <div className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-amber-400">
+                &lt; 15 ms EU
               </div>
               <div className="text-xs text-slate-400 mt-1.5 leading-relaxed">
-                Data center energy efficiency (vs. 1.58 industry average), lowering electricity costs and qualifying for green loans
+                Equinix Fabric cross-connect threshold alerting, EllaLink / Amitié / Grace Hopper subsea consortium health, and SecNumCloud landing-station verification
               </div>
             </div>
           </div>
         </section>
 
-        {/* Section 1b: Project Finance & Trade Finance Investor Showcase */}
+        {/* Section 1a: Interactive Military-Grade Defense Briefing & Hardware Assurance Showcase */}
+        <section className="max-w-7xl mx-auto px-6 py-16 lg:py-20 border-t border-slate-800/80 space-y-10">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+            <div className="max-w-2xl space-y-2.5">
+              <div className="text-xs font-mono text-amber-400 font-semibold">
+                Executive Defense Briefing · Architecture &amp; Hardware Assurance
+              </div>
+              <h2
+                className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-100"
+                style={{ textWrap: 'balance' }}
+              >
+                Engineered for Contested Environments and Zero-Trust Continuity
+              </h2>
+              <p className="text-sm text-slate-400 leading-relaxed">
+                Step through the four operational pillars governing AegisCore deployments across military-grade datacenters, TEMPEST-shielded hardware cages, and regulated national operators.
+              </p>
+            </div>
+
+            {/* Interactive Briefing Stage Selector */}
+            <div
+              role="tablist"
+              aria-label="Defense architecture briefing chapters"
+              className="flex flex-wrap items-center gap-1 p-1 bg-slate-900 border border-slate-800 rounded-lg shrink-0"
+            >
+              {[
+                '01. ZTNA & Multi-OS',
+                '02. Hardware & OOB Audit',
+                '03. QKD & Subsea Fiber',
+                '04. Sovereign Cloud & NIS2',
+              ].map((label, idx) => (
+                <button
+                  key={label}
+                  role="tab"
+                  aria-selected={activeBriefingIdx === idx}
+                  type="button"
+                  onClick={() => setActiveBriefingIdx(idx)}
+                  className={`px-3 py-1.5 rounded-md text-xs font-mono transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    activeBriefingIdx === idx
+                      ? 'bg-slate-800 text-cyan-300 font-semibold border border-cyan-500/40'
+                      : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {(() => {
+            const briefingChapters = [
+              {
+                index: '01',
+                domain: 'ZTNA Micro-Segmentation & Perimeter Doctrine',
+                title: 'Identity-Aware Rule Synthesis Across Multi-OS Firewalls & Segregated IT/OT Radars',
+                summary:
+                  'A zero-day exploit against a single firewall vendor must never collapse a sovereign enclave. Define source-identity-to-resource policies in the ZTNA Rule Builder to auto-generate nftables and ingress rules across OpenBSD PF, FreeBSD IPFW, Linux eBPF/XDP, Stormshield SNS, Palo Alto, Fortinet, Cisco, and Check Point—backed by dedicated IT and OT/ICS perimeter radars with integrated SOC ticketing.',
+                specs: [
+                  { label: 'ZTNA Rule Synthesis', value: 'Auto-Generated nftables & Firewall Ingress' },
+                  { label: 'Enforcement Diversity', value: '10+ Multi-OS, ASIC & Cloud Engines' },
+                  { label: 'Radar & Incident Ops', value: 'Segregated IT / OT-ICS Radar + SOC Tickets' },
+                  { label: 'Policy Push Convergence', value: '< 1.2s Fleet-Wide Verified Rollout' },
+                ],
+                ctaLabel: 'Launch ZTNA Rule Builder & Console',
+                ctaTab: 'ztna' as AppNavTab,
+              },
+              {
+                index: '02',
+                domain: 'Physical Hardware, Supply Chain & Interconnect Audit',
+                title: 'Bulk OOB Firmware Scans, 90-Day Warranty Alerts & Monte Carlo Failure Forecasting',
+                summary:
+                  'Audit rack-mounted firewalls, Thales Luna HSMs, and Equinix Fabric colocation cross-connects down to UEFI/BMC microcode. Trigger bulk out-of-band scans against centralized manufacturer firmware databases, flag appliances within 90 days of warranty expiry for procurement renewal, map high-risk NIS2 vendor sourcing, simulate 24-month hardware failure probabilities, and export signed Asset Integrity & Audit Trail PDFs.',
+                specs: [
+                  { label: 'Bulk OOB Inventory Scan', value: 'Vendor PSIRT / Redfish DB + Auto-Patch' },
+                  { label: 'Predictive Lifecycle', value: '24-Mo Monte Carlo & ≤90d Warranty Alerts' },
+                  { label: 'Equinix Fabric Audit', value: 'EU Cross-Connect < 15ms Threshold Alerts' },
+                  { label: 'Regulatory Export', value: 'Signed Asset Integrity & Audit Trail PDF' },
+                ],
+                ctaLabel: 'Launch Physical Hardware Audit',
+                ctaTab: 'hardware_audit' as AppNavTab,
+              },
+              {
+                index: '03',
+                domain: 'QKD Optical Backbone & Global Subsea Resilience',
+                title: 'ETSI GS QKD 014 Live Key Rotation, Subsea Consortium Health & VXLAN/EVPN-BGP',
+                summary:
+                  'Pair NIST FIPS 203/204 post-quantum tunnels with live ID Quantique, Toshiba, and NEC QKD optical links monitored for heartbeat and key-rotation latency across OpenBSD and Linux firewalls—plus open-source QKD simulators (QKDNetSim, QuISP, NetSquid). Audit global subsea cables (EllaLink, Amitié, Grace Hopper) with SecNumCloud v3.2 terrestrial landing-station compliance, D3.js dark fiber VXLAN/GENEVE/EVPN-BGP paths, and coherent 2D LEO constellation stability.',
+                specs: [
+                  { label: 'QKD Optical Backbone', value: 'ID Quantique / Toshiba / NEC · ETSI 014' },
+                  { label: 'Subsea Consortium Health', value: 'EllaLink · Amitié · Grace Hopper Uptime' },
+                  { label: 'Dark Fiber Multi-Tenancy', value: 'DWDM + VXLAN / GENEVE EVPN-BGP Paths' },
+                  { label: 'Space & Terrestrial Map', value: 'Coherent 2D Natural Earth LEO Integrity' },
+                ],
+                ctaLabel: 'Inspect QKD & Security Flow Matrix',
+                ctaTab: 'telemetry_matrix' as AppNavTab,
+              },
+              {
+                index: '04',
+                domain: 'Sovereign Cloud SLA, On-Premises Security & NIS2/DORA',
+                title: 'Regional NIS2/LPM Fiber Heatmap, 48h Cloud SLA Forecasting & On-Prem Hardening',
+                summary:
+                  'Track NIS2 and French LPM adherence node-by-node across European fibers on an interactive Regional Compliance Heatmap. Forecast 48-hour SLA uptime breaches across 3DS OUTSCALE, Scaleway, and IONIS with automatic SOC alerts above 80% confidence, while extending zero-trust micro-segmentation to on-premises OpenStack and VMware VCF/NSX-T private clouds.',
+                specs: [
+                  { label: 'Regional Fiber Compliance', value: 'Live European NIS2 / LPM Node Heatmap' },
+                  { label: 'Predictive Cloud SLA', value: '48h Forecast · >80% Confidence SOC Alert' },
+                  { label: 'On-Premises Cloud Stack', value: 'OpenStack Neutron & VMware VCF / NSX-T' },
+                  { label: 'Forensic Evidence Chain', value: 'SHA-256 Merkle + Ed25519 Signed Vault' },
+                ],
+                ctaLabel: 'Review Regional NIS2 & DORA Heatmap',
+                ctaTab: 'dora_compliance' as AppNavTab,
+              },
+            ];
+            const active = briefingChapters[activeBriefingIdx] || briefingChapters[0];
+
+            return (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch bg-slate-900 border border-slate-800 rounded-xl p-6 lg:p-8">
+                {/* Left: Hardened Rack Hardware Vault Visual */}
+                <div className="lg:col-span-5 flex flex-col justify-between space-y-4">
+                  <div className="relative rounded-lg overflow-hidden border border-slate-800 bg-slate-950 h-64 lg:h-full min-h-[260px]">
+                    <img
+                      src={defenseRackVaultImg}
+                      alt="Hardened TEMPEST-shielded sovereign server rack cage containing enterprise firewalls, Thales Luna HSM modules, and armored fiber cross-connects"
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover"
+                      onError={(e) => {
+                        (e.currentTarget as HTMLElement).style.display = 'none';
+                      }}
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/20 to-transparent pointer-events-none" />
+                    <div className="absolute bottom-4 left-4 right-4 text-xs">
+                      <div className="font-mono text-emerald-400 font-semibold">
+                        TEMPEST Cage · Hardware Root of Trust
+                      </div>
+                      <div className="text-slate-200 mt-0.5">
+                        Rack-mounted NGFW blades, FIPS 140-3 Level 3 HSM vaults, and continuous TPM 2.0 PCR0/PCR7 verification.
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Right: Structured Military-Grade Specification Readout */}
+                <div className="lg:col-span-7 flex flex-col justify-between space-y-6">
+                  <div className="space-y-3">
+                    <div className="flex items-center gap-2 text-xs font-mono text-slate-400">
+                      <span className="text-cyan-400 font-bold">Chapter {active.index}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{active.domain}</span>
+                    </div>
+                    <h3 className="text-xl sm:text-2xl font-bold text-slate-100 leading-snug">
+                      {active.title}
+                    </h3>
+                    <p className="text-sm text-slate-300 leading-relaxed">{active.summary}</p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-slate-800">
+                    {active.specs.map((spec) => (
+                      <div
+                        key={spec.label}
+                        className="bg-slate-950 border border-slate-800 rounded-lg p-3.5 space-y-1"
+                      >
+                        <div className="text-[11px] font-mono text-slate-500">{spec.label}</div>
+                        <div className="text-xs font-semibold text-slate-100 font-mono tabular-nums">
+                          {spec.value}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="pt-2 flex flex-wrap items-center justify-between gap-4">
+                    <button
+                      type="button"
+                      onClick={() => onLaunchApp(active.ctaTab)}
+                      className="px-4 py-2.5 text-xs font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 rounded-lg transition-colors inline-flex items-center gap-2 whitespace-nowrap cursor-pointer"
+                    >
+                      <span>{active.ctaLabel}</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+
+                    <div className="flex items-center gap-2 text-xs font-mono text-slate-400">
+                      <span>Slide {activeBriefingIdx + 1} / 4</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setActiveBriefingIdx((prev) => (prev + 1) % briefingChapters.length)
+                        }
+                        className="text-cyan-400 hover:text-cyan-300 underline underline-offset-4 cursor-pointer ml-2"
+                      >
+                        Next Chapter
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+        </section>
+
+        {/* Section 1b: Modernized Command Center & Autonomous SOAR Capabilities Grid */}
         <section
-          id="project-trade-finance"
-          className="scroll-mt-24 max-w-7xl mx-auto px-6 py-16 lg:py-20 border-t border-slate-800/80 space-y-12"
+          id="cybersecurity"
+          className="scroll-mt-24 max-w-7xl mx-auto px-6 py-16 lg:py-20 border-t border-slate-800/80 space-y-10"
         >
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
             <div className="max-w-2xl space-y-3">
               <p className="text-xs font-medium text-cyan-400">
-                Institutional Structuring · Development Banks · Export Credit Agencies · Commercial Lenders · Equity Funds
+                Autonomous SOAR &amp; Unified Command Center · Built for Critical Infrastructure
               </p>
               <h2
                 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-100"
                 style={{ textWrap: 'balance' }}
               >
-                Structured Project Finance &amp; Trade Finance Vehicles
+                Autonomous SOAR Response &amp; Sovereign Defense Capabilities
               </h2>
               <p className="text-sm text-slate-400 leading-relaxed">
-                Select a financing vehicle below to review the debt-and-equity structure, collateral backing, target returns, and how built-in cyber protection reduces operational default risk for lenders.
+                Orchestrate sub-second threat containment across multi-OS firewalls, kernel eBPF/XDP rings, ZTNA micro-segments, QKD optical trunks, subsea corridors, and regulated clouds from one cohesive European command plane.
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={() => onLaunchApp('billing')}
-              className="px-4 py-2.5 text-xs font-semibold text-slate-950 bg-cyan-400 hover:bg-cyan-300 rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Landmark className="w-3.5 h-3.5" />
-              <span>Open Revenue Forecast &amp; Pitch Deck</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={() => onLaunchApp('soar')}
+                className="px-4 py-2.5 text-xs font-semibold text-slate-950 bg-cyan-400 hover:bg-cyan-300 rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              >
+                <Zap className="w-3.5 h-3.5" />
+                <span>Launch SOAR Command Console</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onLaunchApp('knowledge')}
+                className="px-3.5 py-2.5 text-xs font-semibold text-cyan-300 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
+                <span>AI Best Practices Guide</span>
+              </button>
+            </div>
           </div>
 
-          {/* Interactive 3-Vehicle Selector Tabs */}
-          <div
-            role="tablist"
-            aria-label="Project Finance and Trade Finance Vehicles"
-            className="grid grid-cols-1 md:grid-cols-3 gap-4"
-          >
-            {PROJECT_TRADE_FINANCE_VEHICLES.map((vehicle) => {
-              const isActive = vehicle.id === activeVehicle.id;
+          {/* Featured SOAR Orchestration Spotlight Anchor */}
+          <div className="rounded-xl border border-cyan-500/35 bg-slate-900/75 p-6 lg:p-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <div className="lg:col-span-7 space-y-4">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-amber-400 font-semibold">
+                <Zap className="w-3.5 h-3.5 shrink-0" />
+                <span>Flagship Engine · Autonomous SOAR Orchestration &amp; Containment</span>
+              </div>
+              <h3 className="text-xl sm:text-2xl font-bold text-slate-100 leading-snug">
+                Detect, Synthesize, Sandbox-Verify, and Quarantine Across 10+ Firewall &amp; EDR Engines in Under 1.2 Seconds
+              </h3>
+              <p className="text-sm text-slate-300 leading-relaxed">
+                When behavioral telemetry or CISA KEV correlation flags an active intrusion, AegisCore SOAR compiles vendor-native containment rules for OpenBSD PF, FreeBSD IPFW, Linux nftables/eBPF, Stormshield SNS, Palo Alto PAN-OS, and FortiGate simultaneously—validating zero shadowing before isolating compromised endpoints into VLAN 999 and sealing the forensic record with Ed25519.
+              </p>
+
+              {/* 4-Stage Deterministic SOAR Pipeline */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2 text-xs font-mono">
+                {[
+                  { step: '01', name: 'eBPF / XDR Detect', detail: '84 ns NIC Ring' },
+                  { step: '02', name: 'Rule Synthesis', detail: 'Multi-OS Native' },
+                  { step: '03', name: 'Sandbox Dry-Run', detail: 'Zero Shadowing' },
+                  { step: '04', name: 'Contain & Seal', detail: 'VLAN 999 · Ed25519' },
+                ].map((stage) => (
+                  <div
+                    key={stage.step}
+                    className="p-3 rounded-lg bg-slate-950 border border-slate-800 space-y-0.5"
+                  >
+                    <div className="text-[10px] text-cyan-400 font-bold">Stage {stage.step}</div>
+                    <div className="text-slate-100 font-semibold">{stage.name}</div>
+                    <div className="text-[10px] text-slate-400">{stage.detail}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="lg:col-span-5 grid grid-cols-2 gap-3.5 font-mono">
+              <div className="p-4 rounded-lg bg-slate-950 border border-slate-800 space-y-1">
+                <div className="text-[11px] text-slate-500">Fleet Convergence</div>
+                <div className="text-2xl font-bold text-cyan-300 tabular-nums">&lt; 1.2 s</div>
+                <div className="text-[11px] text-slate-400">Synchronized multi-OS push</div>
+              </div>
+              <div className="p-4 rounded-lg bg-slate-950 border border-slate-800 space-y-1">
+                <div className="text-[11px] text-slate-500">XDP Drop Latency</div>
+                <div className="text-2xl font-bold text-emerald-400 tabular-nums">84 ns</div>
+                <div className="text-[11px] text-slate-400">0.27 W/Gbps hardware ring</div>
+              </div>
+              <div className="p-4 rounded-lg bg-slate-950 border border-slate-800 space-y-1">
+                <div className="text-[11px] text-slate-500">IT &amp; OT/ICS Radar</div>
+                <div className="text-2xl font-bold text-amber-400 tabular-nums">Segregated</div>
+                <div className="text-[11px] text-slate-400">2D/3D map + SOC tickets</div>
+              </div>
+              <div className="p-4 rounded-lg bg-slate-950 border border-slate-800 space-y-1">
+                <div className="text-[11px] text-slate-500">Forensic Custody</div>
+                <div className="text-2xl font-bold text-slate-100 tabular-nums">Ed25519</div>
+                <div className="text-[11px] text-slate-400">SHA-256 chain &amp; PDF seal</div>
+              </div>
+            </div>
+          </div>
+
+          {/* Responsive 8-Card Command Center Capabilities Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+            {[
+              {
+                icon: Zap,
+                code: '01 · Autonomous SOAR & Playbooks',
+                title: 'AI Playbook Synthesis, Dry-Run Sandbox & Instant Rollback',
+                description:
+                  'Automate triage, containment, and eradication with human-in-the-loop override, virtual sandbox shadowing validation, and one-click rollback across heterogeneous edge firewalls.',
+                proof: 'Verified containment playbooks + SOC ticket link',
+                tab: 'soar' as AppNavTab,
+              },
+              {
+                icon: Lock,
+                code: '02 · ZTNA & Micro-Segmentation',
+                title: 'Identity-Aware Rule Builder & PQC Fallback Guard',
+                description:
+                  'Define source-identity-to-resource policies that auto-generate nftables and firewall ingress rules while enforcing ML-KEM-768 / Kyber-1024 tunnels with instant classical downgrade alerts.',
+                proof: 'Live nftables synthesis + one-click re-key',
+                tab: 'ztna' as AppNavTab,
+              },
+              {
+                icon: Radio,
+                code: '03 · QKD Optical & Flow Matrix',
+                title: 'ETSI GS QKD 014 Heartbeat, Vendors & Open-Source Sims',
+                description:
+                  'Monitor live heartbeat and key-rotation latency across ID Quantique, Toshiba, and NEC QKD appliances, verify OpenBSD/Linux firewall compatibility, and map every security solution flow.',
+                proof: 'Live QKD rollover + QKDNetSim / QuISP / NetSquid',
+                tab: 'telemetry_matrix' as AppNavTab,
+              },
+              {
+                icon: Cpu,
+                code: '04 · Hardware Audit & Bulk Scan',
+                title: 'Bulk OOB Firmware Checks, ≤90d Alerts & Monte Carlo Engine',
+                description:
+                  'Sweep rack assets against centralized vendor firmware DBs, alert procurement on ≤90-day warranty expiry, run 24-month Monte Carlo failure projections, audit NIS2 sourcing & Equinix <15ms links, and export signed PDFs.',
+                proof: 'TPM 2.0 + Supply Chain Graph + Audit Trail PDF',
+                tab: 'hardware_audit' as AppNavTab,
+              },
+              {
+                icon: Network,
+                code: '05 · Subsea & Dark Fiber Fabric',
+                title: 'Consortium Health, VXLAN/EVPN-BGP & 2D LEO Stability',
+                description:
+                  'Audit EllaLink, Amitié, and Grace Hopper subsea uptime alongside SecNumCloud v3.2 terrestrial landing stations, D3.js dark fiber DWDM/VXLAN/GENEVE paths, and coherent 2D Natural Earth LEO links.',
+                proof: 'Subsea SecNumCloud health + EVPN-BGP resilience',
+                tab: 'topology' as AppNavTab,
+              },
+              {
+                icon: Radar,
+                code: '06 · Zero-Day & Darknet Intel',
+                title: 'Daily CISA KEV, CVE Velocity & Credential Correlation',
+                description:
+                  'Automatically ingest known exploited vulnerabilities and darknet leak alerts daily, cross-referencing them against exact rack firmware digests, hypervisors, and firewall versions.',
+                proof: 'Flags exposed infrastructure before exploitation',
+                tab: 'zero_day_intel' as AppNavTab,
+              },
+              {
+                icon: Server,
+                code: '07 · Sovereign & On-Prem Cloud',
+                title: '48h Predictive SLA Breaches, OpenStack & VMware VCF',
+                description:
+                  'Forecast uptime drops 48 hours ahead for Outscale, Scaleway, and IONIS with >80% confidence SOC alerts while enforcing micro-segmentation across on-premises OpenStack and VMware NSX-T.',
+                proof: '48h SLA breach alerts + OpenStack / VCF hardening',
+                tab: 'architecture' as AppNavTab,
+              },
+              {
+                icon: Sparkles,
+                code: '08 · AI Best Practices & Compliance',
+                title: 'Role-Based AI Checklists, Signed PDFs & NIS2/LPM Heatmap',
+                description:
+                  'Generate tailored NIS2, DORA, and SecNumCloud compliance checklists for auditors and SOC operators with Web Crypto signed PDF artifacts alongside the European Regional Compliance Heatmap.',
+                proof: 'AI checklist generator + cryptographically signed PDF',
+                tab: 'knowledge' as AppNavTab,
+              },
+            ].map((feature) => {
+              const IconComp = feature.icon;
               return (
-                <button
-                  key={vehicle.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  onClick={() => setActiveVehicleId(vehicle.id)}
-                  className={`text-left p-5 rounded-xl border transition-colors cursor-pointer space-y-2 ${
-                    isActive
-                      ? 'bg-slate-900 border-cyan-500/70'
-                      : 'bg-slate-900/40 border-slate-800 hover:border-slate-700'
-                  }`}
+                <article
+                  key={feature.code}
+                  className="p-5 rounded-xl border border-slate-800 bg-slate-900/50 hover:border-slate-700 transition-colors flex flex-col justify-between space-y-4"
                 >
-                  <div className="flex items-center justify-between text-xs font-mono">
-                    <span className={isActive ? 'text-cyan-300 font-semibold' : 'text-slate-400'}>
-                      {vehicle.indexLabel}. {vehicle.category}
-                    </span>
-                    <span className="text-slate-100 font-bold tabular-nums">{vehicle.facilitySize}</span>
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between text-xs font-mono">
+                      <span className="text-cyan-400 font-semibold">{feature.code}</span>
+                      <IconComp className="w-4 h-4 text-slate-400 shrink-0" />
+                    </div>
+                    <h3 className="text-sm font-bold text-slate-100 leading-snug">
+                      {feature.title}
+                    </h3>
+                    <p className="text-xs text-slate-300 leading-relaxed">
+                      {feature.description}
+                    </p>
                   </div>
-                  <div className="text-sm font-bold text-slate-100 leading-snug">{vehicle.title}</div>
-                  <div className="text-[11px] font-mono text-slate-400">
-                    {vehicle.tenor} · {vehicle.targetDscrOrYield}
+                  <div className="pt-3.5 border-t border-slate-800 flex items-center justify-between gap-2 text-[11px] font-mono">
+                    <span className="text-emerald-400 truncate">{feature.proof}</span>
+                    <button
+                      type="button"
+                      onClick={() => onLaunchApp(feature.tab)}
+                      className="text-cyan-400 hover:text-cyan-300 font-semibold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                    >
+                      <span>Inspect</span>
+                      <ArrowUpRight className="w-3 h-3" />
+                    </button>
                   </div>
-                </button>
+                </article>
               );
             })}
-          </div>
-
-          {/* Active Vehicle Deal Sheet & Capital Stack Visualizer */}
-          <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-6 lg:p-8 space-y-8">
-            <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-6 pb-6 border-b border-slate-800">
-              <div className="space-y-2 max-w-2xl">
-                <div className="text-xs font-mono text-cyan-400">
-                  {activeVehicle.category} · {activeVehicle.jurisdiction}
-                </div>
-                <h3 className="text-xl font-bold text-slate-100">{activeVehicle.title}</h3>
-                <p className="text-sm text-slate-300 leading-relaxed">{activeVehicle.thesis}</p>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 font-mono shrink-0">
-                <div className="p-3.5 rounded-lg bg-slate-950 border border-slate-800">
-                  <div className="text-[10px] text-slate-500">Target Facility</div>
-                  <div className="text-lg font-bold text-slate-100 tabular-nums mt-0.5">
-                    {activeVehicle.facilitySize}
-                  </div>
-                </div>
-                <div className="p-3.5 rounded-lg bg-slate-950 border border-slate-800">
-                  <div className="text-[10px] text-slate-500">{activeVehicle.targetDscrOrYieldLabel}</div>
-                  <div className="text-lg font-bold text-emerald-400 tabular-nums mt-0.5">
-                    {activeVehicle.targetDscrOrYield}
-                  </div>
-                </div>
-                <div className="p-3.5 rounded-lg bg-slate-950 border border-slate-800 col-span-2 sm:col-span-1">
-                  <div className="text-[10px] text-slate-500">Equity Return Profile</div>
-                  <div className="text-lg font-bold text-cyan-300 tabular-nums mt-0.5">
-                    {activeVehicle.targetIrr}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-              {/* Capital Stack Breakdown */}
-              <div className="lg:col-span-7 space-y-4">
-                <div className="flex items-center justify-between text-xs font-mono">
-                  <span className="font-bold text-slate-100">Indicative Capital Stack &amp; Syndication Tranches</span>
-                  <span className="text-slate-400">{activeVehicle.tenor}</span>
-                </div>
-
-                {/* Stacked Bar */}
-                <div className="w-full h-3 rounded-full overflow-hidden flex bg-slate-950 border border-slate-800">
-                  {activeVehicle.capitalStack.map((tranche, i) => (
-                    <div
-                      key={tranche.tranche}
-                      style={{ width: `${tranche.sharePct}%` }}
-                      className={
-                        i === 0 ? 'bg-cyan-400' : i === 1 ? 'bg-emerald-400' : 'bg-amber-400'
-                      }
-                      title={`${tranche.tranche}: ${tranche.sharePct}%`}
-                    />
-                  ))}
-                </div>
-
-                <div className="divide-y divide-slate-800 border border-slate-800 rounded-xl bg-slate-950">
-                  {activeVehicle.capitalStack.map((tranche, i) => (
-                    <div
-                      key={tranche.tranche}
-                      className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
-                    >
-                      <div className="space-y-0.5">
-                        <div className="font-semibold text-slate-100 flex items-center gap-2">
-                          <span
-                            className={`font-mono font-bold tabular-nums ${
-                              i === 0 ? 'text-cyan-400' : i === 1 ? 'text-emerald-400' : 'text-amber-400'
-                            }`}
-                          >
-                            {tranche.sharePct}%
-                          </span>
-                          <span>{tranche.tranche}</span>
-                        </div>
-                        <div className="text-[11px] text-slate-400">{tranche.providerArchetype}</div>
-                      </div>
-                      <span className="font-mono text-slate-200 font-semibold tabular-nums shrink-0">
-                        {tranche.pricingBand}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Collateral, Standards & Cyber-Bankability Advantage */}
-              <div className="lg:col-span-5 space-y-4">
-                <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
-                  <div className="text-xs font-mono text-slate-400 flex items-center gap-1.5">
-                    <Scale className="w-3.5 h-3.5 text-cyan-400" />
-                    <span>Security Package &amp; Collateral</span>
-                  </div>
-                  <p className="text-xs text-slate-300 leading-relaxed">{activeVehicle.assetCollateral}</p>
-                </div>
-
-                <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
-                  <div className="text-xs font-mono text-emerald-400 flex items-center gap-1.5">
-                    <Ship className="w-3.5 h-3.5 shrink-0" />
-                    <span>Cyber-Resilience Covenant Advantage</span>
-                  </div>
-                  <p className="text-xs text-slate-300 leading-relaxed">
-                    {activeVehicle.cyberBankabilityImpact}
-                  </p>
-                </div>
-
-                <div className="text-xs font-mono text-slate-400 pt-1">
-                  Standards:{' '}
-                  <span className="text-slate-200">{activeVehicle.covenantStandards.join(' · ')}</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-4 border-t border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[11px] font-mono text-slate-500">
-              <span>
-                Illustrative structuring model for qualified institutional investors, development banks, export credit agencies, and commercial lenders. Not a public securities offering.
-              </span>
-              <a
-                href="#contact"
-                className="text-cyan-400 hover:text-cyan-300 font-semibold inline-flex items-center gap-1 shrink-0"
-              >
-                <span>Request Term Sheet &amp; Credit Model</span>
-                <ArrowUpRight className="w-3.5 h-3.5" />
-              </a>
-            </div>
-          </div>
-
-          {/* Editorial Split: Boardroom Deal-Flow Visual + 4 Bankability Pillars */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-            <div className="lg:col-span-6">
-              <div className="relative w-full h-72 sm:h-80 lg:h-full min-h-[340px] rounded-xl overflow-hidden border border-slate-800 bg-slate-900">
-                <img
-                  src={tradeFinanceCorridorImg}
-                  alt="European institutional project finance and trade finance structuring boardroom overlooking renewable energy grid and maritime port logistics"
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover"
-                  onError={(e) => {
-                    (e.currentTarget as HTMLElement).style.display = 'none';
-                  }}
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/20 to-transparent pointer-events-none" />
-                <div className="absolute bottom-5 left-5 right-5 text-xs">
-                  <div className="font-semibold text-slate-100">
-                    Joint Credit-Committee &amp; Technical Architecture Diligence
-                  </div>
-                  <div className="text-slate-300 mt-0.5">
-                    Bridging project-finance sponsors, export credit agencies, trade banks, and sovereign security engineers in one auditable platform.
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-5">
-              {INVESTOR_BANKABILITY_PILLARS.map((pillar) => (
-                <div
-                  key={pillar.index}
-                  className="p-5 rounded-xl border border-slate-800 bg-slate-900/40 flex flex-col justify-between space-y-3"
-                >
-                  <div className="space-y-2">
-                    <div className="text-xs font-mono text-cyan-400">
-                      {pillar.index}. Bankability Pillar
-                    </div>
-                    <h3 className="text-sm font-bold text-slate-100">{pillar.title}</h3>
-                    <p className="text-xs text-slate-400 leading-relaxed">{pillar.outcome}</p>
-                  </div>
-                  <div className="pt-3 border-t border-slate-800 text-xs font-mono text-emerald-400 font-semibold">
-                    {pillar.metric}
-                  </div>
-                </div>
-              ))}
-            </div>
           </div>
         </section>
 
@@ -836,37 +1047,47 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
                   Infrastructure loans and government contracts last 10 to 15 years—longer than today&apos;s standard encryption is expected to stay safe against future quantum computers. We combine proven banking encryption with next-generation quantum-safe locks so sensitive records stay confidential for decades.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => onLaunchApp('lifecycle')}
-                className="text-xs font-semibold text-cyan-400 hover:text-cyan-300 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <span>Inspect Full Hardware &amp; Audit Console</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
+              <div className="flex flex-wrap items-center gap-4 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => onLaunchApp('hardware_audit')}
+                  className="text-xs font-semibold text-cyan-400 hover:text-cyan-300 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                >
+                  <span>Inspect Hardware &amp; Audit Console</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onLaunchApp('telemetry_matrix')}
+                  className="text-xs font-semibold text-emerald-400 hover:text-emerald-300 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                >
+                  <span>Live QKD Link Status</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
               {[
                 {
-                  label: 'Protected Payment & Bank Transfers',
-                  benefit: 'Secures wire transfers, trade credit documents, and inter-bank links against future decryption.',
-                  proof: 'Meets latest US & European national encryption rules',
+                  label: 'Hybrid PQC + Optical QKD Custody',
+                  benefit: 'Pairs NIST FIPS 203/204 cryptography with live ID Quantique, Toshiba, and NEC ETSI GS QKD 014 optical key rotation across inter-site trunks.',
+                  proof: 'Zero RSA/ECC fallback · Live key rollover',
                 },
                 {
-                  label: 'Tamper-Proof Signed Audit Logs',
-                  benefit: 'Every invoice, contract receipt, and system change receives a permanent cryptographic seal.',
-                  proof: 'Valid for 5-year statutory & tax archiving',
+                  label: 'Tamper-Proof Signed Audit Trails',
+                  benefit: 'Compiles firmware CVE trends, lifecycle status, and compliance events into Ed25519-sealed Asset Integrity & Audit Trail PDFs.',
+                  proof: 'Valid for 5-year ANSSI, NIS2 & DORA inspection',
                 },
                 {
-                  label: 'Hardware-Backed Key Vaults',
-                  benefit: 'Master security keys stay inside physical European security hardware—never exposed to cloud admins.',
-                  proof: 'Eliminates single-person insider theft risk',
+                  label: 'Hardware-Backed OOB Attestation',
+                  benefit: 'TPM 2.0 PCR0/PCR7 measurements and bulk Redfish/IPMI vendor firmware sweeps keep keys and microcode verified in physical EU vaults.',
+                  proof: 'Eliminates unpatched firmware & insider risk',
                 },
                 {
-                  label: 'European Legal Jurisdiction',
-                  benefit: '100% hosted and governed in Europe so foreign laws cannot compel disclosure of sovereign records.',
-                  proof: 'Required for French & EU public-sector contracts',
+                  label: 'SecNumCloud Subsea & Regional Governance',
+                  benefit: 'Maps EllaLink, Amitié, and Grace Hopper terrestrial landing stations and European fiber nodes to SecNumCloud 3.2 and NIS2/LPM controls.',
+                  proof: 'Required for French & EU public-sector tenders',
                 },
               ].map((card) => (
                 <div
@@ -893,7 +1114,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
               <div className="relative rounded-xl overflow-hidden border border-slate-800 bg-slate-900 aspect-[16/9]">
                 <img
                   src={VISUAL_ASSETS.pqcHsmHardware}
-                  alt="European physical hardware security vault protecting master encryption keys"
+                  alt="European physical hardware security vault protecting master encryption keys and QKD optical key appliances"
                   referrerPolicy="no-referrer"
                   className="w-full h-full object-cover"
                   onError={(e) => {
@@ -902,8 +1123,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/20 to-transparent pointer-events-none" />
                 <div className="absolute bottom-4 left-4 right-4 text-xs">
-                  <div className="font-semibold text-slate-100">Physical Security Vaults in Europe</div>
-                  <div className="text-slate-300 mt-0.5">Keeps master encryption keys and legal audit seals under strict physical custody.</div>
+                  <div className="font-semibold text-slate-100">HSM Vaults &amp; QKD Optical Key Appliances in Europe</div>
+                  <div className="text-slate-300 mt-0.5">Continuous ETSI GS QKD 014 heartbeat monitoring and FIPS 140-3 Level 3 hardware key custody.</div>
                 </div>
               </div>
 
@@ -919,8 +1140,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/20 to-transparent pointer-events-none" />
                 <div className="absolute bottom-4 left-4 right-4 text-xs">
-                  <div className="font-semibold text-slate-100">Satellite &amp; Undersea Cable Continuity</div>
-                  <div className="text-slate-300 mt-0.5">Detects signal interference and undersea fiber cuts early to keep international trade corridors online.</div>
+                  <div className="font-semibold text-slate-100">Subsea Consortium Health &amp; 2D LEO Constellation Stability</div>
+                  <div className="text-slate-300 mt-0.5">Audits EllaLink, Amitié, and Grace Hopper routes alongside SecNumCloud landing stations and coherent 2D LEO tracking.</div>
                 </div>
               </div>
             </div>
@@ -984,7 +1205,451 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
           </div>
         </section>
 
-        {/* Blueprints moved directly into #architecture above for immediate visibility */}
+        {/* Section 3b: Dedicated Space — How AegisCore Cybersecurity De-Risks Project Finance & Trade Finance */}
+        <section
+          id="infrastructure-finance"
+          className="scroll-mt-24 max-w-7xl mx-auto px-6 py-16 lg:py-20 border-t border-slate-800/80 space-y-12"
+        >
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+            <div className="max-w-3xl space-y-3">
+              <p className="text-xs font-medium text-cyan-400">
+                Cyber Assurance for Infrastructure Capital · Institutional Investors · Export Credit Agencies (ECAs) · Private Investors
+              </p>
+              <h2
+                className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-100"
+                style={{ textWrap: 'balance' }}
+              >
+                How AegisCore Cybersecurity Protects Project Finance &amp; Trade Finance Investments
+              </h2>
+              <p className="text-sm text-slate-400 leading-relaxed">
+                AegisCore is a cybersecurity company—not a bank. When institutional investors, Export Credit Agencies (ECAs), commercial lenders, or private investors finance data centers, maritime ports, or energy grids, a single cyber outage can stop cash flows and trigger loan default. Deploying AegisCore inside those assets gives capital providers verifiable, continuous proof that their financed infrastructure stays resilient, insured, and compliant.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => onLaunchApp('billing')}
+              className="px-4 py-2.5 text-xs font-semibold text-slate-950 bg-cyan-400 hover:bg-cyan-300 rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Landmark className="w-3.5 h-3.5" />
+              <span>Open TAM Penetration &amp; Investor Console</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          {/* 3-Audience Investor Confidence Strip: Institutional, ECAs, Private Investors */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            {INFRASTRUCTURE_STAKEHOLDER_ASSURANCES.map((stakeholder, idx) => (
+              <div
+                key={stakeholder.id}
+                className="p-6 rounded-xl border border-slate-800 bg-slate-900/50 flex flex-col justify-between space-y-4"
+              >
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between text-xs font-mono">
+                    <span className="text-cyan-400 font-semibold">
+                      0{idx + 1} · Capital Provider Assurance
+                    </span>
+                    <Landmark className="w-4 h-4 text-slate-500 shrink-0" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-slate-100">{stakeholder.audience}</h3>
+                    <p className="text-[11px] font-mono text-slate-400 mt-0.5">
+                      {stakeholder.subtitle}
+                    </p>
+                  </div>
+                  <p className="text-xs text-amber-300/90 leading-relaxed">
+                    <strong className="text-slate-200">Exposure:</strong> {stakeholder.cyberRiskAddressed}
+                  </p>
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    <strong className="text-slate-100">AegisCore Safeguard:</strong> {stakeholder.howAegisHelps}
+                  </p>
+                </div>
+                <div className="pt-3.5 border-t border-slate-800 text-xs font-mono text-emerald-400 font-semibold">
+                  {stakeholder.keyAssuranceMetric}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Reference Infrastructure & Trade Finance Deployment Profiles */}
+          <div className="space-y-5">
+            <div className="space-y-1">
+              <h3 className="text-sm font-bold text-slate-100 uppercase tracking-wider font-mono">
+                Reference Infrastructure &amp; Trade Finance Deployment Profiles
+              </h3>
+              <p className="text-xs text-slate-400">
+                Select a financed asset class to see how AegisCore&apos;s security controls reduce lender risk and protect collateral value.
+              </p>
+            </div>
+
+            <div
+              role="tablist"
+              aria-label="Infrastructure and Trade Finance Reference Profiles"
+              className="grid grid-cols-1 md:grid-cols-3 gap-4"
+            >
+              {PROJECT_TRADE_FINANCE_VEHICLES.map((vehicle) => {
+                const isActive = vehicle.id === activeVehicle.id;
+                return (
+                  <button
+                    key={vehicle.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => setActiveVehicleId(vehicle.id)}
+                    className={`text-left p-5 rounded-xl border transition-colors cursor-pointer space-y-2 ${
+                      isActive
+                        ? 'bg-slate-900 border-cyan-500/70'
+                        : 'bg-slate-900/40 border-slate-800 hover:border-slate-700'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between text-xs font-mono">
+                      <span className={isActive ? 'text-cyan-300 font-semibold' : 'text-slate-400'}>
+                        {vehicle.indexLabel}. {vehicle.category}
+                      </span>
+                      <span className="text-slate-100 font-bold tabular-nums">{vehicle.facilitySize}</span>
+                    </div>
+                    <div className="text-sm font-bold text-slate-100 leading-snug">{vehicle.title}</div>
+                    <div className="text-[11px] font-mono text-slate-400">
+                      {vehicle.tenor} · {vehicle.targetDscrOrYield}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-6 lg:p-8 space-y-8">
+              <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-6 pb-6 border-b border-slate-800">
+                <div className="space-y-2 max-w-2xl">
+                  <div className="text-xs font-mono text-cyan-400">
+                    {activeVehicle.category} · {activeVehicle.jurisdiction}
+                  </div>
+                  <h4 className="text-xl font-bold text-slate-100">{activeVehicle.title}</h4>
+                  <p className="text-sm text-slate-300 leading-relaxed">{activeVehicle.thesis}</p>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 font-mono shrink-0">
+                  <div className="p-3.5 rounded-lg bg-slate-950 border border-slate-800">
+                    <div className="text-[10px] text-slate-500">Reference Asset Pool</div>
+                    <div className="text-lg font-bold text-slate-100 tabular-nums mt-0.5">
+                      {activeVehicle.facilitySize}
+                    </div>
+                  </div>
+                  <div className="p-3.5 rounded-lg bg-slate-950 border border-slate-800">
+                    <div className="text-[10px] text-slate-500">{activeVehicle.targetDscrOrYieldLabel}</div>
+                    <div className="text-lg font-bold text-emerald-400 tabular-nums mt-0.5">
+                      {activeVehicle.targetDscrOrYield}
+                    </div>
+                  </div>
+                  <div className="p-3.5 rounded-lg bg-slate-950 border border-slate-800 col-span-2 sm:col-span-1">
+                    <div className="text-[10px] text-slate-500">Target Return Profile</div>
+                    <div className="text-lg font-bold text-cyan-300 tabular-nums mt-0.5">
+                      {activeVehicle.targetIrr}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+                <div className="lg:col-span-7 space-y-4">
+                  <div className="flex items-center justify-between text-xs font-mono">
+                    <span className="font-bold text-slate-100">Protected Capital Stack Breakdown</span>
+                    <span className="text-slate-400">{activeVehicle.tenor}</span>
+                  </div>
+
+                  <div className="w-full h-3 rounded-full overflow-hidden flex bg-slate-950 border border-slate-800">
+                    {activeVehicle.capitalStack.map((tranche, i) => (
+                      <div
+                        key={tranche.tranche}
+                        style={{ width: `${tranche.sharePct}%` }}
+                        className={
+                          i === 0 ? 'bg-cyan-400' : i === 1 ? 'bg-emerald-400' : 'bg-amber-400'
+                        }
+                        title={`${tranche.tranche}: ${tranche.sharePct}%`}
+                      />
+                    ))}
+                  </div>
+
+                  <div className="divide-y divide-slate-800 border border-slate-800 rounded-xl bg-slate-950">
+                    {activeVehicle.capitalStack.map((tranche, i) => (
+                      <div
+                        key={tranche.tranche}
+                        className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                      >
+                        <div className="space-y-0.5">
+                          <div className="font-semibold text-slate-100 flex items-center gap-2">
+                            <span
+                              className={`font-mono font-bold tabular-nums ${
+                                i === 0 ? 'text-cyan-400' : i === 1 ? 'text-emerald-400' : 'text-amber-400'
+                              }`}
+                            >
+                              {tranche.sharePct}%
+                            </span>
+                            <span>{tranche.tranche}</span>
+                          </div>
+                          <div className="text-[11px] text-slate-400">{tranche.providerArchetype}</div>
+                        </div>
+                        <span className="font-mono text-slate-200 font-semibold tabular-nums shrink-0">
+                          {tranche.pricingBand}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="lg:col-span-5 space-y-4">
+                  <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                    <div className="text-xs font-mono text-emerald-400 flex items-center gap-1.5">
+                      <Ship className="w-3.5 h-3.5 shrink-0" />
+                      <span>How AegisCore Cyber Defense Protects Lenders</span>
+                    </div>
+                    <p className="text-xs text-slate-300 leading-relaxed">
+                      {activeVehicle.cyberBankabilityImpact}
+                    </p>
+                  </div>
+
+                  <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                    <div className="text-xs font-mono text-slate-400 flex items-center gap-1.5">
+                      <Scale className="w-3.5 h-3.5 text-cyan-400" />
+                      <span>Underlying Asset Collateral Protected</span>
+                    </div>
+                    <p className="text-xs text-slate-300 leading-relaxed">{activeVehicle.assetCollateral}</p>
+                  </div>
+
+                  <div className="text-xs font-mono text-slate-400 pt-1">
+                    Standards:{' '}
+                    <span className="text-slate-200">{activeVehicle.covenantStandards.join(' · ')}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="pt-4 border-t border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[11px] font-mono text-slate-500">
+                <span>
+                  Illustrative cyber-bankability reference models showing how AegisCore protects infrastructure assets funded by institutional lenders, ECAs, and private investors.
+                </span>
+                <a
+                  href="#contact"
+                  className="text-cyan-400 hover:text-cyan-300 font-semibold inline-flex items-center gap-1 shrink-0"
+                >
+                  <span>Request Lender Cyber-Diligence Brief</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </a>
+              </div>
+            </div>
+          </div>
+
+          {/* Editorial Split: Diligence Visual + 4 Cyber-Bankability Pillars */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
+            <div className="lg:col-span-6">
+              <div className="relative w-full h-72 sm:h-80 lg:h-full min-h-[340px] rounded-xl overflow-hidden border border-slate-800 bg-slate-900">
+                <img
+                  src={tradeFinanceCorridorImg}
+                  alt="Infrastructure investment diligence room reviewing cyber resilience across energy grids and maritime ports"
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover"
+                  onError={(e) => {
+                    (e.currentTarget as HTMLElement).style.display = 'none';
+                  }}
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/20 to-transparent pointer-events-none" />
+                <div className="absolute bottom-5 left-5 right-5 text-xs">
+                  <div className="font-semibold text-slate-100">
+                    Closing the Gap Between Security Engineers and Credit Committees
+                  </div>
+                  <div className="text-slate-300 mt-0.5">
+                    Translating live firewall health, signed SBOMs, and post-quantum tunnel status into clear risk assurance for lenders, ECAs, and equity sponsors.
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-5">
+              {INVESTOR_BANKABILITY_PILLARS.map((pillar) => (
+                <div
+                  key={pillar.index}
+                  className="p-5 rounded-xl border border-slate-800 bg-slate-900/40 flex flex-col justify-between space-y-3"
+                >
+                  <div className="space-y-2">
+                    <div className="text-xs font-mono text-cyan-400">
+                      {pillar.index}. Assurance Outcome
+                    </div>
+                    <h4 className="text-sm font-bold text-slate-100">{pillar.title}</h4>
+                    <p className="text-xs text-slate-400 leading-relaxed">{pillar.outcome}</p>
+                  </div>
+                  <div className="pt-3 border-t border-slate-800 text-xs font-mono text-emerald-400 font-semibold">
+                    {pillar.metric}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Section 3c: Strategic Sovereign Cloud & Cybersecurity Partner Ecosystem */}
+        <section
+          id="outscale-partnership"
+          className="scroll-mt-24 max-w-7xl mx-auto px-6 py-16 lg:py-20 border-t border-slate-800/80 space-y-10"
+        >
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+            <div className="max-w-3xl space-y-3">
+              <p className="text-xs font-medium text-cyan-400">
+                Strategic Sovereign Cloud, Trusted Hyperscaler &amp; Academic Cyber Ecosystem
+              </p>
+              <h2
+                className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-100"
+                style={{ textWrap: 'balance' }}
+              >
+                Multi-Cloud &amp; Sovereign Cyber Alliances Across Europe
+              </h2>
+              <p className="text-sm text-slate-400 leading-relaxed">
+                AegisCore operates without single-cloud lock-in across European sovereign providers, on-premises <strong className="text-slate-200">OpenStack &amp; VMware VCF/NSX-T</strong> clusters, and premier French cybersecurity research schools—with live <strong className="text-cyan-300">48-hour Predictive SLA Breach Forecasting</strong> (&gt;80% SOC alert threshold) across <strong className="text-slate-200">3DS OUTSCALE</strong>, <strong className="text-slate-200">Scaleway</strong>, <strong className="text-slate-200">IONOS Cloud</strong>, <strong className="text-slate-200">IONIS Education Group</strong>, and <strong className="text-slate-200">Google Cloud / S3NS</strong>.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => onLaunchApp('overview')}
+                className="px-4 py-2.5 text-xs font-semibold text-cyan-300 bg-slate-900 hover:bg-slate-800 border border-cyan-800 rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              >
+                <Cloud className="w-3.5 h-3.5 text-cyan-400" />
+                <span>Inspect 48h Predictive SLA Telemetry</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onLaunchApp('architecture')}
+                className="px-3.5 py-2.5 text-xs font-semibold text-slate-200 bg-slate-950 hover:bg-slate-800 border border-slate-700 rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              >
+                <Server className="w-3.5 h-3.5 text-emerald-400" />
+                <span>VXLAN/GENEVE &amp; On-Prem Cloud</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Interactive 5-Partner Selector Tabs */}
+          <div
+            role="tablist"
+            aria-label="Strategic cloud and cybersecurity partner blueprints"
+            className="flex flex-wrap items-center gap-2 border-b border-slate-800 pb-4"
+          >
+            {STRATEGIC_PARTNER_BLUEPRINTS.map((partner) => {
+              const isSelected = partner.id === activePartner.id;
+              return (
+                <button
+                  key={partner.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => setActivePartnerId(partner.id)}
+                  className={`px-4 py-2.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer border ${
+                    isSelected
+                      ? 'bg-cyan-950/80 border-cyan-500/70 text-cyan-200'
+                      : 'bg-slate-900/60 border-slate-800 text-slate-300 hover:text-white hover:border-slate-700'
+                  }`}
+                >
+                  {partner.shortLabel}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Active Partner Banner Summary */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl border border-slate-800 bg-slate-900/50 p-6">
+            <div className="space-y-2 max-w-3xl">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-slate-400">
+                <span className="text-cyan-400 font-semibold">{activePartner.partnerType}</span>
+                <span aria-hidden="true">·</span>
+                <span className="text-emerald-400 font-semibold">{activePartner.headlineBadge}</span>
+              </div>
+              <h3 className="text-lg sm:text-xl font-bold text-slate-100">
+                {activePartner.partnerName}
+              </h3>
+              <p className="text-sm text-slate-300 leading-relaxed">{activePartner.summary}</p>
+            </div>
+
+            <a
+              href={activePartner.partnerWebsite}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-4 py-2.5 text-xs font-semibold text-cyan-300 bg-slate-950 hover:bg-slate-800 border border-slate-700 rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            >
+              <span>{activePartner.websiteLabel}</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          </div>
+
+          {/* Active Partner Credentials & Complementary Architecture */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-7 rounded-xl border border-slate-800 bg-slate-900/50 p-6 space-y-4">
+              <div className="flex items-center justify-between gap-2 border-b border-slate-800 pb-3">
+                <h4 className="text-sm font-bold text-slate-100 flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>Why {activePartner.shortLabel} Fits AegisCore&apos;s Architecture</span>
+                </h4>
+                <span className="text-[11px] font-mono text-emerald-400 font-semibold whitespace-nowrap">
+                  {activePartner.headlineBadge}
+                </span>
+              </div>
+              <ul className="space-y-2.5 text-xs text-slate-300">
+                {activePartner.qualificationFacts.map((fact) => (
+                  <li key={fact} className="flex items-start gap-2.5">
+                    <CheckCircle2 className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
+                    <span className="leading-relaxed">{fact}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="lg:col-span-5 rounded-xl border border-slate-800 bg-slate-900/50 p-6 flex flex-col justify-between space-y-4">
+              <div className="space-y-3">
+                <h4 className="text-sm font-bold text-slate-100">
+                  {activePartner.ecosystemHeading}
+                </h4>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  {activePartner.ecosystemSummary}
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                  {activePartner.complementaryEcosystemPeers.map((peer) => (
+                    <div
+                      key={peer}
+                      className="px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-[11px] font-mono text-slate-200"
+                    >
+                      {peer}
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className="pt-3 border-t border-slate-800 text-[11px] font-mono text-slate-500">
+                {activePartner.statusDisclaimer}
+              </div>
+            </div>
+          </div>
+
+          {/* 4 Concrete Partnership Tracks for the Selected Partner */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            {activePartner.pillars.map((pillar) => (
+              <article
+                key={`${activePartner.id}-${pillar.index}`}
+                className="p-6 rounded-xl border border-slate-800 bg-slate-900/50 flex flex-col justify-between space-y-4"
+              >
+                <div className="space-y-2.5">
+                  <div className="text-xs font-mono text-cyan-400 font-semibold">
+                    Track {pillar.index} · {pillar.track}
+                  </div>
+                  <h4 className="text-base font-bold text-slate-100 leading-snug">
+                    {pillar.title}
+                  </h4>
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    {pillar.description}
+                  </p>
+                </div>
+                <div className="pt-3.5 border-t border-slate-800 text-xs text-emerald-400 font-medium">
+                  Joint Value: {pillar.jointOutcome}
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
 
         {/* Section 4: Lower Energy Costs & Green Financing Economics */}
         <section id="sustainability" className="scroll-mt-24 max-w-7xl mx-auto px-6 py-16 lg:py-20 border-t border-slate-800/80">
@@ -1130,30 +1795,30 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-2">
                 <div className="space-y-1.5 border-t border-slate-800 pt-4">
-                  <h3 className="text-sm font-semibold text-slate-100">Instant Isolation of Compromised Machines</h3>
+                  <h3 className="text-sm font-semibold text-slate-100">ZTNA Micro-Segmentation &amp; Instant Quarantine</h3>
                   <p className="text-xs text-slate-400 leading-relaxed">
-                    Suspicious activity triggers automatic quarantine into a locked holding zone, preventing ransomware from spreading across offices or industrial sites.
+                    Identity-aware policies auto-generate nftables and ingress firewall rules while suspicious hosts are quarantined into VLAN 999 before lateral spread occurs.
                   </p>
                 </div>
 
                 <div className="space-y-1.5 border-t border-slate-800 pt-4">
-                  <h3 className="text-sm font-semibold text-slate-100">24-Month Hardware Replacement Forecasting</h3>
+                  <h3 className="text-sm font-semibold text-slate-100">Monte Carlo Failure &amp; ≤90-Day Warranty Alerts</h3>
                   <p className="text-xs text-slate-400 leading-relaxed">
-                    Tracks equipment end-of-life dates two years ahead and flags newly discovered security flaws daily so capital budgets have zero surprise write-offs.
+                    Combines bulk OOB vendor firmware sweeps with 24-month Monte Carlo failure simulations and automated 90-day procurement renewal alerts so capital budgets have zero surprises.
                   </p>
                 </div>
 
                 <div className="space-y-1.5 border-t border-slate-800 pt-4">
-                  <h3 className="text-sm font-semibold text-slate-100">Safe Testing Before Network Changes</h3>
+                  <h3 className="text-sm font-semibold text-slate-100">Dark Fiber VXLAN / EVPN-BGP &amp; Equinix Audits</h3>
                   <p className="text-xs text-slate-400 leading-relaxed">
-                    Every security policy update is tested in a simulated twin before going live—preventing accidental outages on banking or utility networks.
+                    Isolates multi-tenant traffic across DWDM dark fiber pairs using VXLAN/GENEVE EVPN-BGP while alerting whenever EU Equinix cross-connect latency breaches 15 ms.
                   </p>
                 </div>
 
                 <div className="space-y-1.5 border-t border-slate-800 pt-4">
-                  <h3 className="text-sm font-semibold text-slate-100">Global Undersea Cable &amp; Satellite Monitoring</h3>
+                  <h3 className="text-sm font-semibold text-slate-100">Subsea Consortium Health &amp; 2D LEO Stability</h3>
                   <p className="text-xs text-slate-400 leading-relaxed">
-                    Tracks seismic events near undersea fiber cables and satellite disruptions to warn trading desks and port operators before connectivity fails.
+                    Tracks EllaLink, Amitié, and Grace Hopper uptime, SecNumCloud terrestrial landing stations, and coherent 2D Natural Earth LEO telemetry before connectivity fails.
                   </p>
                 </div>
               </div>
@@ -1372,24 +2037,24 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
             <div className="lg:col-span-5 space-y-4">
               <p className="text-xs font-medium text-cyan-400">
-                Investor Relations · Credit Committees · Project &amp; Trade Finance Sponsors
+                Enterprise Security Teams · Sovereign Cloud Partners · Institutional &amp; ECA Diligence
               </p>
               <h2
                 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-100"
                 style={{ textWrap: 'balance' }}
               >
-                Request Data Room Access, Term Sheets &amp; Technical Diligence
+                Schedule a Sovereign Cybersecurity Briefing or Investor Diligence Review
               </h2>
               <p className="text-sm text-slate-400 leading-relaxed">
-                Speak directly with our finance structuring and risk-management team to review cash-flow models, lender covenant terms, export-credit guarantee structures, and verified security audit reports.
+                Speak directly with our cybersecurity architects and risk-assurance team to evaluate a 90-day pilot, discuss cloud &amp; academic partnerships (3DS OUTSCALE, Scaleway, IONOS Cloud, IONIS Group, Google Cloud / S3NS), or review cyber-bankability documentation for infrastructure lenders and Export Credit Agencies.
               </p>
               <div className="pt-3">
                 <button
                   type="button"
-                  onClick={() => onLaunchApp('billing')}
+                  onClick={() => onLaunchApp('overview')}
                   className="text-sm font-semibold text-cyan-400 hover:text-cyan-300 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                 >
-                  <span>Skip ahead and open the Revenue Forecast &amp; Pitch Console</span>
+                  <span>Skip ahead and launch the live Security Console</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
@@ -1400,10 +2065,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
                 <div className="p-8 rounded-xl border border-emerald-800/80 bg-emerald-950/20 space-y-4">
                   <div className="flex items-center gap-2.5 text-emerald-400 font-semibold text-base">
                     <CheckCircle2 className="w-5 h-5" />
-                    <span>Investor &amp; Diligence Data Room Request Confirmed</span>
+                    <span>Security Architecture &amp; Diligence Request Confirmed</span>
                   </div>
                   <p className="text-sm text-slate-300 leading-relaxed">
-                    We received the briefing request for <strong className="text-slate-100">{organization}</strong> ({investorRole} · {fleetScale} · {primaryStack}). Term sheets and risk-diligence files have been queued for <span className="font-mono text-cyan-300">{email}</span>.
+                    We received the briefing request for <strong className="text-slate-100">{organization}</strong> ({investorRole} · {fleetScale} · {primaryStack}). Architecture briefs and diligence files have been queued for <span className="font-mono text-cyan-300">{email}</span>.
                   </p>
                   {persistedInquiryId ? (
                     <div className="text-xs font-mono text-emerald-300">
@@ -1417,10 +2082,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
                   <div className="flex flex-wrap items-center gap-3 pt-2">
                     <button
                       type="button"
-                      onClick={() => onLaunchApp('billing')}
+                      onClick={() => onLaunchApp('overview')}
                       className="px-4 py-2 text-xs font-semibold text-slate-950 bg-cyan-400 hover:bg-cyan-300 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
                     >
-                      Open Investor Pitch &amp; Revenue Forecast
+                      Launch Live Security Console
                     </button>
                     <button
                       type="button"
@@ -1445,28 +2110,28 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1.5">
                       <label htmlFor="org-name" className="text-xs font-medium text-slate-300 block">
-                        Institution / Organization
+                        Organization / Institution
                       </label>
                       <input
                         id="org-name"
                         type="text"
                         value={organization}
                         onChange={(e) => setOrganization(e.target.value)}
-                        placeholder="European Infrastructure & Trade Bank SA"
+                        placeholder="European Grid Operator / Bank / Cloud Partner"
                         className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500"
                       />
                     </div>
 
                     <div className="space-y-1.5">
                       <label htmlFor="work-email" className="text-xs font-medium text-slate-300 block">
-                        Institutional Email
+                        Work Email
                       </label>
                       <input
                         id="work-email"
                         type="email"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        placeholder="structuring@institution.eu"
+                        placeholder="security@organization.eu"
                         className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500"
                       />
                     </div>
@@ -1475,7 +2140,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div className="space-y-1.5">
                       <label htmlFor="investor-role" className="text-xs font-medium text-slate-300 block">
-                        Investor / Counterparty Role
+                        Role / Counterparty
                       </label>
                       <select
                         id="investor-role"
@@ -1483,16 +2148,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
                         onChange={(e) => setInvestorRole(e.target.value)}
                         className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2.5 text-xs text-slate-100 focus:outline-none focus:border-cyan-500"
                       >
-                        <option>Infrastructure Lender / Development Bank</option>
-                        <option>Trade Finance Bank / Export Credit Agency</option>
-                        <option>Institutional Equity / Family Office</option>
-                        <option>Project Sponsor / Risk Officer</option>
+                        <option>CISO / Enterprise Security Architect</option>
+                        <option>Cloud Partner (OUTSCALE / Scaleway / IONOS / Google S3NS)</option>
+                        <option>Academic &amp; Cyber R&amp;D Partner (IONIS / EPITA / Epitech)</option>
+                        <option>Institutional Investor / Infrastructure Lender</option>
+                        <option>Export Credit Agency (ECA) / Trade Bank</option>
+                        <option>Private Investor / Family Office</option>
                       </select>
                     </div>
 
                     <div className="space-y-1.5">
                       <label htmlFor="fleet-scale" className="text-xs font-medium text-slate-300 block">
-                        Indicative Ticket / Facility Size
+                        Deployment or Diligence Scope
                       </label>
                       <select
                         id="fleet-scale"
@@ -1500,16 +2167,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
                         onChange={(e) => setFleetScale(e.target.value)}
                         className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2.5 text-xs text-slate-100 focus:outline-none focus:border-cyan-500"
                       >
-                        <option>€500K – €2M Seed / Co-Investment</option>
-                        <option>€2M – €10M Trade Credit / Senior Loan</option>
-                        <option>€10M – €25M Senior Infrastructure Debt</option>
-                        <option>€25M+ Syndicated Project Loan</option>
+                        <option>500 – 5,000 Critical Endpoints / Nodes</option>
+                        <option>5,000+ Multi-Site / Sovereign Cloud Fleet</option>
+                        <option>Infrastructure Project / ECA Cyber Diligence</option>
+                        <option>Multi-Cloud ISV / Marketplace Co-Deployment</option>
+                        <option>Academic Cyber-Range &amp; PQC Research Lab</option>
                       </select>
                     </div>
 
                     <div className="space-y-1.5">
                       <label htmlFor="primary-stack" className="text-xs font-medium text-slate-300 block">
-                        Target Financing Vehicle
+                        Primary Interest
                       </label>
                       <select
                         id="primary-stack"
@@ -1517,10 +2185,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
                         onChange={(e) => setPrimaryStack(e.target.value)}
                         className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2.5 text-xs text-slate-100 focus:outline-none focus:border-cyan-500"
                       >
-                        <option>European Low-Energy Data Center Fund (€45M)</option>
-                        <option>Maritime Port &amp; Trade Credit Line (€30M)</option>
-                        <option>Power Grid &amp; Industrial Upgrade Loan (€60M)</option>
-                        <option>Sovereign Enterprise Security Pilot</option>
+                        <option>Sovereign Cybersecurity &amp; PQC ZTNA Pilot</option>
+                        <option>3DS OUTSCALE / Scaleway / IONOS Cloud Alliance</option>
+                        <option>Google Cloud Assured Workloads / S3NS Integration</option>
+                        <option>IONIS Group (EPITA / Epitech) Cyber-Range Partnership</option>
+                        <option>Project Finance &amp; ECA Cyber Assurance</option>
+                        <option>Trade Finance &amp; Port Cyber Protection</option>
                       </select>
                     </div>
                   </div>
@@ -1531,7 +2201,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
 
                   <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
                     <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-slate-500">
-                      <span>Equator Principles · European Green Financing · Sovereign Cloud Ready</span>
+                      <span>SecNumCloud 3.2 Ready · NIST FIPS 203–205 · NIS2 &amp; DORA</span>
                       {user ? (
                         <span className="text-emerald-400">Cloud Sync Active ({user.email})</span>
                       ) : (
@@ -1549,7 +2219,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
                       disabled={isSubmittingReview}
                       className="px-5 py-2.5 text-xs font-semibold text-slate-950 bg-cyan-400 hover:bg-cyan-300 rounded-lg transition-colors whitespace-nowrap shrink-0 disabled:opacity-50 cursor-pointer"
                     >
-                      {isSubmittingReview ? 'Submitting Request...' : 'Request Data Room & Term Sheet'}
+                      {isSubmittingReview ? 'Submitting Request...' : 'Request Briefing & Diligence Pack'}
                     </button>
                   </div>
                 </form>
@@ -1566,7 +2236,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
             <AegisCoreLogo size="sm" />
             <div className="space-y-0.5">
               <div className="text-sm font-bold text-slate-100">AegisCore</div>
-              <div>European Sovereign Cyber Risk Management, Infrastructure &amp; Trade Finance Platform</div>
+              <div>Sovereign European Cybersecurity Platform for Critical Infrastructure</div>
             </div>
           </div>
 
@@ -1577,27 +2247,45 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
             <a href="#pqc-compliance" className="hover:text-slate-200 transition-colors">
               {t.nav.pqcCompliance}
             </a>
-            <a href="#sustainability" className="hover:text-slate-200 transition-colors">
-              {t.nav.greenDc}
-            </a>
+            <button
+              type="button"
+              onClick={() => onLaunchApp('hardware_audit')}
+              className="hover:text-slate-200 transition-colors cursor-pointer"
+            >
+              Hardware Audit
+            </button>
+            <button
+              type="button"
+              onClick={() => onLaunchApp('topology')}
+              className="hover:text-slate-200 transition-colors cursor-pointer"
+            >
+              Subsea &amp; Dark Fiber
+            </button>
+            <button
+              type="button"
+              onClick={() => onLaunchApp('telemetry_matrix')}
+              className="hover:text-slate-200 transition-colors cursor-pointer"
+            >
+              QKD &amp; Flow Matrix
+            </button>
             <button
               type="button"
               onClick={() => onLaunchApp('knowledge')}
-              className="hover:text-slate-200 transition-colors"
+              className="hover:text-slate-200 transition-colors cursor-pointer"
             >
               {t.nav.research}
             </button>
             <button
               type="button"
               onClick={() => onLaunchApp('billing')}
-              className="hover:text-slate-200 transition-colors"
+              className="hover:text-slate-200 transition-colors cursor-pointer"
             >
               {t.nav.investorsBilling}
             </button>
             <button
               type="button"
               onClick={() => onLaunchApp('overview')}
-              className="text-cyan-400 hover:text-cyan-300 font-medium transition-colors"
+              className="text-cyan-400 hover:text-cyan-300 font-medium transition-colors cursor-pointer"
             >
               {t.nav.openConsole}
             </button>

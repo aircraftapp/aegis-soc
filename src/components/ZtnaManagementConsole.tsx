@@ -32,11 +32,15 @@ import {
   ChevronDown,
   ChevronRight,
   Database,
-  Share2
+  Share2,
+  Archive
 } from 'lucide-react';
 import { FirewallNode, EdrSensor, TelemetryEvent } from '../types/security';
 import { IamPamGovernanceConsole } from './IamPamGovernanceConsole';
 import { WireGuardPgpOAuthModule } from './WireGuardPgpOAuthModule';
+import { ZtnaPqcTelemetrySuite } from './ZtnaPqcTelemetrySuite';
+import { CloudZeroTrustBestPracticesPanel } from './CloudZeroTrustBestPracticesPanel';
+import { ZtnaMicrosegmentationRuleBuilder } from './ZtnaMicrosegmentationRuleBuilder';
 
 // ZTNA Policy Interface
 export interface ZtnaAccessPolicy {
@@ -422,11 +426,13 @@ export const SDP_CONNECTOR_GATEWAYS: SdpConnectorGateway[] = [
 interface ZtnaManagementConsoleProps {
   firewalls?: FirewallNode[];
   edrSensors?: EdrSensor[];
+  onOpenComplianceArtifacts?: () => void;
 }
 
 export const ZtnaManagementConsole: React.FC<ZtnaManagementConsoleProps> = ({
   firewalls = [],
-  edrSensors = []
+  edrSensors = [],
+  onOpenComplianceArtifacts,
 }) => {
   // Navigation sub-tab
   const [activeSubTab, setActiveSubTab] = useState<'policies' | 'sessions' | 'simulator' | 'connectors' | 'iam_pam' | 'wireguard_pgp_oauth'>('policies');
@@ -668,11 +674,21 @@ export const ZtnaManagementConsole: React.FC<ZtnaManagementConsoleProps> = ({
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          {onOpenComplianceArtifacts && (
+            <button
+              type="button"
+              onClick={onOpenComplianceArtifacts}
+              className="px-3 py-1.5 text-xs font-semibold text-cyan-300 bg-slate-900 hover:bg-slate-800 border border-cyan-800 rounded-lg transition-colors flex items-center gap-1.5 font-mono whitespace-nowrap"
+            >
+              <Archive className="w-3.5 h-3.5" />
+              <span>Compliance Artifacts</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setIsCreatePolicyModalOpen(true)}
-            className="px-3.5 py-1.5 text-xs font-semibold text-slate-950 bg-cyan-400 hover:bg-cyan-300 rounded-lg shadow-sm transition-colors flex items-center gap-1.5 font-mono"
+            className="px-3.5 py-1.5 text-xs font-semibold text-slate-950 bg-cyan-400 hover:bg-cyan-300 rounded-lg shadow-sm transition-colors flex items-center gap-1.5 font-mono whitespace-nowrap"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Create ZTNA Policy</span>
@@ -734,6 +750,9 @@ export const ZtnaManagementConsole: React.FC<ZtnaManagementConsoleProps> = ({
           <span className="text-[10px] text-slate-400">WireGuard + Hybrid Diode</span>
         </div>
       </div>
+
+      {/* Quantum-Safe Downgrade Guard, Active PQC Tunnels Widget & D3.js Latency Overhead Comparison */}
+      <ZtnaPqcTelemetrySuite onOpenComplianceArtifacts={onOpenComplianceArtifacts} />
 
       {/* Sub-Tabs Navigation */}
       <div className="flex items-center gap-2 border-b border-slate-800 pb-2 text-xs font-mono">
@@ -1373,6 +1392,12 @@ export const ZtnaManagementConsole: React.FC<ZtnaManagementConsoleProps> = ({
           ))}
         </div>
       )}
+
+      {/* ZTNA MICRO-SEGMENTATION RULE BUILDER (NFTABLES / PF / IDENTITY PROXY) */}
+      <ZtnaMicrosegmentationRuleBuilder />
+
+      {/* ZTNA & ZERO TRUST CLOUD SECURITY / CLOUD NETWORK SECURITY BEST PRACTICES */}
+      <CloudZeroTrustBestPracticesPanel />
 
       {/* CREATE ZTNA POLICY MODAL */}
       {isCreatePolicyModalOpen && (

@@ -235,9 +235,11 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
   const filteredFws = firewalls.filter(f => {
     const matchesType = filterType === 'all' 
       ? true 
-      : filterType === 'commercial' 
-        ? ['palo_alto', 'fortinet', 'cisco_firepower'].includes(f.type)
-        : f.type === filterType;
+      : filterType === 'sovereign_eu'
+        ? ['stormshield_sns', 'opnsense', 'cilium_tetragon'].includes(f.type)
+        : filterType === 'commercial' 
+          ? ['palo_alto', 'fortinet', 'cisco_firepower', 'checkpoint_quantum'].includes(f.type)
+          : f.type === filterType;
     const matchesSearch = f.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       f.ip.includes(searchTerm) ||
       f.location.toLowerCase().includes(searchTerm.toLowerCase());
@@ -281,6 +283,14 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
       snippet = `ipfw table 1 add $BREACH_IP/32 0\nipfw add 50 deny all from table(1) to any in`;
     } else if (fw.type === 'linux_nftables') {
       snippet = `nft add element inet filter c2_blacklist { $BREACH_IP }\nbpftool map update id 14 key ... value drop`;
+    } else if (fw.type === 'stormshield_sns') {
+      snippet = `CONFIG OBJECT HOST NEW name="Aegis_Breach" ip="$BREACH_IP"\nCONFIG FILTER RULE INSERT index=10 state=on action=block log=all srctarget="Aegis_Breach" dsttarget=any\nCONFIG FILTER ACTIVATE`;
+    } else if (fw.type === 'opnsense') {
+      snippet = `POST /api/firewall/alias_util/add/AegisCore_Blocklist_API {"address":"$BREACH_IP"}\n# pfctl -t AegisCore_Blocklist_API -T add $BREACH_IP`;
+    } else if (fw.type === 'checkpoint_quantum') {
+      snippet = `fw sam -s localhost -t 3600 -i src $BREACH_IP -J drop -l`;
+    } else if (fw.type === 'cilium_tetragon') {
+      snippet = `apiVersion: cilium.io/v2\nkind: CiliumClusterwideNetworkPolicy\nspec:\n  egressDeny: [{ toCIDR: ["$BREACH_IP/32"] }]`;
     } else {
       snippet = `set address-group DAG-Quarantine-AI member $BREACH_IP\ncommit`;
     }
@@ -312,7 +322,9 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
     const targetFw = firewalls.find(f => f.id === targetFwId) || firewalls[0];
     const targetTable = targetFw.activeDynamicTables[0]?.tableName || '<bruteforce>';
     onInjectIpToTable(targetFw.id, targetTable, rule.breachingHostDetails.ip);
-    alert(`[ADAPTIVE ENFORCEMENT] Host ${rule.breachingHostDetails.hostname} (${rule.breachingHostDetails.ip}) dynamically injected into ${targetFw.name} table ${targetTable} for zone ${rule.firewallZone}.`);
+    setCliOutput(
+      `[ADAPTIVE ENFORCEMENT] Host ${rule.breachingHostDetails.hostname} (${rule.breachingHostDetails.ip}) dynamically injected into ${targetFw.name} table ${targetTable} for zone ${rule.firewallZone}.`
+    );
   };
 
   const handleSimulateCli = (fw: FirewallNode) => {
@@ -322,6 +334,14 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
       setCliOutput(`# ipfw show\n00010 1489012 890141920 check-state\n00020  412091   49102810 allow ip from any to any via lo0\n00050   19820    1284910 deny all from table(1) to any in\n00100   84102   94102410 pipe 1 ip from table(2) to any in\n00200 4891020 3891029410 allow tcp from any to 10.10.10.0/24 443 in setup keep-state\n\n# ipfw table 1 list\n198.51.100.187/32 0\n198.51.100.210/32 0\n45.154.255.8/32 0`);
     } else if (fw.type === 'linux_nftables') {
       setCliOutput(`# nft list ruleset | head -n 25\ntable inet filter {\n  set c2_blacklist {\n    type ipv4_addr\n    flags dynamic, timeout\n    elements = { 103.151.125.9, 185.220.101.5, 198.51.100.187 timeout 23h59m }\n  }\n  chain ingress_xdp {\n    type filter hook ingress device enp3s0f0np0 priority -500; policy accept;\n    ip saddr @c2_blacklist drop\n  }\n}\n# bpftool prog show name xdp_drop_func\n42: xdp  name xdp_drop_func  tag 9b8c049d102e  gpl\n\tloaded_at 2026-10-10T08:12:00-0800  uid 0\n\txlated 288B  jited 184B  memlock 4096B  map_ids 14,15`);
+    } else if (fw.type === 'stormshield_sns') {
+      setCliOutput(`# Stormshield SNS 4.8.3 LTSB (ANSSI Qualification Standard · SMC Connected)\nSNS> MONITOR BLACKLIST LIST\n198.51.100.187   ttl=3512s   reason="AegisCore SOAR Dynamic Quarantine"\n185.220.101.5    ttl=3490s   reason="ANSSI CERT-FR IOC Sync"\n91.240.118.172   ttl=2980s   reason="OT Modbus Write Violation"\n\nSNS> CONFIG PROTOCOL MODBUS PROFILE index=01\nReadOnly=1  MaxCoilWrite=0  Status=ENFORCING (LPM OIV Baseline)`);
+    } else if (fw.type === 'opnsense') {
+      setCliOutput(`# OPNsense 25.1 Business — pfctl & REST Alias Status\n$ pfctl -t AegisCore_Blocklist_API -T show\n   198.51.100.187\n   203.0.113.88\n   45.154.255.8\n# Suricata Inline IPS: ACTIVE (0.00% dropped telemetry, 27,840 blocked)`);
+    } else if (fw.type === 'checkpoint_quantum') {
+      setCliOutput(`[Expert@${fw.name}:0]# fw sam_policy get\nSAM Rule #1: DROP src=198.51.100.187 timeout=3600s log=YES originator=AegisCore-SOAR\nSAM Rule #2: DROP src=185.190.141.2  timeout=3600s log=YES originator=AegisCore-SOAR\n[Expert@${fw.name}:0]# cpstat fw -f policy\nPolicy Name: Quantum-Financial-Clearing-Strict (Installed, Enforcing)`);
+    } else if (fw.type === 'cilium_tetragon') {
+      setCliOutput(`$ cilium status --brief\nOK · eBPF Datapath: Native · WireGuard PQC: Enabled · Hubble Relay: Connected\n$ hubble observe --verdict DROPPED --last 3\nDEC 02 09:12:04 UTC  10.42.10.24 -> 198.51.100.187:443  DROPPED (Policy denied by CiliumClusterwideNetworkPolicy/aegis-soar-egress-quarantine)\nDEC 02 09:11:51 UTC  10.42.10.19 -> 185.220.101.5:8443  DROPPED (Policy denied by CiliumClusterwideNetworkPolicy/aegis-soar-egress-quarantine)`);
     } else {
       setCliOutput(`admin@${fw.name}> show running security-policy rule Block-Malicious-AI-DAG\n"Block-Malicious-AI-DAG" {\n  from untrust;\n  source DAG-Quarantine-AI;\n  to any;\n  destination any;\n  service any;\n  action deny;\n  profile-setting Strict-Threat-Inspection;\n}\nDAG Members:\n  198.51.100.187 (AutoBlock-AI)\n  185.190.141.2 (AutoBlock-AI)`);
     }
@@ -747,6 +767,17 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
               </button>
               <button
                 type="button"
+                onClick={() => setFilterType('sovereign_eu')}
+                className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+                  filterType === 'sovereign_eu'
+                    ? 'bg-slate-800 text-emerald-400 font-semibold shadow-sm'
+                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
+                }`}
+              >
+                Sovereign EU / K8s (Stormshield · OPNsense · Cilium)
+              </button>
+              <button
+                type="button"
                 onClick={() => setFilterType('commercial')}
                 className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
                   filterType === 'commercial'
@@ -754,7 +785,7 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
                     : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
                 }`}
               >
-                Commercial (Palo Alto · Fortinet · Cisco)
+                Commercial (Palo Alto · Fortinet · Cisco · Check Point)
               </button>
             </div>
 
@@ -931,7 +962,7 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
                     <Lock className="w-3.5 h-3.5 text-cyan-400" />
-                    Active Production Configuration ({activeFw.type === 'openbsd_pf' ? 'pf.conf' : activeFw.type === 'freebsd_ipfw' ? 'ipfw.rules' : activeFw.type === 'linux_nftables' ? 'nftables.conf' : 'Security Policy XML'})
+                    Active Production Configuration ({activeFw.type === 'openbsd_pf' ? 'pf.conf' : activeFw.type === 'freebsd_ipfw' ? 'ipfw.rules' : activeFw.type === 'linux_nftables' ? 'nftables.conf' : activeFw.type === 'stormshield_sns' ? 'Stormshield SNS Policy' : activeFw.type === 'opnsense' ? 'OPNsense REST / PF' : activeFw.type === 'checkpoint_quantum' ? 'Check Point SAM / Gaia' : activeFw.type === 'cilium_tetragon' ? 'CiliumNetworkPolicy YAML' : 'Security Policy XML'})
                   </span>
                   <button
                     type="button"

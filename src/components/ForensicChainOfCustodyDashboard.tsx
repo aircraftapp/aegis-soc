@@ -12,6 +12,7 @@ import {
   Loader2,
   Scale,
   Fingerprint,
+  Sparkles,
 } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -76,6 +77,49 @@ interface ChainSealReceipt {
   ed25519SignatureBase64: string;
   signerKeyId: string;
   rfc3161Imprint: string;
+}
+
+interface CompiledForensicArtifact {
+  artifactTitle: string;
+  caseExecutiveNarrative: string;
+  chainOfCustodyAssessment: string;
+  telemetryFindings: {
+    timestamp: string;
+    sourceHost: string;
+    severity: string;
+    findingSummary: string;
+    forensicRelevance: string;
+  }[];
+  mitreAttributionMatrix: {
+    techniqueId: string;
+    tactic: string;
+    techniqueName: string;
+    observedEvidence: string;
+    confidenceLevel: string;
+  }[];
+  remediationVerificationLog: {
+    platformOrSystem: string;
+    actionTaken: string;
+    verificationStatus: string;
+    containmentImpact: string;
+  }[];
+  recommendedFollowUpControls: string[];
+}
+
+interface ForensicArtifactSignatureReceipt {
+  artifactSealId: string;
+  signedAtUtc: string;
+  chainIntact: boolean;
+  artifactSha256: string;
+  artifactSha3: string;
+  ed25519SignatureBase64: string;
+  signerKeyId: string;
+  signerAlgorithm: string;
+  rfc3161Imprint: string;
+  model: string;
+  telemetryCount: number;
+  mitreCount: number;
+  remediationCount: number;
 }
 
 const GENESIS_HASH = '0000000000000000000000000000000000000000000000000000000000000000';
@@ -340,8 +384,11 @@ export const ForensicChainOfCustodyDashboard: React.FC<ForensicChainOfCustodyDas
 
   // Signing & Export State
   const [isExporting, setIsExporting] = useState(false);
+  const [isCompilingAiArtifact, setIsCompilingAiArtifact] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [lastReceipt, setLastReceipt] = useState<ChainSealReceipt | null>(null);
+  const [lastAiArtifactReceipt, setLastAiArtifactReceipt] =
+    useState<ForensicArtifactSignatureReceipt | null>(null);
 
   const activeCase = useMemo(
     () => cases.find((c) => c.incidentId === selectedIncidentId) || cases[0],
@@ -561,6 +608,391 @@ export const ForensicChainOfCustodyDashboard: React.FC<ForensicChainOfCustodyDas
     }
   };
 
+  const handleGenerateForensicEvidenceArtifact = async () => {
+    setIsCompilingAiArtifact(true);
+    setExportError(null);
+    try {
+      // Collect current alert telemetry
+      const alertTelemetryPayload = telemetryEvents.slice(0, 15).map((ev) => ({
+        timestamp: ev.timestamp,
+        device: ev.device,
+        platform: ev.platform,
+        severity: ev.severity,
+        srcIp: ev.srcIp,
+        dstIp: ev.dstIp,
+        dstPort: ev.dstPort,
+        proto: ev.proto,
+        action: ev.action,
+        message: ev.message,
+        mitreTechnique: ev.mitreTechnique,
+      }));
+
+      // Collect MITRE ATT&CK mappings from latestAnalysis or correlated telemetry
+      const mitreMappingsPayload =
+        latestAnalysis?.mitreAttacks && latestAnalysis.mitreAttacks.length > 0
+          ? latestAnalysis.mitreAttacks
+          : telemetryEvents
+              .filter((e) => Boolean(e.mitreTechnique))
+              .slice(0, 6)
+              .map((e) => ({
+                tactic: e.mitreTactic || 'Command and Control',
+                techniqueId: e.mitreTechnique || 'T1071.001',
+                techniqueName: `${e.platform} Telemetry Match (${e.action})`,
+                description: e.message,
+              }));
+
+      // Collect remediation logs from automatedRemediations, SOAR playbooks, and firewall/EDR enforcement state
+      const remediationLogsPayload: {
+        source: string;
+        action: string;
+        commandOrRule: string;
+        status: string;
+        timestamp: string;
+      }[] = [];
+
+      if (latestAnalysis?.automatedRemediations) {
+        const rem = latestAnalysis.automatedRemediations;
+        remediationLogsPayload.push(
+          {
+            source: 'OpenBSD PF Edge',
+            action: rem.openbsdPf.action,
+            commandOrRule: rem.openbsdPf.commands.join(' && ') || rem.openbsdPf.pfConfSnippet,
+            status: 'ENFORCED',
+            timestamp: latestAnalysis.generatedAt || new Date().toISOString(),
+          },
+          {
+            source: 'FreeBSD IPFW Core',
+            action: rem.freebsdIpfw.action,
+            commandOrRule: rem.freebsdIpfw.commands.join(' && ') || rem.freebsdIpfw.tableRule,
+            status: 'ENFORCED',
+            timestamp: latestAnalysis.generatedAt || new Date().toISOString(),
+          },
+          {
+            source: 'Linux nftables / eBPF',
+            action: rem.linuxNftables.action,
+            commandOrRule: rem.linuxNftables.commands.join(' && ') || rem.linuxNftables.nftRule,
+            status: 'ENFORCED',
+            timestamp: latestAnalysis.generatedAt || new Date().toISOString(),
+          },
+          {
+            source: 'Commercial NGFW (PAN-OS)',
+            action: rem.commercialPanOs.action,
+            commandOrRule: rem.commercialPanOs.cliCommand,
+            status: 'STAGED',
+            timestamp: latestAnalysis.generatedAt || new Date().toISOString(),
+          },
+          {
+            source: `EDR Containment (${rem.edrResponse.targetProcessOrHost})`,
+            action: rem.edrResponse.action,
+            commandOrRule: rem.edrResponse.forensicSnapshot,
+            status: 'COMPLETED',
+            timestamp: latestAnalysis.generatedAt || new Date().toISOString(),
+          }
+        );
+      }
+
+      playbooks.slice(0, 3).forEach((pb) => {
+        pb.steps.slice(0, 3).forEach((step) => {
+          remediationLogsPayload.push({
+            source: `${pb.playbookId} (${step.targetPlatform})`,
+            action: `${step.phase}: ${step.name}`,
+            commandOrRule: step.command,
+            status: (step.status || 'completed').toUpperCase(),
+            timestamp: pb.lastExecutionTimestamp || new Date().toISOString(),
+          });
+        });
+      });
+
+      const res = await fetch('/api/gemini/forensic-evidence-artifact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          incidentId: activeCase.incidentId,
+          incidentTitle: activeCase.title,
+          severity: activeCase.severity,
+          jurisdiction: activeCase.jurisdiction,
+          custodianName: user?.displayName || newCustodian || 'Lead DFIR Custodian',
+          chainIntact: isChainIntact,
+          terminalHash,
+          alertTelemetry: alertTelemetryPayload,
+          mitreMappings: mitreMappingsPayload,
+          remediationLogs: remediationLogsPayload,
+          custodyBlocks: hashedChain.map((b) => ({
+            stageIndex: b.stageIndex,
+            phase: b.phase,
+            timestampUtc: b.timestampUtc,
+            custodian: b.custodian,
+            systemRef: b.systemRef,
+            actionSummary: b.actionSummary,
+            artifactRef: b.artifactRef,
+            linkValid: b.linkValid,
+          })),
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(
+          data?.error || `Gemini forensic artifact compiler returned HTTP ${res.status}`
+        );
+      }
+
+      const artifact: CompiledForensicArtifact = data.compiledArtifact;
+      const sig = data.signatureReceipt;
+
+      const receipt: ForensicArtifactSignatureReceipt = {
+        artifactSealId: sig.artifactSealId,
+        signedAtUtc: sig.signedAtUtc,
+        chainIntact: Boolean(sig.chainIntact),
+        artifactSha256: sig.artifactSha256,
+        artifactSha3: sig.artifactSha3,
+        ed25519SignatureBase64: sig.ed25519SignatureBase64,
+        signerKeyId: sig.signerKeyId,
+        signerAlgorithm: sig.signerAlgorithm,
+        rfc3161Imprint: sig.rfc3161Imprint,
+        model: data.model || 'gemini-4-hydrogen',
+        telemetryCount: artifact.telemetryFindings?.length || 0,
+        mitreCount: artifact.mitreAttributionMatrix?.length || 0,
+        remediationCount: artifact.remediationVerificationLog?.length || 0,
+      };
+      setLastAiArtifactReceipt(receipt);
+
+      // Compile multi-section signed PDF artifact with jsPDF + jspdf-autotable
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
+      const pageW = doc.internal.pageSize.getWidth();
+      const pageH = doc.internal.pageSize.getHeight();
+      const marginX = 36;
+      const contentW = pageW - marginX * 2;
+
+      const ensureSpace = (cursorY: number, needed: number) => {
+        if (cursorY + needed > pageH - 48) {
+          doc.addPage();
+          return 44;
+        }
+        return cursorY;
+      };
+
+      // Banner
+      doc.setFillColor(15, 23, 42);
+      doc.rect(0, 0, pageW, 88, 'F');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(13);
+      doc.setTextColor(248, 250, 252);
+      doc.text(
+        (artifact.artifactTitle || 'SIGNED FORENSIC EVIDENCE ARTIFACT').slice(0, 74).toUpperCase(),
+        marginX,
+        30
+      );
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      doc.setTextColor(148, 163, 184);
+      doc.text(
+        `Incident: ${activeCase.incidentId}  |  Severity: ${activeCase.severity}  |  Jurisdiction: ${activeCase.jurisdiction}`,
+        marginX,
+        48
+      );
+      doc.text(
+        `Artifact Seal: ${receipt.artifactSealId}  |  Compiled by: ${receipt.model}  |  Signed UTC: ${receipt.signedAtUtc.replace('T', ' ').slice(0, 19)}Z`,
+        marginX,
+        64
+      );
+      doc.text(
+        `Custodian: ${user?.displayName || newCustodian || 'Lead DFIR Custodian'}  |  Custody Chain: ${receipt.chainIntact ? 'SHA-256 INTACT' : 'TAMPERING DETECTED'}`,
+        marginX,
+        78
+      );
+
+      // Cryptographic Seal Box
+      let y = 102;
+      doc.setFillColor(248, 250, 252);
+      doc.setDrawColor(148, 163, 184);
+      doc.roundedRect(marginX, y, contentW, 96, 4, 4, 'FD');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.8);
+      doc.setTextColor(15, 23, 42);
+      doc.text('CRYPTOGRAPHIC ATTESTATION & ED25519 DIGITAL SIGNATURE', marginX + 10, y + 15);
+      doc.setFont('courier', 'normal');
+      doc.setFontSize(7.2);
+      doc.setTextColor(30, 41, 59);
+      const sealLines = [
+        `Artifact SHA-256  : ${receipt.artifactSha256}`,
+        `Artifact SHA3-256 : ${receipt.artifactSha3}`,
+        `Ed25519 Signature : ${receipt.ed25519SignatureBase64.slice(0, 72)}...`,
+        `Signer Key / Alg  : ${receipt.signerKeyId} (${receipt.signerAlgorithm})`,
+        `RFC 3161 TSA Ref  : ${receipt.rfc3161Imprint}`,
+      ];
+      sealLines.forEach((line, idx) => {
+        doc.text(line, marginX + 10, y + 30 + idx * 12);
+      });
+
+      y += 112;
+
+      // Section 1: Executive Forensic Narrative & Chain Assessment
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10);
+      doc.setTextColor(15, 23, 42);
+      doc.text('1. EXECUTIVE FORENSIC NARRATIVE & CUSTODY INTEGRITY ASSESSMENT', marginX, y);
+      y += 14;
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      doc.setTextColor(30, 41, 59);
+      const narrativeLines = doc.splitTextToSize(artifact.caseExecutiveNarrative || '', contentW);
+      doc.text(narrativeLines, marginX, y);
+      y += narrativeLines.length * 11 + 8;
+
+      const assessmentLines = doc.splitTextToSize(
+        `Chain-of-Custody Assessment: ${artifact.chainOfCustodyAssessment || ''}`,
+        contentW
+      );
+      doc.text(assessmentLines, marginX, y);
+      y += assessmentLines.length * 11 + 14;
+
+      // Section 2: Current Alert Telemetry Findings
+      y = ensureSpace(y, 90);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10);
+      doc.setTextColor(15, 23, 42);
+      doc.text('2. CORRELATED ALERT TELEMETRY FINDINGS', marginX, y);
+      y += 6;
+
+      autoTable(doc, {
+        startY: y,
+        margin: { left: marginX, right: marginX },
+        head: [['Timestamp', 'Source Host', 'Severity', 'Observed Telemetry Finding', 'Forensic Relevance']],
+        body: (artifact.telemetryFindings || []).map((f) => [
+          f.timestamp,
+          f.sourceHost,
+          f.severity.toUpperCase(),
+          f.findingSummary,
+          f.forensicRelevance,
+        ]),
+        theme: 'grid',
+        styles: { fontSize: 7.1, cellPadding: 4, textColor: [30, 41, 59], overflow: 'linebreak' },
+        headStyles: { fillColor: [15, 23, 42], textColor: [248, 250, 252] },
+        columnStyles: {
+          0: { cellWidth: 68, font: 'courier' },
+          1: { cellWidth: 78, font: 'courier' },
+          2: { cellWidth: 50, halign: 'center' },
+        },
+      });
+
+      y =
+        ((doc as unknown as { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY || y + 80) +
+        18;
+
+      // Section 3: MITRE ATT&CK Mappings
+      y = ensureSpace(y, 90);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10);
+      doc.setTextColor(15, 23, 42);
+      doc.text('3. MITRE ATT&CK ATTRIBUTION & EVIDENCE MAPPING', marginX, y);
+      y += 6;
+
+      autoTable(doc, {
+        startY: y,
+        margin: { left: marginX, right: marginX },
+        head: [['Technique ID', 'Tactic', 'Technique Name', 'Observed Evidence', 'Confidence']],
+        body: (artifact.mitreAttributionMatrix || []).map((m) => [
+          m.techniqueId,
+          m.tactic,
+          m.techniqueName,
+          m.observedEvidence,
+          m.confidenceLevel,
+        ]),
+        theme: 'grid',
+        styles: { fontSize: 7.2, cellPadding: 4, textColor: [30, 41, 59], overflow: 'linebreak' },
+        headStyles: { fillColor: [30, 41, 59], textColor: [248, 250, 252] },
+        columnStyles: {
+          0: { cellWidth: 62, font: 'courier', fontStyle: 'bold' },
+          1: { cellWidth: 76 },
+          4: { cellWidth: 58, halign: 'center' },
+        },
+      });
+
+      y =
+        ((doc as unknown as { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY || y + 80) +
+        18;
+
+      // Section 4: Remediation Verification Logs
+      y = ensureSpace(y, 90);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10);
+      doc.setTextColor(15, 23, 42);
+      doc.text('4. REMEDIATION & AUTONOMOUS SOAR ENFORCEMENT LOGS', marginX, y);
+      y += 6;
+
+      autoTable(doc, {
+        startY: y,
+        margin: { left: marginX, right: marginX },
+        head: [['Platform / System', 'Remediation Action Executed', 'Status', 'Containment Impact']],
+        body: (artifact.remediationVerificationLog || []).map((r) => [
+          r.platformOrSystem,
+          r.actionTaken,
+          r.verificationStatus,
+          r.containmentImpact,
+        ]),
+        theme: 'grid',
+        styles: { fontSize: 7.2, cellPadding: 4, textColor: [30, 41, 59], overflow: 'linebreak' },
+        headStyles: { fillColor: [15, 23, 42], textColor: [248, 250, 252] },
+        columnStyles: {
+          0: { cellWidth: 96, font: 'courier' },
+          2: { cellWidth: 64, halign: 'center', font: 'courier' },
+        },
+      });
+
+      y =
+        ((doc as unknown as { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY || y + 80) +
+        18;
+
+      // Section 5: Post-Incident Hardening & Sign-off
+      y = ensureSpace(y, 130);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9.5);
+      doc.setTextColor(15, 23, 42);
+      doc.text('5. POST-INCIDENT FOLLOW-UP CONTROLS & CUSTODIAN SIGN-OFF', marginX, y);
+      y += 14;
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.2);
+      doc.setTextColor(30, 41, 59);
+      (artifact.recommendedFollowUpControls || []).slice(0, 5).forEach((ctrl, idx) => {
+        const lines = doc.splitTextToSize(`${idx + 1}. ${ctrl}`, contentW);
+        doc.text(lines, marginX, y);
+        y += lines.length * 10.5 + 3;
+      });
+
+      y = ensureSpace(y + 8, 64);
+      doc.setDrawColor(148, 163, 184);
+      doc.setFillColor(248, 250, 252);
+      doc.roundedRect(marginX, y, contentW, 56, 4, 4, 'FD');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.3);
+      doc.setTextColor(15, 23, 42);
+      doc.text('DIGITAL CUSTODY ATTESTATION', marginX + 10, y + 15);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.8);
+      doc.setTextColor(51, 65, 85);
+      doc.text(
+        'Lead DFIR Custodian: _____________________________   Regulatory / Legal Reviewer: _____________________________',
+        marginX + 10,
+        y + 38
+      );
+
+      doc.save(
+        `AegisCore-ForensicEvidenceArtifact-${activeCase.incidentId}-${new Date().toISOString().slice(0, 10)}.pdf`
+      );
+    } catch (err) {
+      setExportError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to compile Gemini forensic evidence artifact PDF.'
+      );
+    } finally {
+      setIsCompilingAiArtifact(false);
+    }
+  };
+
   const handleExportChainJson = () => {
     const bundle = {
       incidentId: activeCase.incidentId,
@@ -602,7 +1034,7 @@ export const ForensicChainOfCustodyDashboard: React.FC<ForensicChainOfCustodyDas
           <button
             type="button"
             onClick={handleExportChainJson}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-medium text-slate-200 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-medium text-slate-200 transition-colors whitespace-nowrap cursor-pointer"
           >
             <FileJson className="w-3.5 h-3.5 text-cyan-400" />
             <span>Export Hash Chain JSON</span>
@@ -612,14 +1044,32 @@ export const ForensicChainOfCustodyDashboard: React.FC<ForensicChainOfCustodyDas
             type="button"
             disabled={isExporting}
             onClick={() => void handleSignAndExportCourtPdf()}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 disabled:opacity-60 text-slate-950 text-xs font-semibold transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-amber-500/40 disabled:opacity-60 text-amber-200 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
           >
             {isExporting ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
             ) : (
               <Download className="w-3.5 h-3.5" />
             )}
-            <span>{isExporting ? 'Signing Court Report...' : 'Sign & Export Court Evidence PDF'}</span>
+            <span>{isExporting ? 'Signing Court Report...' : 'Sign & Export Chain PDF'}</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={isCompilingAiArtifact}
+            onClick={() => void handleGenerateForensicEvidenceArtifact()}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-cyan-400 hover:bg-cyan-300 disabled:opacity-60 text-slate-950 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+          >
+            {isCompilingAiArtifact ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Sparkles className="w-3.5 h-3.5" />
+            )}
+            <span>
+              {isCompilingAiArtifact
+                ? 'Compiling Signed Artifact...'
+                : 'Generate Forensic Evidence Artifact'}
+            </span>
           </button>
         </div>
       </div>
@@ -742,6 +1192,39 @@ export const ForensicChainOfCustodyDashboard: React.FC<ForensicChainOfCustodyDas
           </div>
           <div className="text-[11px] text-amber-300 truncate">
             Ed25519 Signature: {lastReceipt.ed25519SignatureBase64.slice(0, 72)}...
+          </div>
+        </div>
+      )}
+
+      {lastAiArtifactReceipt && (
+        <div className="p-4 rounded-xl bg-cyan-950/30 border border-cyan-500/40 space-y-1.5 font-mono text-xs tabular-nums">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-cyan-300 font-semibold">
+            <span className="flex items-center gap-1.5">
+              <Sparkles className="w-4 h-4 text-cyan-400 shrink-0" />
+              <span>
+                Forensic Evidence Artifact Compiled &amp; Signed ({lastAiArtifactReceipt.artifactSealId})
+              </span>
+            </span>
+            <span className="text-[11px] text-slate-400">
+              {lastAiArtifactReceipt.model} · {lastAiArtifactReceipt.signerKeyId}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-300">
+            <span>Telemetry Findings: {lastAiArtifactReceipt.telemetryCount}</span>
+            <span aria-hidden="true" className="text-slate-600">·</span>
+            <span>MITRE Mappings: {lastAiArtifactReceipt.mitreCount}</span>
+            <span aria-hidden="true" className="text-slate-600">·</span>
+            <span>Remediation Logs: {lastAiArtifactReceipt.remediationCount}</span>
+            <span aria-hidden="true" className="text-slate-600">·</span>
+            <span className={lastAiArtifactReceipt.chainIntact ? 'text-emerald-400' : 'text-rose-400'}>
+              Chain: {lastAiArtifactReceipt.chainIntact ? 'INTACT' : 'BROKEN'}
+            </span>
+          </div>
+          <div className="text-[11px] text-slate-300 truncate">
+            Artifact SHA-256: {lastAiArtifactReceipt.artifactSha256}
+          </div>
+          <div className="text-[11px] text-amber-300 truncate">
+            Ed25519 Signature: {lastAiArtifactReceipt.ed25519SignatureBase64.slice(0, 72)}...
           </div>
         </div>
       )}
