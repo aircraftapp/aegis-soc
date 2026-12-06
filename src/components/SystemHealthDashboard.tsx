@@ -60,6 +60,8 @@ import { ZeroTrustCryptoPostureMatrix } from './ZeroTrustCryptoPostureMatrix';
 import { EbpfPolicyAuditorPanel } from './EbpfPolicyAuditorPanel';
 import { RegulatoryComplianceHeatmapWidget } from './RegulatoryComplianceHeatmapWidget';
 import { RoutingProtocolHealthPanel } from './RoutingProtocolHealthPanel';
+import { RpkiBgpSecurityMonitorPanel } from './RpkiBgpSecurityMonitorPanel';
+import { PredictiveDivergenceGaugeD3 } from './PredictiveDivergenceGaugeD3';
 
 export interface PacketHealthPoint {
   hour: string;
@@ -579,6 +581,13 @@ export const SystemHealthDashboard: React.FC<SystemHealthDashboardProps> = ({
         </div>
       </div>
 
+      {/* PREDICTIVE DIVERGENCE GAUGE — REAL-TIME TELEMETRY STANDARD DEVIATION & PROACTIVE INSTABILITY INDEX (D3.JS) */}
+      <PredictiveDivergenceGaugeD3
+        firewalls={firewalls}
+        edrSensors={edrSensors}
+        telemetryEvents={telemetryEvents}
+      />
+
       {/* REAL-TIME AI INFERENCE GPU UTILIZATION, MODEL LATENCY & THERMAL DISTRIBUTION HEATMAP */}
       <GpuUtilizationMonitorWidget
         firewalls={firewalls}
@@ -603,6 +612,9 @@ export const SystemHealthDashboard: React.FC<SystemHealthDashboardProps> = ({
 
       {/* ROUTING PROTOCOL HEALTH (DATACENTER BACKBONE BGP ADJACENCIES · ECMP DISTRIBUTION · IS-IS FLOODING) */}
       <RoutingProtocolHealthPanel />
+
+      {/* RPKI BGP SECURITY MONITOR (REAL-TIME ROA VALIDATION · INVALID HIJACK & UNKNOWN PREFIX ALERTS) */}
+      <RpkiBgpSecurityMonitorPanel />
 
       {/* CEPH STORAGE CLUSTER HEALTH MONITOR (OSD UTILIZATION · CRUSH MAP · MDS LATENCY · PG RECOVERY TIMELINE) */}
       <CephStorageClusterHealthPanel />

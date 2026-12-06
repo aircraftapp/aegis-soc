@@ -325,6 +325,144 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidSovereignEdgeGateway(data) {
+      return data.keys().hasOnly([
+          'ownerId',
+          'gatewayId',
+          'nodeName',
+          'region',
+          'trustScore',
+          'hardwareIntegrityStatus',
+          'tpmPcrDigest',
+          'firmwareVersion',
+          'pqcCipherSuite',
+          'secureBootEnabled',
+          'chassisTamperSealed',
+          'lastAttestationNote',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'ownerId',
+          'gatewayId',
+          'nodeName',
+          'region',
+          'trustScore',
+          'hardwareIntegrityStatus',
+          'tpmPcrDigest',
+          'firmwareVersion',
+          'pqcCipherSuite',
+          'secureBootEnabled',
+          'chassisTamperSealed',
+          'lastAttestationNote',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.gatewayId is string && data.gatewayId.size() >= 3 && data.gatewayId.size() <= 64 && data.gatewayId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.nodeName is string && data.nodeName.size() >= 2 && data.nodeName.size() <= 120
+        && data.region is string && data.region.size() >= 2 && data.region.size() <= 80
+        && data.trustScore is int && data.trustScore >= 0 && data.trustScore <= 100
+        && data.hardwareIntegrityStatus in ['VERIFIED_TPM2', 'PCR_DRIFT_WARN', 'TAMPER_QUARANTINED', 'ATTESTING']
+        && data.tpmPcrDigest is string && data.tpmPcrDigest.size() >= 8 && data.tpmPcrDigest.size() <= 128
+        && data.firmwareVersion is string && data.firmwareVersion.size() >= 2 && data.firmwareVersion.size() <= 64
+        && data.pqcCipherSuite is string && data.pqcCipherSuite.size() >= 2 && data.pqcCipherSuite.size() <= 80
+        && data.secureBootEnabled is bool
+        && data.chassisTamperSealed is bool
+        && data.lastAttestationNote is string && data.lastAttestationNote.size() >= 1 && data.lastAttestationNote.size() <= 300
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNsxPolicyDeployment(data) {
+      return data.keys().hasOnly([
+          'ownerId',
+          'policyId',
+          'platformTier',
+          'policyName',
+          'segmentScope',
+          'enforcementAction',
+          'securityGroupTag',
+          'serviceProtocol',
+          'status',
+          'revisionNumber',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'ownerId',
+          'policyId',
+          'platformTier',
+          'policyName',
+          'segmentScope',
+          'enforcementAction',
+          'securityGroupTag',
+          'serviceProtocol',
+          'status',
+          'revisionNumber',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.policyId is string && data.policyId.size() >= 3 && data.policyId.size() <= 64 && data.policyId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.platformTier in ['NSX_T_DFW', 'NSX_T_TIER0_GATEWAY', 'NSX_ADVANCED_ATP_IDS', 'NSX_ADVANCED_ALB_WAF']
+        && data.policyName is string && data.policyName.size() >= 2 && data.policyName.size() <= 120
+        && data.segmentScope is string && data.segmentScope.size() >= 2 && data.segmentScope.size() <= 120
+        && data.enforcementAction in ['DROP', 'REJECT', 'ALLOW', 'DETECT_PREVENT', 'WAF_ENFORCE']
+        && data.securityGroupTag is string && data.securityGroupTag.size() >= 2 && data.securityGroupTag.size() <= 80
+        && data.serviceProtocol is string && data.serviceProtocol.size() >= 2 && data.serviceProtocol.size() <= 64
+        && data.status in ['DEPLOYED', 'STAGED', 'ROLLED_BACK']
+        && data.revisionNumber is int && data.revisionNumber >= 1 && data.revisionNumber <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRedTeamOperation(data) {
+      return data.keys().hasOnly([
+          'ownerId',
+          'operationId',
+          'operationName',
+          'adversaryProfile',
+          'executionMode',
+          'targetScope',
+          'detectionRatePct',
+          'mttdSeconds',
+          'blockedSteps',
+          'totalSteps',
+          'mitreTactics',
+          'status',
+          'createdAt'
+        ])
+        && data.keys().hasAll([
+          'ownerId',
+          'operationId',
+          'operationName',
+          'adversaryProfile',
+          'executionMode',
+          'targetScope',
+          'detectionRatePct',
+          'mttdSeconds',
+          'blockedSteps',
+          'totalSteps',
+          'mitreTactics',
+          'status',
+          'createdAt'
+        ])
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.operationId is string && data.operationId.size() >= 3 && data.operationId.size() <= 64 && data.operationId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.operationName is string && data.operationName.size() >= 2 && data.operationName.size() <= 120
+        && data.adversaryProfile is string && data.adversaryProfile.size() >= 2 && data.adversaryProfile.size() <= 100
+        && data.executionMode in ['PURPLE_TEAM_VALIDATE', 'BLIND_RED_TEAM', 'DORA_TLPT_AUDIT']
+        && data.targetScope is string && data.targetScope.size() >= 2 && data.targetScope.size() <= 120
+        && data.detectionRatePct is int && data.detectionRatePct >= 0 && data.detectionRatePct <= 100
+        && data.mttdSeconds is int && data.mttdSeconds >= 1 && data.mttdSeconds <= 86400
+        && data.blockedSteps is int && data.blockedSteps >= 0 && data.blockedSteps <= 50
+        && data.totalSteps is int && data.totalSteps >= 1 && data.totalSteps <= 50
+        && data.mitreTactics is string && data.mitreTactics.size() >= 2 && data.mitreTactics.size() <= 240
+        && data.status in ['COMPLETED', 'REMEDIATION_REQUIRED']
+        && data.createdAt is timestamp;
+    }
+
     // ------------------------------------------------------------------------
     // Collection Rules
     // ------------------------------------------------------------------------
@@ -585,6 +723,89 @@ service cloud.firestore {
           )
         );
       allow delete: if isAdmin() && isValidId(evidenceId);
+    }
+
+    // 11. Sovereign Edge Gateway Nodes (Real-time Trust Score & TPM 2.0 Hardware Integrity State)
+    match /sovereignEdgeGateways/{gatewayId} {
+      allow get: if isVerifiedUser() && isValidId(gatewayId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isBootstrapAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(gatewayId)
+        && isValidSovereignEdgeGateway(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(gatewayId)
+        && isValidSovereignEdgeGateway(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().gatewayId == existing().gatewayId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'trustScore',
+              'hardwareIntegrityStatus',
+              'tpmPcrDigest',
+              'firmwareVersion',
+              'pqcCipherSuite',
+              'secureBootEnabled',
+              'chassisTamperSealed',
+              'lastAttestationNote',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(gatewayId);
+    }
+
+    // 12. VMware NSX-T & NSX Advanced Policy Deployments (Owner/Admin isolated with revision controls)
+    match /nsxPolicyDeployments/{policyId} {
+      allow get: if isVerifiedUser() && isValidId(policyId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isBootstrapAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(policyId)
+        && isValidNsxPolicyDeployment(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(policyId)
+        && isValidNsxPolicyDeployment(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().policyId == existing().policyId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'enforcementAction',
+              'status',
+              'revisionNumber',
+              'segmentScope',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(policyId);
+    }
+
+    // 13. Red Team & DORA TLPT Adversary Simulation Records (Append-only per operator)
+    match /redTeamOperations/{operationId} {
+      allow get: if isVerifiedUser() && isValidId(operationId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isBootstrapAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(operationId)
+        && isValidRedTeamOperation(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(operationId);
     }
   }
 }

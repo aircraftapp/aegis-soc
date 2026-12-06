@@ -12,6 +12,10 @@ import {
   Zap,
   ArrowRight,
   Lock,
+  Pause,
+  Play,
+  Archive,
+  FileJson,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -36,6 +40,14 @@ import { RegulatoryDriftReconciliationModule } from './RegulatoryDriftReconcilia
 import { CyberInsuranceComplianceReadinessPanel } from './CyberInsuranceComplianceReadinessPanel';
 import { CyberInsuranceRiskTransferSimulator } from './CyberInsuranceRiskTransferSimulator';
 import { DoraOperationalResilienceReportPanel } from './DoraOperationalResilienceReportPanel';
+import { DoraRiskTransferTrendD3 } from './DoraRiskTransferTrendD3';
+import { DoraComplianceDriftVelocityD3 } from './DoraComplianceDriftVelocityD3';
+import { DoraComplianceDriftDensityHeatmapD3 } from './DoraComplianceDriftDensityHeatmapD3';
+import { TogafSocArchitectureMapPanel } from './TogafSocArchitectureMapPanel';
+import {
+  autonomousAuditorService,
+  useAutonomousAuditor,
+} from '../services/autonomousAuditorService';
 
 interface PqcAuditLogEntry {
   auditId: string;
@@ -60,6 +72,7 @@ interface DoraComplianceDashboardProps {
   playbooks: SoarPlaybook[];
   onNavigateToGateway?: () => void;
   onNavigateToHealthLocker?: () => void;
+  onOpenComplianceArtifacts?: () => void;
 }
 
 const UPTIME_30D_SERIES = [
@@ -87,8 +100,19 @@ export const DoraComplianceDashboard: React.FC<DoraComplianceDashboardProps> = (
   playbooks,
   onNavigateToGateway,
   onNavigateToHealthLocker,
+  onOpenComplianceArtifacts,
 }) => {
   const { supportTickets, privilegedSessions } = useFirebase();
+  const {
+    isRunning: auditorRunning,
+    intervalSec: auditorIntervalSec,
+    lastSampledAtZ: auditorLastSampledAtZ,
+    snapshots: auditorSnapshots,
+    toggleRunning: toggleAuditorRunning,
+    captureNow: captureAuditorSnapshotNow,
+  } = useAutonomousAuditor();
+  const [openDriftClusters, setOpenDriftClusters] = useState<number>(3);
+  const [isCapturingSnapshot, setIsCapturingSnapshot] = useState<boolean>(false);
   const [pqcLogs, setPqcLogs] = useState<PqcAuditLogEntry[]>([]);
   const [avgEncapMs, setAvgEncapMs] = useState<number>(0.38);
   const [isLoadingLogs, setIsLoadingLogs] = useState<boolean>(false);
@@ -102,6 +126,28 @@ export const DoraComplianceDashboard: React.FC<DoraComplianceDashboardProps> = (
     totalProposedBudgetEur: number;
     totalAvoidedExposureEur: number;
   } | null>(null);
+  const [liveInsuranceMaturity, setLiveInsuranceMaturity] = useState<{
+    score: number;
+    hardeningPct: number;
+    standardLabel: string;
+  }>({
+    score: 94.8,
+    hardeningPct: 94.8,
+    standardLabel: 'Unified Multi-Carrier Baseline',
+  });
+
+  const handleInsuranceScoreChange = useCallback(
+    (score: number, hardeningPct: number, standardLabel: string) => {
+      setLiveInsuranceMaturity((prev) =>
+        prev.score === score &&
+        prev.hardeningPct === hardeningPct &&
+        prev.standardLabel === standardLabel
+          ? prev
+          : { score, hardeningPct, standardLabel }
+      );
+    },
+    []
+  );
 
   const fetchPqcAuditLogs = useCallback(async () => {
     setIsLoadingLogs(true);
@@ -166,6 +212,42 @@ export const DoraComplianceDashboard: React.FC<DoraComplianceDashboardProps> = (
       art19ReadinessPct,
     };
   }, [telemetryEvents, playbooks, supportTickets]);
+
+  // Keep Autonomous Auditor background service synchronized with live DORA state
+  useEffect(() => {
+    autonomousAuditorService.updateComplianceState({
+      compositeUptimePct: uptimeMetrics.compositeUptimePct,
+      onlineFirewalls: uptimeMetrics.onlineFw,
+      totalFirewalls: uptimeMetrics.totalFw,
+      onlineSensors: uptimeMetrics.onlineSensors,
+      totalSensors: uptimeMetrics.totalSensors,
+      mttdSec: responseMetrics.meanMttdSec,
+      mttcSec: responseMetrics.meanMttcSec,
+      riskTransferScore: liveInsuranceMaturity.score,
+      hardeningPct: liveInsuranceMaturity.hardeningPct,
+      activeStandard: liveInsuranceMaturity.standardLabel,
+      openDriftClusters,
+      pqcRotationsLogged: pqcLogs.length,
+    });
+  }, [
+    uptimeMetrics,
+    responseMetrics,
+    liveInsuranceMaturity,
+    openDriftClusters,
+    pqcLogs.length,
+  ]);
+
+  const handleCaptureResilienceSnapshot = async () => {
+    setIsCapturingSnapshot(true);
+    try {
+      const snap = await captureAuditorSnapshotNow();
+      setCisoNotice(
+        `Autonomous Auditor stored Resilience Snapshot ${snap.fileName} (SHA-256 ${snap.sha256Digest.slice(0, 12)}…) in the Compliance Artifacts Vault.`
+      );
+    } finally {
+      setIsCapturingSnapshot(false);
+    }
+  };
 
   const doraPillars = useMemo(
     () => [
@@ -418,6 +500,74 @@ export const DoraComplianceDashboard: React.FC<DoraComplianceDashboardProps> = (
           </div>
         </div>
 
+        {/* Autonomous Auditor Background Service Strip */}
+        <div className="px-3.5 py-2.5 rounded-lg bg-slate-950 border border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-3 font-mono text-xs">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="inline-flex items-center gap-1.5 font-bold text-slate-100">
+              <FileJson className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              <span>Autonomous Auditor Service</span>
+            </span>
+            <span
+              className={`font-bold ${
+                auditorRunning ? 'text-emerald-400' : 'text-amber-400'
+              }`}
+            >
+              {auditorRunning ? `ACTIVE · Sampling Every ${auditorIntervalSec}s` : 'PAUSED'}
+            </span>
+            <span className="text-slate-600">|</span>
+            <span className="text-slate-300 tabular-nums">
+              {auditorSnapshots.length} Resilience Snapshots Stored
+            </span>
+            <span className="text-slate-600">|</span>
+            <span className="text-slate-400 tabular-nums">
+              Last Sample {auditorLastSampledAtZ}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleAuditorRunning}
+              className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              {auditorRunning ? (
+                <>
+                  <Pause className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Pause Auditor</span>
+                </>
+              ) : (
+                <>
+                  <Play className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Resume Auditor</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              disabled={isCapturingSnapshot}
+              onClick={() => void handleCaptureResilienceSnapshot()}
+              className="px-2.5 py-1.5 rounded-lg bg-emerald-950/70 hover:bg-emerald-900/70 border border-emerald-800 text-emerald-300 font-semibold inline-flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${isCapturingSnapshot ? 'animate-spin' : ''}`}
+              />
+              <span>Capture Resilience Snapshot</span>
+            </button>
+
+            {onOpenComplianceArtifacts && (
+              <button
+                type="button"
+                onClick={onOpenComplianceArtifacts}
+                className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-cyan-800/80 text-cyan-300 font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Archive className="w-3.5 h-3.5" />
+                <span>Review Snapshots in Vault</span>
+              </button>
+            )}
+          </div>
+        </div>
+
         {cisoNotice && (
           <div className="px-3.5 py-2 rounded-lg bg-emerald-950/50 border border-emerald-800 text-emerald-200 text-xs font-mono flex items-center justify-between gap-2">
             <span className="flex items-center gap-1.5">
@@ -449,15 +599,28 @@ export const DoraComplianceDashboard: React.FC<DoraComplianceDashboardProps> = (
         onlineSensors={uptimeMetrics.onlineSensors}
         totalSensors={uptimeMetrics.totalSensors}
         pqcRotationCount={pqcLogs.length}
+        onScoreChange={handleInsuranceScoreChange}
       />
+
+      {/* 30-Day Risk Transfer & Hardening Maturity Historical Trend (D3.js) */}
+      <DoraRiskTransferTrendD3
+        liveRiskTransferScore={liveInsuranceMaturity.score}
+        liveHardeningPct={liveInsuranceMaturity.hardeningPct}
+        activeStandardLabel={liveInsuranceMaturity.standardLabel}
+      />
+
+      {/* 30-Day Compliance Drift Velocity Historical Area Chart (D3.js) */}
+      <DoraComplianceDriftVelocityD3 liveHardeningPct={liveInsuranceMaturity.hardeningPct} />
+
+      {/* Compliance Drift Density Heatmap — Geographic & Infrastructure Tier Clustering (D3.js) */}
+      <DoraComplianceDriftDensityHeatmapD3 onOpenClusterCountChange={setOpenDriftClusters} />
+
+      {/* TOGAF 10 / SABSA Enterprise Security Architecture & Calm Low-Fatigue SOC Global Map */}
+      <TogafSocArchitectureMapPanel />
 
       {/* Cyber Insurance Risk Transfer Simulator — Dynamic Premium & Retention Adjustments */}
       <CyberInsuranceRiskTransferSimulator
-        liveHardeningPct={Math.round(
-          ((uptimeMetrics.onlineFw + uptimeMetrics.onlineSensors) /
-            Math.max(1, uptimeMetrics.totalFw + uptimeMetrics.totalSensors)) *
-            94
-        )}
+        liveHardeningPct={Math.round(liveInsuranceMaturity.hardeningPct)}
         livePqcRotations={pqcLogs.length}
         liveMttdSec={responseMetrics.meanMttdSec}
         liveMttcSec={responseMetrics.meanMttcSec}

@@ -8,7 +8,9 @@ export type FirewallType =
   | 'stormshield_sns'
   | 'opnsense'
   | 'checkpoint_quantum'
-  | 'cilium_tetragon';
+  | 'cilium_tetragon'
+  | 'vmware_nsxt'
+  | 'vmware_nsx_advanced';
 
 export interface FirewallNode {
   id: string;

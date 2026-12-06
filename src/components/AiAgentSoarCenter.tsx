@@ -51,6 +51,7 @@ import { IncidentTimeline } from './IncidentTimeline';
 import { SupportTicketingWorkbench } from './SupportTicketingWorkbench';
 import { RedBluePurpleConsole } from './RedBluePurpleConsole';
 import { LegalEvidenceExportButton } from './LegalEvidenceExportButton';
+import { AutonomousSoarImpactForecastModal } from './AutonomousSoarImpactForecastModal';
 import { useI18n } from '../i18n/translations';
 import { useFirebase } from '../context/FirebaseContext';
 
@@ -113,6 +114,32 @@ export const AiAgentSoarCenter: React.FC<AiAgentSoarCenterProps> = ({
   const [copiedJson, setCopiedJson] = useState(false);
   const [copiedCmdKey, setCopiedCmdKey] = useState<string | null>(null);
   const [downloadNotice, setDownloadNotice] = useState<string | null>(null);
+  const [impactForecastModal, setImpactForecastModal] = useState<{
+    isOpen: boolean;
+    scope: 'FULL_PLAYBOOK' | 'SINGLE_STEP';
+    stepNumber?: number;
+  }>({ isOpen: false, scope: 'FULL_PLAYBOOK' });
+
+  const openFullPlaybookForecast = () => {
+    setImpactForecastModal({ isOpen: true, scope: 'FULL_PLAYBOOK' });
+  };
+
+  const openStepForecast = (stepNumber: number) => {
+    setImpactForecastModal({ isOpen: true, scope: 'SINGLE_STEP', stepNumber });
+  };
+
+  const handleSelectPlaybookWithForecast = (playbookId: string) => {
+    onSelectPlaybook(playbookId);
+    setImpactForecastModal({ isOpen: true, scope: 'FULL_PLAYBOOK' });
+  };
+
+  const handleConfirmForecastExecution = () => {
+    if (impactForecastModal.scope === 'SINGLE_STEP' && impactForecastModal.stepNumber !== undefined) {
+      onExecutePlaybookStep(impactForecastModal.stepNumber);
+    } else {
+      onExecuteFullPlaybook();
+    }
+  };
 
   const handleCopyCliCommand = (key: string, commandText: string) => {
     if (!commandText) return;
@@ -477,12 +504,12 @@ export const AiAgentSoarCenter: React.FC<AiAgentSoarCenterProps> = ({
 
           <button
             type="button"
-            onClick={onExecuteFullPlaybook}
+            onClick={openFullPlaybookForecast}
             disabled={isExecutingPlaybook || allCompleted}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-slate-950 bg-cyan-400 hover:bg-cyan-300 active:bg-cyan-500 rounded-lg shadow-sm transition-colors disabled:opacity-50 whitespace-nowrap font-mono"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-slate-950 bg-cyan-400 hover:bg-cyan-300 active:bg-cyan-500 rounded-lg shadow-sm transition-colors disabled:opacity-50 whitespace-nowrap font-mono cursor-pointer"
           >
             <Zap className="w-3.5 h-3.5" />
-            {isExecutingPlaybook ? 'Executing SOAR Engine...' : allCompleted ? 'Playbook Fully Enforced' : 'Run Active Playbook'}
+            {isExecutingPlaybook ? 'Executing SOAR Engine...' : allCompleted ? 'Playbook Fully Enforced' : 'Forecast & Run Playbook'}
           </button>
         </div>
       </div>
@@ -640,7 +667,7 @@ export const AiAgentSoarCenter: React.FC<AiAgentSoarCenterProps> = ({
                 return (
                   <div
                     key={pb.playbookId}
-                    onClick={() => onSelectPlaybook(pb.playbookId)}
+                    onClick={() => handleSelectPlaybookWithForecast(pb.playbookId)}
                     className={`p-4 rounded-xl border cursor-pointer transition-all flex flex-col justify-between space-y-3 ${
                       isSelected
                         ? 'bg-slate-850 border-cyan-500/80 shadow-md ring-1 ring-cyan-500/40'
@@ -683,7 +710,7 @@ export const AiAgentSoarCenter: React.FC<AiAgentSoarCenterProps> = ({
                 </p>
               </div>
 
-              <div className="flex items-center gap-3 text-xs font-mono text-slate-400 shrink-0">
+              <div className="flex flex-wrap items-center gap-2.5 text-xs font-mono text-slate-400 shrink-0">
                 <div>
                   Status: <span className={allCompleted ? 'text-emerald-400 font-bold' : 'text-amber-400 font-bold'}>
                     {allCompleted ? 'All Steps Enforced' : 'Awaiting Full Execution'}
@@ -691,9 +718,17 @@ export const AiAgentSoarCenter: React.FC<AiAgentSoarCenterProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={onExecuteFullPlaybook}
+                  onClick={openFullPlaybookForecast}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-950 hover:bg-slate-800 border border-cyan-700/70 text-cyan-300 font-semibold rounded transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>AI Impact Forecast</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={openFullPlaybookForecast}
                   disabled={isExecutingPlaybook || allCompleted}
-                  className="px-3 py-1 bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-bold rounded shadow-sm disabled:opacity-50"
+                  className="px-3 py-1 bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-bold rounded shadow-sm disabled:opacity-50 cursor-pointer whitespace-nowrap"
                 >
                   Dispatch All Steps
                 </button>
@@ -782,11 +817,11 @@ export const AiAgentSoarCenter: React.FC<AiAgentSoarCenterProps> = ({
                         ) : (
                           <button
                             type="button"
-                            onClick={() => onExecutePlaybookStep(step.stepNumber)}
+                            onClick={() => openStepForecast(step.stepNumber)}
                             disabled={isExecutingPlaybook}
-                            className="px-3 py-1 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 transition-colors disabled:opacity-50"
+                            className="px-3 py-1 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 transition-colors disabled:opacity-50 cursor-pointer"
                           >
-                            Execute Step
+                            Forecast &amp; Execute Step
                           </button>
                         )}
                       </div>
@@ -1431,6 +1466,21 @@ export const AiAgentSoarCenter: React.FC<AiAgentSoarCenterProps> = ({
 
       {/* TAB 6: TRI-TEAM RED / PURPLE / BLUE CYBER OPERATIONS CONSOLES */}
       {soarTab === 'red_purple_blue' && <RedBluePurpleConsole />}
+
+      {/* Autonomous SOAR Impact Forecast Modal (Pre-Execution AI Blast Radius Prediction) */}
+      <AutonomousSoarImpactForecastModal
+        isOpen={impactForecastModal.isOpen}
+        onClose={() => setImpactForecastModal((prev) => ({ ...prev, isOpen: false }))}
+        playbook={activePlaybook}
+        executionScope={impactForecastModal.scope}
+        targetStepNumber={impactForecastModal.stepNumber}
+        firewalls={firewalls}
+        edrSensors={edrSensors}
+        latestAnalysis={latestAnalysis}
+        isAutonomousMode={isAutonomousMode}
+        isExecutingPlaybook={isExecutingPlaybook}
+        onConfirmExecute={handleConfirmForecastExecution}
+      />
     </div>
   );
 };

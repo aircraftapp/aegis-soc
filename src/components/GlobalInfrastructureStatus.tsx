@@ -34,6 +34,7 @@ import * as d3 from 'd3';
 import { AeroMaritimeSecurityOverlay } from './AeroMaritimeSecurityOverlay';
 import { GlobalFiberSubseaPartnersDirectory } from './GlobalFiberSubseaPartnersDirectory';
 import { OpenStackControllerHealthMonitor } from './OpenStackControllerHealthMonitor';
+import { SovereignEdgeGatewayNode } from './SovereignEdgeGatewayNode';
 import { factualWorldLand, factualCountryBorders } from '../utils/geoCartography';
 import { 
   GLOBAL_SUBSEA_CABLES, 
@@ -887,6 +888,9 @@ export const GlobalInfrastructureStatus: React.FC<GlobalInfrastructureStatusProp
           </div>
         </div>
       </div>
+
+      {/* 1b. Sovereign Edge Gateway Node (Live Firestore Trust Score & TPM 2.0 Hardware Integrity) */}
+      <SovereignEdgeGatewayNode />
 
       {/* 2. Active Satellite Vulnerability & Jamming Zones Alert Strip */}
       <div className="bg-gradient-to-r from-rose-950/40 via-purple-950/30 to-slate-950 border border-rose-900/60 rounded-xl p-4 shadow-sm space-y-3">

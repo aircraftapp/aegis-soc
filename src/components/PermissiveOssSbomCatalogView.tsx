@@ -58,6 +58,9 @@ export const PermissiveOssSbomCatalogView: React.FC = () => {
   const [expandedId, setExpandedId] = useState<string | null>('openbsd-pf');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [exportConfirmation, setExportConfirmation] = useState<string | null>(null);
+  const [deploymentArchetype, setDeploymentArchetype] = useState<
+    'commercial_appliance' | 'saas_xdr' | 'internal_soc'
+  >('commercial_appliance');
 
   const counts = useMemo(() => {
     const bsd = PERMISSIVE_OSS_CATALOG.filter((i) => i.licenseFamily === 'BSD_ISC').length;
@@ -541,8 +544,9 @@ export const PermissiveOssSbomCatalogView: React.FC = () => {
               <span>BSD-2-Clause / BSD-3-Clause / ISC</span>
             </div>
             <p className="text-slate-400 leading-relaxed">
-              Ultra-minimal permissive terms: retain copyright notice and disclaimer. BSD-3 adds an
-              anti-endorsement clause; ISC is functionally equivalent to BSD-2.
+              Ultra-minimal permissive terms: retain copyright notice and disclaimer. Ideal for
+              proprietary hardware appliances (OpenBSD PF, FreeBSD IPFW, Zeek, DPDK), though silent
+              on explicit patent grants.
             </p>
           </div>
           <div className="p-3.5 rounded-lg bg-slate-950/60 border border-slate-800 space-y-1">
@@ -551,8 +555,8 @@ export const PermissiveOssSbomCatalogView: React.FC = () => {
               <span>MIT License</span>
             </div>
             <p className="text-slate-400 leading-relaxed">
-              Maximum commercial and proprietary embedding flexibility with a single attribution
-              notice requirement; zero share-alike obligations.
+              Maximum commercial and proprietary embedding flexibility (liboqs, CrowdSec, authentik)
+              with a single attribution notice requirement and zero copyleft obligations.
             </p>
           </div>
           <div className="p-3.5 rounded-lg bg-slate-950/60 border border-slate-800 space-y-1">
@@ -561,10 +565,144 @@ export const PermissiveOssSbomCatalogView: React.FC = () => {
               <span>Apache License 2.0</span>
             </div>
             <p className="text-slate-400 leading-relaxed">
-              Enterprise gold standard adding an explicit contributor patent grant and patent
-              retaliation protection while preserving full commercial redistribution rights.
+              Enterprise gold standard for cloud-native &amp; eBPF security (Falco, Cilium, Tetragon,
+              OpenCTI): explicit contributor patent grant + defensive termination, GPLv3-compatible.
             </p>
           </div>
+        </div>
+      </section>
+
+      {/* BSD vs Apache-2.0 vs GPLv2 / GPLv3 / AGPLv3 Architecture & Productization Research Matrix */}
+      <section className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-slate-800">
+          <div className="space-y-1">
+            <div className="text-[11px] font-mono text-cyan-400 font-semibold">
+              Open-Source Licensing &amp; Productization Research · BSD · Apache-2.0 · GPLv2 · GPLv3 · AGPLv3
+            </div>
+            <h2 className="text-base font-bold text-slate-100">
+              Cybersecurity Stack License Architecture Advisor
+            </h2>
+            <p className="text-xs text-slate-400">
+              Select your target deployment model to inspect patent protection, hardware Secure-Boot
+              (&ldquo;Tivoization&rdquo;) impact, SaaS network copyleft triggers, and recommended OSS engines.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 bg-slate-950 border border-slate-800 p-1 rounded-lg text-xs font-mono shrink-0">
+            {(
+              [
+                { id: 'commercial_appliance', label: 'Hardware Appliance' },
+                { id: 'saas_xdr', label: 'Cloud SaaS XDR' },
+                { id: 'internal_soc', label: 'Internal Enterprise SOC' },
+              ] as const
+            ).map((mode) => (
+              <button
+                key={mode.id}
+                type="button"
+                onClick={() => setDeploymentArchetype(mode.id)}
+                className={`px-3 py-1.5 rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                  deploymentArchetype === mode.id
+                    ? 'bg-cyan-950 text-cyan-200 font-semibold border border-cyan-700'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {mode.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="overflow-x-auto border border-slate-800 rounded-lg bg-slate-950/60">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-slate-800 text-[11px] font-mono text-slate-400">
+              <tr>
+                <th className="py-2.5 px-3">License Family</th>
+                <th className="py-2.5 px-3">Flagship Security Engines</th>
+                <th className="py-2.5 px-3">Patent Grant</th>
+                <th className="py-2.5 px-3">Hardware / SaaS Copyleft Trigger</th>
+                <th className="py-2.5 px-3 text-right">Fit for Selected Model</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-800/70">
+              {[
+                {
+                  license: 'BSD-2 / BSD-3 / ISC',
+                  color: 'text-emerald-300',
+                  engines: 'OpenBSD PF, FreeBSD IPFW, OPNsense, Zeek, DPDK, Valkey',
+                  patent: 'Silent (No express grant)',
+                  trigger: 'None — full closed-source embedding & signed firmware allowed',
+                  fit: {
+                    commercial_appliance: { label: 'OPTIMAL · CORE BASE', cls: 'text-emerald-400' },
+                    saas_xdr: { label: 'OPTIMAL · TELEMETRY', cls: 'text-emerald-400' },
+                    internal_soc: { label: 'OPTIMAL', cls: 'text-emerald-400' },
+                  },
+                },
+                {
+                  license: 'Apache-2.0',
+                  color: 'text-violet-300',
+                  engines: 'Falco, Cilium, Tetragon, OpenCTI, Keycloak, Envoy, OpenStack',
+                  patent: 'Express + Defensive Retaliation',
+                  trigger: 'None — retain NOTICE & mark modified files; GPLv3-compatible',
+                  fit: {
+                    commercial_appliance: { label: 'GOLD STANDARD', cls: 'text-emerald-400' },
+                    saas_xdr: { label: 'GOLD STANDARD', cls: 'text-emerald-400' },
+                    internal_soc: { label: 'GOLD STANDARD', cls: 'text-emerald-400' },
+                  },
+                },
+                {
+                  license: 'GPLv2',
+                  color: 'text-amber-300',
+                  engines: 'Linux Kernel / XDP, Suricata NIDS, Wazuh XDR/SIEM',
+                  patent: 'Implied only (no express clause)',
+                  trigger: 'Binary distribution requires source release of modified GPLv2 code; keep proprietary heuristics decoupled via IPC/API',
+                  fit: {
+                    commercial_appliance: { label: 'ISOLATE BOUNDARY', cls: 'text-amber-300' },
+                    saas_xdr: { label: 'SAFE (NO DISTRO)', cls: 'text-cyan-300' },
+                    internal_soc: { label: 'CLEAR · INTERNAL', cls: 'text-emerald-400' },
+                  },
+                },
+                {
+                  license: 'GPLv3',
+                  color: 'text-orange-400',
+                  engines: 'GNU Utilities, Selected Crypto & Routing Packages',
+                  patent: 'Express + Defensive Retaliation',
+                  trigger: 'Anti-Tivoization ("User Product"): hardware must allow user-modified firmware unless strictly commercial B2B',
+                  fit: {
+                    commercial_appliance: { label: 'SECURE-BOOT RISK', cls: 'text-red-400' },
+                    saas_xdr: { label: 'SAFE (NO DISTRO)', cls: 'text-cyan-300' },
+                    internal_soc: { label: 'CLEAR · INTERNAL', cls: 'text-emerald-400' },
+                  },
+                },
+                {
+                  license: 'AGPLv3',
+                  color: 'text-red-400',
+                  engines: 'MISP Threat Sharing, AGPL Analytics Modules',
+                  patent: 'Express + Defensive Retaliation',
+                  trigger: 'Network Clause (§13): remote SaaS / web API interaction triggers full source disclosure of modified backend',
+                  fit: {
+                    commercial_appliance: { label: 'AVOID / SIDECAR ONLY', cls: 'text-red-400' },
+                    saas_xdr: { label: 'HIGH RISK · USE OPENCTI', cls: 'text-red-400' },
+                    internal_soc: { label: 'UNMODIFIED FEED OK', cls: 'text-amber-300' },
+                  },
+                },
+              ].map((row) => {
+                const verdict = row.fit[deploymentArchetype];
+                return (
+                  <tr key={row.license} className="hover:bg-slate-900/50">
+                    <td className={`py-2.5 px-3 font-mono font-bold whitespace-nowrap ${row.color}`}>
+                      {row.license}
+                    </td>
+                    <td className="py-2.5 px-3 text-slate-200 font-medium">{row.engines}</td>
+                    <td className="py-2.5 px-3 font-mono text-slate-300 whitespace-nowrap">{row.patent}</td>
+                    <td className="py-2.5 px-3 text-slate-400 leading-snug">{row.trigger}</td>
+                    <td className={`py-2.5 px-3 text-right font-mono font-bold whitespace-nowrap ${verdict.cls}`}>
+                      {verdict.label}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       </section>
     </div>

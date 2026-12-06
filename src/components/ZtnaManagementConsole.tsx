@@ -43,6 +43,9 @@ import { CloudZeroTrustBestPracticesPanel } from './CloudZeroTrustBestPracticesP
 import { ZtnaMicrosegmentationRuleBuilder } from './ZtnaMicrosegmentationRuleBuilder';
 import { ZtnaMtlsEncryptionPolicyPanel } from './ZtnaMtlsEncryptionPolicyPanel';
 import { QuantumResistantTunnelMonitor } from './QuantumResistantTunnelMonitor';
+import { PqcTunnelLatencyGaugeD3 } from './PqcTunnelLatencyGaugeD3';
+import { ZtnaTrustPathVisualizerD3 } from './ZtnaTrustPathVisualizerD3';
+import { AutomatedZtnaPolicyAuditor } from './AutomatedZtnaPolicyAuditor';
 
 // ZTNA Policy Interface
 export interface ZtnaAccessPolicy {
@@ -551,6 +554,48 @@ export const ZtnaManagementConsole: React.FC<ZtnaManagementConsoleProps> = ({
     setTimeout(() => setSessionActionNotification(null), 5000);
   };
 
+  const handleUpgradeToPqc = (sessionId: string, userEmail: string) => {
+    setSessions(prev => prev.map(s => {
+      if (s.sessionId === sessionId) {
+        return {
+          ...s,
+          sessionStatus: 'AUTHENTICATED',
+          trustScore: Math.max(s.trustScore, 94),
+          tunnelEncryption: 'WireGuard + ML-KEM-768 (Lattice PQC)',
+          postureState: {
+            ...s.postureState,
+            tpmVerified: true,
+            diskEncrypted: true,
+            edrActive: true,
+          },
+        };
+      }
+      return s;
+    }));
+    setSessionActionNotification(`Session ${sessionId} (${userEmail}) upgraded to ML-KEM-768 PQC-hardened tunnel with continuous TPM 2.0 attestation.`);
+    setTimeout(() => setSessionActionNotification(null), 4500);
+  };
+
+  const handleHardenZtnaPolicy = (policyId: string) => {
+    setPolicies(prev => prev.map(p => {
+      if (p.id === policyId) {
+        return {
+          ...p,
+          status: 'ACTIVE',
+          reEvaluationIntervalSec: Math.min(p.reEvaluationIntervalSec, 30),
+          postureRequirements: {
+            ...p.postureRequirements,
+            tpmAttestationRequired: true,
+            diskEncryptionRequired: true,
+            requireCleanDarkWebProfile: true,
+          },
+          lastEvaluated: 'Just hardened',
+        };
+      }
+      return p;
+    }));
+  };
+
   // Handle Create Policy
   const handleCreatePolicy = (e: React.FormEvent) => {
     e.preventDefault();
@@ -752,6 +797,28 @@ export const ZtnaManagementConsole: React.FC<ZtnaManagementConsoleProps> = ({
           <span className="text-[10px] text-slate-400">WireGuard + Hybrid Diode</span>
         </div>
       </div>
+
+      {/* D3.js PQC Tunnelling Latency Gauge: ML-KEM-768 vs Standard AES-GCM Overhead & Impact Score */}
+      <PqcTunnelLatencyGaugeD3 />
+
+      {/* D3.js Real-Time ZTNA Trust Path Visualizer: Remote Users -> SDP Gateways -> Internal Assets */}
+      <ZtnaTrustPathVisualizerD3
+        sessions={sessions}
+        onChallengeMfa={handleChallengeMfa}
+        onQuarantineDevice={handleQuarantineDevice}
+        onUpgradeToPqc={handleUpgradeToPqc}
+      />
+
+      {/* Automated ZTNA Policy Auditor: NIST SP 800-207 Firewall & ZTNA Allow-All Drift Scanner */}
+      <AutomatedZtnaPolicyAuditor
+        policies={policies}
+        firewalls={firewalls}
+        onHardenZtnaPolicy={handleHardenZtnaPolicy}
+        onNotify={(msg) => {
+          setSessionActionNotification(msg);
+          setTimeout(() => setSessionActionNotification(null), 4500);
+        }}
+      />
 
       {/* Quantum-Safe Downgrade Guard, Active PQC Tunnels Widget & D3.js Latency Overhead Comparison */}
       <ZtnaPqcTelemetrySuite onOpenComplianceArtifacts={onOpenComplianceArtifacts} />

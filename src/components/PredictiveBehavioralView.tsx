@@ -37,6 +37,8 @@ import {
 } from './RegionalThreatDistributionHeatmap';
 import { useI18n } from '../i18n/translations';
 import { formatNatoDtg, formatZuluIso, useZuluClock } from '../utils/zuluTime';
+import { AutonomousAnomalyReplayPanel } from './AutonomousAnomalyReplayPanel';
+import { PredictiveIncidentGeoHeatmapD3 } from './PredictiveIncidentGeoHeatmapD3';
 
 interface PredictiveBehavioralViewProps {
   latestAnalysis: IncidentAnalysisResult | null;
@@ -321,6 +323,12 @@ export const PredictiveBehavioralView: React.FC<PredictiveBehavioralViewProps> =
         </div>
       </div>
 
+      {/* AUTONOMOUS ANOMALY REPLAY: Historical Incident Telemetry Re-Simulation & Instability Index Evolution */}
+      <AutonomousAnomalyReplayPanel
+        latestAnalysis={latestAnalysis}
+        telemetryEvents={telemetryEvents}
+      />
+
       {/* RECHARTS DATA VISUALIZATION PANEL: Incident Severity vs Threat Progression Over Time */}
       <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-800">
@@ -414,6 +422,13 @@ export const PredictiveBehavioralView: React.FC<PredictiveBehavioralViewProps> =
           </ResponsiveContainer>
         </div>
       </div>
+
+      {/* D3.js Geographic Predictive Incident Heatmap (Threat Intel Feeds Clustering) */}
+      <PredictiveIncidentGeoHeatmapD3
+        latestAnalysis={latestAnalysis}
+        telemetryEvents={telemetryEvents}
+        onNavigateTab={onNavigateTab}
+      />
 
       {/* Regional Threat Distribution Heatmap (D3 Matrix + Color-Coded Geographic Origin Overlay) */}
       <RegionalThreatDistributionHeatmap

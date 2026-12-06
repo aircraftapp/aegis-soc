@@ -447,11 +447,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
 
                 {/* Unboxed Sovereign Assurance Line */}
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-400 pt-4 border-t border-slate-800/80 font-mono">
-                  <span>ID Quantique &amp; Toshiba QKD Ready</span>
+                  <span>ML-KEM-768 PQC &lt; 0.4 ms Overhead</span>
                   <span aria-hidden="true">·</span>
-                  <span>EU / Atlantic &amp; UAE–India Subsea + Satcom</span>
+                  <span>Predictive Divergence &amp; Anomaly Replay</span>
                   <span aria-hidden="true">·</span>
-                  <span>DORA CIS Drift &amp; Cyber Insurance Ready</span>
+                  <span>AI SOAR Blast-Radius Forecast</span>
+                  <span aria-hidden="true">·</span>
+                  <span>Autonomous DORA Auditor &amp; RPKI Geo-Trace</span>
                 </div>
               </div>
             </div>
@@ -465,39 +467,39 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
           <div className="mt-14 grid grid-cols-2 lg:grid-cols-4 border-y border-slate-800 divide-y lg:divide-y-0 lg:divide-x divide-slate-800">
             <div className="py-6 lg:pr-8">
               <div className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-cyan-300">
-                PQC + QKD
+                &lt; 0.4 ms PQC
               </div>
               <div className="text-xs text-slate-400 mt-1.5 leading-relaxed">
-                ML-KEM-768 / Kyber-1024 hybrid tunnels paired with live ID Quantique &amp; Toshiba ETSI GS QKD 014 optical key rotation and zero RSA/ECC downgrade
+                Real-time ML-KEM-768 vs. AES-256-GCM latency telemetry with AVX-512 offload, Performance Impact Score gauge, and ETSI GS QKD 014 optical rollover
               </div>
             </div>
 
             <div className="py-6 lg:px-8">
               <div className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-emerald-400">
-                10+ Platforms
+                3m 20s Lead
               </div>
               <div className="text-xs text-slate-400 mt-1.5 leading-relaxed">
-                Heterogeneous enforcement across OpenBSD PF, FreeBSD IPFW, Linux eBPF/nftables, Stormshield SNS, Palo Alto, Fortinet, Cisco, Check Point, OpenStack &amp; VMware NSX-T
+                Predictive Divergence Instability Index (σ-telemetry) paired with Autonomous Anomaly Replay to prove behavioral detection well before critical breach
               </div>
             </div>
 
             <div className="py-6 lg:px-8">
               <div className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-slate-100">
-                {kevSummary ? kevSummary.totalCount.toLocaleString() : 'Live'}
+                {kevSummary ? `${kevSummary.totalCount.toLocaleString()} KEV` : '< 1.2 s SOAR'}
               </div>
               <div className="text-xs text-slate-400 mt-1.5 leading-relaxed">
                 {kevSummary
-                  ? `CISA KEV advisories cross-referenced via Bulk OOB vendor firmware sweeps & 90-day warranty alerts (${kevSummary.sourceMode === 'live' ? 'live feed' : `updated ${kevSummary.dateReleased}`})`
-                  : 'Daily automated CISA KEV, bulk OOB manufacturer firmware database sweeps, and 90-day warranty expiry alerts'}
+                  ? `CISA KEV advisories correlated live with AI SOAR pre-execution impact forecasts across 10+ firewall engines (${kevSummary.sourceMode === 'live' ? 'live feed' : `updated ${kevSummary.dateReleased}`})`
+                  : 'AI SOAR Impact Forecasting verifies service degradation and throughput delta before pushing multi-OS containment across 10+ firewall engines'}
               </div>
             </div>
 
             <div className="py-6 lg:pl-8">
               <div className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-amber-400">
-                &lt; 15 ms EU
+                24/7 DORA
               </div>
               <div className="text-xs text-slate-400 mt-1.5 leading-relaxed">
-                Equinix Fabric cross-connect threshold alerting, EllaLink / Amitié / Grace Hopper subsea consortium health, and SecNumCloud landing-station verification
+                Autonomous Auditor SHA-256 snapshots, CIS Drift Density heatmaps, Lloyds vs. CRA underwriting calculators, and RPKI BGP hijack Geo-Trace forensics
               </div>
             </div>
           </div>
@@ -746,21 +748,21 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
             <div className="lg:col-span-7 space-y-4">
               <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-amber-400 font-semibold">
                 <Zap className="w-3.5 h-3.5 shrink-0" />
-                <span>Flagship Engine · Autonomous SOAR Orchestration &amp; Containment</span>
+                <span>Flagship Engine · Predictive SOAR Impact Forecast &amp; Containment</span>
               </div>
               <h3 className="text-xl sm:text-2xl font-bold text-slate-100 leading-snug">
-                Detect, Synthesize, Sandbox-Verify, and Quarantine Across 10+ Firewall &amp; EDR Engines in Under 1.2 Seconds
+                Forecast Service Degradation First, Then Quarantine Across 10+ Firewall &amp; EDR Engines in Under 1.2 Seconds
               </h3>
               <p className="text-sm text-slate-300 leading-relaxed">
-                When behavioral telemetry or CISA KEV correlation flags an active intrusion, AegisCore SOAR compiles vendor-native containment rules for OpenBSD PF, FreeBSD IPFW, Linux nftables/eBPF, Stormshield SNS, Palo Alto PAN-OS, and FortiGate simultaneously—validating zero shadowing before isolating compromised endpoints into VLAN 999 and sealing the forensic record with Ed25519.
+                Before any containment playbook touches production traffic, AegisCore runs an AI Impact Forecast to quantify expected throughput drop, latency delta, and affected enclaves—then pushes native rules to OpenBSD PF, FreeBSD IPFW, Linux nftables/eBPF, Stormshield SNS, Palo Alto PAN-OS, and FortiGate with one-click rollback and Ed25519 custody sealing.
               </p>
 
               {/* 4-Stage Deterministic SOAR Pipeline */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2 text-xs font-mono">
                 {[
-                  { step: '01', name: 'eBPF / XDR Detect', detail: '84 ns NIC Ring' },
+                  { step: '01', name: 'Divergence Watch', detail: 'σ Instability Index' },
                   { step: '02', name: 'Rule Synthesis', detail: 'Multi-OS Native' },
-                  { step: '03', name: 'Sandbox Dry-Run', detail: 'Zero Shadowing' },
+                  { step: '03', name: 'AI Impact Forecast', detail: 'Pre-Run Blast Radius' },
                   { step: '04', name: 'Contain & Seal', detail: 'VLAN 999 · Ed25519' },
                 ].map((stage) => (
                   <div
@@ -782,19 +784,19 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
                 <div className="text-[11px] text-slate-400">Synchronized multi-OS push</div>
               </div>
               <div className="p-4 rounded-lg bg-slate-950 border border-slate-800 space-y-1">
-                <div className="text-[11px] text-slate-500">XDP Drop Latency</div>
-                <div className="text-2xl font-bold text-emerald-400 tabular-nums">84 ns</div>
-                <div className="text-[11px] text-slate-400">0.27 W/Gbps hardware ring</div>
+                <div className="text-[11px] text-slate-500">Early-Warning Lead</div>
+                <div className="text-2xl font-bold text-emerald-400 tabular-nums">3m 20s</div>
+                <div className="text-[11px] text-slate-400">Verified via Anomaly Replay</div>
               </div>
               <div className="p-4 rounded-lg bg-slate-950 border border-slate-800 space-y-1">
-                <div className="text-[11px] text-slate-500">IT &amp; OT/ICS Radar</div>
-                <div className="text-2xl font-bold text-amber-400 tabular-nums">Segregated</div>
-                <div className="text-[11px] text-slate-400">2D/3D map + SOC tickets</div>
+                <div className="text-[11px] text-slate-500">ML-KEM-768 Delta</div>
+                <div className="text-2xl font-bold text-amber-400 tabular-nums">+0.38 ms</div>
+                <div className="text-[11px] text-slate-400">93/100 PQC Impact Score</div>
               </div>
               <div className="p-4 rounded-lg bg-slate-950 border border-slate-800 space-y-1">
                 <div className="text-[11px] text-slate-500">Forensic Custody</div>
                 <div className="text-2xl font-bold text-slate-100 tabular-nums">Ed25519</div>
-                <div className="text-[11px] text-slate-400">SHA-256 chain &amp; PDF seal</div>
+                <div className="text-[11px] text-slate-400">SHA-256 chain &amp; DORA JSON</div>
               </div>
             </div>
           </div>
@@ -804,74 +806,74 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
             {[
               {
                 icon: Zap,
-                code: '01 · Autonomous SOAR & Playbooks',
-                title: 'AI Playbook Synthesis, Dry-Run Sandbox & Instant Rollback',
+                code: '01 · Autonomous SOAR & Impact Forecast',
+                title: 'Pre-Execution AI Blast-Radius Forecast & Instant Rollback',
                 description:
-                  'Automate triage, containment, and eradication with human-in-the-loop override, virtual sandbox shadowing validation, and one-click rollback across heterogeneous edge firewalls.',
-                proof: 'Verified containment playbooks + SOC ticket link',
+                  'Predict network-wide service degradation, throughput delta, and affected enclaves before confirming playbook execution across heterogeneous edge firewalls and EDR sensors.',
+                proof: 'AI Impact Forecast + sandbox zero-shadow check',
                 tab: 'soar' as AppNavTab,
               },
               {
                 icon: Lock,
-                code: '02 · ZTNA & Micro-Segmentation',
-                title: 'Identity-Aware Rule Builder & PQC Fallback Guard',
+                code: '02 · ZTNA & ML-KEM-768 Latency Gauge',
+                title: 'PQC Tunnelling Latency Gauge & Classical Downgrade Guard',
                 description:
-                  'Define source-identity-to-resource policies that auto-generate nftables and firewall ingress rules while enforcing ML-KEM-768 / Kyber-1024 tunnels with instant classical downgrade alerts.',
-                proof: 'Live nftables synthesis + one-click re-key',
+                  'Measure real-time ML-KEM-768 encryption overhead against standard AES-256-GCM tunnels with a live Performance Impact Score, AVX-512 offload toggle, and instant re-key bursts.',
+                proof: 'D3 PQC latency gauge + live nftables synthesis',
                 tab: 'ztna' as AppNavTab,
               },
               {
-                icon: Radio,
-                code: '03 · QKD Optical & Flow Matrix',
-                title: 'ETSI GS QKD 014 Heartbeat, Vendors & Open-Source Sims',
+                icon: Radar,
+                code: '03 · Predictive Divergence & Replay',
+                title: 'Autonomous Anomaly Replay & Behavioral σ Evolution',
                 description:
-                  'Monitor live heartbeat and key-rotation latency across ID Quantique, Toshiba, and NEC QKD appliances, verify OpenBSD/Linux firewall compatibility, and map every security solution flow.',
-                proof: 'Live QKD rollover + QKDNetSim / QuISP / NetSquid',
-                tab: 'telemetry_matrix' as AppNavTab,
+                  'Re-simulate past C2, BGP hijack, and SCADA intrusion telemetry through the behavioral model frame-by-frame to audit Instability Index progression and early-warning lead time.',
+                proof: 'Interactive D3 replay + Z-score inspector',
+                tab: 'predictive' as AppNavTab,
+              },
+              {
+                icon: Network,
+                code: '04 · RPKI BGP Hijack & ECMP Heatmap',
+                title: 'Invalid-ROA Geo-Trace Maps, 24h Trend & ECMP Balance',
+                description:
+                  'Detect BGP hijacks with embedded Geo-Trace origin maps inside every Invalid ROA alert, 24-hour D3 ROA validation trend lines, forensic timeline, and high-contrast ECMP load heatmaps.',
+                proof: 'Geo-Trace maps + 24h D3 ROA trend + ECMP',
+                tab: 'topology' as AppNavTab,
               },
               {
                 icon: Cpu,
-                code: '04 · Hardware Audit & Bulk Scan',
+                code: '05 · Hardware Audit & Bulk Scan',
                 title: 'Bulk OOB Firmware Checks, ≤90d Alerts & Monte Carlo Engine',
                 description:
-                  'Sweep rack assets against centralized vendor firmware DBs, alert procurement on ≤90-day warranty expiry, run 24-month Monte Carlo failure projections, audit NIS2 sourcing & Equinix <15ms links, and export signed PDFs.',
+                  'Sweep rack assets against centralized vendor firmware DBs, alert procurement on ≤90-day warranty expiry, run 24-month Monte Carlo failure projections, and export signed PDFs.',
                 proof: 'TPM 2.0 + Supply Chain Graph + Audit Trail PDF',
                 tab: 'hardware_audit' as AppNavTab,
               },
               {
-                icon: Network,
-                code: '05 · Subsea, UAE–India & Satcom',
-                title: 'Transatlantic & UAE ↔ India Subsea Fibers + Multi-Orbit Satcom',
+                icon: Radio,
+                code: '06 · QKD Optical & Flow Matrix',
+                title: 'ETSI GS QKD 014 Heartbeat & Subsea / Multi-Orbit Satcom',
                 description:
-                  'Audit EllaLink, Amitié, Grace Hopper, and 11 UAE ↔ India Arabian Sea fibers (EIG, IMEWE, BBG, FALCON, TGN-Gulf, AAE-1, 2Africa PEARLS, IEX, SMW6, Blue-Raman) with OneWeb LEO, O3b mPOWER MEO, and Space42/Yahsat GEO failover.',
-                proof: '11 UAE–India cables + LEO/MEO/GEO failover',
-                tab: 'topology' as AppNavTab,
-              },
-              {
-                icon: Radar,
-                code: '06 · Zero-Day & Darknet Intel',
-                title: 'Daily CISA KEV, CVE Velocity & Credential Correlation',
-                description:
-                  'Automatically ingest known exploited vulnerabilities and darknet leak alerts daily, cross-referencing them against exact rack firmware digests, hypervisors, and firewall versions.',
-                proof: 'Flags exposed infrastructure before exploitation',
-                tab: 'zero_day_intel' as AppNavTab,
+                  'Monitor live key-rotation across ID Quantique, Toshiba, and NEC QKD appliances alongside 11 UAE ↔ India Arabian Sea cables and OneWeb LEO / O3b mPOWER MEO failover.',
+                proof: 'Live QKD rollover + 11 UAE–India cables',
+                tab: 'telemetry_matrix' as AppNavTab,
               },
               {
                 icon: Server,
-                code: '07 · OpenStack, K8s & Ceph Self-Healing',
-                title: 'PG Peering/Backfill Velocity Gauge, OSD Rebalance Heatmap & K8s Health',
+                code: '07 · System Health & Instability Gauge',
+                title: 'D3 Predictive Divergence Gauge, Ceph Backfill & K8s Quorum',
                 description:
-                  'Monitor Ceph hardware-replacement self-healing velocity and live re-redundancy ETAs, pinpoint OSD rebalance I/O wait bottlenecks, audit eBPF XDP/TC policies, and track OpenStack HA quorum plus OpenShift/Kubernetes etcd health.',
-                proof: 'PG velocity gauge · OSD heatmap · K8s/etcd',
+                  'Monitor fleet standard deviation from behavioral baselines before anomalies cross critical thresholds, alongside Ceph PG backfill velocity, OSD latency heatmaps, and OpenStack/K8s health.',
+                proof: 'D3 Instability Index gauge · Ceph · K8s/etcd',
                 tab: 'health' as AppNavTab,
               },
               {
                 icon: Sparkles,
-                code: '08 · DORA Drift & Cyber Insurance',
-                title: 'CIS Baseline Drift Reconciliation & Underwriting Evidence Binder',
+                code: '08 · Autonomous DORA Auditor & Insurance',
+                title: 'SHA-256 Resilience Snapshots, Drift Heatmap & Revenue-at-Risk',
                 description:
-                  'Quantify hardened vs. configuration-drift nodes with Recharts DORA Readiness gauges, calculate exact OpenStack/K8s/Ceph CIS deltas with CLI remediation, and attest 5 mandatory cyber insurance underwriting pillars.',
-                proof: 'Exact CIS delta · Cyber Insurance Evidence JSON',
+                  'Background Autonomous Auditor records time-stamped DORA snapshots while D3 Drift Density heatmaps, 30-day Risk Transfer curves, and Lloyds vs. CRA calculators prove underwriting maturity.',
+                proof: 'Autonomous Auditor JSON · Lloyds & CRA filter',
                 tab: 'dora_compliance' as AppNavTab,
               },
             ].map((feature) => {
@@ -909,68 +911,55 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
             })}
           </div>
 
-          {/* Newly Shipped Capabilities & Cyber Insurance Underwriting Readiness Strip */}
+          {/* 2026 Enterprise Release Showcase: Calm SOC, Quantum Readiness & Boardroom Proof */}
           <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-6 space-y-5">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-slate-800">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-800">
               <div className="space-y-1">
                 <div className="text-xs font-mono text-emerald-400 font-semibold">
-                  Latest Platform Capabilities · Infrastructure Self-Healing, Arabian Sea Subsea &amp; Cyber Insurance Readiness
+                  2026 Release Showcase · Built for Zero Alert Fatigue, Post-Quantum Readiness &amp; Underwriting Proof
                 </div>
                 <h3 className="text-lg font-bold text-slate-100">
-                  Built to Satisfy Technical DORA Audits &amp; 2025/2026 Cyber Insurance Underwriting
+                  From Predictive Threat Simulation to Auditor-Ready Compliance in One Operational Plane
                 </h3>
               </div>
-              <button
-                type="button"
-                onClick={() => onLaunchApp('dora_compliance')}
-                className="px-3.5 py-2 text-xs font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer self-start lg:self-auto"
-              >
-                <span>Open DORA &amp; Insurance Binder</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
+              <div className="flex flex-wrap items-center gap-3 self-start lg:self-auto">
+                <a
+                  href="#contact"
+                  className="px-3.5 py-2 text-xs font-semibold text-slate-200 bg-slate-950 hover:bg-slate-800 border border-slate-700 rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+                >
+                  <span>Book 90-Day Pilot</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </a>
+                <button
+                  type="button"
+                  onClick={() => onLaunchApp('dora_compliance')}
+                  className="px-3.5 py-2 text-xs font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
+                >
+                  <span>Open DORA &amp; Insurance Binder</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
               <div className="p-4 rounded-lg bg-slate-950 border border-slate-800 space-y-2 flex flex-col justify-between">
                 <div className="space-y-1.5">
                   <div className="font-mono text-[11px] text-cyan-400 font-semibold">
-                    Ceph PG Backfill Velocity
+                    01 · Behavioral Forensics
                   </div>
                   <div className="font-bold text-slate-100">
-                    Hardware-Swap Self-Healing &amp; Re-Redundancy ETA
+                    Autonomous Anomaly Replay &amp; Instability Index
                   </div>
                   <p className="text-slate-400 leading-relaxed">
-                    Live Recharts velocity gauge (MB/s &amp; obj/s), mClock profile tuning, and OSD Rebalance/Recovery Latency heatmap to pinpoint storage bottlenecks.
+                    Re-run past C2, SCADA Modbus, and BGP hijack captures through the σ-divergence engine to demonstrate proactive early-warning lead time to executives and auditors.
                   </p>
                 </div>
                 <button
                   type="button"
-                  onClick={() => onLaunchApp('health')}
+                  onClick={() => onLaunchApp('predictive')}
                   className="text-cyan-400 hover:text-cyan-300 font-mono text-[11px] inline-flex items-center gap-1 pt-2 cursor-pointer"
                 >
-                  <span>Inspect Ceph Health</span>
-                  <ArrowUpRight className="w-3 h-3" />
-                </button>
-              </div>
-
-              <div className="p-4 rounded-lg bg-slate-950 border border-slate-800 space-y-2 flex flex-col justify-between">
-                <div className="space-y-1.5">
-                  <div className="font-mono text-[11px] text-amber-400 font-semibold">
-                    CIS Drift Reconciliation
-                  </div>
-                  <div className="font-bold text-slate-100">
-                    Exact OpenStack, K8s &amp; Ceph Baseline Delta
-                  </div>
-                  <p className="text-slate-400 leading-relaxed">
-                    Computes live parameter diffs against CIS-hardened baselines with DORA Readiness gauges, copyable CLI/Ansible fixes, and one-click drift reconciliation.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onLaunchApp('dora_compliance')}
-                  className="text-cyan-400 hover:text-cyan-300 font-mono text-[11px] inline-flex items-center gap-1 pt-2 cursor-pointer"
-                >
-                  <span>Inspect Drift Delta</span>
+                  <span>Run Anomaly Replay</span>
                   <ArrowUpRight className="w-3 h-3" />
                 </button>
               </div>
@@ -978,21 +967,43 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
               <div className="p-4 rounded-lg bg-slate-950 border border-slate-800 space-y-2 flex flex-col justify-between">
                 <div className="space-y-1.5">
                   <div className="font-mono text-[11px] text-purple-400 font-semibold">
-                    UAE ↔ India Fibers + Satcom
+                    02 · Quantum-Safe Performance
                   </div>
                   <div className="font-bold text-slate-100">
-                    11 Arabian Sea Cables &amp; LEO / MEO / GEO Failover
+                    ML-KEM-768 Tunnelling Latency Gauge
                   </div>
                   <p className="text-slate-400 leading-relaxed">
-                    Maps Fujairah, Abu Dhabi &amp; Dubai links into Mumbai, Kochi &amp; Chennai (EIG, IMEWE, BBG, TGN-Gulf, 2Africa PEARLS, IEX) plus OneWeb, O3b mPOWER &amp; Yahsat failover.
+                    Prove to network engineering teams that FIPS 203 post-quantum ZTNA tunnels add under 0.4 ms with AVX-512 offload—complete with live Performance Impact Score telemetry.
                   </p>
                 </div>
                 <button
                   type="button"
-                  onClick={() => onLaunchApp('topology')}
+                  onClick={() => onLaunchApp('ztna')}
                   className="text-cyan-400 hover:text-cyan-300 font-mono text-[11px] inline-flex items-center gap-1 pt-2 cursor-pointer"
                 >
-                  <span>Inspect Subsea &amp; Satcom</span>
+                  <span>Benchmark PQC Latency</span>
+                  <ArrowUpRight className="w-3 h-3" />
+                </button>
+              </div>
+
+              <div className="p-4 rounded-lg bg-slate-950 border border-slate-800 space-y-2 flex flex-col justify-between">
+                <div className="space-y-1.5">
+                  <div className="font-mono text-[11px] text-amber-400 font-semibold">
+                    03 · Safe Autonomous Response
+                  </div>
+                  <div className="font-bold text-slate-100">
+                    AI SOAR Impact Forecast &amp; RPKI Geo-Trace
+                  </div>
+                  <p className="text-slate-400 leading-relaxed">
+                    Eliminate accidental outages with pre-execution AI blast-radius modeling while pinpointing rogue BGP hijacks via embedded Geo-Trace origin maps and 24h ROA trend charts.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onLaunchApp('soar')}
+                  className="text-cyan-400 hover:text-cyan-300 font-mono text-[11px] inline-flex items-center gap-1 pt-2 cursor-pointer"
+                >
+                  <span>Inspect SOAR Forecast</span>
                   <ArrowUpRight className="w-3 h-3" />
                 </button>
               </div>
@@ -1000,21 +1011,21 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
               <div className="p-4 rounded-lg bg-slate-950 border border-slate-800 space-y-2 flex flex-col justify-between">
                 <div className="space-y-1.5">
                   <div className="font-mono text-[11px] text-emerald-400 font-semibold">
-                    Cyber Insurance Underwriting
+                    04 · Continuous Audit &amp; Insurance
                   </div>
                   <div className="font-bold text-slate-100">
-                    Evidence-Backed Carrier Attestation
+                    Autonomous Auditor &amp; Revenue-at-Risk Engine
                   </div>
                   <p className="text-slate-400 leading-relaxed">
-                    Verifies the 5 mandatory carrier controls: FIDO2 phishing-resistant MFA, 100% EDR/XDR + 24/7 SOC, immutable 3-2-1-1 WORM backups, PAM/JIT, and ZTNA segmentation.
+                    Generate SHA-256 Resilience Snapshots automatically, map CIS drift by tier, toggle Lloyds of London vs. Cyber Resilience Act standards, and quantify financial risk transfer.
                   </p>
                 </div>
                 <button
                   type="button"
-                  onClick={() => onLaunchApp('architecture')}
+                  onClick={() => onLaunchApp('dora_compliance')}
                   className="text-cyan-400 hover:text-cyan-300 font-mono text-[11px] inline-flex items-center gap-1 pt-2 cursor-pointer"
                 >
-                  <span>Inspect Digital Twin</span>
+                  <span>Open Compliance Suite</span>
                   <ArrowUpRight className="w-3 h-3" />
                 </button>
               </div>

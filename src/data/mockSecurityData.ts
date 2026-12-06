@@ -443,6 +443,108 @@ spec:
     - toCIDR: ["198.51.100.187/32", "185.220.101.5/32"]`,
     cliCommandSample: 'cilium status --brief && hubble observe --verdict DROPPED --last 10',
   },
+  {
+    id: 'fw-nsxt-01',
+    name: 'nsxt-dfw-t0-cluster01',
+    type: 'vmware_nsxt',
+    osVersion: 'VMware NSX-T 4.2.1 Data Center (DFW + Tier-0/T1 Edge)',
+    ip: '10.180.0.10',
+    location: 'SDDC Private Cloud Fabric - Frankfurt & Paris Active-Active',
+    status: 'enforcing',
+    uptime: '198 days, 07:33',
+    uptimeSeconds: 17134380,
+    cpuUsage: 24.8,
+    memoryUsage: 49.3,
+    latencyMs: 0.4,
+    packetLossPct: 0.00,
+    activeRulesCount: 640,
+    blockedToday: 94210,
+    throughputMbps: 24800,
+    interfaces: [
+      { name: 'fp-eth0 (Tier-0 BGP ECMP)', speed: '40 Gbps QSFP+', rxBytes: '518 TB', txBytes: '504 TB' },
+      { name: 'fp-eth1 (Geneve TEP Overlay)', speed: '25 Gbps SFP28', rxBytes: '412 TB', txBytes: '409 TB' },
+      { name: 'dvPort-DFW (Hypervisor vNIC)', speed: '100 Gbps East-West', rxBytes: '890 TB', txBytes: '886 TB' },
+    ],
+    activeDynamicTables: [
+      {
+        tableName: 'NSGroup: AegisCore_Quarantine_Tags',
+        entryCount: 64,
+        sampleEntries: ['10.80.14.9 (tag:aegis-quarantine)', '198.51.100.187/32', '185.220.101.5/32'],
+      },
+      {
+        tableName: 'DFW Emergency Section: East-West-Block',
+        entryCount: 19,
+        sampleEntries: ['App-Tier -> DB-Vault (TCP/5432 Deny)', 'DMZ -> K8s-API (TCP/6443 Deny)'],
+      },
+    ],
+    configPreview: `PATCH /policy/api/v1/infra/domains/default/security-policies/aegis-emergency-dfw
+{
+  "category": "Emergency",
+  "stateful": true,
+  "rules": [
+    {
+      "id": "dfw-quarantine-lateral-01",
+      "source_groups": ["/infra/domains/default/groups/AegisCore_Quarantine_Tags"],
+      "destination_groups": ["ANY"],
+      "services": ["ANY"],
+      "action": "DROP",
+      "logged": true,
+      "tag": "AEGIS-SOAR-NSXT"
+    }
+  ]
+}`,
+    cliCommandSample: 'get logical-router && get firewall status && get dfw-rules',
+  },
+  {
+    id: 'fw-nsx-adv-01',
+    name: 'nsx-atp-alb-edge01',
+    type: 'vmware_nsx_advanced',
+    osVersion: 'VMware NSX Advanced (ATP 4.2 IDS/IPS + NSX-ALB / Avi 30.2 WAF)',
+    ip: '10.180.0.25',
+    location: 'Sovereign Multi-Cloud Ingress & East-West ATP Inspection Cluster',
+    status: 'enforcing',
+    uptime: '154 days, 11:09',
+    uptimeSeconds: 13345740,
+    cpuUsage: 31.4,
+    memoryUsage: 56.8,
+    latencyMs: 0.7,
+    packetLossPct: 0.00,
+    activeRulesCount: 1280,
+    blockedToday: 138640,
+    throughputMbps: 31500,
+    interfaces: [
+      { name: 'avi-se-eth0 (L7 WAF VirtualSvc)', speed: '40 Gbps DPDK', rxBytes: '620 TB', txBytes: '611 TB' },
+      { name: 'atp-ids-tap0 (Distributed IDS/IPS)', speed: '100 Gbps East-West', rxBytes: '1.12 PB', txBytes: '1.11 PB' },
+      { name: 'ndr-mirror0 (NSX Intelligence)', speed: '25 Gbps Telemetry', rxBytes: '184 TB', txBytes: '0 B' },
+    ],
+    activeDynamicTables: [
+      {
+        tableName: 'NSX-ATP Distributed IPS: Prevent-Signatures',
+        entryCount: 4820,
+        sampleEntries: ['SID-2049182 (memfd C2 Beacon)', 'SID-2051904 (PostgreSQL Dump Exfil)', 'SID-2048811 (Log4Shell/JNDI)'],
+      },
+      {
+        tableName: 'NSX-ALB Avi WAF: Positive-Security-Deny',
+        entryCount: 146,
+        sampleEntries: ['198.51.100.187 (OWASP CRS 4.0 Block)', '193.106.191.10 (API GraphQL Depth Abuse)'],
+      },
+    ],
+    configPreview: `POST /policy/api/v1/infra/domains/default/intrusion-service-policies/aegis-atp-prevent
+{
+  "display_name": "AegisCore NSX Advanced East-West IDS/IPS & Avi WAF",
+  "rules": [
+    {
+      "id": "atp-prevent-exfil-01",
+      "action": "DETECT_PREVENT",
+      "ids_profiles": ["/infra/settings/firewall/security/intrusion-services/profiles/Critical-High-Prevent"],
+      "source_groups": ["/infra/domains/default/groups/App-K8s-Workloads"],
+      "destination_groups": ["/infra/domains/default/groups/Core-DB-IAM-Vault"],
+      "logged": true
+    }
+  ]
+}`,
+    cliCommandSample: 'show virtualservice aegis-waf-vs01 detail && get ids-profile status',
+  },
 ];
 
 export const INITIAL_EDR_SENSORS: EdrSensor[] = [

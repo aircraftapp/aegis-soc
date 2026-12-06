@@ -1,0 +1,68 @@
+# ============================================================================
+# AegisCore XDR — PostgreSQL 16 Forensic & Relational Asset Backend
+# Supplements Firebase Firestore with ACID transactional forensic log storage,
+# high-throughput relational asset joins, and GraphQL resolver persistence.
+# ============================================================================
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: aegiscore-postgres16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${SQL_DB_NAME:-aegiscore_xdr}
+      POSTGRES_USER: ${SQL_USER:-postgres}
+      POSTGRES_PASSWORD: ${SQL_PASSWORD:-aegiscore_local_dev}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "${SQL_PORT:-5432}:5432"
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_buffers=512MB"
+      - "-c"
+      - "effective_cache_size=1536MB"
+      - "-c"
+      - "work_mem=16MB"
+      - "-c"
+      - "maintenance_work_mem=128MB"
+      - "-c"
+      - "wal_level=logical"
+      - "-c"
+      - "max_wal_size=2GB"
+      - "-c"
+      - "min_wal_size=256MB"
+      - "-c"
+      - "checkpoint_completion_target=0.9"
+      - "-c"
+      - "synchronous_commit=on"
+      - "-c"
+      - "log_min_duration_statement=500"
+    volumes:
+      - aegiscore_pgdata:/var/lib/postgresql/data
+      - ./sql/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./sql/seed_relational_assets.sql:/docker-entrypoint-initdb.d/02_seed_relational_assets.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${SQL_USER:-postgres} -d ${SQL_DB_NAME:-aegiscore_xdr}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  pgadmin:
+    image: dpage/pgadmin4:8
+    container_name: aegiscore-pgadmin
+    profiles: ["admin"]
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-soc-admin@aegiscore.local}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-aegiscore_admin_dev}
+    ports:
+      - "5050:80"
+
+volumes:
+  aegiscore_pgdata:
+    driver: local

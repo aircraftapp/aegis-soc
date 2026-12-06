@@ -66,6 +66,7 @@ export interface TranslationDictionary {
       hardware_audit: string;
       predictive: string;
       soar: string;
+      red_team: string;
       sandbox: string;
       training: string;
       dora_compliance: string;
@@ -329,6 +330,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         hardware_audit: 'Hardware & SBOM Audit',
         predictive: 'Predictive AI',
         soar: 'AI SOAR Playbooks',
+        red_team: 'Red Team Ops',
         sandbox: 'Virtual Sandbox',
         training: 'Model Training',
         dora_compliance: 'DORA CISO Dashboard',
@@ -592,6 +594,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         hardware_audit: 'Audit Matériel & SBOM',
         predictive: 'IA Prédictive',
         soar: 'Playbooks SOAR',
+        red_team: 'Opérations Red Team',
         sandbox: 'Bac à Sable',
         training: 'Entraînement IA',
         dora_compliance: 'Tableau CISO DORA',
@@ -855,6 +858,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         hardware_audit: 'Hardware- & SBOM-Audit',
         predictive: 'Prädiktive KI',
         soar: 'KI-SOAR-Playbooks',
+        red_team: 'Red-Team-Ops',
         sandbox: 'Virtuelle Sandbox',
         training: 'Modelltraining',
         dora_compliance: 'DORA CISO-Dashboard',
@@ -1118,6 +1122,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         hardware_audit: 'Auditoría Hardware y SBOM',
         predictive: 'IA Predictiva',
         soar: 'Playbooks SOAR',
+        red_team: 'Operaciones Red Team',
         sandbox: 'Sandbox Virtual',
         training: 'Entrenamiento IA',
         dora_compliance: 'Panel CISO DORA',
@@ -1381,6 +1386,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         hardware_audit: '物理ハードウェア・SBOM監査',
         predictive: '予測AI',
         soar: 'AI SOAR',
+        red_team: 'レッドチーム演習',
         sandbox: '仮想サンドボックス',
         training: 'モデル学習',
         dora_compliance: 'DORA CISOダッシュボード',

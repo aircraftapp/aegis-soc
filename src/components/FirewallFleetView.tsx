@@ -26,6 +26,7 @@ import {
   Network
 } from 'lucide-react';
 import { FirewallNode, FirewallType, EdrSensor, AdaptiveFirewallRule } from '../types/security';
+import { NsxControlPlanePanel } from './NsxControlPlanePanel';
 
 interface FirewallFleetViewProps {
   firewalls: FirewallNode[];
@@ -46,8 +47,8 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
   onOpenRuleSynthesizer,
   edrSensors = [],
 }) => {
-  // View mode switcher: 'nodes' (Fleet nodes & tables) | 'adaptive' (Adaptive EDR Rule Logic)
-  const [viewMode, setViewMode] = useState<'nodes' | 'adaptive'>('nodes');
+  // View mode switcher: 'nodes' (Fleet nodes & tables) | 'adaptive' (Adaptive EDR Rule Logic) | 'nsx' (VMware NSX-T & NSX Advanced)
+  const [viewMode, setViewMode] = useState<'nodes' | 'adaptive' | 'nsx'>('nodes');
   const [filterType, setFilterType] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [newIpInput, setNewIpInput] = useState('198.51.100.187');
@@ -237,9 +238,11 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
       ? true 
       : filterType === 'sovereign_eu'
         ? ['stormshield_sns', 'opnsense', 'cilium_tetragon'].includes(f.type)
-        : filterType === 'commercial' 
-          ? ['palo_alto', 'fortinet', 'cisco_firepower', 'checkpoint_quantum'].includes(f.type)
-          : f.type === filterType;
+        : filterType === 'nsx_sdn'
+          ? ['vmware_nsxt', 'vmware_nsx_advanced'].includes(f.type)
+          : filterType === 'commercial' 
+            ? ['palo_alto', 'fortinet', 'cisco_firepower', 'checkpoint_quantum'].includes(f.type)
+            : f.type === filterType;
     const matchesSearch = f.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       f.ip.includes(searchTerm) ||
       f.location.toLowerCase().includes(searchTerm.toLowerCase());
@@ -291,6 +294,10 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
       snippet = `fw sam -s localhost -t 3600 -i src $BREACH_IP -J drop -l`;
     } else if (fw.type === 'cilium_tetragon') {
       snippet = `apiVersion: cilium.io/v2\nkind: CiliumClusterwideNetworkPolicy\nspec:\n  egressDeny: [{ toCIDR: ["$BREACH_IP/32"] }]`;
+    } else if (fw.type === 'vmware_nsxt') {
+      snippet = `PATCH /policy/api/v1/infra/domains/default/groups/AegisCore_Quarantine_Tags\n{"expression":[{"resource_type":"IPAddressExpression","ip_addresses":["$BREACH_IP"]}]} # DFW Emergency DROP`;
+    } else if (fw.type === 'vmware_nsx_advanced') {
+      snippet = `POST /policy/api/v1/infra/domains/default/intrusion-service-policies/aegis-atp-prevent\n{"action":"DETECT_PREVENT","source_ip":"$BREACH_IP","waf_profile":"OWASP-CRS-4.0"}`;
     } else {
       snippet = `set address-group DAG-Quarantine-AI member $BREACH_IP\ncommit`;
     }
@@ -342,6 +349,10 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
       setCliOutput(`[Expert@${fw.name}:0]# fw sam_policy get\nSAM Rule #1: DROP src=198.51.100.187 timeout=3600s log=YES originator=AegisCore-SOAR\nSAM Rule #2: DROP src=185.190.141.2  timeout=3600s log=YES originator=AegisCore-SOAR\n[Expert@${fw.name}:0]# cpstat fw -f policy\nPolicy Name: Quantum-Financial-Clearing-Strict (Installed, Enforcing)`);
     } else if (fw.type === 'cilium_tetragon') {
       setCliOutput(`$ cilium status --brief\nOK · eBPF Datapath: Native · WireGuard PQC: Enabled · Hubble Relay: Connected\n$ hubble observe --verdict DROPPED --last 3\nDEC 02 09:12:04 UTC  10.42.10.24 -> 198.51.100.187:443  DROPPED (Policy denied by CiliumClusterwideNetworkPolicy/aegis-soar-egress-quarantine)\nDEC 02 09:11:51 UTC  10.42.10.19 -> 185.220.101.5:8443  DROPPED (Policy denied by CiliumClusterwideNetworkPolicy/aegis-soar-egress-quarantine)`);
+    } else if (fw.type === 'vmware_nsxt') {
+      setCliOutput(`nsxt-edge01> get logical-router\nUUID                                  VRF  LR-ID  Name              Type\n8f2a9c40-e1b2-4b02-9a10-aegiscore01   1    2      T0-GW-Prod-ECMP   SERVICE_ROUTER_TIER0\n4c91d201-7a3e-4e11-8c22-aegiscore02   2    4      T1-GW-K8s-Vault   DISTRIBUTED_ROUTER_TIER1\n\nnsxt-edge01> get dfw-rules | head -n 5\nRule 1001 [Emergency]  SRC: AegisCore_Quarantine_Tags  DST: ANY  ACTION: DROP  HITS: 94,210\nRule 1042 [App-Tier]   SRC: App-K8s-Workloads          DST: Core-DB-Vault:5432  ACTION: REJECT  LOG: ON`);
+    } else if (fw.type === 'vmware_nsx_advanced') {
+      setCliOutput(`nsx-atp-alb-edge01> get ids-profile status\nNSX Advanced Threat Prevention (ATP 4.2): ACTIVE · Mode: DETECT & PREVENT · Signatures: 4,820\nLast Prevented: SID-2051904 (PostgreSQL Dump Exfil Staging) src=10.80.14.9 -> dst=10.120.4.10:5432\n\n[admin:avi-ctrl]: > show virtualservice aegis-waf-vs01 detail\nOper State: UP · WAF Policy: OWASP-CRS-4.0-Positive · GraphQL Max Depth: 6 · Blocked 24h: 138,640`);
     } else {
       setCliOutput(`admin@${fw.name}> show running security-policy rule Block-Malicious-AI-DAG\n"Block-Malicious-AI-DAG" {\n  from untrust;\n  source DAG-Quarantine-AI;\n  to any;\n  destination any;\n  service any;\n  action deny;\n  profile-setting Strict-Threat-Inspection;\n}\nDAG Members:\n  198.51.100.187 (AutoBlock-AI)\n  185.190.141.2 (AutoBlock-AI)`);
     }
@@ -357,11 +368,11 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
             Multi-OS & Commercial Firewall Fleet Management
           </h1>
           <p className="text-xs text-slate-400 mt-0.5">
-            Orchestrating OpenBSD PF, FreeBSD IPFW/dummynet, Linux nftables/eBPF, and Palo Alto / Fortinet / Cisco
+            Orchestrating OpenBSD PF, FreeBSD IPFW/dummynet, Linux nftables/eBPF, VMware NSX-T / NSX Advanced, and Palo Alto / Fortinet / Cisco
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           {/* View Mode Switcher */}
           <div className="bg-slate-900 border border-slate-800 rounded-lg p-0.5 flex items-center">
             <button
@@ -373,7 +384,19 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              Fleet Nodes & Tables
+              Fleet Nodes &amp; Tables
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('nsx')}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors flex items-center gap-1.5 ${
+                viewMode === 'nsx'
+                  ? 'bg-slate-800 text-purple-300 shadow-sm'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Network className="w-3.5 h-3.5 text-purple-400" />
+              <span>NSX-T &amp; NSX Advanced</span>
             </button>
             <button
               type="button"
@@ -715,6 +738,9 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
             </div>
           </div>
         </div>
+      ) : viewMode === 'nsx' ? (
+        /* VMWARE NSX-T 4.2 & NSX ADVANCED (ATP + AVI ALB WAF) CONTROL PLANE */
+        <NsxControlPlanePanel />
       ) : (
         /* STANDARD FLEET NODES & TABLES VIEW */
         <>
@@ -775,6 +801,17 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
                 }`}
               >
                 Sovereign EU / K8s (Stormshield · OPNsense · Cilium)
+              </button>
+              <button
+                type="button"
+                onClick={() => setFilterType('nsx_sdn')}
+                className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+                  filterType === 'nsx_sdn'
+                    ? 'bg-slate-800 text-purple-300 font-semibold shadow-sm'
+                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
+                }`}
+              >
+                VMware NSX-T &amp; NSX Advanced
               </button>
               <button
                 type="button"
@@ -962,7 +999,7 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
                     <Lock className="w-3.5 h-3.5 text-cyan-400" />
-                    Active Production Configuration ({activeFw.type === 'openbsd_pf' ? 'pf.conf' : activeFw.type === 'freebsd_ipfw' ? 'ipfw.rules' : activeFw.type === 'linux_nftables' ? 'nftables.conf' : activeFw.type === 'stormshield_sns' ? 'Stormshield SNS Policy' : activeFw.type === 'opnsense' ? 'OPNsense REST / PF' : activeFw.type === 'checkpoint_quantum' ? 'Check Point SAM / Gaia' : activeFw.type === 'cilium_tetragon' ? 'CiliumNetworkPolicy YAML' : 'Security Policy XML'})
+                    Active Production Configuration ({activeFw.type === 'openbsd_pf' ? 'pf.conf' : activeFw.type === 'freebsd_ipfw' ? 'ipfw.rules' : activeFw.type === 'linux_nftables' ? 'nftables.conf' : activeFw.type === 'stormshield_sns' ? 'Stormshield SNS Policy' : activeFw.type === 'opnsense' ? 'OPNsense REST / PF' : activeFw.type === 'checkpoint_quantum' ? 'Check Point SAM / Gaia' : activeFw.type === 'cilium_tetragon' ? 'CiliumNetworkPolicy YAML' : activeFw.type === 'vmware_nsxt' ? 'NSX-T 4.2 Policy API JSON' : activeFw.type === 'vmware_nsx_advanced' ? 'NSX Advanced ATP / Avi WAF JSON' : 'Security Policy XML'})
                   </span>
                   <button
                     type="button"

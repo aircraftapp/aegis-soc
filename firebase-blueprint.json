@@ -815,6 +815,285 @@
         "signedAtUtc",
         "createdAt"
       ]
+    },
+    "SovereignEdgeGatewayNode": {
+      "title": "SovereignEdgeGatewayNode",
+      "description": "Real-time Sovereign Edge Gateway hardware attestation and Trust Score record synced in Firestore.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "gatewayId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nodeName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "region": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "trustScore": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "hardwareIntegrityStatus": {
+          "type": "string",
+          "enum": [
+            "VERIFIED_TPM2",
+            "PCR_DRIFT_WARN",
+            "TAMPER_QUARANTINED",
+            "ATTESTING"
+          ]
+        },
+        "tpmPcrDigest": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128
+        },
+        "firmwareVersion": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "pqcCipherSuite": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "secureBootEnabled": {
+          "type": "boolean"
+        },
+        "chassisTamperSealed": {
+          "type": "boolean"
+        },
+        "lastAttestationNote": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "gatewayId",
+        "nodeName",
+        "region",
+        "trustScore",
+        "hardwareIntegrityStatus",
+        "tpmPcrDigest",
+        "firmwareVersion",
+        "pqcCipherSuite",
+        "secureBootEnabled",
+        "chassisTamperSealed",
+        "lastAttestationNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "NsxPolicyDeployment": {
+      "title": "NsxPolicyDeployment",
+      "description": "VMware NSX-T Distributed Firewall and NSX Advanced ATP/ALB WAF policy deployment records synced per operator.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "policyId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "platformTier": {
+          "type": "string",
+          "enum": [
+            "NSX_T_DFW",
+            "NSX_T_TIER0_GATEWAY",
+            "NSX_ADVANCED_ATP_IDS",
+            "NSX_ADVANCED_ALB_WAF"
+          ]
+        },
+        "policyName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "segmentScope": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "enforcementAction": {
+          "type": "string",
+          "enum": [
+            "DROP",
+            "REJECT",
+            "ALLOW",
+            "DETECT_PREVENT",
+            "WAF_ENFORCE"
+          ]
+        },
+        "securityGroupTag": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "serviceProtocol": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "DEPLOYED",
+            "STAGED",
+            "ROLLED_BACK"
+          ]
+        },
+        "revisionNumber": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "policyId",
+        "platformTier",
+        "policyName",
+        "segmentScope",
+        "enforcementAction",
+        "securityGroupTag",
+        "serviceProtocol",
+        "status",
+        "revisionNumber",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RedTeamOperationRecord": {
+      "title": "RedTeamOperationRecord",
+      "description": "Adversarial Red Team and DORA TLPT exercise execution records synced in Firestore per verified operator.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "operationId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "operationName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "adversaryProfile": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "executionMode": {
+          "type": "string",
+          "enum": [
+            "PURPLE_TEAM_VALIDATE",
+            "BLIND_RED_TEAM",
+            "DORA_TLPT_AUDIT"
+          ]
+        },
+        "targetScope": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "detectionRatePct": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "mttdSeconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 86400
+        },
+        "blockedSteps": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 50
+        },
+        "totalSteps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        },
+        "mitreTactics": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 240
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "COMPLETED",
+            "REMEDIATION_REQUIRED"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "operationId",
+        "operationName",
+        "adversaryProfile",
+        "executionMode",
+        "targetScope",
+        "detectionRatePct",
+        "mttdSeconds",
+        "blockedSteps",
+        "totalSteps",
+        "mitreTactics",
+        "status",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -857,6 +1136,18 @@
     "/legalEvidenceVault/{evidenceId}": {
       "schema": { "$ref": "#/entities/LegalEvidenceVaultItem" },
       "description": "Append-only cryptographically signed witness statements and forensic screenshot exhibits for EU judicial admissibility."
+    },
+    "/sovereignEdgeGateways/{gatewayId}": {
+      "schema": { "$ref": "#/entities/SovereignEdgeGatewayNode" },
+      "description": "Real-time Sovereign Edge Gateway Trust Score and TPM 2.0 hardware integrity attestation state scoped by ownerId."
+    },
+    "/nsxPolicyDeployments/{policyId}": {
+      "schema": { "$ref": "#/entities/NsxPolicyDeployment" },
+      "description": "VMware NSX-T Distributed Firewall and NSX Advanced ATP/ALB WAF policy revisions scoped by ownerId."
+    },
+    "/redTeamOperations/{operationId}": {
+      "schema": { "$ref": "#/entities/RedTeamOperationRecord" },
+      "description": "Append-only Red Team & DORA TLPT adversarial simulation runs scoped by ownerId."
     }
   }
 }

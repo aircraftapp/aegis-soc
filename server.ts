@@ -6,14 +6,23 @@ import dotenv from 'dotenv';
 import * as openpgp from 'openpgp';
 import { GoogleGenAI, Type, ThinkingLevel } from '@google/genai';
 import { requireAuth, type AuthRequest } from './src/middleware/auth.ts';
+import { adminAuth } from './src/lib/firebase-admin.ts';
 import {
   createUserCheckpoint,
   insertForensicLedgerEntry,
   listUserCheckpoints,
   listUserForensicLedger,
+  listUserNsxPolicies,
+  listUserRedTeamExercises,
+  listUserRelationalAssets,
   listUserSectorDrills,
+  listUserThreatChainSnapshots,
+  recordUserRedTeamExercise,
   recordUserSectorDrill,
+  recordUserThreatChainSnapshot,
   rollbackUserLedgerToCheckpoint,
+  upsertUserNsxPolicy,
+  upsertUserRelationalAsset,
 } from './src/db/repository.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -261,6 +270,233 @@ Return ONLY a valid JSON object with:
   } catch (error: any) {
     console.error('Error in convert-rules:', error);
     return res.json(generateFallbackRuleConversion(req.body.intent, req.body.sourceIp, req.body.targetPort, req.body.protocol));
+  }
+});
+
+// 3b. Autonomous SOAR Impact Forecast (Server-Side Gemini API)
+app.post('/api/gemini/soar-impact-forecast', async (req, res) => {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    return res.status(503).json({
+      error:
+        'Gemini API key is not configured on the server. Add GEMINI_API_KEY in Settings > Secrets to run AI SOAR impact forecasts.',
+      code: 'API_KEY_MISSING',
+    });
+  }
+
+  const {
+    playbook,
+    firewalls,
+    edrSensors,
+    latestAnalysis,
+    executionScope,
+    targetStepNumber,
+    isAutonomousMode,
+  } = req.body || {};
+
+  if (!playbook || typeof playbook !== 'object' || !Array.isArray(playbook.steps)) {
+    return res.status(400).json({
+      error: 'A valid SOAR playbook object with execution steps is required for impact forecasting.',
+    });
+  }
+
+  const client =
+    ai ||
+    new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        headers: {
+          'User-Agent': 'aistudio-build',
+        },
+      },
+    });
+
+  const safePlaybook = {
+    playbookId: String(playbook.playbookId || 'PB-UNKNOWN').slice(0, 40),
+    title: String(playbook.title || 'Unnamed Playbook').slice(0, 140),
+    objective: String(playbook.objective || '').slice(0, 320),
+    triggerCondition: String(playbook.triggerCondition || '').slice(0, 220),
+    estimatedContainmentSeconds: Number(playbook.estimatedContainmentSeconds || 45),
+    steps: playbook.steps.slice(0, 10).map((s: any) => ({
+      stepNumber: Number(s?.stepNumber || 0),
+      phase: String(s?.phase || '').slice(0, 40),
+      name: String(s?.name || '').slice(0, 120),
+      targetPlatform: String(s?.targetPlatform || '').slice(0, 60),
+      command: String(s?.command || '').slice(0, 240),
+      status: String(s?.status || 'pending').slice(0, 24),
+    })),
+  };
+
+  const safeFirewalls = Array.isArray(firewalls)
+    ? firewalls.slice(0, 12).map((f: any) => ({
+        name: String(f?.name || '').slice(0, 64),
+        type: String(f?.type || '').slice(0, 32),
+        status: String(f?.status || '').slice(0, 24),
+        cpuUsage: Number(f?.cpuUsage || 0),
+        latencyMs: Number(f?.latencyMs || 0),
+        throughputMbps: Number(f?.throughputMbps || 0),
+        activeRulesCount: Number(f?.activeRulesCount || 0),
+      }))
+    : [];
+
+  const safeSensors = Array.isArray(edrSensors)
+    ? edrSensors.slice(0, 12).map((s: any) => ({
+        hostname: String(s?.hostname || '').slice(0, 64),
+        os: String(s?.os || '').slice(0, 32),
+        status: String(s?.status || '').slice(0, 24),
+      }))
+    : [];
+
+  const scopeLabel =
+    executionScope === 'SINGLE_STEP' && Number.isFinite(Number(targetStepNumber))
+      ? `Single Step #${Number(targetStepNumber)}`
+      : 'Full Multi-Step Playbook Execution';
+
+  const prompt = `You are a Principal Network Reliability & Autonomous SOAR Architect evaluating pre-execution blast radius across an enterprise multi-OS firewall (OpenBSD PF, FreeBSD IPFW, Linux nftables/eBPF, Palo Alto PAN-OS, Fortinet, Cisco Firepower) and EDR/XDR infrastructure.
+
+Predict the network-wide service degradation, throughput impact, latency delta, and session disruption BEFORE the operator confirms execution of the following SOAR remediation:
+
+Execution Scope: ${scopeLabel}
+Autonomous Zero-Touch Mode: ${Boolean(isAutonomousMode)}
+Playbook: ${JSON.stringify(safePlaybook)}
+Active Firewall Fleet Sample: ${JSON.stringify(safeFirewalls)}
+Active EDR Sensors Sample: ${JSON.stringify(safeSensors)}
+Current Incident Context: ${JSON.stringify(
+    latestAnalysis
+      ? {
+          incidentId: latestAnalysis.incidentId,
+          classification: latestAnalysis.threatClassification,
+          severity: latestAnalysis.severity,
+        }
+      : { incidentId: 'PRE-EXECUTION', severity: 'HIGH' }
+  )}
+
+Requirements:
+- Return realistic, engineering-grounded metrics (predictedThroughputDeltaPct should be negative or zero like -4.2 to -18.5; predictedLatencySpikeMs positive like 1.8 to 28.0; estimatedRecoveryWindowSec between 5 and 180; rollbackReadinessScore 0-100).
+- Include 4 impactedServices covering core network/application enclaves with explicit failoverPath.
+- Include stepBlastRadius matching the playbook's steps (up to 6 steps).
+- Include 3 concrete preExecutionSafeguards operators should verify before confirming execution.
+- Keep executiveVerdict concise (2 sentences max) and direct.`;
+
+  try {
+    const response = await callWithTimeout(
+      client.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents: prompt,
+        config: {
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              riskTier: {
+                type: Type.STRING,
+                enum: ['LOW', 'MODERATE', 'ELEVATED', 'CRITICAL'],
+              },
+              confidencePct: { type: Type.NUMBER },
+              predictedThroughputDeltaPct: { type: Type.NUMBER },
+              predictedLatencySpikeMs: { type: Type.NUMBER },
+              estimatedRecoveryWindowSec: { type: Type.NUMBER },
+              affectedSessionsEstimate: { type: Type.INTEGER },
+              rollbackReadinessScore: { type: Type.NUMBER },
+              executiveVerdict: { type: Type.STRING },
+              impactedServices: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    serviceName: { type: Type.STRING },
+                    tier: { type: Type.STRING },
+                    degradationPct: { type: Type.NUMBER },
+                    severity: {
+                      type: Type.STRING,
+                      enum: ['LOW', 'MODERATE', 'HIGH'],
+                    },
+                    impactMechanism: { type: Type.STRING },
+                    failoverPath: { type: Type.STRING },
+                  },
+                  required: [
+                    'serviceName',
+                    'tier',
+                    'degradationPct',
+                    'severity',
+                    'impactMechanism',
+                    'failoverPath',
+                  ],
+                },
+              },
+              stepBlastRadius: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    stepNumber: { type: Type.INTEGER },
+                    targetPlatform: { type: Type.STRING },
+                    actionName: { type: Type.STRING },
+                    throughputImpactPct: { type: Type.NUMBER },
+                    reversible: { type: Type.BOOLEAN },
+                    riskNote: { type: Type.STRING },
+                  },
+                  required: [
+                    'stepNumber',
+                    'targetPlatform',
+                    'actionName',
+                    'throughputImpactPct',
+                    'reversible',
+                    'riskNote',
+                  ],
+                },
+              },
+              preExecutionSafeguards: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+              },
+            },
+            required: [
+              'riskTier',
+              'confidencePct',
+              'predictedThroughputDeltaPct',
+              'predictedLatencySpikeMs',
+              'estimatedRecoveryWindowSec',
+              'affectedSessionsEstimate',
+              'rollbackReadinessScore',
+              'executiveVerdict',
+              'impactedServices',
+              'stepBlastRadius',
+              'preExecutionSafeguards',
+            ],
+          },
+        },
+      }),
+      18000
+    );
+
+    const rawText = (response.text || '').trim();
+    if (!rawText) {
+      return res.status(502).json({
+        error: 'Gemini returned an empty SOAR impact forecast response. Please retry.',
+      });
+    }
+
+    const parsed = JSON.parse(rawText);
+    return res.json({
+      forecastId: `SOAR-FCST-${Date.now().toString(36).toUpperCase()}`,
+      model: 'gemini-4-hydrogen',
+      playbookId: safePlaybook.playbookId,
+      executionScope: scopeLabel,
+      generatedAtUtc: new Date().toISOString(),
+      ...parsed,
+    });
+  } catch (error: any) {
+    console.error('Error in soar-impact-forecast:', error);
+    const status = Number(error?.status) || 502;
+    const message =
+      error instanceof Error && error.message
+        ? error.message
+        : 'Unable to compute AI SOAR impact forecast from Gemini.';
+    return res.status(status >= 400 && status < 600 ? status : 502).json({
+      error: message,
+    });
   }
 });
 
@@ -3623,6 +3859,568 @@ app.post('/api/sql/sector-drills', requireAuth, async (req: AuthRequest, res) =>
   } catch (error: any) {
     console.error('Failed to record sector crisis drill:', error);
     return res.status(500).json({ error: error?.message || 'Unable to record sector drill.' });
+  }
+});
+
+// VMware NSX-T & NSX Advanced PostgreSQL Policy Endpoints
+app.get('/api/sql/nsx-policies', requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const policies = await listUserNsxPolicies(req.user!.uid);
+    return res.json({ policies });
+  } catch (error: any) {
+    console.error('Failed to list NSX policies:', error);
+    return res.status(500).json({ error: error?.message || 'Unable to load NSX policies.' });
+  }
+});
+
+app.post('/api/sql/nsx-policies', requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const uid = req.user!.uid;
+    const email = req.user!.email || 'operator@aegiscore.eu';
+    const displayName = req.user!.name || email.split('@')[0];
+    const b = req.body || {};
+
+    const allowedTiers = [
+      'NSX_T_DFW',
+      'NSX_T_TIER0_GATEWAY',
+      'NSX_ADVANCED_ATP_IDS',
+      'NSX_ADVANCED_ALB_WAF',
+    ];
+    const allowedActions = ['DROP', 'REJECT', 'ALLOW', 'DETECT_PREVENT', 'WAF_ENFORCE'];
+    const allowedStatuses = ['DEPLOYED', 'STAGED', 'ROLLED_BACK'];
+
+    const platformTier = allowedTiers.includes(String(b.platformTier))
+      ? String(b.platformTier)
+      : 'NSX_T_DFW';
+    const enforcementAction = allowedActions.includes(String(b.enforcementAction))
+      ? String(b.enforcementAction)
+      : 'DROP';
+    const status = allowedStatuses.includes(String(b.status)) ? String(b.status) : 'DEPLOYED';
+    const policyCode = String(b.policyCode || `NSX-${crypto.randomBytes(3).toString('hex').toUpperCase()}`)
+      .replace(/[^a-zA-Z0-9_-]/g, '-')
+      .slice(0, 64);
+    const policyName = String(b.policyName || 'NSX-T East-West Micro-Segmentation Policy')
+      .trim()
+      .slice(0, 120);
+    const segmentScope = String(b.segmentScope || 'App-K8s -> Core-DB-Vault').trim().slice(0, 120);
+    const securityGroupTag = String(b.securityGroupTag || 'tag:aegis-quarantine')
+      .trim()
+      .slice(0, 80);
+    const serviceProtocol = String(b.serviceProtocol || 'TCP/5432, TCP/6443').trim().slice(0, 64);
+    const revisionNumber = Math.max(1, Math.min(10000, Math.round(Number(b.revisionNumber) || 1)));
+
+    const policy = await upsertUserNsxPolicy({
+      uid,
+      email,
+      displayName,
+      policyCode,
+      platformTier,
+      policyName,
+      segmentScope,
+      enforcementAction,
+      securityGroupTag,
+      serviceProtocol,
+      status,
+      revisionNumber,
+    });
+    return res.status(201).json({ policy });
+  } catch (error: any) {
+    console.error('Failed to upsert NSX policy:', error);
+    return res.status(500).json({ error: error?.message || 'Unable to save NSX policy.' });
+  }
+});
+
+app.get('/api/sql/threat-chains', requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const chains = await listUserThreatChainSnapshots(req.user!.uid);
+    return res.json({ chains });
+  } catch (error: any) {
+    console.error('Failed to list threat chain snapshots:', error);
+    return res.status(500).json({ error: error?.message || 'Unable to load threat chains.' });
+  }
+});
+
+app.post('/api/sql/threat-chains', requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const uid = req.user!.uid;
+    const email = req.user!.email || 'operator@aegiscore.eu';
+    const displayName = req.user!.name || email.split('@')[0];
+    const b = req.body || {};
+
+    const threatCategory =
+      b.threatCategory === 'INTERNAL_PROBING' ? 'INTERNAL_PROBING' : 'CONFIRMED_EXFILTRATION';
+    const chainCode = `CHN-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+
+    const chain = await recordUserThreatChainSnapshot({
+      uid,
+      email,
+      displayName,
+      chainCode,
+      threatCategory,
+      entryNode: String(b.entryNode || 'edge-bsd-bastion-01').trim().slice(0, 80),
+      targetNode: String(b.targetNode || 'pg-vault-primary-01').trim().slice(0, 80),
+      hopCount: Math.max(1, Math.min(20, Math.round(Number(b.hopCount) || 3))),
+      mitreSequence: String(b.mitreSequence || 'T1021.004 -> T1620 -> T1005').trim().slice(0, 200),
+      containmentState: String(b.containmentState || 'ACTIVE').trim().slice(0, 32),
+    });
+    return res.status(201).json({ chain });
+  } catch (error: any) {
+    console.error('Failed to archive threat chain snapshot:', error);
+    return res.status(500).json({ error: error?.message || 'Unable to save threat chain snapshot.' });
+  }
+});
+
+// ============================================================================
+// GraphQL API Layer over PostgreSQL (Drizzle ORM) + SOC Telemetry Federation
+// ============================================================================
+const AEGIS_GRAPHQL_SDL = `
+type SocOverviewSnapshot {
+  generatedAtUtc: String!
+  activeTransport: String!
+  batchedQuerySavingsPct: Int!
+  forensicLedgerCount: Int!
+  relationalAssetCount: Int!
+  nsxPolicyCount: Int!
+  threatChainCount: Int!
+  redTeamExercisesCount: Int!
+  avgRedTeamDetectionPct: Int!
+  pqcCoveragePct: Int!
+  authenticatedScope: Boolean!
+}
+
+type RelationalAsset {
+  id: Int!
+  assetCode: String!
+  hostname: String!
+  ipAddress: String!
+  assetTier: String!
+  osPlatform: String!
+  criticality: String!
+  ownerTeam: String!
+  vulnerabilityCount: Int!
+  edrCoverage: Boolean!
+}
+
+type RedTeamExercise {
+  id: Int!
+  exerciseCode: String!
+  operationName: String!
+  adversaryProfile: String!
+  mitreTactics: String!
+  targetScope: String!
+  executionMode: String!
+  detectionRatePct: Int!
+  mttdSeconds: Int!
+  blockedSteps: Int!
+  totalSteps: Int!
+  status: String!
+  createdAt: String!
+}
+
+type ForensicLogEntry {
+  id: Int!
+  entryCode: String!
+  incidentId: String!
+  sectorCode: String!
+  actionType: String!
+  summary: String!
+  sha256Digest: String!
+  isRolledBack: Boolean!
+  createdAt: String!
+}
+
+type NsxPolicy {
+  id: Int!
+  policyCode: String!
+  platformTier: String!
+  policyName: String!
+  segmentScope: String!
+  enforcementAction: String!
+  securityGroupTag: String!
+  serviceProtocol: String!
+  status: String!
+  revisionNumber: Int!
+}
+
+type ThreatChainSnapshot {
+  id: Int!
+  chainCode: String!
+  threatCategory: String!
+  entryNode: String!
+  targetNode: String!
+  hopCount: Int!
+  mitreSequence: String!
+  containmentState: String!
+}
+
+type OpenSourceDbEngine {
+  name: String!
+  license: String!
+  role: String!
+  graphqlLayer: String!
+}
+
+input RedTeamExerciseInput {
+  operationName: String!
+  adversaryProfile: String!
+  mitreTactics: String!
+  targetScope: String!
+  executionMode: String!
+  detectionRatePct: Int!
+  mttdSeconds: Int!
+  blockedSteps: Int!
+  totalSteps: Int!
+  status: String!
+}
+
+input RelationalAssetInput {
+  assetCode: String!
+  hostname: String!
+  ipAddress: String!
+  assetTier: String!
+  osPlatform: String!
+  criticality: String!
+  ownerTeam: String!
+  vulnerabilityCount: Int!
+  edrCoverage: Boolean!
+}
+
+type Query {
+  socOverviewSnapshot: SocOverviewSnapshot!
+  relationalAssets(tier: String, criticality: String): [RelationalAsset!]!
+  forensicLogs(limit: Int): [ForensicLogEntry!]!
+  redTeamExercises: [RedTeamExercise!]!
+  nsxPolicies: [NsxPolicy!]!
+  threatChains: [ThreatChainSnapshot!]!
+  forensicLedgerCount: Int!
+  openSourceDatabases: [OpenSourceDbEngine!]!
+}
+
+type Mutation {
+  launchRedTeamExercise(input: RedTeamExerciseInput!): RedTeamExercise!
+  registerRelationalAsset(input: RelationalAssetInput!): RelationalAsset!
+}
+`.trim();
+
+const BASELINE_RELATIONAL_ASSETS = [
+  {
+    id: 1001,
+    assetCode: 'AST-EDGE-01',
+    hostname: 'obsd-gw-edge-alpha',
+    ipAddress: '198.51.100.1',
+    assetTier: 'PERIMETER_DMZ',
+    osPlatform: 'OpenBSD 7.6 PF',
+    criticality: 'CRITICAL',
+    ownerTeam: 'NetSec Perimeter',
+    vulnerabilityCount: 0,
+    edrCoverage: true,
+  },
+  {
+    id: 1002,
+    assetCode: 'AST-NSXT-02',
+    hostname: 'nsxt-dfw-t0-cluster01',
+    ipAddress: '10.180.0.10',
+    assetTier: 'SDDC_MICROSEG',
+    osPlatform: 'VMware NSX-T 4.2 DFW',
+    criticality: 'CRITICAL',
+    ownerTeam: 'Cloud Fabric SecOps',
+    vulnerabilityCount: 1,
+    edrCoverage: true,
+  },
+  {
+    id: 1003,
+    assetCode: 'AST-K8S-03',
+    hostname: 'k8s-worker-node-09',
+    ipAddress: '10.80.14.9',
+    assetTier: 'APP_WORKLOAD',
+    osPlatform: 'Linux 6.11 eBPF / Cilium',
+    criticality: 'HIGH',
+    ownerTeam: 'Platform SRE',
+    vulnerabilityCount: 2,
+    edrCoverage: true,
+  },
+  {
+    id: 1004,
+    assetCode: 'AST-PG-04',
+    hostname: 'pg-vault-primary-01',
+    ipAddress: '10.120.4.10',
+    assetTier: 'CORE_DATA_VAULT',
+    osPlatform: 'PostgreSQL 16.4 + Timescale',
+    criticality: 'CRITICAL',
+    ownerTeam: 'Data Resilience & DFIR',
+    vulnerabilityCount: 0,
+    edrCoverage: true,
+  },
+  {
+    id: 1005,
+    assetCode: 'AST-OT-05',
+    hostname: 'scada-diode-lyon-07',
+    ipAddress: '10.240.12.1',
+    assetTier: 'OT_ICS_PURDUE_L2',
+    osPlatform: 'Hardware 1-Way Optical Diode',
+    criticality: 'CRITICAL',
+    ownerTeam: 'OT/ICS Engineering',
+    vulnerabilityCount: 0,
+    edrCoverage: true,
+  },
+];
+
+const OPEN_SOURCE_DATABASE_CATALOG = [
+  {
+    name: 'PostgreSQL 16 + TimescaleDB / pgvector',
+    license: 'PostgreSQL License (Permissive)',
+    role: 'Primary ACID Forensic Ledger, NSX-T Policy Store & Relational Asset Graph',
+    graphqlLayer: 'Native /api/graphql · PostGraphile v5 · Hasura CE',
+  },
+  {
+    name: 'ClickHouse',
+    license: 'Apache-2.0',
+    role: 'High-Velocity NetFlow / eBPF Packet Telemetry (100M+ rows/sec OLAP)',
+    graphqlLayer: 'Cube.dev / Federated GraphQL Subgraph',
+  },
+  {
+    name: 'DuckDB + Apache Iceberg',
+    license: 'MIT / Apache-2.0',
+    role: 'Zero-Copy Parquet PCAP & DORA 7-Year Cold Evidence Lakehouse',
+    graphqlLayer: 'Apollo Router / Arrow Flight SQL',
+  },
+  {
+    name: 'SurrealDB',
+    license: 'BSL / Apache-2.0 SDKs',
+    role: 'Multi-Model Graph + Document Attack-Chain Traversal Engine',
+    graphqlLayer: 'Native Built-In GraphQL Engine',
+  },
+  {
+    name: 'Valkey (BSD Redis Fork)',
+    license: 'BSD-3-Clause',
+    role: 'Sub-Millisecond Dynamic Firewall Blocklist & Rate-Limit Cache',
+    graphqlLayer: 'GraphQL Subscription Pub/Sub Backplane',
+  },
+];
+
+app.get('/api/graphql/sdl', (_req, res) => {
+  res.type('text/plain').send(AEGIS_GRAPHQL_SDL);
+});
+
+app.post('/api/graphql', async (req: AuthRequest, res) => {
+  try {
+    const queryText = String(req.body?.query || '');
+    const variables = (req.body?.variables && typeof req.body.variables === 'object')
+      ? (req.body.variables as Record<string, any>)
+      : {};
+
+    if (!queryText.trim()) {
+      return res.status(400).json({ errors: [{ message: 'GraphQL query string is required.' }] });
+    }
+
+    // Attempt optional Firebase Bearer verification (required for mutations and private user rows)
+    let decodedUser: AuthRequest['user'] | undefined;
+    const authHeader = req.headers.authorization;
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      try {
+        decodedUser = await adminAuth.verifyIdToken(authHeader.split('Bearer ')[1]);
+      } catch {
+        decodedUser = undefined;
+      }
+    }
+
+    const isMutation = /^\s*mutation\b/i.test(queryText);
+    if (isMutation && !decodedUser) {
+      return res.status(401).json({
+        errors: [{ message: 'Authentication required to execute GraphQL mutations.' }],
+      });
+    }
+
+    const data: Record<string, unknown> = {};
+
+    // Mutations (strictly authenticated)
+    if (isMutation && decodedUser) {
+      const uid = decodedUser.uid;
+      const email = decodedUser.email || 'operator@aegiscore.eu';
+      const displayName = decodedUser.name || email.split('@')[0];
+
+      if (queryText.includes('launchRedTeamExercise')) {
+        const inp = variables.input || {};
+        const exerciseCode = `RT-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+        const saved = await recordUserRedTeamExercise({
+          uid,
+          email,
+          displayName,
+          exerciseCode,
+          operationName: String(inp.operationName || 'Adversarial Emulation Run').trim().slice(0, 120),
+          adversaryProfile: String(inp.adversaryProfile || 'APT29 / Midnight Blizzard').trim().slice(0, 100),
+          mitreTactics: String(inp.mitreTactics || 'TA0001 -> TA0002 -> TA0008 -> TA0010').trim().slice(0, 240),
+          targetScope: String(inp.targetScope || 'DMZ -> K8s -> Core-DB').trim().slice(0, 120),
+          executionMode: String(inp.executionMode || 'PURPLE_TEAM_VALIDATE').trim().slice(0, 40),
+          detectionRatePct: Math.max(0, Math.min(100, Math.round(Number(inp.detectionRatePct ?? 88)))),
+          mttdSeconds: Math.max(1, Math.min(86400, Math.round(Number(inp.mttdSeconds ?? 14)))),
+          blockedSteps: Math.max(0, Math.min(50, Math.round(Number(inp.blockedSteps ?? 4)))),
+          totalSteps: Math.max(1, Math.min(50, Math.round(Number(inp.totalSteps ?? 5)))),
+          status: inp.status === 'REMEDIATION_REQUIRED' ? 'REMEDIATION_REQUIRED' : 'COMPLETED',
+        });
+        data.launchRedTeamExercise = {
+          ...saved,
+          createdAt: saved.createdAt instanceof Date ? saved.createdAt.toISOString() : String(saved.createdAt),
+        };
+      }
+
+      if (queryText.includes('registerRelationalAsset')) {
+        const inp = variables.input || {};
+        const assetCode = String(inp.assetCode || `AST-${crypto.randomBytes(2).toString('hex').toUpperCase()}`)
+          .replace(/[^a-zA-Z0-9_-]/g, '-')
+          .slice(0, 48);
+        const saved = await upsertUserRelationalAsset({
+          uid,
+          email,
+          displayName,
+          assetCode,
+          hostname: String(inp.hostname || 'edge-node-01').trim().slice(0, 120),
+          ipAddress: String(inp.ipAddress || '10.40.0.12').trim().slice(0, 45),
+          assetTier: String(inp.assetTier || 'APP_WORKLOAD').trim().slice(0, 64),
+          osPlatform: String(inp.osPlatform || 'Linux 6.11 eBPF').trim().slice(0, 80),
+          criticality: ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'].includes(String(inp.criticality))
+            ? String(inp.criticality)
+            : 'HIGH',
+          ownerTeam: String(inp.ownerTeam || 'SecOps Core').trim().slice(0, 80),
+          vulnerabilityCount: Math.max(0, Math.min(999, Math.round(Number(inp.vulnerabilityCount ?? 0)))),
+          edrCoverage: Boolean(inp.edrCoverage ?? true),
+        });
+        data.registerRelationalAsset = saved;
+      }
+
+      return res.json({ data });
+    }
+
+    // Queries
+    const uid = decodedUser?.uid;
+
+    if (queryText.includes('socOverviewSnapshot')) {
+      let forensicLedgerCount = 128;
+      let relationalAssetCount = BASELINE_RELATIONAL_ASSETS.length;
+      let nsxPolicyCount = 6;
+      let threatChainCount = 7;
+      let redTeamExercisesCount = 4;
+      let avgRedTeamDetectionPct = 89;
+
+      if (uid) {
+        try {
+          const [ledger, assets, nsx, chains, rtRuns] = await Promise.all([
+            listUserForensicLedger(uid),
+            listUserRelationalAssets(uid),
+            listUserNsxPolicies(uid),
+            listUserThreatChainSnapshots(uid),
+            listUserRedTeamExercises(uid),
+          ]);
+          if (ledger.length > 0) forensicLedgerCount = ledger.length;
+          if (assets.length > 0) relationalAssetCount = assets.length + BASELINE_RELATIONAL_ASSETS.length;
+          if (nsx.length > 0) nsxPolicyCount = nsx.length;
+          if (chains.length > 0) threatChainCount = chains.length;
+          if (rtRuns.length > 0) {
+            redTeamExercisesCount = rtRuns.length;
+            avgRedTeamDetectionPct = Math.round(
+              rtRuns.reduce((sum, r) => sum + r.detectionRatePct, 0) / rtRuns.length
+            );
+          }
+        } catch {
+          // Graceful degradation to baseline metrics if DB is cold
+        }
+      }
+
+      data.socOverviewSnapshot = {
+        generatedAtUtc: new Date().toISOString(),
+        activeTransport: 'GraphQL v1 (Single-Roundtrip Batched)',
+        batchedQuerySavingsPct: 68,
+        forensicLedgerCount,
+        relationalAssetCount,
+        nsxPolicyCount,
+        threatChainCount,
+        redTeamExercisesCount,
+        avgRedTeamDetectionPct,
+        pqcCoveragePct: 96,
+        authenticatedScope: Boolean(uid),
+      };
+    }
+
+    if (queryText.includes('relationalAssets')) {
+      let rows = [...BASELINE_RELATIONAL_ASSETS];
+      if (uid) {
+        try {
+          const dbAssets = await listUserRelationalAssets(uid);
+          if (dbAssets.length > 0) {
+            rows = [...dbAssets, ...BASELINE_RELATIONAL_ASSETS];
+          }
+        } catch {
+          // Fall back to baseline catalog
+        }
+      }
+      if (variables.tier && variables.tier !== 'ALL') {
+        rows = rows.filter((a) => a.assetTier === variables.tier);
+      }
+      if (variables.criticality && variables.criticality !== 'ALL') {
+        rows = rows.filter((a) => a.criticality === variables.criticality);
+      }
+      data.relationalAssets = rows;
+    }
+
+    if (queryText.includes('forensicLogs')) {
+      const lim = Math.max(1, Math.min(50, Math.round(Number(variables.limit) || 15)));
+      if (uid) {
+        try {
+          const ledger = await listUserForensicLedger(uid);
+          data.forensicLogs = ledger.slice(0, lim).map((row) => ({
+            ...row,
+            createdAt: row.createdAt instanceof Date ? row.createdAt.toISOString() : String(row.createdAt),
+          }));
+        } catch {
+          data.forensicLogs = [];
+        }
+      } else {
+        data.forensicLogs = [];
+      }
+    }
+
+    if (queryText.includes('redTeamExercises')) {
+      if (uid) {
+        try {
+          const runs = await listUserRedTeamExercises(uid);
+          data.redTeamExercises = runs.map((r) => ({
+            ...r,
+            createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : String(r.createdAt),
+          }));
+        } catch {
+          data.redTeamExercises = [];
+        }
+      } else {
+        data.redTeamExercises = [];
+      }
+    }
+
+    if (queryText.includes('nsxPolicies')) {
+      data.nsxPolicies = uid ? await listUserNsxPolicies(uid) : [];
+    }
+
+    if (queryText.includes('threatChains')) {
+      data.threatChains = uid ? await listUserThreatChainSnapshots(uid) : [];
+    }
+
+    if (queryText.includes('forensicLedgerCount')) {
+      data.forensicLedgerCount = uid ? (await listUserForensicLedger(uid)).length : 0;
+    }
+
+    if (queryText.includes('openSourceDatabases')) {
+      data.openSourceDatabases = OPEN_SOURCE_DATABASE_CATALOG;
+    }
+
+    if (queryText.includes('__schema')) {
+      data.__schema = { sdl: AEGIS_GRAPHQL_SDL };
+    }
+
+    return res.json({ data });
+  } catch (error: any) {
+    console.error('GraphQL query execution failed:', error);
+    return res.status(500).json({
+      errors: [{ message: error?.message || 'GraphQL execution failed.' }],
+    });
   }
 });
 

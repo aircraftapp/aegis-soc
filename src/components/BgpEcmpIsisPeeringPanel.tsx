@@ -23,6 +23,7 @@ import {
   YAxis,
 } from 'recharts';
 import { formatZuluTime } from '../utils/zuluTime';
+import { EcmpTrafficDistributionHeatmapD3 } from './EcmpTrafficDistributionHeatmapD3';
 
 interface BgpPeerSession {
   id: string;
@@ -790,6 +791,14 @@ bfd
             </div>
           </div>
         </div>
+      )}
+
+      {/* 2b. D3.js ECMP Traffic Distribution Heat Map across Critical Backbone Links */}
+      {(activePlane === 'ALL' || activePlane === 'ECMP') && (
+        <EcmpTrafficDistributionHeatmapD3
+          isStreaming={isStreaming}
+          flapSimulated={flapSimulated}
+        />
       )}
 
       {/* 3. IS-IS Link-State Underlay Adjacencies */}

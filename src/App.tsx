@@ -13,6 +13,7 @@ import { RuleConverterModal } from './components/RuleConverterModal';
 import { ExportComplianceReportModal } from './components/ExportComplianceReportModal';
 import { ComplianceArtifactsDrawer } from './components/ComplianceArtifactsDrawer';
 import { VirtualSandboxModule } from './components/VirtualSandboxModule';
+import { RedTeamOperationsCenter } from './components/RedTeamOperationsCenter';
 import { AssetLifecycleDashboard } from './components/AssetLifecycleDashboard';
 import { PhysicalHardwareAuditView } from './components/PhysicalHardwareAuditView';
 import {
@@ -63,6 +64,7 @@ import {
   ATTACK_SCENARIOS 
 } from './data/mockSecurityData';
 import { INITIAL_FIREWALL_LIFECYCLES } from './data/lifecycleAndSandboxData';
+import { autonomousAuditorService } from './services/autonomousAuditorService';
 import { 
   FirewallNode, 
   EdrSensor, 
@@ -107,6 +109,7 @@ const VALID_TABS: AppNavTab[] = [
   'predictive',
   'training',
   'soar',
+  'red_team',
   'knowledge',
   'oss_sbom',
   'billing',
@@ -219,6 +222,33 @@ function AppContent() {
   const [isSoarExecuting, setIsSoarExecuting] = useState<boolean>(false);
   const [isPinging, setIsPinging] = useState<boolean>(false);
   const [isDeploying, setIsDeploying] = useState<boolean>(false);
+
+  // Keep background Autonomous Auditor synchronized with live fleet telemetry across all tabs
+  useEffect(() => {
+    const onlineFirewalls = firewalls.filter((f) => f.status !== 'degraded').length;
+    const onlineSensors = edrSensors.filter((s) => s.status !== 'quarantined').length;
+    const totalAssets = firewalls.length + edrSensors.length;
+    const activeAssets = onlineFirewalls + onlineSensors;
+    const compositeUptimePct =
+      totalAssets > 0 ? Number((99.85 + (activeAssets / totalAssets) * 0.14).toFixed(2)) : 99.98;
+    const criticalEvents = telemetryEvents.filter((e) => e.severity === 'critical').length;
+    const avgPlaybookContainmentSec =
+      playbooks.length > 0
+        ? Math.round(
+            playbooks.reduce((acc, p) => acc + (p.estimatedContainmentSeconds || 45), 0) /
+              playbooks.length
+          )
+        : 42;
+    autonomousAuditorService.updateComplianceState({
+      compositeUptimePct,
+      onlineFirewalls,
+      totalFirewalls: firewalls.length,
+      onlineSensors,
+      totalSensors: edrSensors.length,
+      mttdSec: Math.max(14, 34 + Math.min(12, criticalEvents * 2)),
+      mttcSec: Math.max(28, avgPlaybookContainmentSec + 18),
+    });
+  }, [firewalls, edrSensors, telemetryEvents, playbooks]);
 
   // Latest Incident & Behavioral Analysis
   const [latestAnalysis, setLatestAnalysis] = useState<IncidentAnalysisResult | null>({
@@ -1547,6 +1577,7 @@ function AppContent() {
             playbooks={playbooks}
             onNavigateToGateway={() => handleSetActiveTab('file_gateway')}
             onNavigateToHealthLocker={() => handleSetActiveTab('health')}
+            onOpenComplianceArtifacts={() => setIsComplianceArtifactsOpen(true)}
           />
         )}
 
@@ -1705,6 +1736,15 @@ function AppContent() {
           <VirtualSandboxModule
             onDeployRuleToProduction={handleDeployRuleToProduction}
             isDeploying={isDeploying}
+          />
+        )}
+
+        {activeTab === 'red_team' && (
+          <RedTeamOperationsCenter
+            firewalls={firewalls}
+            edrSensors={edrSensors}
+            onInjectScenario={handleInjectScenario}
+            onNavigateTab={handleSetActiveTab}
           />
         )}
 

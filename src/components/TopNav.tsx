@@ -47,6 +47,7 @@ import {
   Archive,
   Sun,
   Moon,
+  Crosshair,
 } from 'lucide-react';
 import { useI18n, SUPPORTED_LANGUAGES, LanguageCode } from '../i18n/translations';
 import { useFirebase } from '../context/FirebaseContext';
@@ -92,6 +93,7 @@ export type AppNavTab =
   | 'predictive'
   | 'training'
   | 'soar'
+  | 'red_team'
   | 'knowledge'
   | 'oss_sbom'
   | 'billing';
@@ -177,6 +179,7 @@ const NAV_GROUPS: NavGroupConfig[] = [
     items: [
       { id: 'predictive', icon: Activity, iconColor: 'text-rose-400', accent: 'cyan', keywords: 'predictive ai behavioral kill chain anomaly mitre incident' },
       { id: 'soar', icon: Zap, iconColor: 'text-amber-400', accent: 'amber', keywords: 'soar playbook remediation automation response agent incident briefing shift handover gemini support tickets wireshark pcap tshark ebpf traceability red team purple team blue team console adversary emulation tlpt legal evidence export signed pdf audit trail forensic rationale' },
+      { id: 'red_team', icon: Crosshair, iconColor: 'text-red-400', accent: 'amber', keywords: 'red team purple team adversary emulation mitre attack tlpt dora simulation graphql postgresql kill chain' },
       { id: 'sandbox', icon: FlaskConical, iconColor: 'text-cyan-400', accent: 'cyan', keywords: 'virtual sandbox simulation rule pre-flight' },
       { id: 'training', icon: Binary, iconColor: 'text-sky-400', accent: 'cyan', keywords: 'model training isolation forest gmm dbscan unsupervised ml' },
     ],

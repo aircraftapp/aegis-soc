@@ -181,7 +181,7 @@ export function runNis2FleetComplianceAudit(input: Nis2AuditInput): Nis2FleetAud
     (p) => p.category === 'iaas_paas' && p.secNumCloudStatus.startsWith('Qualified')
   );
   const commercialAppliances = firewalls.filter((fw) =>
-    ['palo_alto', 'fortinet', 'cisco_firepower', 'checkpoint_quantum'].includes(fw.type)
+    ['palo_alto', 'fortinet', 'cisco_firepower', 'checkpoint_quantum', 'vmware_nsxt', 'vmware_nsx_advanced'].includes(fw.type)
   );
   const openSourceSovereignFw = firewalls.filter((fw) =>
     [

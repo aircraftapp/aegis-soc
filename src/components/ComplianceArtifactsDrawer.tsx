@@ -11,6 +11,12 @@ import {
   CheckCircle2,
   Copy,
   KeyRound,
+  Clock,
+  Eye,
+  Pause,
+  Play,
+  RefreshCw,
+  FileJson,
 } from 'lucide-react';
 import {
   FirewallAssetLifecycle,
@@ -18,6 +24,10 @@ import {
   TelemetryEvent,
 } from '../types/security';
 import { INITIAL_PQC_TUNNELS } from '../data/pqcTunnelAndSubseaData';
+import {
+  useAutonomousAuditor,
+  ResilienceSnapshotArtifact,
+} from '../services/autonomousAuditorService';
 
 interface ComplianceArtifactsDrawerProps {
   isOpen: boolean;
@@ -59,6 +69,9 @@ export const ComplianceArtifactsDrawer: React.FC<ComplianceArtifactsDrawerProps>
   const [includePqcCerts, setIncludePqcCerts] = useState<boolean>(true);
   const [includeSignedSboms, setIncludeSignedSboms] = useState<boolean>(true);
   const [includeDailyIncidents, setIncludeDailyIncidents] = useState<boolean>(true);
+  const [includeResilienceSnapshots, setIncludeResilienceSnapshots] = useState<boolean>(true);
+  const [inspectedSnapshotId, setInspectedSnapshotId] = useState<string | null>(null);
+  const [isCapturingSnapshot, setIsCapturingSnapshot] = useState<boolean>(false);
   const [passphrase, setPassphrase] = useState<string>(() => generateSecurePassphrase());
   const [isPackaging, setIsPackaging] = useState<boolean>(false);
   const [copiedPassphrase, setCopiedPassphrase] = useState<boolean>(false);
@@ -70,6 +83,16 @@ export const ComplianceArtifactsDrawer: React.FC<ComplianceArtifactsDrawerProps>
     generatedAt: string;
   } | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const {
+    isRunning: auditorRunning,
+    intervalSec: auditorIntervalSec,
+    lastSampledAtZ,
+    snapshots: resilienceSnapshots,
+    toggleRunning: toggleAuditorRunning,
+    setIntervalSec: setAuditorIntervalSec,
+    captureNow: captureResilienceSnapshotNow,
+  } = useAutonomousAuditor();
 
   const incidentSummary = useMemo(() => {
     const blockedCount = telemetryEvents.filter((e) => e.action === 'BLOCK').length;
@@ -88,9 +111,34 @@ export const ComplianceArtifactsDrawer: React.FC<ComplianceArtifactsDrawerProps>
   if (!isOpen) return null;
 
   const selectedCount =
+    (includeResilienceSnapshots ? resilienceSnapshots.length : 0) +
     (includePqcCerts ? INITIAL_PQC_TUNNELS.length : 0) +
     (includeSignedSboms ? lifecycleAssets.length : 0) +
     (includeDailyIncidents ? 1 : 0);
+
+  const handleDownloadSingleSnapshot = (snap: ResilienceSnapshotArtifact) => {
+    const blob = new Blob([JSON.stringify(snap.payload, null, 2)], {
+      type: 'application/json',
+    });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = snap.fileName;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleCaptureSnapshotNow = async () => {
+    setIsCapturingSnapshot(true);
+    try {
+      const created = await captureResilienceSnapshotNow();
+      setInspectedSnapshotId(created.id);
+    } finally {
+      setIsCapturingSnapshot(false);
+    }
+  };
 
   const handleCopyPassphrase = async () => {
     try {
@@ -103,7 +151,12 @@ export const ComplianceArtifactsDrawer: React.FC<ComplianceArtifactsDrawerProps>
   };
 
   const handleExportEncryptedArchive = async () => {
-    if (!includePqcCerts && !includeSignedSboms && !includeDailyIncidents) {
+    if (
+      !includeResilienceSnapshots &&
+      !includePqcCerts &&
+      !includeSignedSboms &&
+      !includeDailyIncidents
+    ) {
       setErrorMsg('Select at least one compliance artifact category to export.');
       return;
     }
@@ -125,6 +178,16 @@ export const ComplianceArtifactsDrawer: React.FC<ComplianceArtifactsDrawerProps>
         generatedAt: nowIso,
         sovereignJurisdiction: 'European Union (France / Scaleway EU)',
         artifacts: {
+          doraResilienceSnapshots: includeResilienceSnapshots
+            ? resilienceSnapshots.map((s) => ({
+                snapshotId: s.id,
+                fileName: s.fileName,
+                capturedAtUtc: s.capturedAtIso,
+                trigger: s.trigger,
+                sha256Digest: s.sha256Digest,
+                payload: s.payload,
+              }))
+            : [],
           pqcTunnelCertificates: includePqcCerts
             ? INITIAL_PQC_TUNNELS.map((t) => ({
                 tunnelId: t.id,
@@ -235,6 +298,7 @@ export const ComplianceArtifactsDrawer: React.FC<ComplianceArtifactsDrawerProps>
         manifest: {
           plaintextSha256: sha256Digest,
           includedCategories: {
+            doraResilienceSnapshots: includeResilienceSnapshots ? resilienceSnapshots.length : 0,
             pqcTunnelCertificates: includePqcCerts ? INITIAL_PQC_TUNNELS.length : 0,
             signedSboms: includeSignedSboms ? lifecycleAssets.length : 0,
             dailyIncidentSummaries: includeDailyIncidents ? 1 : 0,
@@ -315,9 +379,177 @@ export const ComplianceArtifactsDrawer: React.FC<ComplianceArtifactsDrawerProps>
           <div className="space-y-3">
             <div className="flex items-center justify-between text-xs font-mono">
               <span className="uppercase text-slate-400 font-semibold">
-                Select SecNumCloud 3.2 Audit Artifacts
+                Select SecNumCloud 3.2 &amp; DORA Audit Artifacts
               </span>
               <span className="text-cyan-300 tabular-nums">{selectedCount} items bundled</span>
+            </div>
+
+            {/* 0. Autonomous Auditor — Time-Stamped DORA Resilience Snapshots (JSON) */}
+            <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+              <div className="flex items-start justify-between gap-3">
+                <label className="flex items-start gap-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={includeResilienceSnapshots}
+                    onChange={(e) => setIncludeResilienceSnapshots(e.target.checked)}
+                    className="mt-0.5 rounded border-slate-700 bg-slate-900 text-emerald-400"
+                  />
+                  <div className="space-y-0.5">
+                    <div className="text-xs font-bold text-slate-100 flex items-center gap-1.5">
+                      <FileJson className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                      <span>Autonomous Auditor — DORA Resilience Snapshots</span>
+                    </div>
+                    <p className="text-[11px] text-slate-400 leading-relaxed">
+                      Background service continuously sampling EU DORA posture, risk transfer score, and CIS hardening into SHA-256 attested JSON artifacts.
+                    </p>
+                  </div>
+                </label>
+                <span className="text-xs font-mono font-bold text-emerald-400 tabular-nums shrink-0">
+                  {resilienceSnapshots.length} JSON
+                </span>
+              </div>
+
+              {/* Autonomous Auditor Service Controls */}
+              <div className="pl-7 flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/80 font-mono text-[11px]">
+                <div className="flex items-center gap-2 text-slate-300">
+                  <span
+                    className={`font-bold ${
+                      auditorRunning ? 'text-emerald-400' : 'text-amber-400'
+                    }`}
+                  >
+                    {auditorRunning ? 'ACTIVE' : 'PAUSED'}
+                  </span>
+                  <span className="text-slate-600">·</span>
+                  <span className="text-slate-400 flex items-center gap-1 tabular-nums">
+                    <Clock className="w-3 h-3 text-cyan-400" />
+                    Last {lastSampledAtZ}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="inline-flex rounded border border-slate-800 bg-slate-900 p-0.5">
+                    {[
+                      { label: '30s', sec: 30 },
+                      { label: '60s', sec: 60 },
+                      { label: '5m', sec: 300 },
+                    ].map((opt) => (
+                      <button
+                        key={opt.sec}
+                        type="button"
+                        onClick={() => setAuditorIntervalSec(opt.sec)}
+                        className={`px-1.5 py-0.5 rounded text-[10px] transition-colors cursor-pointer ${
+                          auditorIntervalSec === opt.sec
+                            ? 'bg-slate-800 text-cyan-300 font-bold'
+                            : 'text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={toggleAuditorRunning}
+                    className="px-2 py-1 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 inline-flex items-center gap-1 transition-colors cursor-pointer"
+                  >
+                    {auditorRunning ? (
+                      <>
+                        <Pause className="w-3 h-3 text-amber-400" />
+                        <span>Pause</span>
+                      </>
+                    ) : (
+                      <>
+                        <Play className="w-3 h-3 text-emerald-400" />
+                        <span>Resume</span>
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={isCapturingSnapshot}
+                    onClick={() => void handleCaptureSnapshotNow()}
+                    className="px-2 py-1 rounded border border-emerald-800 bg-emerald-950/60 hover:bg-emerald-900/60 text-emerald-300 font-semibold inline-flex items-center gap-1 transition-colors disabled:opacity-50 cursor-pointer"
+                  >
+                    <RefreshCw
+                      className={`w-3 h-3 ${isCapturingSnapshot ? 'animate-spin' : ''}`}
+                    />
+                    <span>Capture Now</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Stored Time-Stamped Resilience Snapshot Artifacts */}
+              <div className="pl-7 space-y-2 max-h-56 overflow-y-auto pr-1">
+                {resilienceSnapshots.map((snap) => {
+                  const isExpanded = inspectedSnapshotId === snap.id;
+                  const verdictColor =
+                    snap.payload.verdict === 'RESILIENT_TIER_1'
+                      ? 'text-emerald-400'
+                      : snap.payload.verdict === 'COMPLIANT_WITH_DRIFT'
+                        ? 'text-cyan-300'
+                        : 'text-amber-400';
+
+                  return (
+                    <div
+                      key={snap.id}
+                      className="rounded-lg bg-slate-900 border border-slate-800 p-2.5 space-y-2"
+                    >
+                      <div className="flex items-start justify-between gap-2 font-mono">
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="text-[11px] font-bold text-slate-100 truncate">
+                            {snap.fileName}
+                          </div>
+                          <div className="text-[10px] text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums">
+                            <span>{snap.capturedAtZ}</span>
+                            <span className={verdictColor}>{snap.payload.verdict}</span>
+                            <span>Score {snap.payload.metrics.riskTransferScore.toFixed(1)}</span>
+                            <span>CIS {snap.payload.metrics.hardeningPct.toFixed(1)}%</span>
+                          </div>
+                          <div className="text-[10px] text-slate-500 truncate tabular-nums">
+                            SHA-256: {snap.sha256Digest.slice(0, 24)}… ·{' '}
+                            {(snap.byteSize / 1024).toFixed(2)} KB ·{' '}
+                            {snap.trigger === 'SCHEDULED_AUTONOMOUS' ? 'Auto' : 'Manual'}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setInspectedSnapshotId(isExpanded ? null : snap.id)
+                            }
+                            aria-label={`Inspect JSON for ${snap.fileName}`}
+                            className={`px-2 py-1 rounded border text-[10px] inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                              isExpanded
+                                ? 'bg-cyan-950/60 border-cyan-700 text-cyan-200'
+                                : 'bg-slate-950 border-slate-700 text-slate-300 hover:border-slate-600'
+                            }`}
+                          >
+                            <Eye className="w-3 h-3" />
+                            <span>{isExpanded ? 'Hide' : 'JSON'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadSingleSnapshot(snap)}
+                            aria-label={`Download ${snap.fileName}`}
+                            className="p-1.5 rounded border border-slate-700 bg-slate-950 hover:border-cyan-600 text-cyan-300 transition-colors cursor-pointer"
+                          >
+                            <Download className="w-3 h-3" />
+                          </button>
+                        </div>
+                      </div>
+
+                      {isExpanded && (
+                        <pre className="p-2.5 rounded bg-slate-950 border border-slate-800 text-[10px] font-mono text-emerald-300 overflow-x-auto max-h-48 leading-relaxed">
+                          {JSON.stringify(snap.payload, null, 2)}
+                        </pre>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
 
             {/* 1. Active PQC Tunnel Certificates */}

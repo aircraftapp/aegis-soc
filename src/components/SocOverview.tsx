@@ -34,6 +34,10 @@ import { CybersecurityMaturityScorecard } from './CybersecurityMaturityScorecard
 import { Nis2ComplianceAuditorPanel } from './Nis2ComplianceAuditorPanel';
 import { GlobalThreatIntelSummaryWidget } from './GlobalThreatIntelSummaryWidget';
 import { TelecomTrafficAnalyticsWidget } from './TelecomTrafficAnalyticsWidget';
+import { LivePerimeterOtRadarD3 } from './LivePerimeterOtRadarD3';
+import { SocLateralThreatPathFlowD3 } from './SocLateralThreatPathFlowD3';
+import { SocThreatEvolutionTimelineD3 } from './SocThreatEvolutionTimelineD3';
+import { SocGraphqlTelemetryBar } from './SocGraphqlTelemetryBar';
 import { useI18n } from '../i18n/translations';
 
 interface SocOverviewProps {
@@ -240,6 +244,13 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
               </button>
               <button
                 type="button"
+                onClick={() => onNavigateTab('red_team')}
+                className="text-red-300 hover:text-red-200 bg-red-950/70 hover:bg-red-900/80 px-2.5 py-1 rounded-md border border-red-800/80 font-mono text-[11px] transition-colors font-semibold"
+              >
+                Red Team Ops [ATT&amp;CK]
+              </button>
+              <button
+                type="button"
                 onClick={() => onNavigateTab('lifecycle')}
                 className="text-slate-300 hover:text-cyan-300 bg-slate-800/80 hover:bg-slate-750 px-2.5 py-1 rounded-md border border-slate-700/60 font-mono text-[11px] transition-colors"
               >
@@ -270,243 +281,16 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
           </div>
         </div>
 
-        {/* Right: Live Dual-Domain IT Perimeter & OT/ICS Topology Radar */}
+        {/* Right: Live Dual-Domain IT Perimeter & OT/ICS Topology Radar (Upgraded Interactive D3) */}
         <div className="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-xl overflow-hidden flex flex-col justify-between">
-          <div className="relative p-4 bg-slate-950 border-b border-slate-800 flex flex-col justify-between space-y-3">
-            {/* Top Bar with Domain Switcher & Full Graph CTA */}
-            <div className="flex flex-wrap items-center justify-between gap-2 z-10">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-cyan-400 shrink-0" />
-                <span className="text-xs font-bold text-slate-100 font-mono">
-                  LIVE PERIMETER &amp; OT/ICS TOPOLOGY RADAR
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => onNavigateTab('topology')}
-                className="text-[11px] font-mono text-cyan-400 hover:text-cyan-300 flex items-center gap-1 bg-slate-900 hover:bg-slate-800 px-2 py-0.5 rounded border border-slate-700/60 transition-colors cursor-pointer"
-                title="Expand to Full Global Multi-Tenant Topology Graph"
-              >
-                <span>Full Graph</span>
-                <Maximize2 className="w-3 h-3" />
-              </button>
-            </div>
-
-            {/* Segmented Mode Switcher: Split IT / OT vs Dedicated Best-Practice Focus */}
-            <div
-              role="group"
-              aria-label="Topology radar domain architecture mode"
-              className="grid grid-cols-3 gap-1 bg-slate-900 border border-slate-800 rounded-lg p-0.5 text-[10.5px] font-mono"
-            >
-              {(
-                [
-                  { id: 'SPLIT', label: 'Split IT / OT' },
-                  { id: 'IT_ONLY', label: 'IT Zero-Trust' },
-                  { id: 'OT_ONLY', label: 'OT/ICS Purdue' },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setRadarDomainMode(tab.id)}
-                  className={`py-1 px-2 rounded-md font-semibold transition-colors cursor-pointer ${
-                    radarDomainMode === tab.id
-                      ? tab.id === 'OT_ONLY'
-                        ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                        : 'bg-cyan-500/20 text-cyan-200 border border-cyan-500/40'
-                      : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-
-            {/* Separated Dual-Domain Vector Topology Radar SVG */}
-            <div className="relative flex items-center justify-center">
-              <svg
-                viewBox="0 0 420 144"
-                className="w-full h-36 select-none font-mono"
-                role="img"
-                aria-label="Separated IT Enterprise Zero-Trust Perimeter and OT/ICS Purdue Model Topology across a Level 3.5 Hardware Data Diode"
-              >
-                <defs>
-                  <filter id="miniGlow" x="-20%" y="-20%" width="140%" height="140%">
-                    <feGaussianBlur stdDeviation="2" result="blur" />
-                    <feComposite in="SourceGraphic" in2="blur" operator="over" />
-                  </filter>
-                </defs>
-
-                {/* IT Enterprise Domain Backdrop (Purdue L4-L5) */}
-                <rect
-                  x="6"
-                  y="6"
-                  width="174"
-                  height="132"
-                  rx="8"
-                  fill="#0c192c"
-                  fillOpacity={radarDomainMode === 'OT_ONLY' ? 0.25 : 0.72}
-                  stroke="#0284c7"
-                  strokeOpacity={radarDomainMode === 'OT_ONLY' ? 0.25 : 0.55}
-                  strokeWidth="1"
-                />
-                <text
-                  x="16"
-                  y="20"
-                  fill="#38bdf8"
-                  fillOpacity={radarDomainMode === 'OT_ONLY' ? 0.35 : 1}
-                  fontSize="7.5"
-                  fontWeight="bold"
-                >
-                  IT ENTERPRISE (L4-L5 · C-I-A)
-                </text>
-
-                {/* Level 3.5 Industrial DMZ / Unidirectional Optical Data Diode Demarcation */}
-                <rect
-                  x="186"
-                  y="6"
-                  width="48"
-                  height="132"
-                  rx="6"
-                  fill="#052e2b"
-                  fillOpacity="0.85"
-                  stroke="#10b981"
-                  strokeDasharray="3 2"
-                  strokeWidth="1.2"
-                />
-                <text x="210" y="20" textAnchor="middle" fill="#34d399" fontSize="6.8" fontWeight="bold">
-                  L3.5 IDMZ
-                </text>
-                <line x1="210" y1="27" x2="210" y2="122" stroke="#10b981" strokeWidth="1" strokeDasharray="2 2" strokeOpacity="0.55" />
-                <rect x="192" y="54" width="36" height="32" rx="4" fill="#020617" stroke="#34d399" strokeWidth="1.4" />
-                <text x="210" y="68" textAnchor="middle" fill="#34d399" fontSize="6.5" fontWeight="bold">
-                  DIODE
-                </text>
-                <text x="210" y="79" textAnchor="middle" fill="#a7f3d0" fontSize="5.8">
-                  1-WAY TX
-                </text>
-                <text x="210" y="131" textAnchor="middle" fill="#6ee7b7" fontSize="5.8">
-                  NO L4→L1
-                </text>
-
-                {/* OT/ICS Industrial Domain Backdrop (Purdue L0-L3) */}
-                <rect
-                  x="240"
-                  y="6"
-                  width="174"
-                  height="132"
-                  rx="8"
-                  fill="#1f160c"
-                  fillOpacity={radarDomainMode === 'IT_ONLY' ? 0.25 : 0.72}
-                  stroke="#d97706"
-                  strokeOpacity={radarDomainMode === 'IT_ONLY' ? 0.25 : 0.6}
-                  strokeWidth="1"
-                />
-                <text
-                  x="250"
-                  y="20"
-                  fill="#fbbf24"
-                  fillOpacity={radarDomainMode === 'IT_ONLY' ? 0.35 : 1}
-                  fontSize="7.5"
-                  fontWeight="bold"
-                >
-                  OT/ICS PURDUE (L0-L3 · S-A-I-C)
-                </text>
-
-                {/* IT Domain Links & Nodes */}
-                <g opacity={radarDomainMode === 'OT_ONLY' ? 0.3 : 1}>
-                  <line x1="42" y1="70" x2="94" y2="70" stroke="#38bdf8" strokeWidth="1.4" strokeDasharray="3 2" />
-                  <line x1="94" y1="70" x2="148" y2="47" stroke="#38bdf8" strokeWidth="1.4" />
-                  <line x1="94" y1="70" x2="148" y2="96" stroke="#818cf8" strokeWidth="1.4" />
-                  <line x1="148" y1="47" x2="192" y2="66" stroke="#10b981" strokeWidth="1.3" strokeDasharray="2 2" />
-
-                  <circle cx="42" cy="70" r="14" fill="#0f172a" stroke="#38bdf8" strokeWidth="1.5" />
-                  <text x="42" y="72.5" textAnchor="middle" fill="#38bdf8" fontSize="6.8" fontWeight="bold">WAN</text>
-                  <text x="42" y="95" textAnchor="middle" fill="#94a3b8" fontSize="6">TLS 1.3 PQC</text>
-
-                  <circle cx="94" cy="70" r="15" fill="#0f172a" stroke="#06b6d4" strokeWidth="1.7" filter="url(#miniGlow)" />
-                  <text x="94" y="72.5" textAnchor="middle" fill="#22d3ee" fontSize="6.8" fontWeight="bold">NGFW/PF</text>
-                  <text x="94" y="96" textAnchor="middle" fill="#67e8f9" fontSize="6">Zero-Trust</text>
-
-                  <circle cx="148" cy="47" r="13" fill="#0f172a" stroke="#34d399" strokeWidth="1.4" />
-                  <text x="148" y="49.5" textAnchor="middle" fill="#34d399" fontSize="6.5" fontWeight="bold">EDR/XDR</text>
-
-                  <circle cx="148" cy="96" r="13" fill="#0f172a" stroke="#818cf8" strokeWidth="1.4" />
-                  <text x="148" y="98.5" textAnchor="middle" fill="#a5b4fc" fontSize="6.5" fontWeight="bold">eBPF</text>
-                  <text x="148" y="121" textAnchor="middle" fill="#94a3b8" fontSize="6">Auto-Patch</text>
-                </g>
-
-                {/* OT/ICS Domain Links & Nodes */}
-                <g opacity={radarDomainMode === 'IT_ONLY' ? 0.3 : 1}>
-                  <line x1="228" y1="70" x2="274" y2="70" stroke="#10b981" strokeWidth="1.4" strokeDasharray="2 2" />
-                  <line x1="274" y1="70" x2="328" y2="48" stroke="#f59e0b" strokeWidth="1.4" />
-                  <line x1="274" y1="70" x2="328" y2="96" stroke="#2dd4bf" strokeWidth="1.3" strokeDasharray="3 2" />
-                  <line x1="328" y1="48" x2="384" y2="70" stroke="#f59e0b" strokeWidth="1.4" />
-
-                  <circle cx="274" cy="70" r="14" fill="#0f172a" stroke="#f59e0b" strokeWidth="1.6" />
-                  <text x="274" y="72.5" textAnchor="middle" fill="#fbbf24" fontSize="6.5" fontWeight="bold">SCADA</text>
-                  <text x="274" y="95" textAnchor="middle" fill="#fcd34d" fontSize="6">L2-L3 HMI</text>
-
-                  <circle cx="328" cy="48" r="13.5" fill="#0f172a" stroke="#fb923c" strokeWidth="1.4" />
-                  <text x="328" y="50.5" textAnchor="middle" fill="#fdba74" fontSize="6.3" fontWeight="bold">Tofino</text>
-
-                  <circle cx="328" cy="96" r="13.5" fill="#0f172a" stroke="#2dd4bf" strokeWidth="1.4" />
-                  <text x="328" y="98.5" textAnchor="middle" fill="#5eead4" fontSize="6.2" fontWeight="bold">SPAN DPI</text>
-                  <text x="328" y="121" textAnchor="middle" fill="#99f6e4" fontSize="5.8">Passive Only</text>
-
-                  <circle cx="384" cy="70" r="14" fill="#0f172a" stroke="#f59e0b" strokeWidth="1.5" />
-                  <text x="384" y="72.5" textAnchor="middle" fill="#fbbf24" fontSize="6.5" fontWeight="bold">PLC/SIS</text>
-                  <text x="384" y="95" textAnchor="middle" fill="#d97706" fontSize="6">L0-L1 Safe</text>
-                </g>
-              </svg>
-            </div>
-
-            {/* Separate IT vs OT/ICS Best-Practice Enforcement Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
-              {(radarDomainMode === 'SPLIT' || radarDomainMode === 'IT_ONLY') && (
-                <div
-                  className={`rounded-lg bg-slate-900/90 border border-cyan-500/30 p-2.5 space-y-1 ${
-                    radarDomainMode === 'IT_ONLY' ? 'sm:col-span-2' : ''
-                  }`}
-                >
-                  <div className="flex items-center justify-between font-mono text-[10px] text-cyan-300 font-bold">
-                    <span>IT BEST PRACTICES (NIST ZTA)</span>
-                    <span className="text-slate-400">C-I-A</span>
-                  </div>
-                  <ul className="space-y-0.5 text-slate-300 text-[10.5px] leading-snug">
-                    <li>• Active EDR/eBPF blocking &amp; continuous TLS 1.3 + ML-KEM-768 PQC</li>
-                    <li>• Identity-driven micro-segmentation &amp; automated rapid CVE patching</li>
-                  </ul>
-                </div>
-              )}
-
-              {(radarDomainMode === 'SPLIT' || radarDomainMode === 'OT_ONLY') && (
-                <div
-                  className={`rounded-lg bg-slate-900/90 border border-amber-500/35 p-2.5 space-y-1 ${
-                    radarDomainMode === 'OT_ONLY' ? 'sm:col-span-2' : ''
-                  }`}
-                >
-                  <div className="flex items-center justify-between font-mono text-[10px] text-amber-300 font-bold">
-                    <span>OT/ICS BEST PRACTICES (IEC 62443)</span>
-                    <span className="text-slate-400">S-A-I-C</span>
-                  </div>
-                  <ul className="space-y-0.5 text-slate-300 text-[10.5px] leading-snug">
-                    <li>• Passive SPAN DPI only — zero active vulnerability scans on L0–L1 PLCs</li>
-                    <li>• Modbus/DNP3 allowlisting, hardware data diode &amp; maintenance-window patching</li>
-                  </ul>
-                </div>
-              )}
-            </div>
-
-            {/* Bottom Stream Bar */}
-            <div className="flex items-center justify-between text-[11px] text-slate-300 pt-2 border-t border-slate-900 font-mono">
-              <span className="flex items-center gap-1.5 text-emerald-400">
-                <Lock className="w-3.5 h-3.5" />
-                <span>L3.5 Optical Diode Enforced</span>
-              </span>
-              <span className="text-cyan-300 tabular-nums">IT 0.02ms · OT 0 active probes</span>
-            </div>
-          </div>
+          <LivePerimeterOtRadarD3
+            firewalls={firewalls}
+            edrSensors={edrSensors}
+            telemetryEvents={telemetryEvents}
+            radarDomainMode={radarDomainMode}
+            onChangeDomainMode={setRadarDomainMode}
+            onNavigateTab={onNavigateTab}
+          />
 
           <div className="p-4 space-y-3 bg-slate-900">
             <div className="flex items-center justify-between">
@@ -532,6 +316,9 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
           </div>
         </div>
       </div>
+
+      {/* GraphQL Batched SOC Telemetry & Relational Asset Federation */}
+      <SocGraphqlTelemetryBar onNavigateTab={onNavigateTab} />
 
       {/* KPI Numerical Strip (Tabular Figures) */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
@@ -787,6 +574,22 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
         isAutonomousMode={isAutonomousMode}
         onNavigateTab={onNavigateTab}
         onExecuteSoarRemediation={onExecuteSoarRemediation}
+      />
+
+      {/* Interactive D3.js Threat Evolution Timeline (Last 12 Hours Historical Shift) */}
+      <SocThreatEvolutionTimelineD3
+        telemetryEvents={telemetryEvents}
+        latestAnalysis={latestAnalysis}
+        onNavigateTab={onNavigateTab}
+      />
+
+      {/* Interactive D3.js Threat Path Flow: Real-Time EDR Lateral Movement Across Internal Segments */}
+      <SocLateralThreatPathFlowD3
+        edrSensors={edrSensors}
+        telemetryEvents={telemetryEvents}
+        latestAnalysis={latestAnalysis}
+        onViewEdr={onViewEdr}
+        onNavigateTab={onNavigateTab}
       />
 
       {/* Elaborated PANEL 01: Global Topology Graph on Multi-Tenant Basis with OT/ICS Industrial Firewalls */}

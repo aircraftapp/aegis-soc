@@ -43,6 +43,7 @@ const PARENT_DASHBOARD_MAP: Partial<Record<AppNavTab, AppNavTab>> = {
   // AI & Automation
   predictive: 'overview',
   soar: 'predictive',
+  red_team: 'soar',
   training: 'predictive',
 
   // Compliance, ESG & Investors
