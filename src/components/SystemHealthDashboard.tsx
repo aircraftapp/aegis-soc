@@ -40,7 +40,7 @@ import {
   CartesianGrid, 
   ReferenceLine 
 } from 'recharts';
-import { FirewallNode, EdrSensor } from '../types/security';
+import { FirewallNode, EdrSensor, TelemetryEvent } from '../types/security';
 import { SUSTAINABLE_DATACENTER_METRICS } from '../data/complianceAndSustainabilityData';
 import { CYBERSECURITY_KPI_CATALOG, CybersecurityKpiMetric } from '../data/knowledgeAndEnterpriseData';
 import { useI18n } from '../i18n/translations';
@@ -48,6 +48,18 @@ import { ComplianceAuditTrail } from './ComplianceAuditTrail';
 import { NistNis2FrameworkTracker } from './NistNis2FrameworkTracker';
 import { DoraRiskImpactMatrix } from './DoraRiskImpactMatrix';
 import { DoraComplianceEvidenceLocker } from './DoraComplianceEvidenceLocker';
+import { GpuUtilizationMonitorWidget } from './GpuUtilizationMonitorWidget';
+import { OpenStackControllerHealthMonitor } from './OpenStackControllerHealthMonitor';
+import { OpenShiftKubernetesClusterHealthMonitor } from './OpenShiftKubernetesClusterHealthMonitor';
+import { OpenStackHighAvailabilityAlerting } from './OpenStackHighAvailabilityAlerting';
+import { OpenStackClusterCapacityHeatmap } from './OpenStackClusterCapacityHeatmap';
+import { NeutronVirtualNetworkTopologyCard } from './NeutronVirtualNetworkTopologyCard';
+import { CephStorageClusterHealthPanel } from './CephStorageClusterHealthPanel';
+import { EncryptionStandardsCoverageHeatmap } from './EncryptionStandardsCoverageHeatmap';
+import { ZeroTrustCryptoPostureMatrix } from './ZeroTrustCryptoPostureMatrix';
+import { EbpfPolicyAuditorPanel } from './EbpfPolicyAuditorPanel';
+import { RegulatoryComplianceHeatmapWidget } from './RegulatoryComplianceHeatmapWidget';
+import { RoutingProtocolHealthPanel } from './RoutingProtocolHealthPanel';
 
 export interface PacketHealthPoint {
   hour: string;
@@ -209,6 +221,7 @@ export function generateFirewall24hHealthHistory(firewall: FirewallNode): Firewa
 interface SystemHealthDashboardProps {
   firewalls: FirewallNode[];
   edrSensors: EdrSensor[];
+  telemetryEvents?: TelemetryEvent[];
   onTriggerPingTest: (deviceId: string) => void;
   isPinging: boolean;
   onNavigateToGreenDc?: () => void;
@@ -217,6 +230,7 @@ interface SystemHealthDashboardProps {
 export const SystemHealthDashboard: React.FC<SystemHealthDashboardProps> = ({
   firewalls,
   edrSensors,
+  telemetryEvents = [],
   onTriggerPingTest,
   isPinging,
   onNavigateToGreenDc,
@@ -564,6 +578,46 @@ export const SystemHealthDashboard: React.FC<SystemHealthDashboardProps> = ({
           <div className="text-[10px] text-slate-400 font-mono">CPU Load: {avgCpu}% avg</div>
         </div>
       </div>
+
+      {/* REAL-TIME AI INFERENCE GPU UTILIZATION, MODEL LATENCY & THERMAL DISTRIBUTION HEATMAP */}
+      <GpuUtilizationMonitorWidget
+        firewalls={firewalls}
+        edrSensors={edrSensors}
+        telemetryEvents={telemetryEvents}
+      />
+
+      {/* OPENSTACK HIGH AVAILABILITY ALERTING SERVICE (MARIADB GALERA QUORUM · RABBITMQ · PACEMAKER VIP · OVN RAFT) */}
+      <OpenStackHighAvailabilityAlerting />
+
+      {/* REAL-TIME OPENSTACK CONTROLLER HEALTH MONITOR (NOVA · NEUTRON · CINDER) */}
+      <OpenStackControllerHealthMonitor />
+
+      {/* OPENSHIFT / KUBERNETES CLUSTER HEALTH MONITOR (NODE READINESS · POD RESTART LOOPS · ETCD WAL LATENCY) */}
+      <OpenShiftKubernetesClusterHealthMonitor />
+
+      {/* OPENSTACK CLUSTER CAPACITY HEATMAP (RECHARTS COMPUTE NODE CONTENTION GRID) */}
+      <OpenStackClusterCapacityHeatmap />
+
+      {/* NEUTRON VIRTUAL NETWORK TOPOLOGY (D3 MULTI-TENANT ROUTERS · SUBNETS · PORTS · MTU MISMATCH) */}
+      <NeutronVirtualNetworkTopologyCard />
+
+      {/* ROUTING PROTOCOL HEALTH (DATACENTER BACKBONE BGP ADJACENCIES · ECMP DISTRIBUTION · IS-IS FLOODING) */}
+      <RoutingProtocolHealthPanel />
+
+      {/* CEPH STORAGE CLUSTER HEALTH MONITOR (OSD UTILIZATION · CRUSH MAP · MDS LATENCY · PG RECOVERY TIMELINE) */}
+      <CephStorageClusterHealthPanel />
+
+      {/* ENCRYPTION STANDARDS COVERAGE HEATMAP (RECHARTS: TLS 1.3 · mTLS · PQC-READY TUNNELS) */}
+      <EncryptionStandardsCoverageHeatmap />
+
+      {/* ZERO-TRUST mTLS & MULTI-LAYER ENCRYPTION POSTURE (SPIFFE/SPIRE · CEPH msgr2 · LUKS2 · MACsec · NIST PQC) */}
+      <ZeroTrustCryptoPostureMatrix />
+
+      {/* eBPF POLICY AUDITOR (LINUX XDP & TC-FILTER PROGRAMS · CIS BENCHMARK DEVIATION DETECTION) */}
+      <EbpfPolicyAuditorPanel />
+
+      {/* REGULATORY COMPLIANCE HEATMAP (OPENSTACK · CEPH · KUBERNETES · CIS BENCHMARKS & DORA DRIFT) */}
+      <RegulatoryComplianceHeatmapWidget />
 
       {/* DORA INCIDENT READINESS SCORECARD (EU REGULATION 2022/2554) */}
       <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-5">

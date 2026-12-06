@@ -10,6 +10,7 @@ import {
   Cpu,
   Zap,
   AlertTriangle,
+  Clock,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -24,6 +25,8 @@ import {
   CartesianGrid,
 } from 'recharts';
 import { TelemetryEvent } from '../types/security';
+import { useI18n } from '../i18n/translations';
+import { normalizeToZuluStamp, useZuluClock } from '../utils/zuluTime';
 
 interface LiveTelemetryStreamDrawerProps {
   events: TelemetryEvent[];
@@ -86,6 +89,8 @@ export const LiveTelemetryStreamDrawer: React.FC<LiveTelemetryStreamDrawerProps>
   speed,
   onChangeSpeed,
 }) => {
+  const { t } = useI18n();
+  const zuluClock = useZuluClock();
   const [isExpanded, setIsExpanded] = useState(false);
   const [selectedPlatform, setSelectedPlatform] = useState<string>('all');
   const [selectedSeverity, setSelectedSeverity] = useState<string>('all');
@@ -257,7 +262,7 @@ export const LiveTelemetryStreamDrawer: React.FC<LiveTelemetryStreamDrawerProps>
                 isStreaming ? 'text-cyan-400 animate-pulse' : 'text-slate-500'
               }`}
             />
-            <span>Real-Time Kernel &amp; Flow Stream</span>
+            <span>{t.telemetryDrawer.streamTitle}</span>
             <span className="font-mono text-[11px] text-slate-400 tabular-nums">
               ({filteredEvents.length})
             </span>
@@ -267,6 +272,14 @@ export const LiveTelemetryStreamDrawer: React.FC<LiveTelemetryStreamDrawerProps>
               <ChevronUp className="w-3.5 h-3.5 shrink-0" />
             )}
           </button>
+
+          <span
+            className="hidden md:inline-flex items-center gap-1 font-mono text-[11px] text-cyan-300 tabular-nums whitespace-nowrap shrink-0"
+            title={`NATO DTG: ${zuluClock.natoDtg}`}
+          >
+            <Clock className="w-3 h-3 text-cyan-400 shrink-0" />
+            <span>{zuluClock.zuluTime}</span>
+          </span>
 
           <div className="hidden sm:flex items-center gap-1.5 pl-3 border-l border-slate-800 text-xs shrink-0">
             <button
@@ -279,7 +292,7 @@ export const LiveTelemetryStreamDrawer: React.FC<LiveTelemetryStreamDrawerProps>
               }`}
             >
               {isStreaming ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
-              {isStreaming ? 'Pause' : 'Resume'}
+              {isStreaming ? t.telemetryDrawer.pause : t.telemetryDrawer.resume}
             </button>
 
             <button
@@ -303,7 +316,7 @@ export const LiveTelemetryStreamDrawer: React.FC<LiveTelemetryStreamDrawerProps>
           <div className="flex flex-col text-left shrink-0">
             <div className="flex items-center gap-1.5 text-[10px] font-semibold tracking-wider uppercase text-slate-400 whitespace-nowrap">
               <Activity className="w-3 h-3 text-cyan-400" />
-              <span>Telemetry Density</span>
+              <span>{t.telemetryDrawer.densityLabel}</span>
               <span aria-hidden="true">·</span>
               <span className="font-mono text-slate-300 tabular-nums">60s</span>
             </div>
@@ -365,7 +378,9 @@ export const LiveTelemetryStreamDrawer: React.FC<LiveTelemetryStreamDrawerProps>
             }`}
           >
             <Cpu className="w-3 h-3" />
-            <span>{gpuOffloadEnabled ? 'GPU DPI Offload' : 'CPU Fallback'}</span>
+            <span>
+              {gpuOffloadEnabled ? t.telemetryDrawer.gpuOffloadActive : t.telemetryDrawer.cpuFallback}
+            </span>
             <span className="text-slate-500">·</span>
             <span>{densityStats.scoringLatencyMs}ms</span>
           </button>
@@ -392,7 +407,7 @@ export const LiveTelemetryStreamDrawer: React.FC<LiveTelemetryStreamDrawerProps>
             onClick={() => setIsExpanded(!isExpanded)}
             className="text-xs text-cyan-400 hover:text-cyan-300 font-mono whitespace-nowrap"
           >
-            {isExpanded ? 'Collapse' : 'Expand'}
+            {isExpanded ? t.telemetryDrawer.collapse : t.telemetryDrawer.expand}
           </button>
         </div>
       </div>
@@ -408,7 +423,7 @@ export const LiveTelemetryStreamDrawer: React.FC<LiveTelemetryStreamDrawerProps>
                 <div className="flex items-center gap-2 text-xs">
                   <Activity className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
                   <span className="font-semibold text-slate-100">
-                    Telemetry Density — 60s Event Volume Spikes
+                    {t.telemetryDrawer.densityChartTitle}
                   </span>
                   <span className="text-slate-600" aria-hidden="true">
                     ·
@@ -514,7 +529,7 @@ export const LiveTelemetryStreamDrawer: React.FC<LiveTelemetryStreamDrawerProps>
                 <div>
                   <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-200">
                     <Zap className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                    <span>GPU Stream Anomaly Offload</span>
+                    <span>{t.telemetryDrawer.gpuCardTitle}</span>
                   </div>
                   <div className="text-[10.5px] text-slate-400 mt-0.5 leading-snug">
                     NVIDIA BlueField-3 DPU + TensorRT / RAPIDS cuDF real-time burst DPI &amp; Z-score classification.
@@ -529,7 +544,7 @@ export const LiveTelemetryStreamDrawer: React.FC<LiveTelemetryStreamDrawerProps>
                       : 'bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700'
                   }`}
                 >
-                  {gpuOffloadEnabled ? 'GPU Active' : 'Switch to GPU'}
+                  {gpuOffloadEnabled ? t.telemetryDrawer.gpuActive : t.telemetryDrawer.switchToGpu}
                 </button>
               </div>
 
@@ -622,7 +637,7 @@ export const LiveTelemetryStreamDrawer: React.FC<LiveTelemetryStreamDrawerProps>
                     className="hover:bg-slate-900 cursor-pointer transition-colors"
                   >
                     <td className="py-1 px-2 text-slate-400 whitespace-nowrap tabular-nums">
-                      {evt.timestamp}
+                      {normalizeToZuluStamp(evt.timestamp)}
                     </td>
                     <td className="py-1 px-2 text-cyan-400 font-semibold">{evt.platform}</td>
                     <td className="py-1 px-2 text-slate-300">{evt.device}</td>

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useState, useEffect } from 'react';
 
 export type LanguageCode = 'en' | 'fr' | 'de' | 'es' | 'ja';
 
@@ -28,6 +28,15 @@ export interface TranslationDictionary {
     exportReport: string;
     threatSweep: string;
   };
+  landingNav: {
+    cyberDefense: string;
+    quantumCompliance: string;
+    infraAssurance: string;
+    cloudPartners: string;
+    investorsLicensing: string;
+    inspectHardwareAudit: string;
+    qkdFlowMatrix: string;
+  };
   consoleNav: {
     groups: {
       operations: string;
@@ -38,6 +47,7 @@ export interface TranslationDictionary {
     };
     tabs: {
       overview: string;
+      military_defense: string;
       cti_maps: string;
       infra_status: string;
       threat_intel: string;
@@ -66,6 +76,7 @@ export interface TranslationDictionary {
       health: string;
       green_dc: string;
       knowledge: string;
+      oss_sbom: string;
       billing: string;
     };
     actions: {
@@ -174,6 +185,96 @@ export interface TranslationDictionary {
     customersHeading: string;
     checkoutHeading: string;
     submitOrder: string;
+    verifyingOrder: string;
+  };
+  telemetryDrawer: {
+    streamTitle: string;
+    pause: string;
+    resume: string;
+    densityLabel: string;
+    densityChartTitle: string;
+    gpuOffloadActive: string;
+    cpuFallback: string;
+    expand: string;
+    collapse: string;
+    gpuCardTitle: string;
+    switchToGpu: string;
+    gpuActive: string;
+  };
+  globalThreatIntel: {
+    kicker: string;
+    heading: string;
+    syncFeed: string;
+    syncing: string;
+    openFeed: string;
+    fleetImpact: string;
+    remediationPlan: string;
+    hideRemediation: string;
+    stageVirtualPatch: string;
+    virtualPatchStaged: string;
+    gpuUseCasesTitle: string;
+    runContainment: string;
+  };
+  gpuOps: {
+    profilerTabLabel: string;
+    profilerKicker: string;
+    profilerHeading: string;
+    startStressTest: string;
+    rerunStressTest: string;
+    stopStressTest: string;
+    reset: string;
+    exportJson: string;
+    prioritySectionTitle: string;
+    fairShareQueue: string;
+    blackOpsPriority: string;
+    pinAllCritical: string;
+    unpinAll: string;
+    monitorKicker: string;
+    monitorHeading: string;
+    simulateBlackOpsSurge: string;
+    triggerThreatSweep: string;
+    coolingBoostOn: string;
+    coolingBoostOff: string;
+    liveStream: string;
+    paused: string;
+    latencyChartTitle: string;
+    loadChartTitle: string;
+    thermalHistoryTitle: string;
+    thermalHeatmapTitle: string;
+    thermalLogTitle: string;
+    perGpuTelemetryTitle: string;
+  };
+  incidentControls: {
+    copyToClipboard: string;
+    copyAll: string;
+    copied: string;
+    severityLevelLabel: string;
+    severityAll: string;
+    severityHighOnly: string;
+    severityCriticalOnly: string;
+    severityMediumLow: string;
+    resetFilters: string;
+  };
+  predictiveOps: {
+    exportSnapshot: string;
+    exportingSnapshot: string;
+    snapshotExportedPrefix: string;
+    recalculateForecast: string;
+    recalculating: string;
+    regionalHeatmapKicker: string;
+    regionalHeatmapTitle: string;
+    regionalHeatmapSubtitle: string;
+    allSeverities: string;
+    highCriticalOnly: string;
+    activePhaseLegend: string;
+    projectedPhaseLegend: string;
+    geoOverlayTitle: string;
+    selectedCellLabel: string;
+    sourceIpsLabel: string;
+    mitreTechniquesLabel: string;
+    intensityLabel: string;
+    correlatedEventsLabel: string;
+    noCellEvents: string;
   };
 }
 
@@ -190,6 +291,15 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
       exportReport: 'Export Report',
       threatSweep: 'Threat Sweep',
     },
+    landingNav: {
+      cyberDefense: 'Cyber Defense',
+      quantumCompliance: 'Quantum & Compliance',
+      infraAssurance: 'Infrastructure Assurance',
+      cloudPartners: 'Cloud & Partners',
+      investorsLicensing: 'Investors & Licensing',
+      inspectHardwareAudit: 'Inspect Hardware Audit',
+      qkdFlowMatrix: 'QKD & Flow Matrix',
+    },
     consoleNav: {
       groups: {
         operations: 'Operations & Maps',
@@ -200,6 +310,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
       },
       tabs: {
         overview: 'SOC Overview',
+        military_defense: 'Military Defense & OpenStack',
         cti_maps: 'CTI Threat Maps',
         infra_status: 'Infra Status (Sat/Fiber)',
         threat_intel: 'Threat Intel Feed',
@@ -215,7 +326,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         telemetry_matrix: 'Surface Matrix',
         discovery: 'Network Discovery',
         lifecycle: 'Asset Lifecycle',
-        hardware_audit: 'Physical Hardware Audit',
+        hardware_audit: 'Hardware & SBOM Audit',
         predictive: 'Predictive AI',
         soar: 'AI SOAR Playbooks',
         sandbox: 'Virtual Sandbox',
@@ -225,9 +336,10 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         chain_of_custody: 'Chain of Custody',
         six_sigma_qc: 'Six Sigma QC (Cp/Cpk)',
         crisis_sectors: 'Critical Crisis & SQL PITR',
-        health: 'Health & DORA Locker',
+        health: 'System Health & DORA',
         green_dc: 'Green Data Center',
         knowledge: 'Research & Glossary',
+        oss_sbom: 'OSS Stack (BSD·MIT·Apache)',
         billing: 'Investors & Licensing',
       },
       actions: {
@@ -268,11 +380,11 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
       },
     },
     hero: {
-      kicker: 'Sovereign EDR/XDR · Post-Quantum Cryptography · Green Datacenter Defense',
-      headline: 'Post-quantum security and microsegmentation from corporate IT to liquid-cooled datacenters and OT/ICS.',
+      kicker: 'Sovereign Defense Architecture · LPM OIV & SecNumCloud 3.2 · NIST FIPS 203/204 & ETSI QKD 014',
+      headline: 'Military-Grade Cyber Defense for Sovereign & Critical Infrastructure',
       subheadline:
-        'AegisCore unifies kernel-level EDR, NIST FIPS 203/204/205 post-quantum cryptography, real-time CISA KEV correlation, ISO/IEC 30134 green datacenter telemetry, and multi-OS perimeter firewalls for NIST, NIS2, ANSSI, PCI-DSS v4.0.1, and DORA compliance.',
-      primaryCta: 'Launch Live SOC Console',
+        'AegisCore delivers hardened command-and-control security for defense enclaves, sovereign datacenters, subsea fiber corridors, energy grids, and regulated operators. Unify multi-OS firewalls, ZTNA micro-segmentation, TPM 2.0 rack hardware & bulk OOB firmware audits, ETSI GS QKD 014 optical key links, and post-quantum encrypted trunks in one European control plane.',
+      primaryCta: 'Open Live Command Console',
       secondaryCta: 'Read White Papers & Glossary',
       imageCaptionTitle: 'Sovereign Command Plane · Zero-Trust Across All 4 Infrastructure Domains',
       imageCaptionBody:
@@ -338,6 +450,96 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
       customersHeading: 'Target MVP Design-Partner Profiles (0 Production Clients Yet)',
       checkoutHeading: 'Enterprise Subscription & Payment Settlement',
       submitOrder: 'Issue Verified Order & Receipt',
+      verifyingOrder: 'Verifying Order...',
+    },
+    telemetryDrawer: {
+      streamTitle: 'Real-Time Kernel & Flow Stream',
+      pause: 'Pause',
+      resume: 'Resume',
+      densityLabel: 'Telemetry Density',
+      densityChartTitle: 'Telemetry Density — 60s Event Volume Spikes',
+      gpuOffloadActive: 'GPU DPI Offload',
+      cpuFallback: 'CPU Fallback',
+      expand: 'Expand',
+      collapse: 'Collapse',
+      gpuCardTitle: 'GPU Stream Anomaly Offload',
+      switchToGpu: 'Switch to GPU',
+      gpuActive: 'GPU Active',
+    },
+    globalThreatIntel: {
+      kicker: 'Global Threat Intelligence',
+      heading: 'Top 3 Emerging CVEs & Deployed Infrastructure Exposure',
+      syncFeed: 'Sync Feed',
+      syncing: 'Syncing...',
+      openFeed: 'Open Threat Intel Feed',
+      fleetImpact: 'Deployed Fleet Impact',
+      remediationPlan: 'Remediation Plan',
+      hideRemediation: 'Hide Remediation',
+      stageVirtualPatch: 'Stage Virtual Patch',
+      virtualPatchStaged: 'Virtual Patch Staged',
+      gpuUseCasesTitle: 'GPU-Accelerated SOC & Sovereign AI Defense Use Cases',
+      runContainment: 'Run Synchronized CVE Containment',
+    },
+    gpuOps: {
+      profilerTabLabel: '05. Compute Performance Profiler',
+      profilerKicker: 'Compute Performance Profiler',
+      profilerHeading: 'Synthetic GPU Inference Stress Test & Real-Time Core Priority Pinning',
+      startStressTest: 'Start GPU Stress Test',
+      rerunStressTest: 'Re-Run GPU Stress Test',
+      stopStressTest: 'Stop Stress Test',
+      reset: 'Reset',
+      exportJson: 'Export JSON',
+      prioritySectionTitle: 'Real-Time GPU Inference Priority & Dedicated Core Pinning',
+      fairShareQueue: 'Fair-Share Queue',
+      blackOpsPriority: 'BlackOps Real-Time Priority',
+      pinAllCritical: 'Pin All Critical Models',
+      unpinAll: 'Unpin All',
+      monitorKicker: 'AI Inference GPU Telemetry',
+      monitorHeading: 'Real-Time GPU Utilization, Model Inference Latency & Cluster Thermal Heatmap',
+      simulateBlackOpsSurge: 'Simulate BlackOps Surge',
+      triggerThreatSweep: 'Trigger Threat Sweep',
+      coolingBoostOn: 'Cooling Boost ON',
+      coolingBoostOff: 'Cooling Boost',
+      liveStream: 'Live Stream',
+      paused: 'Paused',
+      latencyChartTitle: 'Model Inference Latency (ms) — Behavioral Model & Threat Sweeping Agents',
+      loadChartTitle: '60s AI Inference Load Distribution (%)',
+      thermalHistoryTitle: 'Thermal Load History (°C) — Real-Time Per-GPU Watch',
+      thermalHeatmapTitle: 'Thermal Distribution Heatmap — Node Cluster GPU Core Zones (32 Die Sensors)',
+      thermalLogTitle: 'Real-Time Thermal Threshold Event Log',
+      perGpuTelemetryTitle: 'Per-GPU Compute, Temperature & VRAM Telemetry',
+    },
+    incidentControls: {
+      copyToClipboard: 'Copy to Clipboard',
+      copyAll: 'Copy All',
+      copied: 'Copied',
+      severityLevelLabel: 'Severity Level',
+      severityAll: 'All Incidents',
+      severityHighOnly: 'High-Severity Threats Only',
+      severityCriticalOnly: 'Critical Threats Only',
+      severityMediumLow: 'Medium & Low Only',
+      resetFilters: 'Reset Timeline Filters',
+    },
+    predictiveOps: {
+      exportSnapshot: 'Export Predictive Snapshot',
+      exportingSnapshot: 'Compiling Snapshot...',
+      snapshotExportedPrefix: 'Predictive snapshot exported',
+      recalculateForecast: 'Recalculate Behavioral Forecast',
+      recalculating: 'Recalculating Trajectory...',
+      regionalHeatmapKicker: 'D3 Kill-Chain Origin Matrix',
+      regionalHeatmapTitle: 'Regional Threat Distribution Heatmap',
+      regionalHeatmapSubtitle: 'Maps incoming incident telemetry source regions against active MITRE ATT&CK kill-chain phases using a color-coded D3 matrix and geographic overlay.',
+      allSeverities: 'All Severities',
+      highCriticalOnly: 'High & Critical',
+      activePhaseLegend: 'Active Phase',
+      projectedPhaseLegend: 'Projected Next',
+      geoOverlayTitle: 'D3 Color-Coded Origin Overlay',
+      selectedCellLabel: 'Selected Telemetry Cluster',
+      sourceIpsLabel: 'Source IPs',
+      mitreTechniquesLabel: 'MITRE Techniques',
+      intensityLabel: 'Heat Index',
+      correlatedEventsLabel: 'Events',
+      noCellEvents: 'No direct telemetry events mapped to this region and kill-chain phase under the active filter.',
     },
   },
   fr: {
@@ -349,8 +551,17 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
       investorsBilling: 'Investisseurs',
       openConsole: 'Console SOC',
       website: 'Site Web',
-      exportReport: 'Exporter',
+      exportReport: 'Exporter Rapport',
       threatSweep: 'Scan Menaces',
+    },
+    landingNav: {
+      cyberDefense: 'Cyberdéfense',
+      quantumCompliance: 'Quantique & Conformité',
+      infraAssurance: 'Résilience Infra',
+      cloudPartners: 'Cloud & Partenaires',
+      investorsLicensing: 'Investisseurs & Licences',
+      inspectHardwareAudit: 'Audit Matériel & SBOM',
+      qkdFlowMatrix: 'Matrice QKD & Flux',
     },
     consoleNav: {
       groups: {
@@ -362,6 +573,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
       },
       tabs: {
         overview: 'Vue SOC',
+        military_defense: 'Défense Militaire & OpenStack',
         cti_maps: 'Cartes CTI',
         infra_status: 'Statut Infra (Sat/Fibre)',
         threat_intel: 'Flux Threat Intel',
@@ -387,9 +599,10 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         chain_of_custody: 'Chaîne de Conservation',
         six_sigma_qc: 'Six Sigma QC (Cp/Cpk)',
         crisis_sectors: 'Crises Critiques & SQL PITR',
-        health: 'Santé & Coffre DORA',
+        health: 'Santé Système & DORA',
         green_dc: 'Datacenter Vert',
         knowledge: 'Recherche & Glossaire',
+        oss_sbom: 'Stack OSS (BSD·MIT·Apache)',
         billing: 'Investisseurs & Licences',
       },
       actions: {
@@ -430,11 +643,11 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
       },
     },
     hero: {
-      kicker: 'EDR/XDR Souverain · Cryptographie Post-Quantique · Datacenters Durables',
-      headline: 'Sécurité post-quantique et microsegmentation de l’IT d’entreprise aux datacenters refroidis par liquide et à l’OT/ICS.',
+      kicker: 'Architecture Défense Souveraine · LPM OIV & SecNumCloud 3.2 · NIST FIPS 203/204 & ETSI QKD 014',
+      headline: 'Cyberdéfense de Grade Militaire pour Infrastructures Souveraines et Critiques',
       subheadline:
-        'AegisCore unifie l’EDR noyau, la cryptographie post-quantique NIST FIPS 203/204/205, le flux temps réel CISA KEV, la télémétrie énergétique ISO/IEC 30134 et les pare-feux multi-OS pour NIST, NIS2, ANSSI, PCI-DSS v4.0.1 et DORA.',
-      primaryCta: 'Lancer la Console SOC',
+        'AegisCore délivre un plan de commandement durci pour les enclaves de défense, datacenters souverains, câbles sous-marins, réseaux énergétiques et opérateurs régulés. Unifiez pare-feux multi-OS, microsegmentation ZTNA, audit matériel TPM 2.0 et firmware OOB en masse, liens optiques ETSI GS QKD 014 et liens post-quantiques.',
+      primaryCta: 'Ouvrir la Console SOC',
       secondaryCta: 'Livres Blancs & Glossaire',
       imageCaptionTitle: 'Plan de Commande Souverain · Zero-Trust sur 4 Domaines',
       imageCaptionBody:
@@ -443,7 +656,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
     sections: {
       microsegKicker: 'Microsegmentation Zero-Trust sur 4 Domaines',
       microsegTitle: 'Aucun angle mort entre l’IT d’entreprise, les Datacenters souverains et l’OT/ICS.',
-      pqcKicker: 'Sécurité Post-Quantique (NIST FIPS 203 / 204 / 205 & ANSSI)',
+      pqcKicker: 'Sécurité Post-Quantique (NIST FIPS 203 / 204 / 205)',
       pqcTitle: 'Protection contre la capture différée sur le transit, le stockage et les archives.',
       complianceTitle: 'Contrôles techniques natifs pour NIST, NIS2, ANSSI, PCI-DSS v4.0.1 & DORA',
       greenDcKicker: 'Ingénierie Datacenter Vert · ISO/IEC 30134 & EU EED 2023/1791',
@@ -500,6 +713,96 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
       customersHeading: 'Profils Cibles Partenaires MVP (0 Client en Production)',
       checkoutHeading: 'Souscription Entreprise & Règlement Sécurisé',
       submitOrder: 'Émettre Commande & Reçu Vérifié',
+      verifyingOrder: 'Vérification en cours...',
+    },
+    telemetryDrawer: {
+      streamTitle: 'Flux Noyau & Réseau Temps Réel',
+      pause: 'Pause',
+      resume: 'Reprendre',
+      densityLabel: 'Densité Télémétrie',
+      densityChartTitle: 'Densité Télémétrie — Pics de Volume 60s',
+      gpuOffloadActive: 'Déchargement DPI GPU',
+      cpuFallback: 'Mode CPU',
+      expand: 'Déplier',
+      collapse: 'Réduire',
+      gpuCardTitle: 'Accélération GPU Flux & Anomalies',
+      switchToGpu: 'Activer GPU',
+      gpuActive: 'GPU Actif',
+    },
+    globalThreatIntel: {
+      kicker: 'Renseignement Menaces Mondial',
+      heading: 'Top 3 CVE Émergentes & Exposition de la Flotte Déployée',
+      syncFeed: 'Synchroniser',
+      syncing: 'Synchro...',
+      openFeed: 'Ouvrir Flux Threat Intel',
+      fleetImpact: 'Impact Flotte Déployée',
+      remediationPlan: 'Plan de Remédiation',
+      hideRemediation: 'Masquer Remédiation',
+      stageVirtualPatch: 'Préparer Patch Virtuel',
+      virtualPatchStaged: 'Patch Virtuel Prêt',
+      gpuUseCasesTitle: 'Cas d’Usage GPU SOC & Défense IA Souveraine',
+      runContainment: 'Lancer Confinement CVE Synchronisé',
+    },
+    gpuOps: {
+      profilerTabLabel: '05. Profileur de Performance Calcul',
+      profilerKicker: 'Profileur de Performance Calcul',
+      profilerHeading: 'Test de Charge Inférence GPU & Épinglage de Cœurs Temps Réel',
+      startStressTest: 'Lancer Stress Test GPU',
+      rerunStressTest: 'Relancer Stress Test GPU',
+      stopStressTest: 'Arrêter Test',
+      reset: 'Réinitialiser',
+      exportJson: 'Exporter JSON',
+      prioritySectionTitle: 'Priorité Inférence GPU Temps Réel & Épinglage Cœurs Dédiés',
+      fairShareQueue: 'File Équitable',
+      blackOpsPriority: 'Priorité Temps Réel BlackOps',
+      pinAllCritical: 'Épingler Modèles Critiques',
+      unpinAll: 'Tout Libérer',
+      monitorKicker: 'Télémétrie GPU Inférence IA',
+      monitorHeading: 'Utilisation GPU Temps Réel, Latence Modèles & Carte Thermique Cluster',
+      simulateBlackOpsSurge: 'Simuler Pic BlackOps',
+      triggerThreatSweep: 'Lancer Scan Menaces',
+      coolingBoostOn: 'Refroidissement Actif',
+      coolingBoostOff: 'Boost Refroidissement',
+      liveStream: 'Flux Direct',
+      paused: 'En Pause',
+      latencyChartTitle: 'Latence Inférence Modèles (ms) — Comportemental & Scan Menaces',
+      loadChartTitle: 'Répartition Charge Inférence IA 60s (%)',
+      thermalHistoryTitle: 'Historique Charge Thermique (°C) — Suivi Temps Réel par GPU',
+      thermalHeatmapTitle: 'Carte Thermique Cluster — Zones Cœurs GPU (32 Capteurs)',
+      thermalLogTitle: 'Journal Temps Réel des Seuils Thermiques',
+      perGpuTelemetryTitle: 'Télémétrie Calcul, Température & VRAM par GPU',
+    },
+    incidentControls: {
+      copyToClipboard: 'Copier la commande',
+      copyAll: 'Tout copier',
+      copied: 'Copié',
+      severityLevelLabel: 'Niveau de sévérité',
+      severityAll: 'Tous les incidents',
+      severityHighOnly: 'Menaces critiques et élevées uniquement',
+      severityCriticalOnly: 'Menaces critiques uniquement',
+      severityMediumLow: 'Sévérité moyenne et faible',
+      resetFilters: 'Réinitialiser les filtres',
+    },
+    predictiveOps: {
+      exportSnapshot: 'Exporter Instantané Prédictif',
+      exportingSnapshot: 'Compilation...',
+      snapshotExportedPrefix: 'Instantané prédictif exporté',
+      recalculateForecast: 'Recalculer Prévision Comportementale',
+      recalculating: 'Recalcul de Trajectoire...',
+      regionalHeatmapKicker: 'Matrice D3 Origine × Kill-Chain',
+      regionalHeatmapTitle: 'Carte Thermique de Distribution Régionale des Menaces',
+      regionalHeatmapSubtitle: 'Cartographie les régions sources de la télémétrie incidente face aux phases actives de la kill-chain MITRE ATT&CK via une matrice D3 et une superposition géographique.',
+      allSeverities: 'Toutes sévérités',
+      highCriticalOnly: 'Critique & Élevée',
+      activePhaseLegend: 'Phase Active',
+      projectedPhaseLegend: 'Phase Projetée',
+      geoOverlayTitle: 'Superposition Géographique D3',
+      selectedCellLabel: 'Cluster Sélectionné',
+      sourceIpsLabel: 'IPs Sources',
+      mitreTechniquesLabel: 'Techniques MITRE',
+      intensityLabel: 'Indice Thermique',
+      correlatedEventsLabel: 'Événements',
+      noCellEvents: 'Aucun événement de télémétrie mappé sur cette région et phase selon le filtre actif.',
     },
   },
   de: {
@@ -511,8 +814,17 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
       investorsBilling: 'Investoren',
       openConsole: 'SOC-Konsole',
       website: 'Webseite',
-      exportReport: 'Bericht',
+      exportReport: 'Bericht exportieren',
       threatSweep: 'Bedrohungsscan',
+    },
+    landingNav: {
+      cyberDefense: 'Cyberabwehr',
+      quantumCompliance: 'Quanten & Compliance',
+      infraAssurance: 'Infra-Resilienz',
+      cloudPartners: 'Cloud & Partner',
+      investorsLicensing: 'Investoren & Lizenzen',
+      inspectHardwareAudit: 'Hardware- & SBOM-Audit',
+      qkdFlowMatrix: 'QKD- & Flussmatrix',
     },
     consoleNav: {
       groups: {
@@ -524,8 +836,9 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
       },
       tabs: {
         overview: 'SOC-Übersicht',
+        military_defense: 'Militärabwehr & OpenStack',
         cti_maps: 'CTI-Bedrohungskarten',
-        infra_status: 'Infra-Status (Sat/Glas)',
+        infra_status: 'Infra-Status (Sat/Glasfaser)',
         threat_intel: 'Threat-Intel-Feed',
         dark_web_intel: 'Dark-Web-Threat-Intel',
         zero_day_intel: 'Zero-Day-Intel (KEV/CVE)',
@@ -539,7 +852,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         telemetry_matrix: 'Oberflächenmatrix',
         discovery: 'Netzwerkerkennung',
         lifecycle: 'Asset-Lebenszyklus',
-        hardware_audit: 'Physisches Hardware-Audit',
+        hardware_audit: 'Hardware- & SBOM-Audit',
         predictive: 'Prädiktive KI',
         soar: 'KI-SOAR-Playbooks',
         sandbox: 'Virtuelle Sandbox',
@@ -552,6 +865,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         health: 'Systemstatus & DORA',
         green_dc: 'Grünes Rechenzentrum',
         knowledge: 'Forschung & Glossar',
+        oss_sbom: 'OSS-Stack (BSD·MIT·Apache)',
         billing: 'Investoren & Lizenzen',
       },
       actions: {
@@ -592,11 +906,11 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
       },
     },
     hero: {
-      kicker: 'Souveränes EDR/XDR · Post-Quanten-Kryptographie · Grüne Rechenzentren',
-      headline: 'Post-Quanten-Sicherheit und Mikrosegmentierung von Unternehmens-IT bis zu flüssigkeitsgekühlten Rechenzentren und OT/ICS.',
+      kicker: 'Souveräne Verteidigungsarchitektur · LPM OIV & SecNumCloud 3.2 · NIST FIPS 203/204 & ETSI QKD 014',
+      headline: 'Militärische Cyberabwehr für souveräne und kritische Infrastrukturen',
       subheadline:
-        'AegisCore vereint Kernel-EDR, NIST FIPS 203/204/205 Post-Quanten-Kryptographie, Live-CISA-KEV-Abgleich, ISO/IEC-30134-Energietelemetrie und Multi-OS-Firewalls für NIST, NIS2, ANSSI, PCI-DSS v4.0.1 und DORA.',
-      primaryCta: 'Live SOC-Konsole starten',
+        'AegisCore liefert gehärtete Command-and-Control-Sicherheit für Verteidigungsenklaven, souveräne Rechenzentren, Unterseekabel-Korridore, Energienetze und regulierte Betreiber. Vereint Multi-OS-Firewalls, ZTNA-Mikrosegmentierung, TPM-2.0-Hardware- und OOB-Firmware-Audits, ETSI-GS-QKD-014-Schlüssellinks und Post-Quanten-Trunks.',
+      primaryCta: 'Live SOC-Konsole öffnen',
       secondaryCta: 'Whitepapers & Glossar',
       imageCaptionTitle: 'Souveräne Leitstelle · Zero-Trust über alle 4 Domänen',
       imageCaptionBody:
@@ -662,6 +976,96 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
       customersHeading: 'Zielprofile für MVP-Design-Partner (0 Produktivkunden)',
       checkoutHeading: 'Unternehmensabonnement & Sichere Zahlung',
       submitOrder: 'Verifizierte Bestellung & Beleg erstellen',
+      verifyingOrder: 'Bestellung wird geprüft...',
+    },
+    telemetryDrawer: {
+      streamTitle: 'Echtzeit-Kernel- & Fluss-Stream',
+      pause: 'Pause',
+      resume: 'Fortsetzen',
+      densityLabel: 'Telemetriedichte',
+      densityChartTitle: 'Telemetriedichte — 60s-Ereignisspitzen',
+      gpuOffloadActive: 'GPU-DPI-Offload',
+      cpuFallback: 'CPU-Fallback',
+      expand: 'Erweitern',
+      collapse: 'Einklappen',
+      gpuCardTitle: 'GPU-Stream-Anomalie-Offload',
+      switchToGpu: 'Auf GPU wechseln',
+      gpuActive: 'GPU Aktiv',
+    },
+    globalThreatIntel: {
+      kicker: 'Globale Bedrohungsintelligenz',
+      heading: 'Top 3 neue CVEs & Auswirkung auf aktive Infrastruktur',
+      syncFeed: 'Feed syncen',
+      syncing: 'Synct...',
+      openFeed: 'Threat-Intel-Feed öffnen',
+      fleetImpact: 'Flotten-Auswirkung',
+      remediationPlan: 'Maßnahmenplan',
+      hideRemediation: 'Ausblenden',
+      stageVirtualPatch: 'Virtuellen Patch vormerken',
+      virtualPatchStaged: 'Virtueller Patch vorgemerkt',
+      gpuUseCasesTitle: 'GPU-beschleunigte SOC- & Souveräne KI-Anwendungsfälle',
+      runContainment: 'Synchronisierte CVE-Eindämmung starten',
+    },
+    gpuOps: {
+      profilerTabLabel: '05. Compute-Performance-Profiler',
+      profilerKicker: 'Compute-Performance-Profiler',
+      profilerHeading: 'Synthetischer GPU-Inferenz-Stresstest & Echtzeit-Kern-Pinning',
+      startStressTest: 'GPU-Stresstest starten',
+      rerunStressTest: 'Stresstest wiederholen',
+      stopStressTest: 'Stresstest stoppen',
+      reset: 'Zurücksetzen',
+      exportJson: 'JSON exportieren',
+      prioritySectionTitle: 'Echtzeit-GPU-Inferenzpriorität & dediziertes Kern-Pinning',
+      fairShareQueue: 'Fair-Share-Warteschlange',
+      blackOpsPriority: 'BlackOps Echtzeit-Priorität',
+      pinAllCritical: 'Alle kritischen Modelle pinnen',
+      unpinAll: 'Alle lösen',
+      monitorKicker: 'KI-Inferenz-GPU-Telemetrie',
+      monitorHeading: 'Echtzeit-GPU-Auslastung, Modell-Latenz & Cluster-Wärmekarte',
+      simulateBlackOpsSurge: 'BlackOps-Spitze simulieren',
+      triggerThreatSweep: 'Bedrohungsscan starten',
+      coolingBoostOn: 'Kühlungs-Boost EIN',
+      coolingBoostOff: 'Kühlungs-Boost',
+      liveStream: 'Live-Stream',
+      paused: 'Pausiert',
+      latencyChartTitle: 'Modell-Inferenzlatenz (ms) — Verhaltensmodell & Scan-Agenten',
+      loadChartTitle: '60s KI-Inferenz-Lastverteilung (%)',
+      thermalHistoryTitle: 'Thermischer Lastverlauf (°C) — Echtzeit pro GPU',
+      thermalHeatmapTitle: 'Thermische Verteilungs-Heatmap — GPU-Kernzonen (32 Sensoren)',
+      thermalLogTitle: 'Echtzeit-Ereignisprotokoll thermischer Schwellenwerte',
+      perGpuTelemetryTitle: 'Rechenlast, Temperatur & VRAM je GPU',
+    },
+    incidentControls: {
+      copyToClipboard: 'In Zwischenablage kopieren',
+      copyAll: 'Alle kopieren',
+      copied: 'Kopiert',
+      severityLevelLabel: 'Schweregrad',
+      severityAll: 'Alle Vorfälle',
+      severityHighOnly: 'Nur hohe & kritische Bedrohungen',
+      severityCriticalOnly: 'Nur kritische Bedrohungen',
+      severityMediumLow: 'Nur Mittel & Niedrig',
+      resetFilters: 'Timeline-Filter zurücksetzen',
+    },
+    predictiveOps: {
+      exportSnapshot: 'Prognose-Snapshot exportieren',
+      exportingSnapshot: 'Snapshot wird erstellt...',
+      snapshotExportedPrefix: 'Prognose-Snapshot exportiert',
+      recalculateForecast: 'Verhaltensprognose neu berechnen',
+      recalculating: 'Trajektorie wird berechnet...',
+      regionalHeatmapKicker: 'D3 Ursprungs- × Kill-Chain-Matrix',
+      regionalHeatmapTitle: 'Regionale Bedrohungsverteilungs-Heatmap',
+      regionalHeatmapSubtitle: 'Ordnet eingehende Telemetrie-Quellregionen den aktiven MITRE-ATT&CK-Kill-Chain-Phasen über eine farbcodierte D3-Matrix und Weltkarten-Überlagerung zu.',
+      allSeverities: 'Alle Schweregrade',
+      highCriticalOnly: 'Hoch & Kritisch',
+      activePhaseLegend: 'Aktive Phase',
+      projectedPhaseLegend: 'Prognostiziert',
+      geoOverlayTitle: 'Farbcodiertes D3-Geo-Overlay',
+      selectedCellLabel: 'Ausgewählter Cluster',
+      sourceIpsLabel: 'Quell-IPs',
+      mitreTechniquesLabel: 'MITRE-Techniken',
+      intensityLabel: 'Wärmeindex',
+      correlatedEventsLabel: 'Ereignisse',
+      noCellEvents: 'Keine Telemetrieereignisse für diese Region und Phase unter dem aktuellen Filter.',
     },
   },
   es: {
@@ -673,8 +1077,17 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
       investorsBilling: 'Inversores',
       openConsole: 'Consola SOC',
       website: 'Sitio Web',
-      exportReport: 'Exportar',
-      threatSweep: 'Escaneo',
+      exportReport: 'Exportar Informe',
+      threatSweep: 'Escaneo Amenazas',
+    },
+    landingNav: {
+      cyberDefense: 'Ciberdefensa',
+      quantumCompliance: 'Cuántica y Normativa',
+      infraAssurance: 'Resiliencia Infra',
+      cloudPartners: 'Cloud y Socios',
+      investorsLicensing: 'Inversores y Licencias',
+      inspectHardwareAudit: 'Auditoría Hardware y SBOM',
+      qkdFlowMatrix: 'Matriz QKD y Flujos',
     },
     consoleNav: {
       groups: {
@@ -686,6 +1099,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
       },
       tabs: {
         overview: 'Resumen SOC',
+        military_defense: 'Defensa Militar y OpenStack',
         cti_maps: 'Mapas CTI',
         infra_status: 'Estado Infra (Sat/Fibra)',
         threat_intel: 'Feed Threat Intel',
@@ -701,7 +1115,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         telemetry_matrix: 'Matriz de Superficie',
         discovery: 'Descubrimiento de Red',
         lifecycle: 'Ciclo de Vida',
-        hardware_audit: 'Auditoría Hardware Físico',
+        hardware_audit: 'Auditoría Hardware y SBOM',
         predictive: 'IA Predictiva',
         soar: 'Playbooks SOAR',
         sandbox: 'Sandbox Virtual',
@@ -711,9 +1125,10 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         chain_of_custody: 'Cadena de Custodia',
         six_sigma_qc: 'Six Sigma QC (Cp/Cpk)',
         crisis_sectors: 'Crisis Críticas y SQL PITR',
-        health: 'Salud y DORA',
+        health: 'Estado Sistema y DORA',
         green_dc: 'Centro de Datos Verde',
         knowledge: 'Investigación y Glosario',
+        oss_sbom: 'Stack OSS (BSD·MIT·Apache)',
         billing: 'Inversores y Licencias',
       },
       actions: {
@@ -754,11 +1169,11 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
       },
     },
     hero: {
-      kicker: 'EDR/XDR Soberano · Criptografía Post-Cuántica · Centros de Datos Sostenibles',
-      headline: 'Seguridad post-cuántica y microsegmentación desde TI corporativa hasta centros de datos refrigerados por líquido y OT/ICS.',
+      kicker: 'Arquitectura Defensa Soberana · LPM OIV y SecNumCloud 3.2 · NIST FIPS 203/204 y ETSI QKD 014',
+      headline: 'Ciberdefensa de Grado Militar para Infraestructuras Soberanas y Críticas',
       subheadline:
-        'AegisCore unifica EDR a nivel de kernel, criptografía post-cuántica NIST FIPS 203/204/205, inteligencia CISA KEV en tiempo real, telemetría verde ISO/IEC 30134 y firewalls multi-OS para NIST, NIS2, ANSSI, PCI-DSS v4.0.1 y DORA.',
-      primaryCta: 'Iniciar Consola SOC',
+        'AegisCore ofrece seguridad endurecida de mando y control para enclaves de defensa, centros de datos soberanos, cables submarinos, redes energéticas y operadores regulados. Unifica firewalls multi-OS, microsegmentación ZTNA, auditorías hardware TPM 2.0 y firmware OOB masivo, enlaces ópticos ETSI GS QKD 014 y troncales post-cuánticas.',
+      primaryCta: 'Abrir Consola de Mando',
       secondaryCta: 'Whitepapers y Glosario',
       imageCaptionTitle: 'Plano de Mando Soberano · Zero-Trust en 4 Dominios',
       imageCaptionBody:
@@ -824,6 +1239,96 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
       customersHeading: 'Perfiles Objetivo para Pilotos MVP (0 Clientes en Producción)',
       checkoutHeading: 'Suscripción Empresarial y Liquidación Segura',
       submitOrder: 'Emitir Pedido y Recibo Verificado',
+      verifyingOrder: 'Verificando pedido...',
+    },
+    telemetryDrawer: {
+      streamTitle: 'Flujo de Kernel y Red en Tiempo Real',
+      pause: 'Pausar',
+      resume: 'Reanudar',
+      densityLabel: 'Densidad Telemetría',
+      densityChartTitle: 'Densidad Telemetría — Picos de Volumen 60s',
+      gpuOffloadActive: 'Descarga DPI GPU',
+      cpuFallback: 'Respaldo CPU',
+      expand: 'Expandir',
+      collapse: 'Contraer',
+      gpuCardTitle: 'Descarga GPU de Anomalías en Flujo',
+      switchToGpu: 'Cambiar a GPU',
+      gpuActive: 'GPU Activa',
+    },
+    globalThreatIntel: {
+      kicker: 'Inteligencia Global de Amenazas',
+      heading: 'Top 3 CVE Emergentes e Impacto en Infraestructura Desplegada',
+      syncFeed: 'Sincronizar',
+      syncing: 'Sincronizando...',
+      openFeed: 'Abrir Feed Threat Intel',
+      fleetImpact: 'Impacto en Flota',
+      remediationPlan: 'Plan de Remediación',
+      hideRemediation: 'Ocultar Remediación',
+      stageVirtualPatch: 'Preparar Parche Virtual',
+      virtualPatchStaged: 'Parche Virtual Listo',
+      gpuUseCasesTitle: 'Casos de Uso SOC GPU e IA Soberana',
+      runContainment: 'Ejecutar Contención CVE Sincronizada',
+    },
+    gpuOps: {
+      profilerTabLabel: '05. Perfilador de Rendimiento GPU',
+      profilerKicker: 'Perfilador de Rendimiento GPU',
+      profilerHeading: 'Prueba de Estrés Inferencia GPU y Fijación de Núcleos en Tiempo Real',
+      startStressTest: 'Iniciar Estrés GPU',
+      rerunStressTest: 'Repetir Estrés GPU',
+      stopStressTest: 'Detener Prueba',
+      reset: 'Reiniciar',
+      exportJson: 'Exportar JSON',
+      prioritySectionTitle: 'Prioridad Inferencia GPU Tiempo Real y Fijación de Núcleos Dedicados',
+      fairShareQueue: 'Cola Equitativa',
+      blackOpsPriority: 'Prioridad Tiempo Real BlackOps',
+      pinAllCritical: 'Fijar Modelos Críticos',
+      unpinAll: 'Liberar Todo',
+      monitorKicker: 'Telemetría GPU Inferencia IA',
+      monitorHeading: 'Uso GPU Tiempo Real, Latencia de Modelos y Mapa Térmico del Clúster',
+      simulateBlackOpsSurge: 'Simular Pico BlackOps',
+      triggerThreatSweep: 'Lanzar Escaneo Amenazas',
+      coolingBoostOn: 'Refuerzo Térmico ON',
+      coolingBoostOff: 'Refuerzo Térmico',
+      liveStream: 'En Vivo',
+      paused: 'Pausado',
+      latencyChartTitle: 'Latencia Inferencia Modelos (ms) — Conductual y Escaneo Amenazas',
+      loadChartTitle: 'Distribución Carga Inferencia IA 60s (%)',
+      thermalHistoryTitle: 'Historial de Carga Térmica (°C) — Vigilancia por GPU',
+      thermalHeatmapTitle: 'Mapa de Calor Térmico — Zonas de Núcleos GPU (32 Sensores)',
+      thermalLogTitle: 'Registro en Tiempo Real de Umbrales Térmicos',
+      perGpuTelemetryTitle: 'Cómputo, Temperatura y VRAM por GPU',
+    },
+    incidentControls: {
+      copyToClipboard: 'Copiar al portapapeles',
+      copyAll: 'Copiar todo',
+      copied: 'Copiado',
+      severityLevelLabel: 'Nivel de severidad',
+      severityAll: 'Todos los incidentes',
+      severityHighOnly: 'Solo amenazas de alta severidad',
+      severityCriticalOnly: 'Solo amenazas críticas',
+      severityMediumLow: 'Solo media y baja',
+      resetFilters: 'Restablecer filtros',
+    },
+    predictiveOps: {
+      exportSnapshot: 'Exportar Instantánea Predictiva',
+      exportingSnapshot: 'Compilando...',
+      snapshotExportedPrefix: 'Instantánea predictiva exportada',
+      recalculateForecast: 'Recalcular Pronóstico Conductual',
+      recalculating: 'Recalculando Trayectoria...',
+      regionalHeatmapKicker: 'Matriz D3 Origen × Kill-Chain',
+      regionalHeatmapTitle: 'Mapa de Calor de Distribución Regional de Amenazas',
+      regionalHeatmapSubtitle: 'Mapea las regiones de origen de la telemetría entrante frente a las fases activas de la kill-chain MITRE ATT&CK mediante una matriz D3 y superposición geográfica.',
+      allSeverities: 'Todas las severidades',
+      highCriticalOnly: 'Alta y Crítica',
+      activePhaseLegend: 'Fase Activa',
+      projectedPhaseLegend: 'Siguiente Proyectada',
+      geoOverlayTitle: 'Superposición Geográfica D3',
+      selectedCellLabel: 'Clúster Seleccionado',
+      sourceIpsLabel: 'IPs de Origen',
+      mitreTechniquesLabel: 'Técnicas MITRE',
+      intensityLabel: 'Índice Térmico',
+      correlatedEventsLabel: 'Eventos',
+      noCellEvents: 'No hay eventos de telemetría asignados a esta región y fase con el filtro activo.',
     },
   },
   ja: {
@@ -832,11 +1337,20 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
       pqcCompliance: 'PQC・規制',
       greenDc: 'グリーンDC',
       research: '論文・用語',
-      investorsBilling: '投資家・料金',
+      investorsBilling: '投資家',
       openConsole: 'SOCコンソール',
       website: '公式サイト',
-      exportReport: 'レポート',
+      exportReport: 'レポート出力',
       threatSweep: '脅威スキャン',
+    },
+    landingNav: {
+      cyberDefense: 'サイバー防衛',
+      quantumCompliance: '耐量子・規制',
+      infraAssurance: 'インフラ保証',
+      cloudPartners: 'クラウド・協業',
+      investorsLicensing: '投資家・ライセンス',
+      inspectHardwareAudit: 'ハードウェア・SBOM監査',
+      qkdFlowMatrix: 'QKD・フローマトリクス',
     },
     consoleNav: {
       groups: {
@@ -848,8 +1362,9 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
       },
       tabs: {
         overview: 'SOC概要',
+        military_defense: '軍事防衛・OpenStack統制',
         cti_maps: 'CTI脅威マップ',
-        infra_status: 'インフラ稼働',
+        infra_status: 'インフラ稼働 (衛星/光)',
         threat_intel: '脅威インテル',
         dark_web_intel: 'ダークウェブ脅威情報',
         zero_day_intel: 'ゼロデイ脅威インテル (KEV/CVE)',
@@ -863,7 +1378,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         telemetry_matrix: 'サーフェスマトリクス',
         discovery: 'ネットワーク探索',
         lifecycle: '資産ライフサイクル',
-        hardware_audit: '物理ハードウェア監査 (SBOM)',
+        hardware_audit: '物理ハードウェア・SBOM監査',
         predictive: '予測AI',
         soar: 'AI SOAR',
         sandbox: '仮想サンドボックス',
@@ -873,9 +1388,10 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         chain_of_custody: '証拠保全チェーン',
         six_sigma_qc: 'Six Sigma QC (Cp/Cpk)',
         crisis_sectors: '重要インフラ危機・SQL PITR',
-        health: '稼働・DORA保管庫',
+        health: '稼働状況・DORA',
         green_dc: 'グリーンDC',
         knowledge: '研究・用語集',
+        oss_sbom: 'OSSスタック (BSD·MIT·Apache)',
         billing: '投資家・ライセンス',
       },
       actions: {
@@ -916,11 +1432,11 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
       },
     },
     hero: {
-      kicker: 'ソブリンEDR/XDR · 耐量子暗号(PQC) · グリーンデータセンター防御',
-      headline: '企業ITから液冷データセンター・OT/ICSまでを貫く耐量子セキュリティとマイクロセグメンテーション。',
+      kicker: 'ソブリン防衛アーキテクチャ · LPM OIV & SecNumCloud 3.2 · NIST FIPS 203/204 & ETSI QKD 014',
+      headline: 'ソブリン・重要インフラ向け軍事グレードの統合サイバー防衛',
       subheadline:
-        'AegisCoreは、カーネルEDR、NIST FIPS 203/204/205耐量子暗号、リアルタイムCISA KEV連携、ISO/IEC 30134環境テレメトリ、マルチOSファイアウォールを統合し、NIST・NIS2・ANSSI・PCI-DSS v4.0.1・DORA準拠を実現します。',
-      primaryCta: 'ライブSOCコンソールを起動',
+        'AegisCoreは防衛エンクレーブ、ソブリンデータセンター、海底光ファイバー回廊、電力網、規制事業者向けに堅牢な指揮統制セキュリティを提供します。マルチOSファイアウォール、ZTNAマイクロセグメンテーション、TPM 2.0ハードウェア・OOBファームウェア一括監査、ETSI GS QKD 014光鍵配送、耐量子暗号トランクを単一制御プレーンに統合。',
+      primaryCta: 'ライブコマンドコンソールを起動',
       secondaryCta: 'ホワイトペーパー・用語集',
       imageCaptionTitle: 'ソブリン統合制御プレーン · 4領域ゼロトラスト',
       imageCaptionBody:
@@ -986,9 +1502,101 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
       customersHeading: 'MVPパイロット対象セクター（商用顧客0社）',
       checkoutHeading: 'エンタープライズ契約・安全決済',
       submitOrder: '検証済み注文・領収書を発行',
+      verifyingOrder: '注文を検証中...',
+    },
+    telemetryDrawer: {
+      streamTitle: 'リアルタイム・カーネル＆フローストリーム',
+      pause: '一時停止',
+      resume: '再開',
+      densityLabel: 'テレメトリ密度',
+      densityChartTitle: 'テレメトリ密度 — 60秒イベント急増推移',
+      gpuOffloadActive: 'GPU DPIオフロード',
+      cpuFallback: 'CPUフォールバック',
+      expand: '展開',
+      collapse: '縮小',
+      gpuCardTitle: 'GPUストリーム異常検知オフロード',
+      switchToGpu: 'GPUへ切替',
+      gpuActive: 'GPU稼働中',
+    },
+    globalThreatIntel: {
+      kicker: 'グローバル脅威インテリジェンス',
+      heading: '注目CVEトップ3と稼働インフラへの影響評価',
+      syncFeed: 'フィード同期',
+      syncing: '同期中...',
+      openFeed: '脅威インテルを開く',
+      fleetImpact: '稼働フリート影響',
+      remediationPlan: '緩和策を表示',
+      hideRemediation: '緩和策を隠す',
+      stageVirtualPatch: '仮想パッチ準備',
+      virtualPatchStaged: '仮想パッチ準備済',
+      gpuUseCasesTitle: 'GPU高速化SOC・ソブリンAI防御ユースケース',
+      runContainment: '同期CVE封じ込めを実行',
+    },
+    gpuOps: {
+      profilerTabLabel: '05. コンピュート性能プロファイラ',
+      profilerKicker: 'コンピュート性能プロファイラ',
+      profilerHeading: '合成GPU推論ストレステスト＆リアルタイムコア優先ピン留め',
+      startStressTest: 'GPUストレステスト開始',
+      rerunStressTest: 'ストレステスト再実行',
+      stopStressTest: 'テスト停止',
+      reset: 'リセット',
+      exportJson: 'JSON出力',
+      prioritySectionTitle: 'リアルタイムGPU推論優先度＆専用コアピン留め',
+      fairShareQueue: '公平共有キュー',
+      blackOpsPriority: 'BlackOpsリアルタイム優先',
+      pinAllCritical: '重要モデル一括ピン留め',
+      unpinAll: '全解除',
+      monitorKicker: 'AI推論GPUテレメトリ',
+      monitorHeading: 'リアルタイムGPU稼働率・モデル推論レイテンシ・クラスタ温度マップ',
+      simulateBlackOpsSurge: 'BlackOps急増シミュレート',
+      triggerThreatSweep: '脅威スキャン起動',
+      coolingBoostOn: '液冷ブーストON',
+      coolingBoostOff: '液冷ブースト',
+      liveStream: 'ライブ配信',
+      paused: '一時停止',
+      latencyChartTitle: 'モデル推論レイテンシ (ms) — 行動予測＆脅威スキャンエージェント',
+      loadChartTitle: '60秒AI推論負荷内訳 (%)',
+      thermalHistoryTitle: '熱負荷履歴 (°C) — GPU別リアルタイム監視',
+      thermalHeatmapTitle: '熱分布ヒートマップ — ノードクラスタGPUコアゾーン (32センサー)',
+      thermalLogTitle: 'リアルタイム温度しきい値イベントログ',
+      perGpuTelemetryTitle: 'GPU別演算負荷・温度・VRAMテレメトリ',
+    },
+    incidentControls: {
+      copyToClipboard: 'クリップボードにコピー',
+      copyAll: 'すべてコピー',
+      copied: 'コピー済み',
+      severityLevelLabel: '重大度レベル',
+      severityAll: 'すべてのインシデント',
+      severityHighOnly: '高・緊急の脅威のみ',
+      severityCriticalOnly: '緊急の脅威のみ',
+      severityMediumLow: '中・低レベルのみ',
+      resetFilters: 'フィルターをリセット',
+    },
+    predictiveOps: {
+      exportSnapshot: '予測スナップショットを出力',
+      exportingSnapshot: 'コンパイル中...',
+      snapshotExportedPrefix: '予測スナップショットを出力しました',
+      recalculateForecast: '行動予測を再計算',
+      recalculating: '軌道を再計算中...',
+      regionalHeatmapKicker: 'D3 キルチェーン発信源マトリクス',
+      regionalHeatmapTitle: '地域別脅威分布ヒートマップ',
+      regionalHeatmapSubtitle: '受信インシデントテレメトリの発信地域をアクティブなMITRE ATT&CKキルチェーン段階に色分けD3マトリクスと地理オーバーレイでマッピングします。',
+      allSeverities: '全重大度',
+      highCriticalOnly: '高・緊急のみ',
+      activePhaseLegend: 'アクティブ段階',
+      projectedPhaseLegend: '予測次段階',
+      geoOverlayTitle: 'D3 色分け地理オーバーレイ',
+      selectedCellLabel: '選択中クラスタ',
+      sourceIpsLabel: '発信元IP',
+      mitreTechniquesLabel: 'MITRE手法',
+      intensityLabel: 'ヒート指数',
+      correlatedEventsLabel: 'イベント数',
+      noCellEvents: '現在のフィルター条件では、この地域とキルチェーン段階に該当するイベントはありません。',
     },
   },
 };
+
+const STORAGE_KEY = 'aegiscore_lang';
 
 interface I18nContextValue {
   lang: LanguageCode;
@@ -1002,8 +1610,34 @@ const I18nContext = createContext<I18nContextValue>({
   t: TRANSLATIONS.en,
 });
 
+function readInitialLanguage(): LanguageCode {
+  try {
+    const saved = window.localStorage.getItem(STORAGE_KEY) as LanguageCode | null;
+    if (saved && saved in TRANSLATIONS) return saved;
+  } catch {
+    // Ignore storage access errors in restricted iframes
+  }
+  return 'en';
+}
+
 export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [lang, setLang] = useState<LanguageCode>('en');
+  const [lang, setLangState] = useState<LanguageCode>(readInitialLanguage);
+
+  const setLang = (code: LanguageCode) => {
+    setLangState(code);
+    try {
+      window.localStorage.setItem(STORAGE_KEY, code);
+    } catch {
+      // Ignore storage access errors
+    }
+  };
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = lang;
+    }
+  }, [lang]);
+
   return React.createElement(
     I18nContext.Provider,
     { value: { lang, setLang, t: TRANSLATIONS[lang] } },

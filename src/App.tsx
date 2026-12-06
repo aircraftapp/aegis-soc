@@ -24,6 +24,7 @@ import { MultiTenantTopologyGraph } from './components/MultiTenantTopologyGraph'
 import { VxlanGeneveMultiTenancyGuide } from './components/VxlanGeneveMultiTenancyGuide';
 import { DarkFiberResiliencyTopology } from './components/DarkFiberResiliencyTopology';
 import { GlobalFiberConnectivityAudit } from './components/GlobalFiberConnectivityAudit';
+import { BgpEcmpIsisPeeringPanel } from './components/BgpEcmpIsisPeeringPanel';
 import { ThreatDensityHeatmap } from './components/ThreatDensityHeatmap';
 import { GlobalThreatGeoHeatmap } from './components/GlobalThreatGeoHeatmap';
 import { GlobalCtiIntelligenceMap } from './components/GlobalCtiIntelligenceMap';
@@ -43,8 +44,10 @@ import { CriticalSectorCrisisHub } from './components/CriticalSectorCrisisHub';
 import { GlobalInfrastructureStatus } from './components/GlobalInfrastructureStatus';
 import { GreenDataCenterDashboard } from './components/GreenDataCenterDashboard';
 import { KnowledgeHubView } from './components/KnowledgeHubView';
+import { PermissiveOssSbomCatalogView } from './components/PermissiveOssSbomCatalogView';
 import { EnterpriseBillingAndInvestors } from './components/EnterpriseBillingAndInvestors';
 import { SystemArchitectureView } from './components/SystemArchitectureView';
+import { MilitaryDefenseCommandView, InfoconLevel } from './components/MilitaryDefenseCommandView';
 import { LandingPage } from './components/LandingPage';
 import { I18nProvider, useI18n, LanguageCode } from './i18n/translations';
 import { FirebaseProvider, useFirebase } from './context/FirebaseContext';
@@ -76,6 +79,7 @@ import {
 
 const VALID_TABS: AppNavTab[] = [
   'overview',
+  'military_defense',
   'cti_maps',
   'infra_status',
   'threat_intel',
@@ -104,6 +108,7 @@ const VALID_TABS: AppNavTab[] = [
   'training',
   'soar',
   'knowledge',
+  'oss_sbom',
   'billing',
 ];
 
@@ -157,6 +162,7 @@ function AppContent() {
   const [playbooks, setPlaybooks] = useState<SoarPlaybook[]>(THREE_AUTOMATED_PLAYBOOKS);
   const [activePlaybookId, setActivePlaybookId] = useState<string>('PB-SOAR-01');
   const [isAutonomousMode, setIsAutonomousMode] = useState<boolean>(true);
+  const [infoconLevel, setInfoconLevel] = useState<InfoconLevel>(3);
   const { user, socConfig, saveSocConfig } = useFirebase();
   const { lang, setLang } = useI18n();
 
@@ -187,12 +193,19 @@ function AppContent() {
       return next;
     });
   };
+
+  const handleChangeInfoconLevel = (level: InfoconLevel) => {
+    setInfoconLevel(level);
+    if (level <= 2 && !isAutonomousMode) {
+      setIsAutonomousMode(true);
+    }
+  };
   const [unsupervisedState, setUnsupervisedState] = useState<UnsupervisedTrainingState>(INITIAL_UNSUPERVISED_TRAINING);
   const [lifecycleAssets, setLifecycleAssets] = useState<FirewallAssetLifecycle[]>(INITIAL_FIREWALL_LIFECYCLES);
 
   const [selectedFwId, setSelectedFwId] = useState<string>('fw-openbsd-01');
   const [selectedSensorId, setSelectedSensorId] = useState<string>('edr-lin-k8s01');
-  const [topologySubView, setTopologySubView] = useState<'threat_heatmap' | 'microsegmentation' | 'vxlan_geneve' | 'dark_fiber_resiliency' | 'global_fiber_audit'>('threat_heatmap');
+  const [topologySubView, setTopologySubView] = useState<'threat_heatmap' | 'microsegmentation' | 'vxlan_geneve' | 'dark_fiber_resiliency' | 'global_fiber_audit' | 'bgp_ecmp_isis'>('threat_heatmap');
   const [ctiMapSubView, setCtiMapSubView] = useState<'cti_intelligence' | 'geo_heatmap'>('cti_intelligence');
   const [matrixSubView, setMatrixSubView] = useState<'flow_matrix' | 'telemetry_surface'>('flow_matrix');
   
@@ -1239,6 +1252,7 @@ function AppContent() {
           setActivePlaybookId(playbookId);
           handleSetActiveTab('soar');
         }}
+        infoconLevel={infoconLevel}
       >
         {/* Main Content Workspace */}
         <main className="flex-1 max-w-[1600px] w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
@@ -1270,6 +1284,25 @@ function AppContent() {
             onNavigateTab={handleSetActiveTab}
             onOpenComplianceArtifacts={() => setIsComplianceArtifactsOpen(true)}
             isSoarExecuting={isSoarExecuting}
+          />
+        )}
+
+        {activeTab === 'military_defense' && (
+          <MilitaryDefenseCommandView
+            infoconLevel={infoconLevel}
+            onChangeInfoconLevel={handleChangeInfoconLevel}
+            isAutonomousMode={isAutonomousMode}
+            onToggleAutonomousMode={handleToggleAutonomousMode}
+            onExecuteSoarRemediation={handleExecuteSoarRemediation}
+            isSoarExecuting={isSoarExecuting}
+            latestAnalysis={latestAnalysis}
+            telemetryEvents={telemetryEvents}
+            firewalls={firewalls}
+            edrSensors={edrSensors}
+            onQuarantineIp={(ip) =>
+              handleInjectIpToTable('fw-openbsd-01', '<bruteforce>', ip)
+            }
+            onNavigateTab={handleSetActiveTab}
           />
         )}
 
@@ -1372,6 +1405,8 @@ function AppContent() {
                     ? 'Dark Fiber Resiliency Topology — DWDM, VXLAN & EVPN-BGP (D3.js)'
                     : topologySubView === 'global_fiber_audit'
                     ? 'Global Fiber Connectivity Audit — Subsea & Terrestrial Routes'
+                    : topologySubView === 'bgp_ecmp_isis'
+                    ? 'BGP (eBGP / EVPN), ECMP Multipath & IS-IS Underlay Peering'
                     : 'VXLAN & GENEVE Multi-Tenancy Overlay Reference Topologies'}
                 </h1>
                 <p className="text-xs text-slate-400 mt-0.5">
@@ -1382,7 +1417,9 @@ function AppContent() {
                     : topologySubView === 'dark_fiber_resiliency'
                     ? 'D3.js physical-layer topology illustrating redundant North/South Dark Fiber conduits between data centers with VXLAN/EVPN-BGP traffic separation and sub-50ms failover.'
                     : topologySubView === 'global_fiber_audit'
-                    ? 'Latency, physical diversity, and consortium/private ownership audit across EllaLink, Amitié, MAREA, Dunant, Grace Hopper, 2Africa, SEA-ME-WE 6, JUPITER, and European Dark Fiber.'
+                    ? 'Latency, physical diversity, and consortium/private ownership audit across EllaLink, Amitié, MAREA, Dunant, Grace Hopper, 2Africa, UAE–India Subsea + Satcom, SEA-ME-WE 6, JUPITER, and European Dark Fiber.'
+                    : topologySubView === 'bgp_ecmp_isis'
+                    ? 'Live eBGP IXP/DCI & iBGP EVPN sessions with RPKI/BFD, 4-way/8-way ECMP hash load balancing, and IS-IS Level-2 SRv6 / TI-LFA sub-50ms underlay convergence.'
                     : 'Interactive reader guide and 4 complexity-tiered sample network topology maps comparing VXLAN (RFC 7348) and GENEVE (RFC 8926) multi-tenant overlays, packet encapsulation, and PQC underlay hardening.'}
                 </p>
               </div>
@@ -1442,6 +1479,17 @@ function AppContent() {
                 >
                   Global Fiber Connectivity Audit
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setTopologySubView('bgp_ecmp_isis')}
+                  className={`px-3 py-1.5 rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                    topologySubView === 'bgp_ecmp_isis'
+                      ? 'bg-cyan-500/15 text-cyan-200 font-semibold border border-cyan-500/40'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  BGP / ECMP / IS-IS Peering
+                </button>
               </div>
             </div>
 
@@ -1467,6 +1515,8 @@ function AppContent() {
               <DarkFiberResiliencyTopology />
             ) : topologySubView === 'global_fiber_audit' ? (
               <GlobalFiberConnectivityAudit />
+            ) : topologySubView === 'bgp_ecmp_isis' ? (
+              <BgpEcmpIsisPeeringPanel />
             ) : (
               <VxlanGeneveMultiTenancyGuide />
             )}
@@ -1537,6 +1587,7 @@ function AppContent() {
           <SystemHealthDashboard
             firewalls={firewalls}
             edrSensors={edrSensors}
+            telemetryEvents={telemetryEvents}
             onTriggerPingTest={handleTriggerPingTest}
             isPinging={isPinging}
             onNavigateToGreenDc={() => handleSetActiveTab('green_dc')}
@@ -1688,6 +1739,8 @@ function AppContent() {
             onNavigateTab={handleSetActiveTab}
           />
         )}
+
+        {activeTab === 'oss_sbom' && <PermissiveOssSbomCatalogView />}
 
         {activeTab === 'edr' && (
           <EdrXdrTelemetryView

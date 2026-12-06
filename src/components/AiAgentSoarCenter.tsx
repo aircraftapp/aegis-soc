@@ -105,13 +105,43 @@ export const AiAgentSoarCenter: React.FC<AiAgentSoarCenterProps> = ({
   edrSensors = [],
   onQuarantineIp,
 }) => {
-  const { lang } = useI18n();
+  const { lang, t } = useI18n();
   const { user, signInWithGoogle, savedBriefings, saveIncidentBriefing, supportTickets } = useFirebase();
   const [soarTab, setSoarTab] = useState<'playbooks' | 'incident_briefing' | 'forensic_summary' | 'timeline' | 'support_tickets' | 'red_purple_blue'>('playbooks');
   const [customScenarioInput, setCustomScenarioInput] = useState('');
   const [selectedAgentId, setSelectedAgentId] = useState<string>(agents[0].id);
   const [copiedJson, setCopiedJson] = useState(false);
+  const [copiedCmdKey, setCopiedCmdKey] = useState<string | null>(null);
   const [downloadNotice, setDownloadNotice] = useState<string | null>(null);
+
+  const handleCopyCliCommand = (key: string, commandText: string) => {
+    if (!commandText) return;
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(commandText).catch(() => {
+        const ta = document.createElement('textarea');
+        ta.value = commandText;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      });
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = commandText;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    setCopiedCmdKey(key);
+    setTimeout(() => {
+      setCopiedCmdKey((prev) => (prev === key ? null : prev));
+    }, 2000);
+  };
 
   // Shift-Handover Incident Briefing Generator State (Gemini API)
   const [shiftWindow, setShiftWindow] = useState<string>('Night -> Day Shift Handover (07:00 UTC)');
@@ -704,8 +734,32 @@ export const AiAgentSoarCenter: React.FC<AiAgentSoarCenterProps> = ({
                             </span>
                             <span className="text-sm font-bold text-slate-100">{step.name}</span>
                           </div>
-                          <div className="mt-1 font-mono text-xs text-amber-300/90 bg-slate-950/90 px-2.5 py-1 rounded border border-slate-855 inline-block">
-                            $ {step.command}
+                          <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                            <div className="font-mono text-xs text-amber-300/90 bg-slate-950/90 px-2.5 py-1 rounded border border-slate-800 inline-block break-all">
+                              $ {step.command}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleCopyCliCommand(`pb-step-${step.stepNumber}`, step.command)}
+                              title={t.incidentControls.copyToClipboard}
+                              aria-label={`${t.incidentControls.copyToClipboard}: ${step.command}`}
+                              className={`inline-flex items-center gap-1 px-2 py-1 rounded border text-[10px] font-mono transition-colors cursor-pointer whitespace-nowrap ${
+                                copiedCmdKey === `pb-step-${step.stepNumber}`
+                                  ? 'bg-emerald-950/70 border-emerald-700 text-emerald-300'
+                                  : 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-300 hover:text-cyan-300'
+                              }`}
+                            >
+                              {copiedCmdKey === `pb-step-${step.stepNumber}` ? (
+                                <Check className="w-3 h-3 text-emerald-400" />
+                              ) : (
+                                <Copy className="w-3 h-3 text-cyan-400" />
+                              )}
+                              <span>
+                                {copiedCmdKey === `pb-step-${step.stepNumber}`
+                                  ? t.incidentControls.copied
+                                  : t.incidentControls.copyToClipboard}
+                              </span>
+                            </button>
                           </div>
                         </div>
                       </div>
@@ -957,12 +1011,36 @@ export const AiAgentSoarCenter: React.FC<AiAgentSoarCenterProps> = ({
                       <span className="text-slate-400 text-[11px]">{rem.timestamp}</span>
                       <span className="text-slate-200 font-bold">{rem.actionTitle}</span>
                     </div>
-                    <div className="text-amber-300/90 text-[11px]">
-                      $ {rem.commandDispatched}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <code className="text-amber-300/90 text-[11px] break-all">
+                        $ {rem.commandDispatched}
+                      </code>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleCopyCliCommand(`rem-hist-${rem.stepIndex}`, rem.commandDispatched)}
+                      title={t.incidentControls.copyToClipboard}
+                      aria-label={`${t.incidentControls.copyToClipboard}: ${rem.commandDispatched}`}
+                      className={`inline-flex items-center gap-1 px-2 py-1 rounded border text-[10px] font-mono transition-colors cursor-pointer whitespace-nowrap ${
+                        copiedCmdKey === `rem-hist-${rem.stepIndex}`
+                          ? 'bg-emerald-950/70 border-emerald-700 text-emerald-300'
+                          : 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-300 hover:text-cyan-300'
+                      }`}
+                    >
+                      {copiedCmdKey === `rem-hist-${rem.stepIndex}` ? (
+                        <Check className="w-3 h-3 text-emerald-400" />
+                      ) : (
+                        <Copy className="w-3 h-3 text-cyan-400" />
+                      )}
+                      <span>
+                        {copiedCmdKey === `rem-hist-${rem.stepIndex}`
+                          ? t.incidentControls.copied
+                          : t.incidentControls.copyToClipboard}
+                      </span>
+                    </button>
                     <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-800">
                       {rem.executionStatus}
                     </span>

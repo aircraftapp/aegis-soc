@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { FirewallNode, EdrSensor, TelemetryEvent } from '../types/security';
 import { INITIAL_IOCS } from './ThreatIntelFeed';
+import { useI18n } from '../i18n/translations';
 
 interface GlobalThreatIntelSummaryWidgetProps {
   firewalls: FirewallNode[];
@@ -327,6 +328,7 @@ export const GlobalThreatIntelSummaryWidget: React.FC<GlobalThreatIntelSummaryWi
   onExecuteSoarRemediation,
   isSoarExecuting = false,
 }) => {
+  const { t } = useI18n();
   const [liveCves, setLiveCves] = useState<RawCveItem[]>(FALLBACK_FEED_CVES);
   const [feedSourceMode, setFeedSourceMode] = useState<string>('ThreatIntelFeed + CISA KEV');
   const [lastSynced, setLastSynced] = useState<string>('Synced');
@@ -503,7 +505,7 @@ export const GlobalThreatIntelSummaryWidget: React.FC<GlobalThreatIntelSummaryWi
           <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
             <span className="text-cyan-400 font-semibold uppercase tracking-wider flex items-center gap-1.5">
               <Globe className="w-3.5 h-3.5" />
-              Global Threat Intelligence
+              {t.globalThreatIntel.kicker}
             </span>
             <span aria-hidden="true">·</span>
             <span className="font-mono text-slate-300">{feedSourceMode}</span>
@@ -513,7 +515,7 @@ export const GlobalThreatIntelSummaryWidget: React.FC<GlobalThreatIntelSummaryWi
             </span>
           </div>
           <h2 className="text-base sm:text-lg font-bold text-slate-100">
-            Top 3 Emerging CVEs &amp; Deployed Infrastructure Exposure
+            {t.globalThreatIntel.heading}
           </h2>
         </div>
 
@@ -528,14 +530,14 @@ export const GlobalThreatIntelSummaryWidget: React.FC<GlobalThreatIntelSummaryWi
             className="px-3 py-1.5 text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg transition-colors flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 text-cyan-400 ${isRefreshing ? 'animate-spin' : ''}`} />
-            {isRefreshing ? 'Syncing...' : 'Sync Feed'}
+            {isRefreshing ? t.globalThreatIntel.syncing : t.globalThreatIntel.syncFeed}
           </button>
           <button
             type="button"
             onClick={() => onNavigateTab('threat_intel')}
             className="px-3 py-1.5 text-xs font-semibold bg-cyan-950/60 hover:bg-cyan-900/60 text-cyan-300 border border-cyan-800/70 rounded-lg transition-colors flex items-center gap-1.5 whitespace-nowrap"
           >
-            <span>Open Threat Intel Feed</span>
+            <span>{t.globalThreatIntel.openFeed}</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -610,7 +612,7 @@ export const GlobalThreatIntelSummaryWidget: React.FC<GlobalThreatIntelSummaryWi
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="font-semibold text-slate-300 flex items-center gap-1.5">
                       <Server className="w-3.5 h-3.5 text-cyan-400" />
-                      Deployed Fleet Impact
+                      {t.globalThreatIntel.fleetImpact}
                     </span>
                     <span
                       className={`font-mono tabular-nums font-semibold ${
@@ -690,12 +692,12 @@ export const GlobalThreatIntelSummaryWidget: React.FC<GlobalThreatIntelSummaryWi
                 >
                   {isExpanded ? (
                     <>
-                      <span>Hide Remediation</span>
+                      <span>{t.globalThreatIntel.hideRemediation}</span>
                       <ChevronUp className="w-3.5 h-3.5" />
                     </>
                   ) : (
                     <>
-                      <span>Remediation Plan</span>
+                      <span>{t.globalThreatIntel.remediationPlan}</span>
                       <ChevronDown className="w-3.5 h-3.5" />
                     </>
                   )}
@@ -713,12 +715,12 @@ export const GlobalThreatIntelSummaryWidget: React.FC<GlobalThreatIntelSummaryWi
                   {isStaged ? (
                     <>
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>Virtual Patch Staged</span>
+                      <span>{t.globalThreatIntel.virtualPatchStaged}</span>
                     </>
                   ) : (
                     <>
                       <ShieldAlert className="w-3.5 h-3.5 text-amber-400" />
-                      <span>Stage Virtual Patch</span>
+                      <span>{t.globalThreatIntel.stageVirtualPatch}</span>
                     </>
                   )}
                 </button>
@@ -734,7 +736,7 @@ export const GlobalThreatIntelSummaryWidget: React.FC<GlobalThreatIntelSummaryWi
           <div className="flex items-center gap-2 text-xs">
             <Zap className="w-4 h-4 text-emerald-400 shrink-0" />
             <span className="font-bold text-slate-100">
-              GPU-Accelerated SOC &amp; Sovereign AI Defense Use Cases
+              {t.globalThreatIntel.gpuUseCasesTitle}
             </span>
             <span className="text-slate-600 hidden sm:inline" aria-hidden="true">
               ·
@@ -754,8 +756,8 @@ export const GlobalThreatIntelSummaryWidget: React.FC<GlobalThreatIntelSummaryWi
               <AlertTriangle className="w-3.5 h-3.5" />
               <span>
                 {isSoarExecuting
-                  ? 'Executing GPU-Verified Containment...'
-                  : 'Run Synchronized CVE Containment'}
+                  ? t.consoleNav.actions.analyzing
+                  : t.globalThreatIntel.runContainment}
               </span>
             </button>
           )}

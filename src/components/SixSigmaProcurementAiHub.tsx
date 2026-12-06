@@ -18,6 +18,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { AppNavTab } from './TopNav';
+import { FounderCvQaPanel } from './FounderCvQaPanel';
 
 interface SixSigmaProcurementAiHubProps {
   onNavigateTab?: (tab: AppNavTab) => void;
@@ -303,7 +304,7 @@ const INITIAL_TENDER_CHECKLIST: TenderChecklistItem[] = [
   { id: 'doc-4', document: 'DUME / ESPD XML + DC1 & DC2 Candidate Declarations', authority: 'EU / DAJ Bercy', mandatoryFor: 'BOAMP & TED EU', ready: false },
   { id: 'doc-5', document: 'Attestation RC Pro & RC Cyber (€2M–€10M Policy)', authority: 'Licensed EU Insurer', mandatoryFor: 'Enterprise, Banks, Defence', ready: false },
   { id: 'doc-6', document: 'Chorus Pro Account + Factur-X EN 16931 / PEPPOL ID', authority: 'AIFE / DGFiP', mandatoryFor: 'All B2G Invoicing', ready: false },
-  { id: 'doc-7', document: 'Founder & Key Personnel CVs (CISSP, ISO 27001, Black Belt)', authority: 'Technical Memoir', mandatoryFor: 'Technical Scoring (60–70% weight)', ready: true },
+  { id: 'doc-7', document: 'Founder & Key Personnel CVs (ANSSI 2025, OpenBSD, CISSP, ISO 27001, Nozomi OT/ICS)', authority: 'Technical Memoir', mandatoryFor: 'Technical Scoring (60–70% weight)', ready: true },
   { id: 'doc-8', document: 'Facility Security Clearance (HPM / FSC) or Prime Sponsorship', authority: 'DRSD / DGSI / DGA', mandatoryFor: 'Classified Defence / NATO NSPA', ready: false },
 ];
 
@@ -1433,6 +1434,15 @@ export const SixSigmaProcurementAiHub: React.FC<SixSigmaProcurementAiHubProps> =
               </div>
             )}
           </div>
+
+          {/* CV-Grounded CISO, Defence & Procurement Q&A Bank */}
+          <FounderCvQaPanel
+            compact
+            onInjectIntoBrief={(qaText, topicTitle) => {
+              setRfpAccount(topicTitle.slice(0, 95));
+              setRfpBrief(qaText.slice(0, 1450));
+            }}
+          />
         </div>
       )}
 

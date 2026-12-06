@@ -51,6 +51,7 @@ import {
 import { useI18n, SUPPORTED_LANGUAGES, LanguageCode } from '../i18n/translations';
 import { useFirebase } from '../context/FirebaseContext';
 import { useTheme } from '../context/ThemeContext';
+import { ZuluSyncClock } from './ZuluSyncClock';
 import { AegisCoreLogo } from './AegisCoreLogo';
 import {
   FirewallNode,
@@ -63,6 +64,7 @@ import {
 
 export type AppNavTab =
   | 'overview'
+  | 'military_defense'
   | 'cti_maps'
   | 'infra_status'
   | 'threat_intel'
@@ -91,6 +93,7 @@ export type AppNavTab =
   | 'training'
   | 'soar'
   | 'knowledge'
+  | 'oss_sbom'
   | 'billing';
 
 interface TopNavProps {
@@ -111,6 +114,7 @@ interface TopNavProps {
   onSelectFirewall?: (fwId: string) => void;
   onSelectSensor?: (sensorId: string) => void;
   onSelectPlaybook?: (playbookId: string) => void;
+  infoconLevel?: 1 | 2 | 3 | 4 | 5;
   children?: React.ReactNode;
 }
 
@@ -139,6 +143,7 @@ const NAV_GROUPS: NavGroupConfig[] = [
     groupKey: 'operations',
     items: [
       { id: 'overview', icon: Home, iconColor: 'text-cyan-400', accent: 'cyan', keywords: 'home dashboard soc overview kpi summary legal evidence export signed pdf audit trail forensic' },
+      { id: 'military_defense', icon: ShieldAlert, iconColor: 'text-amber-400', accent: 'amber', keywords: 'military defense infocon roe openstack neutron ovn keystone barbican hsm ironic tpm ptp stratum-1 gnss holdover csac cds optical diode tlp nato secret tempest sdip-27 emcon stix 2.1 taxii 2.1 ovhcloud otc' },
       { id: 'cti_maps', icon: Globe, iconColor: 'text-cyan-400', accent: 'cyan', keywords: 'cti map globe 3d geo radar threat intelligence caribbean gcf scf nap of the americas miami arcos amx sam monet pccs maya brusa' },
       { id: 'infra_status', icon: Satellite, iconColor: 'text-sky-400', accent: 'cyan', keywords: 'satellite leo meo geo subsea fiber cable infrastructure status global caribbean fiber southern caribbean fiber nap of the americas miami guadeloupe arcos-1 amx-1 sam-1 monet pccs maya-1 brusa aero maritime security overlay satcom ais adsb spoofing firmware ml-dsa ecdis flight control' },
       { id: 'threat_intel', icon: Radio, iconColor: 'text-cyan-400', accent: 'cyan', keywords: 'ioc cisa kev feodo threat feed cve cvss 7.0 download export csv json vulnerability risk management zero day darkweb osint leak brand audit open source commercial' },
@@ -187,6 +192,7 @@ const NAV_GROUPS: NavGroupConfig[] = [
       { id: 'health', icon: HeartPulse, iconColor: 'text-emerald-400', accent: 'emerald', keywords: 'health dora evidence locker nis2 anssi pci-dss uptime compliance audit' },
       { id: 'green_dc', icon: Leaf, iconColor: 'text-emerald-400', accent: 'emerald', keywords: 'green datacenter energy pue carbon cooling sustainability esg pdf' },
       { id: 'knowledge', icon: BookOpen, iconColor: 'text-emerald-400', accent: 'emerald', keywords: 'knowledge research whitepaper glossary academic isbn doi nist vxlan geneve vni evpn tlv multi-tenancy overlay topology primer' },
+      { id: 'oss_sbom', icon: Scale, iconColor: 'text-emerald-400', accent: 'emerald', keywords: 'bsd bsd-2 bsd-3 isc mit apache apache-2.0 permissive open source sbom spdx cyclonedx license freebsd openbsd pf opnsense zeek dpdk valkey liboqs crowdsec authentik openstack keycloak opencti opentelemetry envoy smallstep trivy' },
       { id: 'billing', icon: CreditCard, iconColor: 'text-amber-400', accent: 'amber', keywords: 'investors pitch traction roadmap market pricing licensing billing cfo roi budget justification europe crisis ciso board aeronautical maritime military terms conditions purchase limitation of liability contract legal erp open source dolibarr odoo tryton erpnext ofbiz fec factur-x chorus pro mandat administratif cour des comptes acpr dgfip sepa b2b sasu sas statuts siren siret expert comptable oec commissaire aux comptes cac cncc these memoire project finance trade finance letter of credit sblc cession dailly factoring bpifrance eib red purple blue team legal evidence sha256 multilingual eu invoice sbom dspm llm firewall easm deception worm tpm security clearance verification igi 1300 drsd dgsi nato eu secret fsc hpm google sheets microsoft word docx lawyer judge legal audit stakeholder esg impact pdf sfdr csrd eu taxonomy dscr covenant stability' },
     ],
   },
@@ -239,6 +245,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   onSelectFirewall,
   onSelectSensor,
   onSelectPlaybook,
+  infoconLevel = 3,
   children,
 }) => {
   const { lang, setLang, t } = useI18n();
@@ -1271,6 +1278,32 @@ export const TopNav: React.FC<TopNavProps> = ({
 
               {/* Right Zone: Compact Utility Actions + Primary CTA */}
               <div className="flex items-center gap-2 shrink-0">
+                {/* Global INFOCON Posture Indicator */}
+                <button
+                  type="button"
+                  onClick={() => handleSelectTab('military_defense')}
+                  title={`Active Global Readiness: INFOCON ${infoconLevel} — Click to open Military Defense Command & OpenStack Control Plane`}
+                  className={`hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-mono font-semibold tabular-nums transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    infoconLevel === 1
+                      ? 'bg-rose-500/15 border-rose-500/50 text-rose-200 hover:bg-rose-500/25'
+                      : infoconLevel === 2
+                      ? 'bg-orange-500/15 border-orange-500/50 text-orange-200 hover:bg-orange-500/25'
+                      : infoconLevel === 3
+                      ? 'bg-amber-500/12 border-amber-500/45 text-amber-200 hover:bg-amber-500/20'
+                      : infoconLevel === 4
+                      ? 'bg-cyan-500/12 border-cyan-500/40 text-cyan-200 hover:bg-cyan-500/20'
+                      : 'bg-emerald-500/12 border-emerald-500/40 text-emerald-200 hover:bg-emerald-500/20'
+                  }`}
+                >
+                  <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+                  <span>INFOCON {infoconLevel}</span>
+                </button>
+
+                {/* Persistent Military-Grade Zulu / UTC Global Sync Clock */}
+                <ZuluSyncClock
+                  onOpenTimingWatch={() => handleSelectTab('military_defense')}
+                />
+
                 {/* Mobile Search Trigger */}
                 <button
                   type="button"

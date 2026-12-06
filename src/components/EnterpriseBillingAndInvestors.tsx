@@ -31,6 +31,7 @@ import { ArrVsMitigationCostChart } from './ArrVsMitigationCostChart';
 import { EuropeanCrisisAndCfoRoiView } from './EuropeanCrisisAndCfoRoiView';
 import { PurchaseTermsPanel } from './PurchaseTermsPanel';
 import { ErpGovernanceThesisPanel } from './ErpGovernanceThesisPanel';
+import { FounderCvQaPanel } from './FounderCvQaPanel';
 import {
   EdrSensor,
   FirewallAssetLifecycle,
@@ -412,14 +413,17 @@ export const EnterpriseBillingAndInvestors: React.FC<EnterpriseBillingAndInvesto
 
       {/* INVESTOR RELATIONS PITCH PRESENTATION DASHBOARD */}
       {(viewSection === 'all' || viewSection === 'investor_relations') && (
-        <InvestorRelationsDeck
-          onJumpToDataRoom={() => {
-            setViewSection('all');
-            setTimeout(() => {
-              document.getElementById('investor-data-room')?.scrollIntoView({ behavior: 'smooth' });
-            }, 60);
-          }}
-        />
+        <>
+          <InvestorRelationsDeck
+            onJumpToDataRoom={() => {
+              setViewSection('all');
+              setTimeout(() => {
+                document.getElementById('investor-data-room')?.scrollIntoView({ behavior: 'smooth' });
+              }, 60);
+            }}
+          />
+          <FounderCvQaPanel />
+        </>
       )}
 
       {/* SECTION 1: Enterprise Pricing Tiers + Live Checkout */}
@@ -600,7 +604,7 @@ export const EnterpriseBillingAndInvestors: React.FC<EnterpriseBillingAndInvesto
                 disabled={isSubmitting}
                 className="px-5 py-2.5 text-xs font-semibold text-slate-950 bg-cyan-400 hover:bg-cyan-300 rounded-lg transition-colors disabled:opacity-50 whitespace-nowrap"
               >
-                {isSubmitting ? 'Verifying Order...' : t.billing.submitOrder}
+                {isSubmitting ? t.billing.verifyingOrder : t.billing.submitOrder}
               </button>
             </div>
           </form>

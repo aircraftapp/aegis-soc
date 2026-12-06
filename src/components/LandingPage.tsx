@@ -210,11 +210,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
             className="hidden lg:flex items-center gap-6 xl:gap-8 text-sm font-medium"
           >
             {[
-              { id: 'cybersecurity', label: 'Cyber Defense' },
-              { id: 'pqc-compliance', label: 'Quantum & Compliance' },
-              { id: 'infrastructure-finance', label: 'Infrastructure Assurance' },
-              { id: 'outscale-partnership', label: 'Cloud & Cyber Partners' },
-              { id: 'investors-billing', label: 'Investors & Licensing' },
+              { id: 'cybersecurity', label: t.landingNav.cyberDefense },
+              { id: 'pqc-compliance', label: t.landingNav.quantumCompliance },
+              { id: 'infrastructure-finance', label: t.landingNav.infraAssurance },
+              { id: 'outscale-partnership', label: t.landingNav.cloudPartners },
+              { id: 'investors-billing', label: t.landingNav.investorsLicensing },
             ].map((item) => {
               const isCurrent = activeSection === item.id;
               return (
@@ -268,11 +268,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
               {[
-                { id: 'cybersecurity', label: 'Cyber Defense' },
-                { id: 'pqc-compliance', label: 'Quantum & Compliance' },
-                { id: 'infrastructure-finance', label: 'Infrastructure Assurance' },
-                { id: 'outscale-partnership', label: 'Cloud & Cyber Partners' },
-                { id: 'investors-billing', label: 'Investors & Licensing' },
+                { id: 'cybersecurity', label: t.landingNav.cyberDefense },
+                { id: 'pqc-compliance', label: t.landingNav.quantumCompliance },
+                { id: 'infrastructure-finance', label: t.landingNav.infraAssurance },
+                { id: 'outscale-partnership', label: t.landingNav.cloudPartners },
+                { id: 'investors-billing', label: t.landingNav.investorsLicensing },
               ].map((item) => {
                 const isCurrent = activeSection === item.id;
                 return (
@@ -347,13 +347,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
           {/* Top Domain Metadata & Language Selector Bar (preserves strict 3-zone header contract) */}
           <div className="flex flex-wrap items-center justify-between gap-4 pb-6 mb-10 border-b border-slate-800/80">
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-mono text-slate-400">
-              <span className="text-amber-400 font-semibold">Sovereign Defense Architecture</span>
-              <span aria-hidden="true">·</span>
-              <span>LPM OIV &amp; SecNumCloud 3.2</span>
-              <span aria-hidden="true">·</span>
-              <span>NIST FIPS 203/204 &amp; ETSI QKD 014</span>
-              <span aria-hidden="true">·</span>
-              <span>NIS2 / DORA Compliance</span>
+              <span className="text-amber-400 font-semibold">{t.hero.kicker}</span>
             </div>
             <div className="flex items-center gap-1.5 text-xs font-mono">
               <Languages className="w-3.5 h-3.5 text-slate-500 mr-1" />
@@ -385,11 +379,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
                     textWrap: 'balance',
                   }}
                 >
-                  Military-Grade Cyber Defense for Sovereign &amp; Critical Infrastructure
+                  {t.hero.headline}
                 </h1>
 
                 <p className="text-base text-slate-300 leading-relaxed max-w-xl">
-                  AegisCore delivers hardened command-and-control security for defense enclaves, sovereign datacenters, subsea fiber corridors, energy grids, and regulated operators. Unify multi-OS firewalls, ZTNA micro-segmentation, TPM 2.0 rack hardware &amp; bulk OOB firmware audits, ETSI GS QKD 014 optical key links, and post-quantum encrypted trunks in one European control plane.
+                  {t.hero.subheadline}
                 </p>
 
                 {/* Operational Specifications Matrix */}
@@ -407,15 +401,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
                     </div>
                   </div>
                   <div>
-                    <div className="text-slate-500 font-mono">Fabric &amp; Subsea Resilience</div>
+                    <div className="text-slate-500 font-mono">Fabric, UAE–India Subsea &amp; Satcom</div>
                     <div className="text-slate-200 font-semibold mt-0.5">
-                      VXLAN / GENEVE EVPN-BGP · Subsea Audit
+                      VXLAN / EVPN-BGP · 11 UAE–IN Fibers · LEO/MEO/GEO
                     </div>
                   </div>
                   <div>
-                    <div className="text-slate-500 font-mono">Sovereign Jurisdiction</div>
+                    <div className="text-slate-500 font-mono">Compliance &amp; Cyber Insurance</div>
                     <div className="text-slate-200 font-semibold mt-0.5">
-                      EU SecNumCloud 3.2 · French LPM (OIV) &amp; NIS2
+                      DORA CIS Drift Reconciliation · Underwriting Binder
                     </div>
                   </div>
                 </div>
@@ -428,7 +422,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
                     onClick={() => onLaunchApp('overview')}
                     className="px-6 py-3 text-sm font-semibold text-slate-950 bg-cyan-400 hover:bg-cyan-300 rounded-lg transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-2 cursor-pointer"
                   >
-                    <span>Open Live Command Console</span>
+                    <span>{t.hero.primaryCta}</span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
 
@@ -437,7 +431,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
                     onClick={() => onLaunchApp('hardware_audit')}
                     className="text-sm font-medium text-slate-300 hover:text-emerald-300 transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 underline underline-offset-4 decoration-slate-700 hover:decoration-emerald-400 cursor-pointer"
                   >
-                    <span>Inspect Hardware Audit</span>
+                    <span>{t.landingNav.inspectHardwareAudit}</span>
                     <ArrowUpRight className="w-4 h-4" />
                   </button>
 
@@ -446,7 +440,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
                     onClick={() => onLaunchApp('telemetry_matrix')}
                     className="text-sm font-medium text-slate-300 hover:text-cyan-300 transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 underline underline-offset-4 decoration-slate-700 hover:decoration-cyan-400 cursor-pointer"
                   >
-                    <span>QKD &amp; Flow Matrix</span>
+                    <span>{t.landingNav.qkdFlowMatrix}</span>
                     <ArrowUpRight className="w-4 h-4" />
                   </button>
                 </div>
@@ -455,9 +449,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-400 pt-4 border-t border-slate-800/80 font-mono">
                   <span>ID Quantique &amp; Toshiba QKD Ready</span>
                   <span aria-hidden="true">·</span>
-                  <span>EllaLink / Amitié / Grace Hopper Audited</span>
+                  <span>EU / Atlantic &amp; UAE–India Subsea + Satcom</span>
                   <span aria-hidden="true">·</span>
-                  <span>Ed25519 Signed Forensic Custody</span>
+                  <span>DORA CIS Drift &amp; Cyber Insurance Ready</span>
                 </div>
               </div>
             </div>
@@ -591,32 +585,32 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
               },
               {
                 index: '03',
-                domain: 'QKD Optical Backbone & Global Subsea Resilience',
-                title: 'ETSI GS QKD 014 Live Key Rotation, Subsea Consortium Health & VXLAN/EVPN-BGP',
+                domain: 'QKD Optical Backbone, Global & UAE–India Subsea + Satcom',
+                title: 'ETSI GS QKD 014 Rotation, UAE ↔ India Arabian Sea Fibers & Multi-Orbit Satcom',
                 summary:
-                  'Pair NIST FIPS 203/204 post-quantum tunnels with live ID Quantique, Toshiba, and NEC QKD optical links monitored for heartbeat and key-rotation latency across OpenBSD and Linux firewalls—plus open-source QKD simulators (QKDNetSim, QuISP, NetSquid). Audit global subsea cables (EllaLink, Amitié, Grace Hopper) with SecNumCloud v3.2 terrestrial landing-station compliance, D3.js dark fiber VXLAN/GENEVE/EVPN-BGP paths, and coherent 2D LEO constellation stability.',
+                  'Pair NIST FIPS 203/204 ML-KEM-768 post-quantum tunnels with live QKD optical links and full subsea corridor auditing across Transatlantic (EllaLink, Amitié, Grace Hopper) and UAE ↔ India routes (EIG, IMEWE, BBG, FALCON, Tata TGN-Gulf, AAE-1, 2Africa PEARLS, IEX, SEA-ME-WE 6, Blue-Raman)—backed by OneWeb LEO, SES O3b mPOWER MEO, and Space42/Yahsat GEO failover.',
                 specs: [
-                  { label: 'QKD Optical Backbone', value: 'ID Quantique / Toshiba / NEC · ETSI 014' },
-                  { label: 'Subsea Consortium Health', value: 'EllaLink · Amitié · Grace Hopper Uptime' },
-                  { label: 'Dark Fiber Multi-Tenancy', value: 'DWDM + VXLAN / GENEVE EVPN-BGP Paths' },
-                  { label: 'Space & Terrestrial Map', value: 'Coherent 2D Natural Earth LEO Integrity' },
+                  { label: 'QKD & PQC Backbone', value: 'ID Quantique / Toshiba · ML-KEM-768 Monitor' },
+                  { label: 'UAE ↔ India Subsea', value: '11 Arabian Sea Systems (Fujairah ↔ Mumbai/Kochi)' },
+                  { label: 'Multi-Orbit Satcom', value: 'OneWeb LEO · O3b mPOWER MEO · Yahsat GEO' },
+                  { label: 'Dark Fiber & SecNumCloud', value: 'VXLAN / EVPN-BGP · SecNumCloud v3.2 CLS' },
                 ],
-                ctaLabel: 'Inspect QKD & Security Flow Matrix',
-                ctaTab: 'telemetry_matrix' as AppNavTab,
+                ctaLabel: 'Inspect Global & UAE–India Fiber Audit',
+                ctaTab: 'topology' as AppNavTab,
               },
               {
                 index: '04',
-                domain: 'Sovereign Cloud SLA, On-Premises Security & NIS2/DORA',
-                title: 'Regional NIS2/LPM Fiber Heatmap, 48h Cloud SLA Forecasting & On-Prem Hardening',
+                domain: 'OpenStack, Kubernetes, Ceph Self-Healing & DORA Drift Governance',
+                title: 'Ceph PG Backfill Velocity, Digital Twin Topology & CIS Drift Reconciliation',
                 summary:
-                  'Track NIS2 and French LPM adherence node-by-node across European fibers on an interactive Regional Compliance Heatmap. Forecast 48-hour SLA uptime breaches across 3DS OUTSCALE, Scaleway, and IONIS with automatic SOC alerts above 80% confidence, while extending zero-trust micro-segmentation to on-premises OpenStack and VMware VCF/NSX-T private clouds.',
+                  'Monitor sovereign OpenStack, OpenShift/Kubernetes, and Ceph all-NVMe storage with real-time OSD Rebalance/Recovery Latency heatmaps, PG Peering/Backfill Velocity gauges with hardware-swap re-redundancy ETAs, 3D-like Digital Twin cluster exploration, and automated DORA CIS Drift Reconciliation paired with cyber insurance underwriting evidence.',
                 specs: [
-                  { label: 'Regional Fiber Compliance', value: 'Live European NIS2 / LPM Node Heatmap' },
-                  { label: 'Predictive Cloud SLA', value: '48h Forecast · >80% Confidence SOC Alert' },
-                  { label: 'On-Premises Cloud Stack', value: 'OpenStack Neutron & VMware VCF / NSX-T' },
-                  { label: 'Forensic Evidence Chain', value: 'SHA-256 Merkle + Ed25519 Signed Vault' },
+                  { label: 'Ceph Self-Healing', value: 'PG Backfill Velocity Gauge & Rebalance Heatmap' },
+                  { label: 'Cloud & Container Ops', value: 'OpenStack HA · K8s/etcd · eBPF CIS Auditor' },
+                  { label: 'DORA Drift Delta', value: 'Exact OpenStack / K8s / Ceph CIS Remediation' },
+                  { label: 'Cyber Insurance Binder', value: 'MFA · 100% EDR · 3-2-1-1 WORM · PAM · ZTNA' },
                 ],
-                ctaLabel: 'Review Regional NIS2 & DORA Heatmap',
+                ctaLabel: 'Open DORA Compliance & Drift Console',
                 ctaTab: 'dora_compliance' as AppNavTab,
               },
             ];
@@ -846,11 +840,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
               },
               {
                 icon: Network,
-                code: '05 · Subsea & Dark Fiber Fabric',
-                title: 'Consortium Health, VXLAN/EVPN-BGP & 2D LEO Stability',
+                code: '05 · Subsea, UAE–India & Satcom',
+                title: 'Transatlantic & UAE ↔ India Subsea Fibers + Multi-Orbit Satcom',
                 description:
-                  'Audit EllaLink, Amitié, and Grace Hopper subsea uptime alongside SecNumCloud v3.2 terrestrial landing stations, D3.js dark fiber DWDM/VXLAN/GENEVE paths, and coherent 2D Natural Earth LEO links.',
-                proof: 'Subsea SecNumCloud health + EVPN-BGP resilience',
+                  'Audit EllaLink, Amitié, Grace Hopper, and 11 UAE ↔ India Arabian Sea fibers (EIG, IMEWE, BBG, FALCON, TGN-Gulf, AAE-1, 2Africa PEARLS, IEX, SMW6, Blue-Raman) with OneWeb LEO, O3b mPOWER MEO, and Space42/Yahsat GEO failover.',
+                proof: '11 UAE–India cables + LEO/MEO/GEO failover',
                 tab: 'topology' as AppNavTab,
               },
               {
@@ -864,21 +858,21 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
               },
               {
                 icon: Server,
-                code: '07 · Sovereign & On-Prem Cloud',
-                title: '48h Predictive SLA Breaches, OpenStack & VMware VCF',
+                code: '07 · OpenStack, K8s & Ceph Self-Healing',
+                title: 'PG Peering/Backfill Velocity Gauge, OSD Rebalance Heatmap & K8s Health',
                 description:
-                  'Forecast uptime drops 48 hours ahead for Outscale, Scaleway, and IONIS with >80% confidence SOC alerts while enforcing micro-segmentation across on-premises OpenStack and VMware NSX-T.',
-                proof: '48h SLA breach alerts + OpenStack / VCF hardening',
-                tab: 'architecture' as AppNavTab,
+                  'Monitor Ceph hardware-replacement self-healing velocity and live re-redundancy ETAs, pinpoint OSD rebalance I/O wait bottlenecks, audit eBPF XDP/TC policies, and track OpenStack HA quorum plus OpenShift/Kubernetes etcd health.',
+                proof: 'PG velocity gauge · OSD heatmap · K8s/etcd',
+                tab: 'health' as AppNavTab,
               },
               {
                 icon: Sparkles,
-                code: '08 · AI Best Practices & Compliance',
-                title: 'Role-Based AI Checklists, Signed PDFs & NIS2/LPM Heatmap',
+                code: '08 · DORA Drift & Cyber Insurance',
+                title: 'CIS Baseline Drift Reconciliation & Underwriting Evidence Binder',
                 description:
-                  'Generate tailored NIS2, DORA, and SecNumCloud compliance checklists for auditors and SOC operators with Web Crypto signed PDF artifacts alongside the European Regional Compliance Heatmap.',
-                proof: 'AI checklist generator + cryptographically signed PDF',
-                tab: 'knowledge' as AppNavTab,
+                  'Quantify hardened vs. configuration-drift nodes with Recharts DORA Readiness gauges, calculate exact OpenStack/K8s/Ceph CIS deltas with CLI remediation, and attest 5 mandatory cyber insurance underwriting pillars.',
+                proof: 'Exact CIS delta · Cyber Insurance Evidence JSON',
+                tab: 'dora_compliance' as AppNavTab,
               },
             ].map((feature) => {
               const IconComp = feature.icon;
@@ -913,6 +907,118 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
                 </article>
               );
             })}
+          </div>
+
+          {/* Newly Shipped Capabilities & Cyber Insurance Underwriting Readiness Strip */}
+          <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-6 space-y-5">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-slate-800">
+              <div className="space-y-1">
+                <div className="text-xs font-mono text-emerald-400 font-semibold">
+                  Latest Platform Capabilities · Infrastructure Self-Healing, Arabian Sea Subsea &amp; Cyber Insurance Readiness
+                </div>
+                <h3 className="text-lg font-bold text-slate-100">
+                  Built to Satisfy Technical DORA Audits &amp; 2025/2026 Cyber Insurance Underwriting
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => onLaunchApp('dora_compliance')}
+                className="px-3.5 py-2 text-xs font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer self-start lg:self-auto"
+              >
+                <span>Open DORA &amp; Insurance Binder</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+              <div className="p-4 rounded-lg bg-slate-950 border border-slate-800 space-y-2 flex flex-col justify-between">
+                <div className="space-y-1.5">
+                  <div className="font-mono text-[11px] text-cyan-400 font-semibold">
+                    Ceph PG Backfill Velocity
+                  </div>
+                  <div className="font-bold text-slate-100">
+                    Hardware-Swap Self-Healing &amp; Re-Redundancy ETA
+                  </div>
+                  <p className="text-slate-400 leading-relaxed">
+                    Live Recharts velocity gauge (MB/s &amp; obj/s), mClock profile tuning, and OSD Rebalance/Recovery Latency heatmap to pinpoint storage bottlenecks.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onLaunchApp('health')}
+                  className="text-cyan-400 hover:text-cyan-300 font-mono text-[11px] inline-flex items-center gap-1 pt-2 cursor-pointer"
+                >
+                  <span>Inspect Ceph Health</span>
+                  <ArrowUpRight className="w-3 h-3" />
+                </button>
+              </div>
+
+              <div className="p-4 rounded-lg bg-slate-950 border border-slate-800 space-y-2 flex flex-col justify-between">
+                <div className="space-y-1.5">
+                  <div className="font-mono text-[11px] text-amber-400 font-semibold">
+                    CIS Drift Reconciliation
+                  </div>
+                  <div className="font-bold text-slate-100">
+                    Exact OpenStack, K8s &amp; Ceph Baseline Delta
+                  </div>
+                  <p className="text-slate-400 leading-relaxed">
+                    Computes live parameter diffs against CIS-hardened baselines with DORA Readiness gauges, copyable CLI/Ansible fixes, and one-click drift reconciliation.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onLaunchApp('dora_compliance')}
+                  className="text-cyan-400 hover:text-cyan-300 font-mono text-[11px] inline-flex items-center gap-1 pt-2 cursor-pointer"
+                >
+                  <span>Inspect Drift Delta</span>
+                  <ArrowUpRight className="w-3 h-3" />
+                </button>
+              </div>
+
+              <div className="p-4 rounded-lg bg-slate-950 border border-slate-800 space-y-2 flex flex-col justify-between">
+                <div className="space-y-1.5">
+                  <div className="font-mono text-[11px] text-purple-400 font-semibold">
+                    UAE ↔ India Fibers + Satcom
+                  </div>
+                  <div className="font-bold text-slate-100">
+                    11 Arabian Sea Cables &amp; LEO / MEO / GEO Failover
+                  </div>
+                  <p className="text-slate-400 leading-relaxed">
+                    Maps Fujairah, Abu Dhabi &amp; Dubai links into Mumbai, Kochi &amp; Chennai (EIG, IMEWE, BBG, TGN-Gulf, 2Africa PEARLS, IEX) plus OneWeb, O3b mPOWER &amp; Yahsat failover.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onLaunchApp('topology')}
+                  className="text-cyan-400 hover:text-cyan-300 font-mono text-[11px] inline-flex items-center gap-1 pt-2 cursor-pointer"
+                >
+                  <span>Inspect Subsea &amp; Satcom</span>
+                  <ArrowUpRight className="w-3 h-3" />
+                </button>
+              </div>
+
+              <div className="p-4 rounded-lg bg-slate-950 border border-slate-800 space-y-2 flex flex-col justify-between">
+                <div className="space-y-1.5">
+                  <div className="font-mono text-[11px] text-emerald-400 font-semibold">
+                    Cyber Insurance Underwriting
+                  </div>
+                  <div className="font-bold text-slate-100">
+                    Evidence-Backed Carrier Attestation
+                  </div>
+                  <p className="text-slate-400 leading-relaxed">
+                    Verifies the 5 mandatory carrier controls: FIDO2 phishing-resistant MFA, 100% EDR/XDR + 24/7 SOC, immutable 3-2-1-1 WORM backups, PAM/JIT, and ZTNA segmentation.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onLaunchApp('architecture')}
+                  className="text-cyan-400 hover:text-cyan-300 font-mono text-[11px] inline-flex items-center gap-1 pt-2 cursor-pointer"
+                >
+                  <span>Inspect Digital Twin</span>
+                  <ArrowUpRight className="w-3 h-3" />
+                </button>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -1501,27 +1607,34 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
                 Multi-Cloud &amp; Sovereign Cyber Alliances Across Europe
               </h2>
               <p className="text-sm text-slate-400 leading-relaxed">
-                AegisCore operates without single-cloud lock-in across European sovereign providers, on-premises <strong className="text-slate-200">OpenStack &amp; VMware VCF/NSX-T</strong> clusters, and premier French cybersecurity research schools—with live <strong className="text-cyan-300">48-hour Predictive SLA Breach Forecasting</strong> (&gt;80% SOC alert threshold) across <strong className="text-slate-200">3DS OUTSCALE</strong>, <strong className="text-slate-200">Scaleway</strong>, <strong className="text-slate-200">IONOS Cloud</strong>, <strong className="text-slate-200">IONIS Education Group</strong>, and <strong className="text-slate-200">Google Cloud / S3NS</strong>.
+                AegisCore operates without single-cloud lock-in across European sovereign providers, carrier-grade <strong className="text-slate-200">OpenStack NFV, Ceph All-NVMe &amp; VMware VCF/NSX-T</strong> clusters, and permissive <strong className="text-emerald-300">BSD / MIT / Apache-2.0</strong> stacks—with live <strong className="text-cyan-300">MariaDB Galera &amp; RabbitMQ HA Alerting</strong>, per-tenant RAM/CPU/Disk trend telemetry, and 48-hour Predictive SLA forecasting across <strong className="text-slate-200">OVHcloud</strong>, <strong className="text-slate-200">3DS OUTSCALE</strong>, <strong className="text-slate-200">Scaleway</strong>, <strong className="text-slate-200">IONOS Cloud</strong>, and <strong className="text-slate-200">Google Cloud / S3NS</strong>.
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5 shrink-0">
               <button
                 type="button"
-                onClick={() => onLaunchApp('overview')}
+                onClick={() => onLaunchApp('health')}
                 className="px-4 py-2.5 text-xs font-semibold text-cyan-300 bg-slate-900 hover:bg-slate-800 border border-cyan-800 rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
               >
                 <Cloud className="w-3.5 h-3.5 text-cyan-400" />
-                <span>Inspect 48h Predictive SLA Telemetry</span>
+                <span>OpenStack HA &amp; Ceph Telemetry</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
               <button
                 type="button"
-                onClick={() => onLaunchApp('architecture')}
+                onClick={() => onLaunchApp('topology')}
                 className="px-3.5 py-2.5 text-xs font-semibold text-slate-200 bg-slate-950 hover:bg-slate-800 border border-slate-700 rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
               >
                 <Server className="w-3.5 h-3.5 text-emerald-400" />
-                <span>VXLAN/GENEVE &amp; On-Prem Cloud</span>
+                <span>Proposed OpenStack &amp; Ceph Topology</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onLaunchApp('oss_sbom')}
+                className="px-3.5 py-2.5 text-xs font-semibold text-emerald-300 bg-slate-950 hover:bg-slate-800 border border-emerald-800/80 rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              >
+                <span>BSD · MIT · Apache SBOM</span>
               </button>
             </div>
           </div>

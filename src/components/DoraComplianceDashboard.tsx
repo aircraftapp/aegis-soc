@@ -31,6 +31,11 @@ import { FirewallNode, EdrSensor, TelemetryEvent, SoarPlaybook } from '../types/
 import { useFirebase } from '../context/FirebaseContext';
 import { DoraBusinessRiskMatrix } from './DoraBusinessRiskMatrix';
 import { RegionalComplianceHeatmap } from './RegionalComplianceHeatmap';
+import { DoraComplianceReadinessGauge } from './DoraComplianceReadinessGauge';
+import { RegulatoryDriftReconciliationModule } from './RegulatoryDriftReconciliationModule';
+import { CyberInsuranceComplianceReadinessPanel } from './CyberInsuranceComplianceReadinessPanel';
+import { CyberInsuranceRiskTransferSimulator } from './CyberInsuranceRiskTransferSimulator';
+import { DoraOperationalResilienceReportPanel } from './DoraOperationalResilienceReportPanel';
 
 interface PqcAuditLogEntry {
   auditId: string;
@@ -429,6 +434,47 @@ export const DoraComplianceDashboard: React.FC<DoraComplianceDashboardProps> = (
           </div>
         )}
       </div>
+
+      {/* DORA Compliance Readiness Gauge — Hardened vs. Non-Compliant (Configuration Drift) Nodes */}
+      <DoraComplianceReadinessGauge />
+
+      {/* Regulatory Drift Reconciliation — OpenStack / Kubernetes / Ceph Exact CIS Delta & Cyber Insurance Readiness */}
+      <RegulatoryDriftReconciliationModule />
+
+      {/* Cyber Insurance Compliance Readiness — CIS/DORA Underwriting Map & Risk Transfer Score */}
+      <CyberInsuranceComplianceReadinessPanel
+        compositeUptimePct={uptimeMetrics.compositeUptimePct}
+        onlineFw={uptimeMetrics.onlineFw}
+        totalFw={uptimeMetrics.totalFw}
+        onlineSensors={uptimeMetrics.onlineSensors}
+        totalSensors={uptimeMetrics.totalSensors}
+        pqcRotationCount={pqcLogs.length}
+      />
+
+      {/* Cyber Insurance Risk Transfer Simulator — Dynamic Premium & Retention Adjustments */}
+      <CyberInsuranceRiskTransferSimulator
+        liveHardeningPct={Math.round(
+          ((uptimeMetrics.onlineFw + uptimeMetrics.onlineSensors) /
+            Math.max(1, uptimeMetrics.totalFw + uptimeMetrics.totalSensors)) *
+            94
+        )}
+        livePqcRotations={pqcLogs.length}
+        liveMttdSec={responseMetrics.meanMttdSec}
+        liveMttcSec={responseMetrics.meanMttcSec}
+      />
+
+      {/* DORA Operational Resilience Report — Availability & Performance Consistency Score & PDF Export */}
+      <DoraOperationalResilienceReportPanel
+        selectedPeriod={selectedPeriod}
+        uptimeSeries={UPTIME_30D_SERIES}
+        compositeUptimePct={uptimeMetrics.compositeUptimePct}
+        avgLatencyMs={uptimeMetrics.avgLatencyMs}
+        onlineFw={uptimeMetrics.onlineFw}
+        totalFw={uptimeMetrics.totalFw}
+        onlineSensors={uptimeMetrics.onlineSensors}
+        totalSensors={uptimeMetrics.totalSensors}
+        onReportExported={setCisoNotice}
+      />
 
       {/* Charts Row: System Uptime Trend + Incident Response SLA Compliance */}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">

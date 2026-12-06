@@ -26,6 +26,7 @@ import {
   ArrowUpDown
 } from 'lucide-react';
 import { IncidentAnalysisResult, TelemetryEvent, FirewallNode, EdrSensor } from '../types/security';
+import { useI18n } from '../i18n/translations';
 
 export interface FirewallFleetAuditRecord {
   id: string;
@@ -371,8 +372,39 @@ export const ExportComplianceReportModal: React.FC<ExportComplianceReportModalPr
   firewalls,
   edrSensors,
 }) => {
+  const { t } = useI18n();
   const [copied, setCopied] = useState(false);
+  const [copiedCommandKey, setCopiedCommandKey] = useState<string | null>(null);
   const [exportFormat, setExportFormat] = useState<'preview' | 'audit_trail' | 'json'>('preview');
+
+  const handleCopyCommand = (key: string, commandText: string) => {
+    if (!commandText) return;
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(commandText).catch(() => {
+        const ta = document.createElement('textarea');
+        ta.value = commandText;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      });
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = commandText;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    setCopiedCommandKey(key);
+    setTimeout(() => {
+      setCopiedCommandKey((current) => (current === key ? null : current));
+    }, 2000);
+  };
 
   // Audit Trail filtering & search states
   const [auditSearchQuery, setAuditSearchQuery] = useState('');
@@ -733,38 +765,124 @@ export const ExportComplianceReportModal: React.FC<ExportComplianceReportModalPr
               </div>
 
               {/* Multi-Firewall Enforced Rules Snapshot */}
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300 border-b border-slate-800 pb-1">
                   4. Enforced Multi-Firewall Containment Rules
                 </h3>
-                <div className="space-y-2 text-xs font-mono">
-                  <div className="bg-slate-950 p-2.5 rounded border border-slate-800 space-y-1">
-                    <span className="text-cyan-400 font-bold block">OpenBSD Packet Filter (PF):</span>
-                    <pre className="text-[11px] text-slate-300 overflow-x-auto">
-                      {latestAnalysis?.automatedRemediations.openbsdPf.commands.join('\n')}
-                    </pre>
-                  </div>
+                <div className="space-y-2.5 text-xs font-mono">
+                  {(
+                    [
+                      {
+                        id: 'openbsd-pf',
+                        title: 'OpenBSD Packet Filter (PF)',
+                        action: latestAnalysis?.automatedRemediations.openbsdPf.action,
+                        commands: latestAnalysis?.automatedRemediations.openbsdPf.commands ?? [],
+                      },
+                      {
+                        id: 'freebsd-ipfw',
+                        title: 'FreeBSD IPFW',
+                        action: latestAnalysis?.automatedRemediations.freebsdIpfw.action,
+                        commands: latestAnalysis?.automatedRemediations.freebsdIpfw.commands ?? [],
+                      },
+                      {
+                        id: 'linux-nftables',
+                        title: 'Linux nftables & eBPF XDP',
+                        action: latestAnalysis?.automatedRemediations.linuxNftables.action,
+                        commands: latestAnalysis?.automatedRemediations.linuxNftables.commands ?? [],
+                      },
+                      {
+                        id: 'paloalto-panos',
+                        title: 'Commercial Palo Alto PAN-OS',
+                        action: latestAnalysis?.automatedRemediations.commercialPanOs.action,
+                        commands: (latestAnalysis?.automatedRemediations.commercialPanOs.cliCommand || '')
+                          .split('\n')
+                          .map((line) => line.trim())
+                          .filter(Boolean),
+                      },
+                    ] as const
+                  ).map((platform) => {
+                    const allText = platform.commands.join('\n');
+                    const allKey = `${platform.id}-all`;
+                    return (
+                      <div key={platform.id} className="bg-slate-950 p-3 rounded-lg border border-slate-800 space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <span className="text-cyan-400 font-bold">{platform.title}</span>
+                            {platform.action && (
+                              <span className="text-[10px] text-slate-400 ml-2 font-sans">
+                                — {platform.action}
+                              </span>
+                            )}
+                          </div>
+                          {platform.commands.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => handleCopyCommand(allKey, allText)}
+                              className={`print:hidden inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[10px] font-mono transition-colors cursor-pointer whitespace-nowrap ${
+                                copiedCommandKey === allKey
+                                  ? 'bg-emerald-950/70 border-emerald-700 text-emerald-300'
+                                  : 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-300 hover:text-cyan-300'
+                              }`}
+                            >
+                              {copiedCommandKey === allKey ? (
+                                <Check className="w-3 h-3 text-emerald-400" />
+                              ) : (
+                                <Copy className="w-3 h-3 text-cyan-400" />
+                              )}
+                              <span>
+                                {copiedCommandKey === allKey
+                                  ? t.incidentControls.copied
+                                  : t.incidentControls.copyAll}
+                              </span>
+                            </button>
+                          )}
+                        </div>
 
-                  <div className="bg-slate-950 p-2.5 rounded border border-slate-800 space-y-1">
-                    <span className="text-cyan-400 font-bold block">FreeBSD IPFW:</span>
-                    <pre className="text-[11px] text-slate-300 overflow-x-auto">
-                      {latestAnalysis?.automatedRemediations.freebsdIpfw.commands.join('\n')}
-                    </pre>
-                  </div>
-
-                  <div className="bg-slate-950 p-2.5 rounded border border-slate-800 space-y-1">
-                    <span className="text-cyan-400 font-bold block">Linux nftables & eBPF XDP:</span>
-                    <pre className="text-[11px] text-slate-300 overflow-x-auto">
-                      {latestAnalysis?.automatedRemediations.linuxNftables.commands.join('\n')}
-                    </pre>
-                  </div>
-
-                  <div className="bg-slate-950 p-2.5 rounded border border-slate-800 space-y-1">
-                    <span className="text-cyan-400 font-bold block">Commercial Palo Alto PAN-OS:</span>
-                    <pre className="text-[11px] text-slate-300 overflow-x-auto">
-                      {latestAnalysis?.automatedRemediations.commercialPanOs.cliCommand}
-                    </pre>
-                  </div>
+                        {platform.commands.length > 0 ? (
+                          <div className="space-y-1.5">
+                            {platform.commands.map((cmd, cmdIdx) => {
+                              const cmdKey = `${platform.id}-${cmdIdx}`;
+                              const isCopied = copiedCommandKey === cmdKey;
+                              return (
+                                <div
+                                  key={cmdKey}
+                                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-2.5 py-1.5 rounded bg-slate-900/90 border border-slate-800/90"
+                                >
+                                  <code className="text-[11px] text-slate-200 overflow-x-auto whitespace-pre">
+                                    $ {cmd}
+                                  </code>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCopyCommand(cmdKey, cmd)}
+                                    title={t.incidentControls.copyToClipboard}
+                                    aria-label={`${t.incidentControls.copyToClipboard}: ${cmd}`}
+                                    className={`print:hidden inline-flex items-center gap-1 px-2 py-1 rounded border text-[10px] font-mono transition-colors shrink-0 self-end sm:self-auto cursor-pointer whitespace-nowrap ${
+                                      isCopied
+                                        ? 'bg-emerald-950/70 border-emerald-700 text-emerald-300'
+                                        : 'bg-slate-950 hover:bg-slate-800 border-slate-700 text-slate-300 hover:text-cyan-300'
+                                    }`}
+                                  >
+                                    {isCopied ? (
+                                      <Check className="w-3 h-3 text-emerald-400" />
+                                    ) : (
+                                      <Copy className="w-3 h-3 text-cyan-400" />
+                                    )}
+                                    <span>
+                                      {isCopied
+                                        ? t.incidentControls.copied
+                                        : t.incidentControls.copyToClipboard}
+                                    </span>
+                                  </button>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <div className="text-[11px] text-slate-500 italic">No commands generated</div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 

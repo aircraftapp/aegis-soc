@@ -41,6 +41,8 @@ import { WireGuardPgpOAuthModule } from './WireGuardPgpOAuthModule';
 import { ZtnaPqcTelemetrySuite } from './ZtnaPqcTelemetrySuite';
 import { CloudZeroTrustBestPracticesPanel } from './CloudZeroTrustBestPracticesPanel';
 import { ZtnaMicrosegmentationRuleBuilder } from './ZtnaMicrosegmentationRuleBuilder';
+import { ZtnaMtlsEncryptionPolicyPanel } from './ZtnaMtlsEncryptionPolicyPanel';
+import { QuantumResistantTunnelMonitor } from './QuantumResistantTunnelMonitor';
 
 // ZTNA Policy Interface
 export interface ZtnaAccessPolicy {
@@ -1392,6 +1394,12 @@ export const ZtnaManagementConsole: React.FC<ZtnaManagementConsoleProps> = ({
           ))}
         </div>
       )}
+
+      {/* QUANTUM-RESISTANT TUNNEL MONITOR (ML-KEM-768 BACKBONE LATENCY · THROUGHPUT · HANDSHAKE BOTTLENECKS) */}
+      <QuantumResistantTunnelMonitor />
+
+      {/* mTLS & ENCRYPTION POLICY CONFIGURATION PANEL (PER-MICROSERVICE ENFORCEMENT & CERT EXPIRY) */}
+      <ZtnaMtlsEncryptionPolicyPanel />
 
       {/* ZTNA MICRO-SEGMENTATION RULE BUILDER (NFTABLES / PF / IDENTITY PROXY) */}
       <ZtnaMicrosegmentationRuleBuilder />

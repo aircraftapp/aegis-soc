@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { 
   Activity, 
   TrendingUp, 
@@ -10,6 +10,8 @@ import {
   Target,
   RefreshCw,
   Binary,
+  Download,
+  CheckCircle2,
   LineChart as LineChartIcon
 } from 'lucide-react';
 import {
@@ -25,7 +27,16 @@ import {
 } from 'recharts';
 import { IncidentAnalysisResult, TelemetryEvent } from '../types/security';
 import { NetworkStabilityTrend } from './NetworkStabilityTrend';
-import { IncidentEvolutionTimeline } from './IncidentEvolutionTimeline';
+import { IncidentEvolutionTimeline, IncidentSeverityFilter } from './IncidentEvolutionTimeline';
+import {
+  RegionalThreatDistributionHeatmap,
+  buildRegionalThreatMatrix,
+  inferSourceRegionFromIp,
+  inferKillChainPhaseIndex,
+  HEATMAP_KILL_CHAIN_PHASES,
+} from './RegionalThreatDistributionHeatmap';
+import { useI18n } from '../i18n/translations';
+import { formatNatoDtg, formatZuluIso, useZuluClock } from '../utils/zuluTime';
 
 interface PredictiveBehavioralViewProps {
   latestAnalysis: IncidentAnalysisResult | null;
@@ -53,7 +64,171 @@ export const PredictiveBehavioralView: React.FC<PredictiveBehavioralViewProps> =
   isAnalyzing,
   onNavigateTab,
 }) => {
+  const { t } = useI18n();
+  const zuluClock = useZuluClock();
+  const [incidentSeverityFilter, setIncidentSeverityFilter] = useState<IncidentSeverityFilter>('ALL');
+  const [isExportingSnapshot, setIsExportingSnapshot] = useState(false);
+  const [snapshotExportNotice, setSnapshotExportNotice] = useState<string | null>(null);
   const model = latestAnalysis?.predictiveBehaviorModel;
+
+  const computeSha256Hex = async (payload: string): Promise<string> => {
+    try {
+      if (typeof window !== 'undefined' && window.crypto?.subtle) {
+        const bytes = new TextEncoder().encode(payload);
+        const hashBuffer = await window.crypto.subtle.digest('SHA-256', bytes);
+        return Array.from(new Uint8Array(hashBuffer))
+          .map((b) => b.toString(16).padStart(2, '0'))
+          .join('');
+      }
+    } catch {
+      // Fallback below if Web Crypto is unavailable in restricted context
+    }
+    let h1 = 0xdeadbeef;
+    let h2 = 0x41c6ce57;
+    for (let i = 0; i < payload.length; i++) {
+      const ch = payload.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 2654435761);
+      h2 = Math.imul(h2 ^ ch, 1597334677);
+    }
+    return `fallback-${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`;
+  };
+
+  const handleExportPredictiveSnapshot = async () => {
+    setIsExportingSnapshot(true);
+    try {
+      const exportedAt = new Date().toISOString();
+      const incidentId = latestAnalysis?.incidentId || 'LIVE-STREAM';
+      const regionalMatrix = buildRegionalThreatMatrix(telemetryEvents, latestAnalysis, false);
+
+      const correlatedTelemetry = telemetryEvents.map((ev, idx) => {
+        const regionId = inferSourceRegionFromIp(ev.srcIp, ev.device);
+        const phaseIndex = inferKillChainPhaseIndex(
+          `${ev.mitreTactic || ''} ${ev.mitreTechnique || ''} ${ev.message}`,
+          ev.severity === 'critical' ? regionalMatrix.currentPhaseIndex : idx % 4
+        );
+        return {
+          ...ev,
+          inferredSourceRegion: regionId,
+          mappedKillChainPhaseIndex: phaseIndex,
+          mappedKillChainPhase: HEATMAP_KILL_CHAIN_PHASES[phaseIndex].label,
+        };
+      });
+
+      const anomalies = model?.behavioralAnomalies ?? [];
+      const maxZScore = anomalies.length > 0 ? Math.max(...anomalies.map((a) => a.zScore)) : 4.82;
+      const highCriticalCount = telemetryEvents.filter(
+        (e) => e.severity === 'critical' || e.severity === 'high'
+      ).length;
+
+      const snapshotCore = {
+        snapshotMeta: {
+          schemaVersion: '2.0.0',
+          artifactType: 'PREDICTIVE_BEHAVIORAL_TRAINING_SNAPSHOT',
+          snapshotId: `SNAP-PRED-${incidentId}-${exportedAt.replace(/[:.]/g, '-')}`,
+          incidentId,
+          exportedAtUtc: exportedAt,
+          exportedAtZulu: formatZuluIso(exportedAt),
+          natoDtg: formatNatoDtg(exportedAt),
+          activeSeverityFilter: incidentSeverityFilter,
+          verificationPurpose: 'Offline Behavioral ML Model Training & Drift Verification',
+        },
+        behavioralAnalysisModelState: {
+          currentKillChainPhase: model?.currentKillChainPhase ?? 'Phase 5: Command & Control Establishment',
+          projectedNextPhase: model?.projectedNextPhase ?? 'Phase 6: Encrypted Exfiltration via Port 443',
+          likelihoodOfProgressionPct: model?.likelihoodOfProgression ?? 88.4,
+          timeToProgressionWindow: model?.timeToProgressionWindow ?? '< 3m 45s',
+          exfiltrationRisk: model?.exfiltrationRisk ?? 'HIGH',
+          predictedTargetAssets: model?.predictedTargetAssets ?? [],
+          behavioralAnomalies: anomalies,
+          c2BeaconingFft: {
+            dominantFrequencyHz: 0.017,
+            estimatedPeriodSeconds: 58.4,
+            jitterTolerancePct: 14,
+            nonRandomPulseConfidencePct: 94.2,
+          },
+          temporalCorrelationSeries: CORRELATION_TIME_SERIES,
+        },
+        incidentAnalysisContext: latestAnalysis
+          ? {
+              incidentId: latestAnalysis.incidentId,
+              threatClassification: latestAnalysis.threatClassification,
+              severity: latestAnalysis.severity,
+              confidenceScore: latestAnalysis.confidenceScore,
+              mitreAttacks: latestAnalysis.mitreAttacks,
+              executiveSummary: latestAnalysis.executiveSummary,
+              aiAgentRationale: latestAnalysis.aiAgentRationale,
+              automatedRemediations: latestAnalysis.automatedRemediations,
+            }
+          : null,
+        regionalThreatDistribution: {
+          activeKillChainPhase: HEATMAP_KILL_CHAIN_PHASES[regionalMatrix.currentPhaseIndex].label,
+          projectedNextPhase: HEATMAP_KILL_CHAIN_PHASES[regionalMatrix.predictedPhaseIndex].label,
+          regionalSummaries: regionalMatrix.regionalSummaries.map((s) => ({
+            regionId: s.region.id,
+            regionLabel: s.region.label,
+            totalEvents: s.totalEvents,
+            peakIntensity: s.peakIntensity,
+            dominantKillChainPhase: s.dominantPhaseLabel,
+            maxSeverity: s.maxSeverity,
+            sourceIps: s.sourceIps,
+          })),
+          matrixCells: regionalMatrix.cells.filter((c) => c.count > 0),
+        },
+        correlatedTelemetry,
+        offlineTrainingVerification: {
+          totalTelemetrySamples: correlatedTelemetry.length,
+          highCriticalSampleCount: highCriticalCount,
+          highCriticalRatio:
+            correlatedTelemetry.length > 0
+              ? Number((highCriticalCount / correlatedTelemetry.length).toFixed(4))
+              : 0,
+          maxObservedEntityZScore: maxZScore,
+          killChainClasses: HEATMAP_KILL_CHAIN_PHASES.map((p) => p.label),
+          featureColumns: [
+            'srcIp',
+            'dstPort',
+            'proto',
+            'severity',
+            'anomalyDelta',
+            'inferredSourceRegion',
+            'mappedKillChainPhaseIndex',
+          ],
+        },
+      };
+
+      const canonicalPayload = JSON.stringify(snapshotCore, null, 2);
+      const sha256 = await computeSha256Hex(canonicalPayload);
+
+      const finalArtifact = {
+        ...snapshotCore,
+        integrityAttestation: {
+          algorithm: 'SHA-256',
+          digest: sha256,
+          verifiedAtUtc: exportedAt,
+        },
+      };
+
+      const fileName = `aegiscore_predictive_snapshot_${incidentId.toLowerCase()}_${exportedAt.slice(0, 19).replace(/[:T]/g, '-')}.json`;
+      const blob = new Blob([JSON.stringify(finalArtifact, null, 2)], {
+        type: 'application/json;charset=utf-8',
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
+      setSnapshotExportNotice(
+        `${t.predictiveOps.snapshotExportedPrefix}: ${fileName} (SHA-256: ${sha256.slice(0, 12)}…)`
+      );
+      setTimeout(() => setSnapshotExportNotice(null), 5000);
+    } finally {
+      setIsExportingSnapshot(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -62,23 +237,54 @@ export const PredictiveBehavioralView: React.FC<PredictiveBehavioralViewProps> =
         <div>
           <h1 className="text-xl font-bold text-slate-100 flex items-center gap-2">
             <Activity className="w-5 h-5 text-cyan-400" />
-            Predictive Behavioral Modeling & Kill-Chain Forecasting
+            Predictive Behavioral Modeling &amp; Kill-Chain Forecasting
           </h1>
           <p className="text-xs text-slate-400 mt-0.5">
-            Statistical Gaussian Z-score modeling, TLS jitter autocorrelation, and trajectory forecasting across fleet telemetry
+            Statistical Gaussian Z-score modeling, TLS jitter autocorrelation, and trajectory forecasting across fleet telemetry ·{' '}
+            <span className="font-mono text-cyan-300 tabular-nums">
+              {zuluClock.natoDtg} ({zuluClock.zuluTime})
+            </span>
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onTriggerReanalysis}
-          disabled={isAnalyzing}
-          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-slate-950 bg-cyan-400 hover:bg-cyan-300 rounded-lg shadow-sm transition-colors disabled:opacity-50 whitespace-nowrap self-start sm:self-auto"
-        >
-          <Sparkles className="w-3.5 h-3.5" />
-          {isAnalyzing ? 'Recalculating Trajectory...' : 'Recalculate Behavioral Forecast'}
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto shrink-0">
+          <button
+            type="button"
+            onClick={() => void handleExportPredictiveSnapshot()}
+            disabled={isExportingSnapshot}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-slate-100 bg-slate-900 hover:bg-slate-800 border border-slate-700 hover:border-cyan-500/60 rounded-lg transition-colors disabled:opacity-50 whitespace-nowrap cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5 text-cyan-400" />
+            <span>
+              {isExportingSnapshot
+                ? t.predictiveOps.exportingSnapshot
+                : t.predictiveOps.exportSnapshot}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onTriggerReanalysis}
+            disabled={isAnalyzing}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-slate-950 bg-cyan-400 hover:bg-cyan-300 rounded-lg shadow-sm transition-colors disabled:opacity-50 whitespace-nowrap cursor-pointer"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>
+              {isAnalyzing ? t.predictiveOps.recalculating : t.predictiveOps.recalculateForecast}
+            </span>
+          </button>
+        </div>
       </div>
+
+      {snapshotExportNotice && (
+        <div
+          role="status"
+          className="px-3.5 py-2.5 rounded-lg bg-emerald-950/50 border border-emerald-800/80 text-emerald-200 text-xs font-mono flex items-center gap-2"
+        >
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          <span className="truncate">{snapshotExportNotice}</span>
+        </div>
+      )}
 
       {/* Main KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -209,6 +415,12 @@ export const PredictiveBehavioralView: React.FC<PredictiveBehavioralViewProps> =
         </div>
       </div>
 
+      {/* Regional Threat Distribution Heatmap (D3 Matrix + Color-Coded Geographic Origin Overlay) */}
+      <RegionalThreatDistributionHeatmap
+        latestAnalysis={latestAnalysis}
+        telemetryEvents={telemetryEvents}
+      />
+
       {/* Network Stability Moving Average Trend (Global Aggregate vs Individual Platforms) */}
       <NetworkStabilityTrend 
         telemetryEvents={telemetryEvents}
@@ -216,11 +428,13 @@ export const PredictiveBehavioralView: React.FC<PredictiveBehavioralViewProps> =
         description="Temporal moving average smoothing (SMA) and statistical variance tracking across telemetry events. Toggle between global aggregate or individual platform curves."
       />
 
-      {/* Vertical Incident Evolution Timeline with Predicted Kill-Chain Phase Progress Bar */}
+      {/* Vertical Incident Evolution Timeline with Predicted Kill-Chain Phase Progress Bar & Severity Level Filter */}
       <IncidentEvolutionTimeline
         latestAnalysis={latestAnalysis}
         telemetryEvents={telemetryEvents}
         onNavigateTab={onNavigateTab}
+        severityFilter={incidentSeverityFilter}
+        onSeverityFilterChange={setIncidentSeverityFilter}
       />
 
       {/* Kill Chain Progression Step Tracker */}

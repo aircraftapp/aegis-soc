@@ -1,21 +1,30 @@
 import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Clock,
+  Copy,
   Crosshair,
+  Filter,
   ShieldCheck,
   Terminal,
   TrendingUp,
 } from 'lucide-react';
 import { IncidentAnalysisResult, TelemetryEvent } from '../types/security';
+import { useI18n } from '../i18n/translations';
+import { formatNatoDtg, formatZuluTime, normalizeToZuluStamp } from '../utils/zuluTime';
+
+export type IncidentSeverityFilter = 'ALL' | 'HIGH_ONLY' | 'CRITICAL_ONLY' | 'MEDIUM_LOW';
 
 interface IncidentEvolutionTimelineProps {
   latestAnalysis: IncidentAnalysisResult | null;
   telemetryEvents: TelemetryEvent[];
   onNavigateTab?: (tab: string) => void;
+  severityFilter?: IncidentSeverityFilter;
+  onSeverityFilterChange?: (next: IncidentSeverityFilter) => void;
 }
 
 interface KillChainPhaseDef {
@@ -79,18 +88,21 @@ const KILL_CHAIN_PHASES: KillChainPhaseDef[] = [
 ];
 
 type EvolutionEventCategory = 'OBSERVED' | 'ACTIVE_VECTOR' | 'PREDICTED' | 'COUNTERMEASURE';
+type EvolutionSeverity = 'critical' | 'high' | 'medium' | 'low';
 
 interface EvolutionTimelineEvent {
   id: string;
   phaseIndex: number;
   phaseLabel: string;
   category: EvolutionEventCategory;
+  severity: EvolutionSeverity;
   timestampLabel: string;
   title: string;
   subtitle: string;
   detail: string;
   metricBadgeText: string;
   technicalArtifact?: string;
+  remediationCommands?: { platform: string; command: string }[];
 }
 
 function resolveKillChainPhaseIndex(rawText: string | undefined, fallbackIndex: number): number {
@@ -108,10 +120,53 @@ export const IncidentEvolutionTimeline: React.FC<IncidentEvolutionTimelineProps>
   latestAnalysis,
   telemetryEvents,
   onNavigateTab,
+  severityFilter: controlledSeverityFilter,
+  onSeverityFilterChange,
 }) => {
+  const { t } = useI18n();
   const [categoryFilter, setCategoryFilter] = useState<'ALL' | EvolutionEventCategory>('ALL');
+  const [internalSeverityFilter, setInternalSeverityFilter] = useState<IncidentSeverityFilter>('ALL');
   const [selectedPhaseFilter, setSelectedPhaseFilter] = useState<number | null>(null);
   const [expandedEventIds, setExpandedEventIds] = useState<Record<string, boolean>>({});
+  const [copiedCommandKey, setCopiedCommandKey] = useState<string | null>(null);
+
+  const severityFilter = controlledSeverityFilter ?? internalSeverityFilter;
+  const setSeverityFilter = (next: IncidentSeverityFilter) => {
+    if (onSeverityFilterChange) {
+      onSeverityFilterChange(next);
+    } else {
+      setInternalSeverityFilter(next);
+    }
+  };
+
+  const handleCopyCommand = (key: string, commandText: string) => {
+    if (!commandText) return;
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(commandText).catch(() => {
+        const ta = document.createElement('textarea');
+        ta.value = commandText;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      });
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = commandText;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    setCopiedCommandKey(key);
+    setTimeout(() => {
+      setCopiedCommandKey((prev) => (prev === key ? null : prev));
+    }, 2000);
+  };
 
   const toggleExpanded = (id: string) => {
     setExpandedEventIds((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -141,9 +196,9 @@ export const IncidentEvolutionTimeline: React.FC<IncidentEvolutionTimelineProps>
       ? new Date(latestAnalysis.generatedAt)
       : new Date();
 
-    const formatOffsetUtc = (offsetMinutes: number) => {
+    const formatOffsetZulu = (offsetMinutes: number) => {
       const dt = new Date(baseTime.getTime() + offsetMinutes * 60_000);
-      return dt.toISOString().slice(11, 19) + ' UTC';
+      return formatZuluTime(dt);
     };
 
     if (latestAnalysis) {
@@ -153,17 +208,24 @@ export const IncidentEvolutionTimeline: React.FC<IncidentEvolutionTimelineProps>
           `${mitre.tactic} ${mitre.techniqueId} ${mitre.techniqueName}`,
           Math.min(currentPhaseIndex, idx + 1)
         );
+        const mitreSeverity: EvolutionSeverity =
+          phaseIdx >= 4
+            ? 'critical'
+            : phaseIdx >= 1
+              ? 'high'
+              : 'medium';
         items.push({
           id: `mitre-${mitre.techniqueId}-${idx}`,
           phaseIndex: phaseIdx,
           phaseLabel: KILL_CHAIN_PHASES[phaseIdx].label,
           category: phaseIdx === currentPhaseIndex ? 'ACTIVE_VECTOR' : 'OBSERVED',
-          timestampLabel: formatOffsetUtc(-14 + idx * 3),
+          severity: mitreSeverity,
+          timestampLabel: formatOffsetZulu(-14 + idx * 3),
           title: `${mitre.techniqueId} — ${mitre.techniqueName}`,
           subtitle: `MITRE ATT&CK · ${mitre.tactic}`,
           detail: mitre.description,
           metricBadgeText: `Confidence ${latestAnalysis.confidenceScore}%`,
-          technicalArtifact: `Incident ${latestAnalysis.incidentId} · Severity ${latestAnalysis.severity} · Mapped to ${KILL_CHAIN_PHASES[phaseIdx].label}`,
+          technicalArtifact: `Incident ${latestAnalysis.incidentId} · Severity ${mitreSeverity.toUpperCase()} · Mapped to ${KILL_CHAIN_PHASES[phaseIdx].label}`,
         });
       });
 
@@ -173,12 +235,15 @@ export const IncidentEvolutionTimeline: React.FC<IncidentEvolutionTimelineProps>
           `${anom.indicator} ${anom.observedDeviation}`,
           Math.min(currentPhaseIndex, 2 + idx)
         );
+        const anomSeverity: EvolutionSeverity =
+          anom.zScore >= 4.0 ? 'critical' : anom.zScore >= 3.5 ? 'high' : 'medium';
         items.push({
           id: `anomaly-${idx}-${anom.entity}`,
           phaseIndex: phaseIdx,
           phaseLabel: KILL_CHAIN_PHASES[phaseIdx].label,
           category: anom.zScore >= 4.0 ? 'ACTIVE_VECTOR' : 'OBSERVED',
-          timestampLabel: formatOffsetUtc(-6 + idx * 2),
+          severity: anomSeverity,
+          timestampLabel: formatOffsetZulu(-6 + idx * 2),
           title: anom.indicator,
           subtitle: `Entity: ${anom.entity}`,
           detail: `${anom.observedDeviation} (Baseline: ${anom.baselineProfile})`,
@@ -187,13 +252,49 @@ export const IncidentEvolutionTimeline: React.FC<IncidentEvolutionTimelineProps>
         });
       });
 
-      // 3. Predicted next kill-chain evolution phase
+      // 3. Correlated baseline & lower-severity telemetry signals for full-spectrum triage
+      const supportingTelemetry = telemetryEvents
+        .filter((ev) => ev.severity === 'medium' || ev.severity === 'low')
+        .slice(0, 3);
+      supportingTelemetry.forEach((ev, idx) => {
+        const phaseIdx = resolveKillChainPhaseIndex(
+          `${ev.mitreTactic || ''} ${ev.mitreTechnique || ''} ${ev.message}`,
+          Math.min(2, idx)
+        );
+        const mappedSev: EvolutionSeverity = ev.severity === 'medium' ? 'medium' : 'low';
+        items.push({
+          id: `ctx-tel-${ev.id}`,
+          phaseIndex: phaseIdx,
+          phaseLabel: KILL_CHAIN_PHASES[phaseIdx].label,
+          category: 'OBSERVED',
+          severity: mappedSev,
+          timestampLabel: normalizeToZuluStamp(ev.timestamp),
+          title: ev.mitreTechnique
+            ? `${ev.mitreTechnique} — ${ev.device} (${ev.platform})`
+            : `${ev.action} Signal on ${ev.device}`,
+          subtitle: `${ev.srcIp}:${ev.srcPort} → ${ev.dstIp}:${ev.dstPort} (${ev.proto})`,
+          detail: ev.message,
+          metricBadgeText: `${mappedSev.toUpperCase()} Telemetry`,
+          technicalArtifact: ev.process
+            ? `Process: ${ev.process} (PID ${ev.pid ?? 'N/A'}) · Action: ${ev.action}`
+            : `Flow: ${ev.proto} ${ev.srcIp} -> ${ev.dstIp}:${ev.dstPort} · Action: ${ev.action}`,
+        });
+      });
+
+      // 4. Predicted next kill-chain evolution phase
       if (model) {
+        const predSeverity: EvolutionSeverity =
+          model.exfiltrationRisk === 'HIGH' && model.likelihoodOfProgression >= 85
+            ? 'critical'
+            : model.exfiltrationRisk === 'HIGH' || model.exfiltrationRisk === 'ELEVATED'
+              ? 'high'
+              : 'medium';
         items.push({
           id: 'predicted-next-phase',
           phaseIndex: predictedPhaseIndex,
           phaseLabel: KILL_CHAIN_PHASES[predictedPhaseIndex].label,
           category: 'PREDICTED',
+          severity: predSeverity,
           timestampLabel: `Projected ${model.timeToProgressionWindow}`,
           title: `Predicted Escalation: ${model.projectedNextPhase}`,
           subtitle: `From ${model.currentKillChainPhase} · Exfiltration Risk ${model.exfiltrationRisk}`,
@@ -208,9 +309,20 @@ export const IncidentEvolutionTimeline: React.FC<IncidentEvolutionTimelineProps>
         });
       }
 
-      // 4. Automated multi-OS countermeasures synthesized in latestAnalysis
+      // 5. Automated multi-OS countermeasures synthesized in latestAnalysis
       const rem = latestAnalysis.automatedRemediations;
       if (rem) {
+        const remediationCommands: { platform: string; command: string }[] = [
+          ...(rem.openbsdPf?.commands || []).map((cmd) => ({ platform: 'OpenBSD PF', command: cmd })),
+          ...(rem.freebsdIpfw?.commands || []).map((cmd) => ({ platform: 'FreeBSD IPFW', command: cmd })),
+          ...(rem.linuxNftables?.commands || []).map((cmd) => ({ platform: 'Linux nftables', command: cmd })),
+          ...(rem.commercialPanOs?.cliCommand || '')
+            .split('\n')
+            .map((line) => line.trim())
+            .filter(Boolean)
+            .map((cmd) => ({ platform: 'PAN-OS', command: cmd })),
+        ];
+
         const commandsPreview = [
           rem.openbsdPf?.commands?.[0] ? `[OpenBSD PF] ${rem.openbsdPf.commands[0]}` : null,
           rem.freebsdIpfw?.commands?.[0] ? `[FreeBSD IPFW] ${rem.freebsdIpfw.commands[0]}` : null,
@@ -227,7 +339,8 @@ export const IncidentEvolutionTimeline: React.FC<IncidentEvolutionTimelineProps>
           phaseIndex: Math.min(KILL_CHAIN_PHASES.length - 1, predictedPhaseIndex),
           phaseLabel: 'Preemptive Containment',
           category: 'COUNTERMEASURE',
-          timestampLabel: formatOffsetUtc(0),
+          severity: 'medium',
+          timestampLabel: formatOffsetZulu(0),
           title: `Multi-OS SOAR Intercept & ${rem.edrResponse?.action || 'Containment'}`,
           subtitle: `${rem.openbsdPf?.action || 'Edge PF Drop'} · ${rem.edrResponse?.targetProcessOrHost || 'Fleet EDR'}`,
           detail:
@@ -235,33 +348,35 @@ export const IncidentEvolutionTimeline: React.FC<IncidentEvolutionTimelineProps>
             'Synchronized edge firewall table drops and kernel-level EDR isolation prepared to halt kill-chain progression prior to impact.',
           metricBadgeText: '4 Enforcement Planes',
           technicalArtifact: commandsPreview || undefined,
+          remediationCommands: remediationCommands.length > 0 ? remediationCommands : undefined,
         });
       }
     } else {
       // Fallback derived from live telemetryEvents before an explicit AI analysis run
-      const highEvents = telemetryEvents
-        .filter((e) => e.severity === 'critical' || e.severity === 'high')
-        .slice(0, 4);
+      const mixedEvents = telemetryEvents.slice(0, 6);
 
-      highEvents.forEach((ev, idx) => {
+      mixedEvents.forEach((ev, idx) => {
         const phaseIdx = resolveKillChainPhaseIndex(
           `${ev.mitreTactic || ''} ${ev.mitreTechnique || ''} ${ev.message}`,
-          Math.min(4, idx + 1)
+          Math.min(4, idx)
         );
+        const evSev: EvolutionSeverity =
+          ev.severity === 'critical' || ev.severity === 'high' || ev.severity === 'medium' || ev.severity === 'low'
+            ? ev.severity
+            : 'low';
         items.push({
           id: `tel-${ev.id}`,
           phaseIndex: phaseIdx,
           phaseLabel: KILL_CHAIN_PHASES[phaseIdx].label,
-          category: ev.severity === 'critical' ? 'ACTIVE_VECTOR' : 'OBSERVED',
-          timestampLabel: ev.timestamp.includes('T')
-            ? ev.timestamp.slice(11, 19) + ' UTC'
-            : ev.timestamp,
+          category: evSev === 'critical' ? 'ACTIVE_VECTOR' : 'OBSERVED',
+          severity: evSev,
+          timestampLabel: normalizeToZuluStamp(ev.timestamp),
           title: ev.mitreTechnique
             ? `${ev.mitreTechnique} — ${ev.device} (${ev.platform})`
             : `${ev.action} Event on ${ev.device}`,
           subtitle: `${ev.srcIp}:${ev.srcPort} → ${ev.dstIp}:${ev.dstPort} (${ev.proto})`,
           detail: ev.message,
-          metricBadgeText: ev.severity.toUpperCase(),
+          metricBadgeText: evSev.toUpperCase(),
           technicalArtifact: ev.process
             ? `Process: ${ev.process} (PID ${ev.pid ?? 'N/A'}) · Action: ${ev.action}`
             : `Flow: ${ev.proto} ${ev.srcIp} -> ${ev.dstIp}:${ev.dstPort} · Action: ${ev.action}`,
@@ -273,6 +388,7 @@ export const IncidentEvolutionTimeline: React.FC<IncidentEvolutionTimelineProps>
         phaseIndex: 5,
         phaseLabel: KILL_CHAIN_PHASES[5].label,
         category: 'PREDICTED',
+        severity: 'critical',
         timestampLabel: 'Projected < 4m',
         title: 'Predicted Escalation: Collection & Exfiltration',
         subtitle: 'Baseline Markov Forecast · Run Behavioral Forecast for live AI synthesis',
@@ -285,13 +401,26 @@ export const IncidentEvolutionTimeline: React.FC<IncidentEvolutionTimelineProps>
     return items.sort((a, b) => a.phaseIndex - b.phaseIndex);
   }, [latestAnalysis, model, telemetryEvents, currentPhaseIndex, predictedPhaseIndex]);
 
+  const severityCounts = useMemo(
+    () => ({
+      all: timelineEvents.length,
+      highAndCritical: timelineEvents.filter((e) => e.severity === 'critical' || e.severity === 'high').length,
+      criticalOnly: timelineEvents.filter((e) => e.severity === 'critical').length,
+      mediumAndLow: timelineEvents.filter((e) => e.severity === 'medium' || e.severity === 'low').length,
+    }),
+    [timelineEvents]
+  );
+
   const filteredEvents = useMemo(() => {
     return timelineEvents.filter((ev) => {
       if (categoryFilter !== 'ALL' && ev.category !== categoryFilter) return false;
       if (selectedPhaseFilter !== null && ev.phaseIndex !== selectedPhaseFilter) return false;
+      if (severityFilter === 'HIGH_ONLY' && ev.severity !== 'critical' && ev.severity !== 'high') return false;
+      if (severityFilter === 'CRITICAL_ONLY' && ev.severity !== 'critical') return false;
+      if (severityFilter === 'MEDIUM_LOW' && ev.severity !== 'medium' && ev.severity !== 'low') return false;
       return true;
     });
-  }, [timelineEvents, categoryFilter, selectedPhaseFilter]);
+  }, [timelineEvents, categoryFilter, selectedPhaseFilter, severityFilter]);
 
   const categoryCounts = useMemo(
     () => ({
@@ -316,6 +445,10 @@ export const IncidentEvolutionTimeline: React.FC<IncidentEvolutionTimelineProps>
               {latestAnalysis?.incidentId || 'LIVE-STREAM'}
             </span>
             <span aria-hidden="true" className="text-slate-600">·</span>
+            <span className="text-slate-300 tabular-nums">
+              DTG {formatNatoDtg(latestAnalysis?.generatedAt)}
+            </span>
+            <span aria-hidden="true" className="text-slate-600">·</span>
             <span className="text-amber-300">
               Predicted Phase: {KILL_CHAIN_PHASES[predictedPhaseIndex].label}
             </span>
@@ -330,6 +463,33 @@ export const IncidentEvolutionTimeline: React.FC<IncidentEvolutionTimelineProps>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {/* Severity Level Dropdown Filter */}
+          <div className="inline-flex items-center gap-1.5 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1 text-[11px] font-mono">
+            <Filter className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+            <label htmlFor="timeline-severity-filter" className="text-slate-400 whitespace-nowrap">
+              {t.incidentControls.severityLevelLabel}:
+            </label>
+            <select
+              id="timeline-severity-filter"
+              value={severityFilter}
+              onChange={(e) => setSeverityFilter(e.target.value as IncidentSeverityFilter)}
+              className="bg-slate-950 text-cyan-300 font-semibold focus:outline-none cursor-pointer pr-1"
+            >
+              <option value="ALL">
+                {t.incidentControls.severityAll} ({severityCounts.all})
+              </option>
+              <option value="HIGH_ONLY">
+                {t.incidentControls.severityHighOnly} ({severityCounts.highAndCritical})
+              </option>
+              <option value="CRITICAL_ONLY">
+                {t.incidentControls.severityCriticalOnly} ({severityCounts.criticalOnly})
+              </option>
+              <option value="MEDIUM_LOW">
+                {t.incidentControls.severityMediumLow} ({severityCounts.mediumAndLow})
+              </option>
+            </select>
+          </div>
+
           <div className="inline-flex p-0.5 bg-slate-950 border border-slate-800 rounded-lg font-mono text-[11px]">
             {(
               [
@@ -511,11 +671,12 @@ export const IncidentEvolutionTimeline: React.FC<IncidentEvolutionTimelineProps>
             type="button"
             onClick={() => {
               setCategoryFilter('ALL');
+              setSeverityFilter('ALL');
               setSelectedPhaseFilter(null);
             }}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-mono text-cyan-300 transition-colors cursor-pointer"
           >
-            Reset Timeline Filters
+            {t.incidentControls.resetFilters}
           </button>
         </div>
       ) : (
@@ -572,6 +733,20 @@ export const IncidentEvolutionTimeline: React.FC<IncidentEvolutionTimelineProps>
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                       <span className={`font-semibold ${visual.labelColor}`}>{visual.label}</span>
                       <span aria-hidden="true" className="text-slate-600">·</span>
+                      <span
+                        className={`font-bold uppercase text-[10px] ${
+                          ev.severity === 'critical'
+                            ? 'text-rose-400'
+                            : ev.severity === 'high'
+                              ? 'text-amber-300'
+                              : ev.severity === 'medium'
+                                ? 'text-cyan-300'
+                                : 'text-slate-400'
+                        }`}
+                      >
+                        {ev.severity}
+                      </span>
+                      <span aria-hidden="true" className="text-slate-600">·</span>
                       <span className="text-slate-300">
                         Phase 0{ev.phaseIndex + 1}: {ev.phaseLabel}
                       </span>
@@ -586,7 +761,7 @@ export const IncidentEvolutionTimeline: React.FC<IncidentEvolutionTimelineProps>
                       <span className={`font-semibold ${visual.labelColor}`}>
                         {ev.metricBadgeText}
                       </span>
-                      {ev.technicalArtifact && (
+                      {(ev.technicalArtifact || (ev.remediationCommands && ev.remediationCommands.length > 0)) && (
                         <button
                           type="button"
                           onClick={() => toggleExpanded(ev.id)}
@@ -615,10 +790,53 @@ export const IncidentEvolutionTimeline: React.FC<IncidentEvolutionTimelineProps>
 
                   <p className="text-xs text-slate-300 leading-relaxed">{ev.detail}</p>
 
-                  {isExpanded && ev.technicalArtifact && (
-                    <pre className="mt-2 p-2.5 rounded-md bg-slate-900 border border-slate-800 text-[11px] font-mono text-slate-300 whitespace-pre-wrap overflow-x-auto leading-relaxed">
-                      {ev.technicalArtifact}
-                    </pre>
+                  {isExpanded && ev.remediationCommands && ev.remediationCommands.length > 0 ? (
+                    <div className="mt-2 space-y-1.5">
+                      {ev.remediationCommands.map((item, idx) => {
+                        const cmdKey = `timeline-rem-${ev.id}-${idx}`;
+                        const isCopied = copiedCommandKey === cmdKey;
+                        return (
+                          <div
+                            key={cmdKey}
+                            className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-slate-900 border border-slate-800 font-mono text-[11px]"
+                          >
+                            <div className="overflow-x-auto whitespace-pre text-slate-200">
+                              <span className="text-cyan-400 mr-1.5">[{item.platform}]</span>
+                              <span>$ {item.command}</span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleCopyCommand(cmdKey, item.command)}
+                              title={t.incidentControls.copyToClipboard}
+                              aria-label={`${t.incidentControls.copyToClipboard}: ${item.command}`}
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[10px] font-mono transition-colors shrink-0 self-end sm:self-auto cursor-pointer whitespace-nowrap ${
+                                isCopied
+                                  ? 'bg-emerald-950/70 border-emerald-700 text-emerald-300'
+                                  : 'bg-slate-950 hover:bg-slate-800 border-slate-700 text-slate-300 hover:text-cyan-300'
+                              }`}
+                            >
+                              {isCopied ? (
+                                <Check className="w-3 h-3 text-emerald-400" />
+                              ) : (
+                                <Copy className="w-3 h-3 text-cyan-400" />
+                              )}
+                              <span>
+                                {isCopied
+                                  ? t.incidentControls.copied
+                                  : t.incidentControls.copyToClipboard}
+                              </span>
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    isExpanded &&
+                    ev.technicalArtifact && (
+                      <pre className="mt-2 p-2.5 rounded-md bg-slate-900 border border-slate-800 text-[11px] font-mono text-slate-300 whitespace-pre-wrap overflow-x-auto leading-relaxed">
+                        {ev.technicalArtifact}
+                      </pre>
+                    )
                   )}
                 </div>
               </li>

@@ -33,6 +33,7 @@ import {
 import * as d3 from 'd3';
 import { AeroMaritimeSecurityOverlay } from './AeroMaritimeSecurityOverlay';
 import { GlobalFiberSubseaPartnersDirectory } from './GlobalFiberSubseaPartnersDirectory';
+import { OpenStackControllerHealthMonitor } from './OpenStackControllerHealthMonitor';
 import { factualWorldLand, factualCountryBorders } from '../utils/geoCartography';
 import { 
   GLOBAL_SUBSEA_CABLES, 
@@ -101,7 +102,7 @@ export const GlobalInfrastructureStatus: React.FC<GlobalInfrastructureStatusProp
   onNavigateToMap,
   onSelectZoneOnMap
 }) => {
-  const [overlayMode, setOverlayMode] = useState<'fleet' | 'aero_maritime'>('fleet');
+  const [overlayMode, setOverlayMode] = useState<'fleet' | 'openstack_controllers' | 'aero_maritime'>('fleet');
   const [simulatedCuts, setSimulatedCuts] = useState<Record<string, boolean>>({});
   const [simulatedJammings, setSimulatedJammings] = useState<Record<string, boolean>>({});
   const [simulatedSolarStorm, setSimulatedSolarStorm] = useState<boolean>(false);
@@ -743,8 +744,19 @@ export const GlobalInfrastructureStatus: React.FC<GlobalInfrastructureStatusProp
           </button>
           <button
             type="button"
+            onClick={() => setOverlayMode('openstack_controllers')}
+            className={`px-3 py-1.5 rounded-lg border transition-colors cursor-pointer ${
+              overlayMode === 'openstack_controllers'
+                ? 'bg-emerald-950 border-emerald-600 text-emerald-200 font-bold'
+                : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            OpenStack Controller Health (Nova · Neutron · Cinder)
+          </button>
+          <button
+            type="button"
             onClick={() => setOverlayMode('aero_maritime')}
-            className={`px-3 py-1.5 rounded-lg border transition-colors ${
+            className={`px-3 py-1.5 rounded-lg border transition-colors cursor-pointer ${
               overlayMode === 'aero_maritime'
                 ? 'bg-sky-950 border-sky-600 text-sky-200 font-bold'
                 : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
@@ -754,12 +766,14 @@ export const GlobalInfrastructureStatus: React.FC<GlobalInfrastructureStatusProp
           </button>
         </div>
         <span className="text-[11px] font-mono text-slate-400">
-          Switch between subsea/orbital health and real-time RF spoofing + firmware attestation
+          Switch between subsea/orbital health, OpenStack cloud controllers, and RF/firmware attestation
         </span>
       </div>
 
       {overlayMode === 'aero_maritime' ? (
         <AeroMaritimeSecurityOverlay />
+      ) : overlayMode === 'openstack_controllers' ? (
+        <OpenStackControllerHealthMonitor />
       ) : (
       <>
       {/* 1. Header & Quick Diagnostics Ribbon */}

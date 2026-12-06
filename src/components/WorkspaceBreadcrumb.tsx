@@ -17,6 +17,7 @@ interface WorkspaceBreadcrumbProps {
  */
 const PARENT_DASHBOARD_MAP: Partial<Record<AppNavTab, AppNavTab>> = {
   // Operations & Maps
+  military_defense: 'overview',
   cti_maps: 'overview',
   infra_status: 'cti_maps',
   threat_intel: 'cti_maps',
@@ -53,6 +54,7 @@ const PARENT_DASHBOARD_MAP: Partial<Record<AppNavTab, AppNavTab>> = {
   health: 'dora_compliance',
   green_dc: 'health',
   knowledge: 'health',
+  oss_sbom: 'knowledge',
   billing: 'overview',
 };
 

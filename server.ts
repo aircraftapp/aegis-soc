@@ -4305,10 +4305,28 @@ app.post('/api/gemini/procurement-copilot', async (req, res) => {
 
   const langLabel: Record<string, string> = { en: 'English', fr: 'French', de: 'German', es: 'Spanish' };
 
-  const founderContext = `Founder & Principal Architect: Uday Moorjani (Vimana Systems Ltd / AegisCore).
-20+ years verified experience: CISSP, ISO 27001 Lead Implementer, Six Sigma Black Belt, ANSSI Regulations, OpenBSD Advanced, Nozomi OT/ICS, Master in TMT Project Financing.
-Past institutional & enterprise missions: Luxembourg Government, TDF (OIV Defence/LPM), Air Liquide (OT/ICS ISA 62443), Airbus (Aerospace IAM/PAM), Court of Justice of the EU (NSX-T multi-DC), Loomis (SWIFT/SEPA), French Ministry of Justice, BNP Paribas (40+ eng SOC Lead, 234 Cisco Nexus switches zero SWIFT downtime), VINCI Construction (185,000 users across 5 continents), Government of Sint Maarten (CISO), École Hexagone Instructor.
-Core offering: Sovereign EDR/XDR, 4-Domain Zero-Trust Microsegmentation (IT, Datacenter, IDMZ, OT/ICS), NIST FIPS 203/204/205 Post-Quantum Cryptography (ML-KEM-768/1024, ML-DSA-65, HSM-as-a-Service), Red/Purple/Blue Team TLPT with cryptographic audit trails, and ISO/IEC 30134 Green Datacenter telemetry.`;
+  const founderContext = `Founder & Principal Architect: Uday Moorjani (Vimana Systems Ltd / AegisCore · 5 rue Camille Guérin, 51450 Bétheny, France · France/EU Mobility · French/English/Creole Native).
+20+ years verified experience · EUR 200M–300M+ cumulative programme oversight & budget authority.
+Security Clearance & Military Background: Confidentiel Défense (France) — operated in LPM/OIV classified environments (TDF, Airbus, BNP Paribas SWIFT, French Ministry of Justice, Government of Sint Maarten). Military College / Military School Diploma (Victoria, Canada, 1999). Formal clearance verification available upon request per standard sponsor-to-sponsor procedures.
+Verified Certifications & Education: ANSSI Regulations (Paris, 2025), OpenBSD Advanced Implementation (Luxembourg, 2025), CISSP (2024, scheduled for renewal), ISO 27001 Lead Implementer (2024, scheduled for renewal), Nozomi Certified Network Engineer OT/ICS/SCADA (2022), Check Point R72/R80 (2017), HPE Converged Systems (2015), NetApp NAS/SAN (2008), IBM Tivoli Netcool (2007). Master's in Finance (TMT Project Financing, 2008), BSc Computer Science Telecommunications (Mumbai, 2005), Military School Diploma (Victoria, Canada, 1999).
+Verified Institutional & Enterprise Track Record:
+- Vimana Systems Ltd (Sept 2023–Present, EUR 34M+ portfolio): External vCISO to classified OIV defence clients; pioneering NIST FIPS 203/204/205 PQC (ML-KEM, ML-DSA, SLH-DSA) & Zero Trust; built Thales Luna HSM-as-a-Service for PQC contract signatures, OT/IT SOC + protocol-rupture OT↔IT gateway, PQC enterprise messenger for cleared staff, Luxembourg govt Zero Trust, IMO/NIS2/ISO 27001 banking/maritime micro-segmentation, open-source sovereign SOC stacks (Wazuh, ELK, OpenCTI, MISP, TheHive, Suricata, OpenBSD PF, Proxmox, OpenStack).
+- École Hexagone (May–Oct 2025): Professor (Bachelor & Master) teaching Defence in Depth, Zero Trust, ZTNA, OPNsense, DevSecOps (Vault, Kubernetes, Terraform, Ansible), and state-sponsored threat actors.
+- TDF (Jan–Jul 2023, OIV Classified, EUR 2M post-M&A): LPM national broadcast security, sovereign SOC (Wazuh/TheHive/OPNsense), CERT-FR/EU, ANSSI C&A, OpenStack.
+- Air Liquide via Capgemini (Sept–Dec 2022, EUR 67M dual-use OT/ICS programme): Nozomi Networks IDS, SCADA cartography, Modbus/DNP3/IEC 61850 anomaly detection, IEC 62443 zones & conduits.
+- Airbus via Capgemini (Mar–Sept 2022, Toulouse): Classified aerospace IAM/PAM, MFA, SSO, PKI lifecycle, OT/IT risk assessments.
+- Court of Justice of the European Union / CJEU (Oct 2021–Jan 2022, Luxembourg, EUR 20–30M): Multi-DC VMware NSX-T VXLAN/GENEVE, 2×100 Gbps Leaf-Spine WAN, Palo Alto, Check Point, F5 WAF.
+- Loomis SASU (May–Sept 2021, EUR 10M national scope): Interim Head of Security — SWIFT/SEPA protection, Azure Synapse security, FreeIPA/Keycloak, open-source SSH/SFTP MFT eliminating proprietary licensing.
+- French Ministry of Justice (Oct–Dec 2020): Defence-Confidential PAM governance & Active Directory hardening.
+- JCDecaux (Jan–Mar 2020): AWS VPC/IAM, Zscaler, Suricata IDS, IoT/OT security.
+- XTREME SAS (Mar 2019–Jan 2020): Open-source PAM alternative to CyberArk for military requirements, LPM SIIV Rule 16, IBM QRadar SIEM Trainer (Natixis, EDF, Orange Cyberdéfense).
+- BNP Paribas BP2I (Oct 2018–Mar 2019, EUR 14M full budget authority — historic group first): Modernised 234 Cisco Nexus core switches with zero SWIFT downtime (99.99% SLA) across 4 countries (FR, LU, BE, EU) + VMware NSX-T LPM SIIV Rules 16/17.
+- Orange Cyberdefense / BNP Paribas Dedicated Banking SOC (Dec 2017–Sept 2018, EUR 20M+ contract): Led 40+ engineers across 5,000+ security devices; cut monthly incidents by -85% (from 250–450 down to 20–50 in <6 months); deployed OpenCTI (custom SBOM/ITIL), MISP, TheHive, Cortex.
+- Government of Sint Maarten (Jun–Sept 2017, < USD 5M): Appointed sole national cybersecurity authority (vCISO) reporting directly to the Governor; secured power grid (SCADA), central bank, and international airport (ISO 27001, EBIOS-RM, BCP).
+- VINCI Construction SI (Nov 2016–May 2017, EUR 100M programme): Enterprise IAM/PAM & VMware NSX for 185,000 users across 5 continents (FreeIPA, Keycloak, Nexus 7000, F5 BIG-IP).
+- Digicel FWI (2016), Collectivity of Saint-Martin (< EUR 3M delegated CIO, datacenter & Smart Grid SCADA, 2012–2015), Canal+ Telecom (2006–2011: Global Caribbean Network GCN-1 submarine cable supervision, DWDM, 200+ Linux servers).
+Candid Governance Transparency: Largest direct-report team led was 40+ engineers in a concentrated Banking SOC (paired with multi-country governance across 4 nations at BNP Paribas & 5 continents at VINCI). AegisCore is a pre-seed live MVP with 0 production SaaS clients yet (distinct from Uday's 20+ year consulting track record).
+Core AegisCore offering: Sovereign EDR/XDR, 4-Domain Zero-Trust Microsegmentation (IT, Datacenter, IDMZ, OT/ICS), NIST FIPS 203/204/205 PQC (ML-KEM-768/1024, ML-DSA-65, HSM-as-a-Service), OpenStack/Multi-OS firewall governance, Red/Purple/Blue Team TLPT with cryptographic audit trails, built-in Six Sigma SPC/DMAIC quality analytics, and ISO/IEC 30134 Green Datacenter telemetry.`;
 
   try {
     const response = await callWithTimeout(
@@ -4432,10 +4450,11 @@ app.post('/api/gemini/executive-advisor', async (req, res) => {
         model: 'gemini-4-hydrogen',
         contents: `Deliverable Type: ${deliverableType}
 Language: ${langLabel[language] || 'English'}
-Founder & Company Context: Uday Moorjani (20+ yrs CISSP, ISO 27001 Lead Implementer, Six Sigma Black Belt, Master in TMT Project Financing; Vimana Systems Ltd / AegisCore sovereign PQC-ZTNA, EDR/XDR, OT/ICS, Red/Purple/Blue Team).
+Founder & Company Context: Uday Moorjani (20+ yrs CISO/vCISO, PAM & OT/ICS Architect; EUR 200M–300M+ cumulative programme oversight; Confidentiel Défense LPM/OIV background; Military College Victoria 1999; ANSSI Regulations 2025, OpenBSD Advanced 2025, Nozomi OT/ICS 2022, CISSP & ISO 27001 Lead Implementer 2024 [scheduled for renewal], Master in TMT Project Financing 2008; BNP Paribas EUR 14M zero-downtime SWIFT across 4 countries; Orange Cyberdefense 40+ eng SOC -85% incident reduction; Capgemini EUR 67M OT/ICS; VINCI EUR 100M 185K users / 5 continents; Sint Maarten sole national CISO reporting to Governor; Vimana Systems Ltd EUR 34M+ portfolio / AegisCore Pre-Seed MVP for sovereign PQC-ZTNA, EDR/XDR, OT/ICS, OpenStack & Red/Purple/Blue Team).
 Request: ${promptInput}`,
         config: {
-          systemInstruction: `You are a Principal Cybersecurity Strategy, Project Finance, and Six Sigma Black Belt Executive Advisor serving European enterprise CISOs, CFOs, and procurement committees.
+          systemInstruction: `You are a Principal Cybersecurity Strategy, Sovereign Defence Bid, and Project Finance Executive Advisor serving European enterprise CISOs, CFOs, and procurement committees.
+Never claim unverified certifications or fabricate AegisCore SaaS customer counts—clearly separate Uday Moorjani's verified 20+ year institutional consulting track record from AegisCore's pre-seed pilot scope.
 Produce crisp, board-ready, factually grounded prose with concrete milestones, acceptance criteria, and measurable KPIs. Respond in ${langLabel[language] || 'English'}.`,
           thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
           responseMimeType: 'application/json',
@@ -4910,6 +4929,503 @@ ${JSON.stringify(custodyBlocks)}`;
   }
   return res.status(502).json({
     error: rawMessage,
+  });
+});
+
+// OpenStack Controller Health Monitor API (Nova, Neutron, Cinder, Ceph & Telecom NFV)
+const reconciledOpenStackTenants = new Set<string>();
+const simulatedDriftTenants = new Set<string>();
+
+app.get('/api/openstack/controller-health', async (req, res) => {
+  const rawCluster = String(req.query.cluster || 'ovh-gra11-snc');
+  const allowedClusters = [
+    'ovh-gra11-snc',
+    'otc-eude-c5',
+    'airgap-mil-core1',
+    'telco-5g-nfvi',
+  ] as const;
+  const clusterId = (allowedClusters as readonly string[]).includes(rawCluster)
+    ? (rawCluster as (typeof allowedClusters)[number])
+    : 'ovh-gra11-snc';
+
+  const now = new Date();
+  const polledAtZ = `${String(now.getUTCHours()).padStart(2, '0')}:${String(
+    now.getUTCMinutes()
+  ).padStart(2, '0')}:${String(now.getUTCSeconds()).padStart(2, '0')}Z`;
+
+  const jitter = (range: number) => Math.round((Math.random() - 0.5) * range);
+
+  const clusterProfiles = {
+    'ovh-gra11-snc': {
+      clusterName: 'OVHcloud Public Cloud GRA11 (ANSSI SecNumCloud 3.2)',
+      openstackRelease: 'OpenStack 2024.1 Caracal',
+      region: 'GRA11',
+      vcpuUsed: 2140 + jitter(68),
+      vcpuTotal: 3200,
+      ramUsedGb: 7480 + jitter(196),
+      ramTotalGb: 12288,
+      storageUsedTb: 268 + jitter(6),
+      storageTotalTb: 440,
+      neutronPortUsedPct: Math.min(96, Math.max(24, 52 + jitter(8))),
+      activeInstances: 312,
+      activeVolumes: 684,
+      floatingIpsBound: 48,
+      cinderIops: 43200 + jitter(2400),
+      baseLat: { nova: 18, neutron: 22, cinder: 21, ceph: 4.2 },
+      ceph: {
+        release: 'Ceph 18.2 Reef',
+        monQuorum: '3/3',
+        mgrActive: 'mgr-gra11-01 (standby: 2)',
+        osdsUp: 64,
+        osdsTotal: 64,
+        pgTotal: 2048,
+        pgActiveClean: 2048,
+        replicationPolicy: '3× RF (RBD) · EC 4+2 (Archive)',
+        throughputGbs: Number((6.8 + (Math.random() - 0.5) * 0.7).toFixed(2)),
+        readWriteLatencyMs: Number((2.4 + (Math.random() - 0.5) * 0.6).toFixed(1)),
+        osdPoolPct: Math.min(92, Math.max(30, 61 + jitter(4))),
+      },
+      telecomNfv: {
+        profileLabel: 'Hybrid Enterprise + Sovereign Edge NFVI',
+        sriovVfUsed: 96 + jitter(8),
+        sriovVfTotal: 192,
+        dpdkPmdCoresActive: 48,
+        dpdkPmdCoresTotal: 64,
+        dpdkRxDropRatePct: 0.0,
+        hugePages1GUsed: 640 + jitter(24),
+        hugePages1GTotal: 1024,
+        numaPinnedVnfCount: 28,
+        bgpEvpnPeersUp: 6,
+        bgpEvpnPeersTotal: 6,
+        activeWorkloads: 'vRouter Edge · Sovereign IMS Gateway · IPsec/PQC Concentrator',
+      },
+    },
+    'otc-eude-c5': {
+      clusterName: 'Open Telekom Cloud eu-de (Biere / Magdeburg)',
+      openstackRelease: 'OpenStack 2023.2 Bobcat',
+      region: 'eu-de',
+      vcpuUsed: 1480 + jitter(52),
+      vcpuTotal: 2560,
+      ramUsedGb: 5120 + jitter(160),
+      ramTotalGb: 8192,
+      storageUsedTb: 184 + jitter(5),
+      storageTotalTb: 320,
+      neutronPortUsedPct: Math.min(96, Math.max(20, 46 + jitter(8))),
+      activeInstances: 246,
+      activeVolumes: 528,
+      floatingIpsBound: 34,
+      cinderIops: 36900 + jitter(1900),
+      baseLat: { nova: 24, neutron: 31, cinder: 28, ceph: 5.1 },
+      ceph: {
+        release: 'Ceph 18.2 Reef',
+        monQuorum: '3/3',
+        mgrActive: 'mgr-eude-01 (standby: 2)',
+        osdsUp: 48,
+        osdsTotal: 48,
+        pgTotal: 1536,
+        pgActiveClean: 1536,
+        replicationPolicy: '3× RF (NVMe SSD) · Barbican LUKS2',
+        throughputGbs: Number((5.4 + (Math.random() - 0.5) * 0.6).toFixed(2)),
+        readWriteLatencyMs: Number((2.9 + (Math.random() - 0.5) * 0.5).toFixed(1)),
+        osdPoolPct: Math.min(92, Math.max(28, 58 + jitter(4))),
+      },
+      telecomNfv: {
+        profileLabel: 'Carrier Wholesale Transit & B2B vBNG',
+        sriovVfUsed: 78 + jitter(6),
+        sriovVfTotal: 160,
+        dpdkPmdCoresActive: 36,
+        dpdkPmdCoresTotal: 48,
+        dpdkRxDropRatePct: 0.0,
+        hugePages1GUsed: 448 + jitter(18),
+        hugePages1GTotal: 768,
+        numaPinnedVnfCount: 22,
+        bgpEvpnPeersUp: 4,
+        bgpEvpnPeersTotal: 4,
+        activeWorkloads: 'vBNG Subscriber Aggregation · DDoS Scrubbing VNF · Carrier NAT',
+      },
+    },
+    'airgap-mil-core1': {
+      clusterName: 'Sovereign Air-Gapped Defense Enclave (Tempest Zone 1)',
+      openstackRelease: 'OpenStack 2024.2 Dalmatian',
+      region: 'mil-eu-core-1',
+      vcpuUsed: 940 + jitter(36),
+      vcpuTotal: 2048,
+      ramUsedGb: 3420 + jitter(96),
+      ramTotalGb: 6144,
+      storageUsedTb: 142 + jitter(4),
+      storageTotalTb: 280,
+      neutronPortUsedPct: Math.min(96, Math.max(18, 39 + jitter(6))),
+      activeInstances: 186,
+      activeVolumes: 410,
+      floatingIpsBound: 0,
+      cinderIops: 51400 + jitter(2100),
+      baseLat: { nova: 11, neutron: 14, cinder: 13, ceph: 3.1 },
+      ceph: {
+        release: 'Ceph 19.2 Squid',
+        monQuorum: '5/5',
+        mgrActive: 'mgr-mil-01 (standby: 2)',
+        osdsUp: 72,
+        osdsTotal: 72,
+        pgTotal: 2048,
+        pgActiveClean: 2048,
+        replicationPolicy: '3× RF (FIPS 140-3 HSM KMIP)',
+        throughputGbs: Number((8.9 + (Math.random() - 0.5) * 0.8).toFixed(2)),
+        readWriteLatencyMs: Number((1.7 + (Math.random() - 0.5) * 0.4).toFixed(1)),
+        osdPoolPct: Math.min(92, Math.max(25, 51 + jitter(4))),
+      },
+      telecomNfv: {
+        profileLabel: 'Tactical SATCOM / Radio Core NFVI (Air-Gapped)',
+        sriovVfUsed: 64 + jitter(4),
+        sriovVfTotal: 128,
+        dpdkPmdCoresActive: 32,
+        dpdkPmdCoresTotal: 48,
+        dpdkRxDropRatePct: 0.0,
+        hugePages1GUsed: 512 + jitter(16),
+        hugePages1GTotal: 768,
+        numaPinnedVnfCount: 19,
+        bgpEvpnPeersUp: 4,
+        bgpEvpnPeersTotal: 4,
+        activeWorkloads: 'Tactical 5G Private Core · SATCOM Modem VNF · Optical Diode Telemetry',
+      },
+    },
+    'telco-5g-nfvi': {
+      clusterName: 'Telecom Carrier NFVI Core · 5G SA UPF / IMS (ETSI NFV VIM)',
+      openstackRelease: 'OpenStack 2024.1 Caracal (Telco NFVI)',
+      region: 'fr-par-telco1',
+      vcpuUsed: 3420 + jitter(84),
+      vcpuTotal: 4608,
+      ramUsedGb: 12680 + jitter(240),
+      ramTotalGb: 16384,
+      storageUsedTb: 412 + jitter(8),
+      storageTotalTb: 640,
+      neutronPortUsedPct: Math.min(96, Math.max(40, 74 + jitter(7))),
+      activeInstances: 486,
+      activeVolumes: 1120,
+      floatingIpsBound: 12,
+      cinderIops: 78600 + jitter(3200),
+      baseLat: { nova: 14, neutron: 16, cinder: 15, ceph: 2.8 },
+      ceph: {
+        release: 'Ceph 19.2 Squid (All-NVMe RBD)',
+        monQuorum: '5/5',
+        mgrActive: 'mgr-telco-01 (standby: 2)',
+        osdsUp: 96,
+        osdsTotal: 96,
+        pgTotal: 4096,
+        pgActiveClean: 4096,
+        replicationPolicy: '3× RF NVMe (RBD) · RGW CDR Archive',
+        throughputGbs: Number((12.4 + (Math.random() - 0.5) * 1.1).toFixed(2)),
+        readWriteLatencyMs: Number((1.4 + (Math.random() - 0.5) * 0.3).toFixed(1)),
+        osdPoolPct: Math.min(92, Math.max(45, 64 + jitter(4))),
+      },
+      telecomNfv: {
+        profileLabel: 'Carrier 5G SA Core · UPF / SMF / IMS VoLTE (ETSI NFV)',
+        sriovVfUsed: 218 + jitter(10),
+        sriovVfTotal: 256,
+        dpdkPmdCoresActive: 88,
+        dpdkPmdCoresTotal: 96,
+        dpdkRxDropRatePct: 0.0,
+        hugePages1GUsed: 1344 + jitter(32),
+        hugePages1GTotal: 1536,
+        numaPinnedVnfCount: 64,
+        bgpEvpnPeersUp: 8,
+        bgpEvpnPeersTotal: 8,
+        activeWorkloads: '5G SA UPF (SR-IOV 100GbE) · AMF/SMF Control Plane · IMS/VoLTE · vBNG/MPLS PE',
+      },
+    },
+  } as const;
+
+  const p = clusterProfiles[clusterId];
+  const soarKey = `${clusterId}:ten-soar-mesh`;
+  const telcoKey = `${clusterId}:ten-telco-5g-upf`;
+  const isSoarMeshDrifted = !reconciledOpenStackTenants.has(soarKey);
+  const isTelcoUpfDrifted = simulatedDriftTenants.has(telcoKey);
+  const hasAnyDrift = isSoarMeshDrifted || isTelcoUpfDrifted;
+
+  // Optional live probe latency measurement if customer configures OpenStack API URLs via env
+  let pollingSource: 'live_api' | 'sovereign_simulator' = 'sovereign_simulator';
+  let novaLat = Math.max(6, p.baseLat.nova + jitter(6));
+  let neutronLat = Math.max(8, p.baseLat.neutron + jitter(7));
+  let cinderLat = Math.max(7, p.baseLat.cinder + jitter(6));
+  const cephLat = Number(Math.max(1.1, p.baseLat.ceph + (Math.random() - 0.5) * 1.2).toFixed(1));
+
+  if (process.env.OPENSTACK_NOVA_URL && process.env.OPENSTACK_AUTH_TOKEN) {
+    try {
+      const t0 = Date.now();
+      const resp = await fetch(`${process.env.OPENSTACK_NOVA_URL}/os-services`, {
+        headers: { 'X-Auth-Token': process.env.OPENSTACK_AUTH_TOKEN },
+        signal: AbortSignal.timeout(2500),
+      });
+      if (resp.ok) {
+        novaLat = Math.max(1, Date.now() - t0);
+        pollingSource = 'live_api';
+      }
+    } catch {
+      // Keep sovereign telemetry baseline when upstream private endpoint is unreachable
+    }
+  }
+
+  const sriovPct = Math.round((p.telecomNfv.sriovVfUsed / p.telecomNfv.sriovVfTotal) * 100);
+  const hugePagesPct = Math.round(
+    (p.telecomNfv.hugePages1GUsed / p.telecomNfv.hugePages1GTotal) * 100
+  );
+
+  return res.json({
+    clusterId,
+    clusterName: p.clusterName,
+    openstackRelease: p.openstackRelease,
+    region: p.region,
+    polledAtZ,
+    pollingSource,
+    clusterStatus: hasAnyDrift ? 'DEGRADED' : 'HEALTHY',
+    resourceSummary: {
+      vcpuUsed: p.vcpuUsed,
+      vcpuTotal: p.vcpuTotal,
+      ramUsedGb: p.ramUsedGb,
+      ramTotalGb: p.ramTotalGb,
+      storageUsedTb: p.storageUsedTb,
+      storageTotalTb: p.storageTotalTb,
+      neutronPortUsedPct: p.neutronPortUsedPct,
+      activeInstances: p.activeInstances,
+      activeVolumes: p.activeVolumes,
+      floatingIpsBound: p.floatingIpsBound,
+      cinderIops: p.cinderIops,
+    },
+    cephHealth: {
+      status: 'HEALTH_OK' as const,
+      release: p.ceph.release,
+      monQuorum: p.ceph.monQuorum,
+      mgrActive: p.ceph.mgrActive,
+      osdsUp: p.ceph.osdsUp,
+      osdsTotal: p.ceph.osdsTotal,
+      pgTotal: p.ceph.pgTotal,
+      pgActiveClean: p.ceph.pgActiveClean,
+      replicationPolicy: p.ceph.replicationPolicy,
+      throughputGbs: p.ceph.throughputGbs,
+      readWriteLatencyMs: p.ceph.readWriteLatencyMs,
+      osdPoolPct: p.ceph.osdPoolPct,
+      rbdLatencyMs: cephLat,
+    },
+    telecomNfv: {
+      ...p.telecomNfv,
+      sriovPct,
+      hugePagesPct,
+    },
+    endpoints: [
+      {
+        service: 'Nova',
+        apiVersion: 'Compute v2.1',
+        endpointPath: '/v2.1/os-services · /os-hypervisors/statistics',
+        httpStatus: 200,
+        latencyMs: novaLat,
+        quorumOnline: 3,
+        quorumTotal: 3,
+        status: 'HEALTHY',
+        daemons: [
+          { name: 'nova-api', host: `${p.region}-ctrl-01`, state: 'up', updatedAtZ: polledAtZ },
+          { name: 'nova-scheduler', host: `${p.region}-ctrl-02`, state: 'up', updatedAtZ: polledAtZ },
+          { name: 'nova-conductor', host: `${p.region}-ctrl-03`, state: 'up', updatedAtZ: polledAtZ },
+        ],
+        primaryMetricLabel: 'vCPU & NUMA Pinning',
+        primaryMetricValue: `${p.vcpuUsed} / ${p.vcpuTotal} cores`,
+        utilizationPct: Math.round((p.vcpuUsed / p.vcpuTotal) * 100),
+        secondaryDetail: `RAM ${Math.round((p.ramUsedGb / p.ramTotalGb) * 100)}% · ${p.telecomNfv.numaPinnedVnfCount} NUMA-pinned Telco VNFs`,
+      },
+      {
+        service: 'Neutron',
+        apiVersion: 'Networking v2.0',
+        endpointPath: '/v2.0/agents · /v2.0/networks · /v2.0/routers',
+        httpStatus: 200,
+        latencyMs: neutronLat,
+        quorumOnline: 3,
+        quorumTotal: 3,
+        status: hasAnyDrift ? 'DEGRADED' : 'HEALTHY',
+        daemons: [
+          { name: 'ovn-northd', host: `${p.region}-net-01`, state: 'up', updatedAtZ: polledAtZ },
+          { name: 'neutron-server', host: `${p.region}-net-02`, state: 'up', updatedAtZ: polledAtZ },
+          {
+            name: 'ovn-controller-gw',
+            host: `${p.region}-net-03`,
+            state: hasAnyDrift ? 'degraded' : 'up',
+            updatedAtZ: polledAtZ,
+          },
+        ],
+        primaryMetricLabel: 'OVN NB/SB & SR-IOV',
+        primaryMetricValue: hasAnyDrift
+          ? `2/3 Synced · SR-IOV ${sriovPct}%`
+          : `3/3 Synced · SR-IOV ${sriovPct}%`,
+        utilizationPct: p.neutronPortUsedPct,
+        secondaryDetail: `OVS-DPDK ${p.telecomNfv.dpdkPmdCoresActive}/${p.telecomNfv.dpdkPmdCoresTotal} PMD · BGP-EVPN ${p.telecomNfv.bgpEvpnPeersUp}/${p.telecomNfv.bgpEvpnPeersTotal}`,
+      },
+      {
+        service: 'Cinder',
+        apiVersion: 'Block Storage v3 + Ceph RBD',
+        endpointPath: '/v3/os-services · /scheduler-stats/get_pools',
+        httpStatus: 200,
+        latencyMs: cinderLat,
+        quorumOnline: 3,
+        quorumTotal: 3,
+        status: 'HEALTHY',
+        daemons: [
+          { name: 'cinder-api', host: `${p.region}-sto-01`, state: 'up', updatedAtZ: polledAtZ },
+          { name: 'cinder-scheduler', host: `${p.region}-sto-02`, state: 'up', updatedAtZ: polledAtZ },
+          {
+            name: 'cinder-volume@ceph-rbd',
+            host: `${p.region}-sto-03`,
+            state: 'up',
+            updatedAtZ: polledAtZ,
+          },
+        ],
+        primaryMetricLabel: 'Ceph RBD Encrypted Pool',
+        primaryMetricValue: `${p.storageUsedTb} / ${p.storageTotalTb} TB`,
+        utilizationPct: Math.round((p.storageUsedTb / p.storageTotalTb) * 100),
+        secondaryDetail: `${p.ceph.osdsUp}/${p.ceph.osdsTotal} OSDs up · ${p.ceph.throughputGbs} GB/s · LUKS2`,
+      },
+    ],
+    tenantTopologies: [
+      {
+        tenantId: 'ten-telco-5g-upf',
+        tenantName: 'telco-5g-upf-core',
+        workloadProfile: 'Telecom 5G UPF · SR-IOV',
+        overlayType: 'SR-IOV + EVPN',
+        vniSegmentId: 4050,
+        networksCount: 8,
+        routersCount: 4,
+        activePorts: 196,
+        novaVcpuPct: Math.min(95, 76 + jitter(6)),
+        neutronQuotaPct: Math.min(95, 84 + jitter(5)),
+        cinderCephPct: Math.min(95, 68 + jitter(4)),
+        ovnNbRevision: 9412,
+        ovnSbRevision: isTelcoUpfDrifted ? 9408 : 9412,
+        sgParityPct: isTelcoUpfDrifted ? 94.8 : 100,
+        consistencyStatus: isTelcoUpfDrifted ? 'DRIFT_DETECTED' : 'CONSISTENT',
+        driftDetail: isTelcoUpfDrifted
+          ? 'SR-IOV VF VLAN-4050 trunk & OVN Southbound DB 4 revisions behind on compute-telco-02'
+          : null,
+        lastVerifiedZ: polledAtZ,
+      },
+      {
+        tenantId: 'ten-soar-mesh',
+        tenantName: 'soar-automation-mesh',
+        workloadProfile: 'XDR / SOAR Telemetry',
+        overlayType: 'OVN Geneve',
+        vniSegmentId: 2090,
+        networksCount: 4,
+        routersCount: 2,
+        activePorts: 88,
+        novaVcpuPct: Math.min(95, 58 + jitter(6)),
+        neutronQuotaPct: Math.min(95, 62 + jitter(5)),
+        cinderCephPct: Math.min(95, 64 + jitter(4)),
+        ovnNbRevision: 5114,
+        ovnSbRevision: isSoarMeshDrifted ? 5111 : 5114,
+        sgParityPct: isSoarMeshDrifted ? 96.4 : 100,
+        consistencyStatus: isSoarMeshDrifted ? 'DRIFT_DETECTED' : 'CONSISTENT',
+        driftDetail: isSoarMeshDrifted
+          ? 'OVN Southbound DB 3 revisions behind Northbound on chassis hv-edge-04'
+          : null,
+        lastVerifiedZ: polledAtZ,
+      },
+      {
+        tenantId: 'ten-telco-ims',
+        tenantName: 'telco-ims-volte-plane',
+        workloadProfile: 'Telecom IMS · OVS-DPDK',
+        overlayType: 'OVS-DPDK Geneve',
+        vniSegmentId: 4088,
+        networksCount: 5,
+        routersCount: 2,
+        activePorts: 134,
+        novaVcpuPct: Math.min(95, 69 + jitter(5)),
+        neutronQuotaPct: Math.min(95, 71 + jitter(5)),
+        cinderCephPct: Math.min(95, 55 + jitter(4)),
+        ovnNbRevision: 7305,
+        ovnSbRevision: 7305,
+        sgParityPct: 100,
+        consistencyStatus: 'CONSISTENT',
+        driftDetail: null,
+        lastVerifiedZ: polledAtZ,
+      },
+      {
+        tenantId: 'ten-def-c2',
+        tenantName: 'def-c2-prod',
+        workloadProfile: 'Defense C2 · Ceph RBD',
+        overlayType: 'OVN Geneve',
+        vniSegmentId: 2040,
+        networksCount: 6,
+        routersCount: 2,
+        activePorts: 142,
+        novaVcpuPct: Math.min(95, 63 + jitter(5)),
+        neutronQuotaPct: Math.min(95, 54 + jitter(4)),
+        cinderCephPct: Math.min(95, 72 + jitter(4)),
+        ovnNbRevision: 8419,
+        ovnSbRevision: 8419,
+        sgParityPct: 100,
+        consistencyStatus: 'CONSISTENT',
+        driftDetail: null,
+        lastVerifiedZ: polledAtZ,
+      },
+      {
+        tenantId: 'ten-enclave-red',
+        tenantName: 'enclave-classified',
+        workloadProfile: 'Classified Air-Gap VRF',
+        overlayType: 'VXLAN EVPN',
+        vniSegmentId: 9010,
+        networksCount: 3,
+        routersCount: 1,
+        activePorts: 64,
+        novaVcpuPct: Math.min(95, 44 + jitter(4)),
+        neutronQuotaPct: Math.min(95, 38 + jitter(4)),
+        cinderCephPct: Math.min(95, 59 + jitter(3)),
+        ovnNbRevision: 3102,
+        ovnSbRevision: 3102,
+        sgParityPct: 100,
+        consistencyStatus: 'CONSISTENT',
+        driftDetail: null,
+        lastVerifiedZ: polledAtZ,
+      },
+    ],
+  });
+});
+
+app.post('/api/openstack/reconcile-topology', (req, res) => {
+  const clusterId = String(req.body?.clusterId || '').trim();
+  const tenantId = String(req.body?.tenantId || '').trim();
+  if (!clusterId || !tenantId) {
+    return res.status(400).json({ error: 'clusterId and tenantId are required' });
+  }
+  const key = `${clusterId}:${tenantId}`;
+  reconciledOpenStackTenants.add(key);
+  simulatedDriftTenants.delete(key);
+
+  const now = new Date();
+  const reconciledAtZ = `${String(now.getUTCHours()).padStart(2, '0')}:${String(
+    now.getUTCMinutes()
+  ).padStart(2, '0')}:${String(now.getUTCSeconds()).padStart(2, '0')}Z`;
+
+  return res.json({
+    ok: true,
+    clusterId,
+    tenantId,
+    syncedRevision: tenantId === 'ten-telco-5g-upf' ? 9412 : 5114,
+    reconciledAtZ,
+  });
+});
+
+app.post('/api/openstack/simulate-drift', (req, res) => {
+  const clusterId = String(req.body?.clusterId || 'ovh-gra11-snc').trim();
+  const tenantId = String(req.body?.tenantId || 'ten-telco-5g-upf').trim();
+  const key = `${clusterId}:${tenantId}`;
+  reconciledOpenStackTenants.delete(key);
+  simulatedDriftTenants.add(key);
+
+  const now = new Date();
+  const injectedAtZ = `${String(now.getUTCHours()).padStart(2, '0')}:${String(
+    now.getUTCMinutes()
+  ).padStart(2, '0')}:${String(now.getUTCSeconds()).padStart(2, '0')}Z`;
+
+  return res.json({
+    ok: true,
+    clusterId,
+    tenantId,
+    injectedAtZ,
   });
 });
 

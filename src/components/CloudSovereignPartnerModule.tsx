@@ -78,6 +78,9 @@ interface SlaAlertNotification {
 
 const PROVIDER_ORDER: SovereignCloudProviderId[] = [
   'outscale',
+  'ovhcloud',
+  'otc',
+  'openstack_airgap',
   'scaleway',
   'ionis',
   'ionos',
@@ -92,6 +95,9 @@ const CORE_SLA_MONITORED_PARTNERS: SovereignCloudProviderId[] = [
 
 const DEFAULT_SLA_THRESHOLDS: Record<SovereignCloudProviderId, PartnerSlaThresholds> = {
   outscale: { minUptimePct: 99.95, minCompliancePct: 100, maxLatencyMs: 90 },
+  ovhcloud: { minUptimePct: 99.95, minCompliancePct: 100, maxLatencyMs: 85 },
+  otc: { minUptimePct: 99.95, minCompliancePct: 100, maxLatencyMs: 90 },
+  openstack_airgap: { minUptimePct: 99.99, minCompliancePct: 100, maxLatencyMs: 40 },
   scaleway: { minUptimePct: 99.9, minCompliancePct: 100, maxLatencyMs: 95 },
   ionis: { minUptimePct: 99.85, minCompliancePct: 100, maxLatencyMs: 110 },
   ionos: { minUptimePct: 99.9, minCompliancePct: 100, maxLatencyMs: 95 },
@@ -100,6 +106,9 @@ const DEFAULT_SLA_THRESHOLDS: Record<SovereignCloudProviderId, PartnerSlaThresho
 
 const buildInitialDeployments = (): Record<SovereignCloudProviderId, SovereignDeploymentUnit[]> => ({
   outscale: SOVEREIGN_CLOUD_PROVIDERS.outscale.deployments,
+  ovhcloud: SOVEREIGN_CLOUD_PROVIDERS.ovhcloud.deployments,
+  otc: SOVEREIGN_CLOUD_PROVIDERS.otc.deployments,
+  openstack_airgap: SOVEREIGN_CLOUD_PROVIDERS.openstack_airgap.deployments,
   scaleway: SOVEREIGN_CLOUD_PROVIDERS.scaleway.deployments,
   ionis: SOVEREIGN_CLOUD_PROVIDERS.ionis.deployments,
   ionos: SOVEREIGN_CLOUD_PROVIDERS.ionos.deployments,
@@ -111,6 +120,9 @@ const buildInitialSecurityGroups = (): Record<
   SovereignSecurityGroupAudit[]
 > => ({
   outscale: SOVEREIGN_CLOUD_PROVIDERS.outscale.securityGroups,
+  ovhcloud: SOVEREIGN_CLOUD_PROVIDERS.ovhcloud.securityGroups,
+  otc: SOVEREIGN_CLOUD_PROVIDERS.otc.securityGroups,
+  openstack_airgap: SOVEREIGN_CLOUD_PROVIDERS.openstack_airgap.securityGroups,
   scaleway: SOVEREIGN_CLOUD_PROVIDERS.scaleway.securityGroups,
   ionis: SOVEREIGN_CLOUD_PROVIDERS.ionis.securityGroups,
   ionos: SOVEREIGN_CLOUD_PROVIDERS.ionos.securityGroups,
@@ -119,6 +131,9 @@ const buildInitialSecurityGroups = (): Record<
 
 const buildInitialAuditLogs = (): Record<SovereignCloudProviderId, SovereignApiAuditLog[]> => ({
   outscale: SOVEREIGN_CLOUD_PROVIDERS.outscale.auditLogs,
+  ovhcloud: SOVEREIGN_CLOUD_PROVIDERS.ovhcloud.auditLogs,
+  otc: SOVEREIGN_CLOUD_PROVIDERS.otc.auditLogs,
+  openstack_airgap: SOVEREIGN_CLOUD_PROVIDERS.openstack_airgap.auditLogs,
   scaleway: SOVEREIGN_CLOUD_PROVIDERS.scaleway.auditLogs,
   ionis: SOVEREIGN_CLOUD_PROVIDERS.ionis.auditLogs,
   ionos: SOVEREIGN_CLOUD_PROVIDERS.ionos.auditLogs,
@@ -126,42 +141,63 @@ const buildInitialAuditLogs = (): Record<SovereignCloudProviderId, SovereignApiA
 });
 
 const buildInitialLiveHealth = (): Record<SovereignCloudProviderId, PartnerLiveHealth> => {
-  const nowUtc = new Date().toISOString().slice(11, 19) + ' UTC';
+  const nowZulu = new Date().toISOString().slice(11, 19) + 'Z';
   return {
     outscale: {
       uptimePct: SOVEREIGN_CLOUD_PROVIDERS.outscale.baselineUptimePct,
       latencyMs: SOVEREIGN_CLOUD_PROVIDERS.outscale.baselineLatencyMs,
       degradedWarning: false,
       slaUptimePenalty: 0,
-      lastHeartbeat: nowUtc,
+      lastHeartbeat: nowZulu,
+    },
+    ovhcloud: {
+      uptimePct: SOVEREIGN_CLOUD_PROVIDERS.ovhcloud.baselineUptimePct,
+      latencyMs: SOVEREIGN_CLOUD_PROVIDERS.ovhcloud.baselineLatencyMs,
+      degradedWarning: false,
+      slaUptimePenalty: 0,
+      lastHeartbeat: nowZulu,
+    },
+    otc: {
+      uptimePct: SOVEREIGN_CLOUD_PROVIDERS.otc.baselineUptimePct,
+      latencyMs: SOVEREIGN_CLOUD_PROVIDERS.otc.baselineLatencyMs,
+      degradedWarning: false,
+      slaUptimePenalty: 0,
+      lastHeartbeat: nowZulu,
+    },
+    openstack_airgap: {
+      uptimePct: SOVEREIGN_CLOUD_PROVIDERS.openstack_airgap.baselineUptimePct,
+      latencyMs: SOVEREIGN_CLOUD_PROVIDERS.openstack_airgap.baselineLatencyMs,
+      degradedWarning: false,
+      slaUptimePenalty: 0,
+      lastHeartbeat: nowZulu,
     },
     scaleway: {
       uptimePct: SOVEREIGN_CLOUD_PROVIDERS.scaleway.baselineUptimePct,
       latencyMs: SOVEREIGN_CLOUD_PROVIDERS.scaleway.baselineLatencyMs,
       degradedWarning: false,
       slaUptimePenalty: 0,
-      lastHeartbeat: nowUtc,
+      lastHeartbeat: nowZulu,
     },
     ionis: {
       uptimePct: SOVEREIGN_CLOUD_PROVIDERS.ionis.baselineUptimePct,
       latencyMs: SOVEREIGN_CLOUD_PROVIDERS.ionis.baselineLatencyMs,
       degradedWarning: false,
       slaUptimePenalty: 0,
-      lastHeartbeat: nowUtc,
+      lastHeartbeat: nowZulu,
     },
     ionos: {
       uptimePct: SOVEREIGN_CLOUD_PROVIDERS.ionos.baselineUptimePct,
       latencyMs: SOVEREIGN_CLOUD_PROVIDERS.ionos.baselineLatencyMs,
       degradedWarning: false,
       slaUptimePenalty: 0,
-      lastHeartbeat: nowUtc,
+      lastHeartbeat: nowZulu,
     },
     google: {
       uptimePct: SOVEREIGN_CLOUD_PROVIDERS.google.baselineUptimePct,
       latencyMs: SOVEREIGN_CLOUD_PROVIDERS.google.baselineLatencyMs,
       degradedWarning: false,
       slaUptimePenalty: 0,
-      lastHeartbeat: nowUtc,
+      lastHeartbeat: nowZulu,
     },
   };
 };
@@ -191,11 +227,14 @@ export const CloudSovereignPartnerModule: React.FC<CloudSovereignPartnerModulePr
   const [lastSyncedByProvider, setLastSyncedByProvider] = useState<
     Record<SovereignCloudProviderId, string>
   >({
-    outscale: '22:55:14 UTC',
-    scaleway: '22:56:04 UTC',
-    ionis: '22:56:11 UTC',
-    ionos: '22:55:49 UTC',
-    google: '22:56:22 UTC',
+    outscale: '16:28:14Z',
+    ovhcloud: '16:28:22Z',
+    otc: '16:28:19Z',
+    openstack_airgap: '16:28:25Z',
+    scaleway: '16:28:04Z',
+    ionis: '16:28:11Z',
+    ionos: '16:27:49Z',
+    google: '16:28:20Z',
   });
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
   const [selectedProbeId, setSelectedProbeId] = useState<OutscaleProbeActionId>('ReadVms');
@@ -209,6 +248,9 @@ export const CloudSovereignPartnerModule: React.FC<CloudSovereignPartnerModulePr
   const [isSlaPanelOpen, setIsSlaPanelOpen] = useState<boolean>(false);
   const prevBreachSignatureRef = useRef<Record<SovereignCloudProviderId, string>>({
     outscale: '',
+    ovhcloud: '',
+    otc: '',
+    openstack_airgap: '',
     scaleway: '',
     ionis: '',
     ionos: '',

@@ -18,6 +18,10 @@ import { FirewallNode, EdrSensor } from '../types/security';
 import { SovereignEuDeploymentPanel } from './SovereignEuDeploymentPanel';
 import { SecuritySolutionsFlowMatrix } from './SecuritySolutionsFlowMatrix';
 import { OnPremCloudSecurityConsole } from './OnPremCloudSecurityConsole';
+import { ComputePerformanceProfiler } from './ComputePerformanceProfiler';
+import { DigitalTwinTopologyExplorer } from './DigitalTwinTopologyExplorer';
+import { ComplianceDigitalTwinArchitecturesLibrary } from './ComplianceDigitalTwinArchitecturesLibrary';
+import { useI18n } from '../i18n/translations';
 
 interface SystemArchitectureViewProps {
   firewalls: FirewallNode[];
@@ -26,7 +30,7 @@ interface SystemArchitectureViewProps {
   onNavigateToFirewalls?: () => void;
 }
 
-type DiagramScope = 'all' | 'ha_clustering' | 'ztna_gateway' | 'ebpf_offload' | 'sovereign_eu_deploy';
+type DiagramScope = 'all' | 'ha_clustering' | 'ztna_gateway' | 'ebpf_offload' | 'sovereign_eu_deploy' | 'compute_profiler';
 type FailoverScenario = 'nominal' | 'primary_node_down' | 'control_partition';
 type PacketFlowClass = 'ddos_drop' | 'pqc_tls' | 'wg_oob_psk' | 'edr_lsm_block';
 
@@ -398,6 +402,7 @@ export const SystemArchitectureView: React.FC<SystemArchitectureViewProps> = ({
   onNavigateToZtna,
   onNavigateToFirewalls,
 }) => {
+  const { t } = useI18n();
   const [diagramScope, setDiagramScope] = useState<DiagramScope>('all');
   const [failoverScenario, setFailoverScenario] = useState<FailoverScenario>('nominal');
   const [packetFlowClass, setPacketFlowClass] = useState<PacketFlowClass>('pqc_tls');
@@ -550,11 +555,12 @@ flowchart TB
           <div className="inline-flex flex-wrap p-1 bg-slate-900 border border-slate-800 rounded-lg font-mono text-xs">
             {(
               [
-                { id: 'all', label: 'All Blueprints (4)' },
+                { id: 'all', label: 'All Blueprints (5)' },
                 { id: 'ha_clustering', label: '01. HA Clustering' },
                 { id: 'ztna_gateway', label: '02. ZTNA Gateway' },
                 { id: 'ebpf_offload', label: '03. eBPF Offload' },
                 { id: 'sovereign_eu_deploy', label: '04. Sovereign EU Deploy (.zip + PQC)' },
+                { id: 'compute_profiler', label: t.gpuOps.profilerTabLabel },
               ] as const
             ).map((opt) => (
               <button
@@ -2011,6 +2017,17 @@ flowchart TB
       {(diagramScope === 'all' || diagramScope === 'sovereign_eu_deploy') && (
         <SovereignEuDeploymentPanel />
       )}
+
+      {/* Compute Performance Profiler — Synthetic GPU Inference Stress Test */}
+      {(diagramScope === 'all' || diagramScope === 'compute_profiler') && (
+        <ComputePerformanceProfiler firewalls={firewalls} edrSensors={edrSensors} />
+      )}
+
+      {/* Digital Twin Topology Explorer (Interactive 3D-Projected D3.js OpenStack Cluster Graph) */}
+      <DigitalTwinTopologyExplorer />
+
+      {/* Compliance & Digital Twin Reference System Architectures Library (10 D3 Blueprints) */}
+      <ComplianceDigitalTwinArchitecturesLibrary />
 
       {/* Security Solutions Network Flow & Feature-Set Matrix */}
       <SecuritySolutionsFlowMatrix />

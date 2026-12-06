@@ -12,7 +12,9 @@ import {
   ExternalLink,
   Maximize2,
   ShieldCheck,
-  Lock
+  Lock,
+  Copy,
+  Check
 } from 'lucide-react';
 import {
   FirewallNode,
@@ -31,6 +33,8 @@ import { CloudSovereignPartnerModule } from './CloudSovereignPartnerModule';
 import { CybersecurityMaturityScorecard } from './CybersecurityMaturityScorecard';
 import { Nis2ComplianceAuditorPanel } from './Nis2ComplianceAuditorPanel';
 import { GlobalThreatIntelSummaryWidget } from './GlobalThreatIntelSummaryWidget';
+import { TelecomTrafficAnalyticsWidget } from './TelecomTrafficAnalyticsWidget';
+import { useI18n } from '../i18n/translations';
 
 interface SocOverviewProps {
   firewalls: FirewallNode[];
@@ -65,10 +69,41 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
   onOpenComplianceArtifacts,
   isSoarExecuting,
 }) => {
+  const { t } = useI18n();
   const [radarDomainMode, setRadarDomainMode] = useState<'SPLIT' | 'IT_ONLY' | 'OT_ONLY'>('SPLIT');
+  const [copiedRemediationKey, setCopiedRemediationKey] = useState<string | null>(null);
   const totalBlocked = firewalls.reduce((acc, f) => acc + f.blockedToday, 0);
   const totalThroughput = firewalls.reduce((acc, f) => acc + f.throughputMbps, 0);
   const criticalEventsCount = telemetryEvents.filter(e => e.severity === 'critical').length;
+
+  const handleCopyRemediationSnippet = (key: string, commandText: string) => {
+    if (!commandText) return;
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(commandText).catch(() => {
+        const ta = document.createElement('textarea');
+        ta.value = commandText;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      });
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = commandText;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    setCopiedRemediationKey(key);
+    setTimeout(() => {
+      setCopiedRemediationKey((prev) => (prev === key ? null : prev));
+    }, 2000);
+  };
 
   return (
     <div className="space-y-6">
@@ -216,6 +251,13 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
                 className="text-emerald-300 hover:text-emerald-200 bg-emerald-950/70 hover:bg-emerald-900/80 px-2.5 py-1 rounded-md border border-emerald-800/80 font-mono text-[11px] transition-colors font-semibold"
               >
                 Physical Hardware Audit [SBOM]
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigateTab('oss_sbom')}
+                className="text-cyan-300 hover:text-cyan-200 bg-cyan-950/70 hover:bg-cyan-900/80 px-2.5 py-1 rounded-md border border-cyan-800/80 font-mono text-[11px] transition-colors font-semibold"
+              >
+                OSS Stack [BSD·MIT·Apache]
               </button>
             </div>
             <button
@@ -554,6 +596,9 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
         isSoarExecuting={isSoarExecuting}
       />
 
+      {/* Carrier-Grade OpenStack NFV Telecom Traffic Analytics (SIP / Diameter / GTP Pre-DPI Congestion Monitor) */}
+      <TelecomTrafficAnalyticsWidget onNavigateTab={onNavigateTab} />
+
       {/* Synchronized Threat Prediction & Automated Playbook Summary */}
       {latestAnalysis && (
         <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
@@ -632,13 +677,83 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
               </div>
             </div>
 
-            <div className="bg-slate-950/60 border border-slate-800/80 rounded-lg p-3 space-y-1.5">
-              <span className="text-slate-400 font-medium">Multi-Firewall Synchronized Actions</span>
-              <div className="space-y-1 font-mono text-[11px] text-slate-300">
-                <div>OpenBSD: <span className="text-cyan-400">{latestAnalysis.automatedRemediations.openbsdPf.action}</span></div>
-                <div>FreeBSD: <span className="text-cyan-400">{latestAnalysis.automatedRemediations.freebsdIpfw.action}</span></div>
-                <div>Linux eBPF: <span className="text-cyan-400">{latestAnalysis.automatedRemediations.linuxNftables.action}</span></div>
-                <div>Palo Alto: <span className="text-cyan-400">{latestAnalysis.automatedRemediations.commercialPanOs.action}</span></div>
+            <div className="bg-slate-950/60 border border-slate-800/80 rounded-lg p-3 space-y-2">
+              <span className="text-slate-400 font-medium block">Multi-Firewall Synchronized Actions</span>
+              <div className="space-y-2 font-mono text-[11px] text-slate-300">
+                {(
+                  [
+                    {
+                      id: 'obsd',
+                      label: 'OpenBSD',
+                      action: latestAnalysis.automatedRemediations.openbsdPf.action,
+                      commands: latestAnalysis.automatedRemediations.openbsdPf.commands,
+                    },
+                    {
+                      id: 'fbsd',
+                      label: 'FreeBSD',
+                      action: latestAnalysis.automatedRemediations.freebsdIpfw.action,
+                      commands: latestAnalysis.automatedRemediations.freebsdIpfw.commands,
+                    },
+                    {
+                      id: 'linux',
+                      label: 'Linux eBPF',
+                      action: latestAnalysis.automatedRemediations.linuxNftables.action,
+                      commands: latestAnalysis.automatedRemediations.linuxNftables.commands,
+                    },
+                    {
+                      id: 'panos',
+                      label: 'Palo Alto',
+                      action: latestAnalysis.automatedRemediations.commercialPanOs.action,
+                      commands: (latestAnalysis.automatedRemediations.commercialPanOs.cliCommand || '')
+                        .split('\n')
+                        .map((l) => l.trim())
+                        .filter(Boolean),
+                    },
+                  ] as const
+                ).map((fw) => (
+                  <div key={fw.id} className="space-y-1 border-t border-slate-800/70 pt-1.5 first:border-t-0 first:pt-0">
+                    <div>
+                      <span className="text-slate-400">{fw.label}:</span>{' '}
+                      <span className="text-cyan-400">{fw.action}</span>
+                    </div>
+                    {fw.commands.map((cmd, idx) => {
+                      const key = `soc-${fw.id}-${idx}`;
+                      const isCopied = copiedRemediationKey === key;
+                      return (
+                        <div
+                          key={key}
+                          className="flex items-center justify-between gap-2 bg-slate-900/90 border border-slate-800 rounded px-2 py-1"
+                        >
+                          <code className="text-[10px] text-slate-200 truncate" title={cmd}>
+                            $ {cmd}
+                          </code>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyRemediationSnippet(key, cmd)}
+                            title={t.incidentControls.copyToClipboard}
+                            aria-label={`${t.incidentControls.copyToClipboard}: ${cmd}`}
+                            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] transition-colors shrink-0 cursor-pointer whitespace-nowrap ${
+                              isCopied
+                                ? 'bg-emerald-950/70 border-emerald-700 text-emerald-300'
+                                : 'bg-slate-950 hover:bg-slate-800 border-slate-700 text-slate-300 hover:text-cyan-300'
+                            }`}
+                          >
+                            {isCopied ? (
+                              <Check className="w-2.5 h-2.5 text-emerald-400" />
+                            ) : (
+                              <Copy className="w-2.5 h-2.5 text-cyan-400" />
+                            )}
+                            <span>
+                              {isCopied
+                                ? t.incidentControls.copied
+                                : t.incidentControls.copyToClipboard}
+                            </span>
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ))}
               </div>
             </div>
           </div>

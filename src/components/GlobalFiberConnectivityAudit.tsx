@@ -29,12 +29,14 @@ import {
   Play,
   Zap,
 } from 'lucide-react';
+import { UaeIndiaFiberSatcomPanel } from './UaeIndiaFiberSatcomPanel';
 
 export type FiberRouteRegion =
   | 'TRANSATLANTIC'
   | 'LATAM_EUROPE'
   | 'EUROPE_TERRESTRIAL'
   | 'EUROPE_AFRICA_MEA'
+  | 'UAE_INDIA_CORRIDOR'
   | 'EUROPE_ASIA'
   | 'TRANS_PACIFIC';
 
@@ -473,6 +475,82 @@ const AUDITED_GLOBAL_FIBER_ROUTES: AuditedFiberRoute[] = [
     backupDiverseRoute: 'Eurofiber / Colt North Corridor (PA4 ↔ AM5 ↔ FR5)',
     doraNis2ComplianceNote:
       'Buried along high-pressure utility right-of-way away from road/rail excavation hazards; QKD-ready.',
+  },
+  {
+    id: 'audit-uae-india-eig',
+    name: 'EIG (UAE ↔ India)',
+    medium: 'SUBSEA',
+    region: 'UAE_INDIA_CORRIDOR',
+    corridorLabel: 'UAE ↔ India (Arabian Sea)',
+    endpoints: 'Fujairah CLS (UAE) ↔ Mumbai CLS (IN)',
+    lengthKm: 2150,
+    observedRttMs: 28.4,
+    slaTargetRttMs: 35.0,
+    designCapacityTbps: 24,
+    fiberPairs: 'Coherent Upgraded Trunk (Outer Gulf of Oman)',
+    ownershipModel: 'CONSORTIUM',
+    ownersAndOperators: 'e& (Etisalat), Bharti Airtel, Vodafone, Verizon, Omantel',
+    redundancyTier: 'TIER_1_DIVERSE',
+    backupDiverseRoute: 'IMEWE + BBG + Tata TGN-Gulf + Eutelsat OneWeb LEO / O3b mPOWER MEO',
+    doraNis2ComplianceNote:
+      'Lands on UAE Fujairah east coast outside Strait of Hormuz chokepoint for resilient UAE–Mumbai transit.',
+  },
+  {
+    id: 'audit-uae-india-imewe-bbg',
+    name: 'IMEWE & BBG (UAE ↔ India)',
+    medium: 'SUBSEA',
+    region: 'UAE_INDIA_CORRIDOR',
+    corridorLabel: 'UAE ↔ India (Mumbai & Chennai)',
+    endpoints: 'Fujairah CLS (UAE) ↔ Mumbai & Chennai (IN)',
+    lengthKm: 8100,
+    observedRttMs: 27.6,
+    slaTargetRttMs: 35.0,
+    designCapacityTbps: 79,
+    fiberPairs: 'Dual Consortium Systems (IMEWE + BBG)',
+    ownershipModel: 'CONSORTIUM',
+    ownersAndOperators: 'e&, Bharti Airtel, Reliance Jio, Tata Communications, Omantel, Vodafone',
+    redundancyTier: 'TIER_1_DIVERSE',
+    backupDiverseRoute: 'AAE-1 + 2Africa PEARLS + IEX + SES O3b mPOWER MEO Satcom',
+    doraNis2ComplianceNote:
+      'Dual west/east Indian landings (Mumbai + Chennai) paired with Fujairah diversity.',
+  },
+  {
+    id: 'audit-uae-india-tgn-aae1-falcon',
+    name: 'TGN-Gulf · AAE-1 · FALCON',
+    medium: 'SUBSEA',
+    region: 'UAE_INDIA_CORRIDOR',
+    corridorLabel: 'UAE ↔ India Express Financial Ring',
+    endpoints: 'Fujairah & Dubai (UAE) ↔ Mumbai & Thiruvananthapuram (IN)',
+    lengthKm: 4469,
+    observedRttMs: 26.8,
+    slaTargetRttMs: 34.0,
+    designCapacityTbps: 92.8,
+    fiberPairs: 'Multi-Cable Express Ring (TGN-Gulf + AAE-1 + FALCON)',
+    ownershipModel: 'CONSORTIUM',
+    ownersAndOperators: 'Tata Communications, Reliance Jio, GCX, e&, du, PCCW Global',
+    redundancyTier: 'TIER_2_RING',
+    backupDiverseRoute: '2Africa PEARLS + IEX + Space42/Yahsat GEO & OneWeb LEO Failover',
+    doraNis2ComplianceNote:
+      'Inner-Gulf Dubai loops backed by Fujairah outer-coast express fibers and multi-orbit Satcom.',
+  },
+  {
+    id: 'audit-uae-india-iex-raman',
+    name: 'IEX & Blue-Raman (Gulf ↔ Mumbai)',
+    medium: 'SUBSEA',
+    region: 'UAE_INDIA_CORRIDOR',
+    corridorLabel: 'UAE / Oman ↔ Mumbai Hyperscale Express',
+    endpoints: 'Gulf / Oman–UAE Terrestrial Feed ↔ Mumbai CLS (IN)',
+    lengthKm: 9775,
+    observedRttMs: 26.1,
+    slaTargetRttMs: 32.0,
+    designCapacityTbps: 200,
+    fiberPairs: 'Next-Gen High-Count SDM (IEX + Raman Bypass)',
+    ownershipModel: 'HYPERSCALER_PRIVATE',
+    ownersAndOperators: 'Reliance Jio (IEX) · Google / Omantel (Blue-Raman)',
+    redundancyTier: 'TIER_1_DIVERSE',
+    backupDiverseRoute: '2Africa PEARLS (Kalba/Abu Dhabi) + SEA-ME-WE 6 (Mumbai/Kochi)',
+    doraNis2ComplianceNote:
+      'Bypasses Egypt/Red Sea single points of failure with 200+ Tbps Arabian Sea express capacity.',
   },
 ];
 
@@ -990,6 +1068,7 @@ export const GlobalFiberConnectivityAudit: React.FC = () => {
             <option value="TRANSATLANTIC">Transatlantic (Amitié · MAREA · Dunant)</option>
             <option value="EUROPE_TERRESTRIAL">European Terrestrial Dark Fiber</option>
             <option value="EUROPE_AFRICA_MEA">Europe ↔ Africa ↔ MEA (2Africa)</option>
+            <option value="UAE_INDIA_CORRIDOR">UAE ↔ India Corridor (EIG · IMEWE · BBG · TGN · IEX)</option>
             <option value="EUROPE_ASIA">Europe ↔ Asia (SEA-ME-WE 6)</option>
             <option value="TRANS_PACIFIC">Trans-Pacific (JUPITER · Bifrost)</option>
           </select>
@@ -1391,6 +1470,9 @@ export const GlobalFiberConnectivityAudit: React.FC = () => {
           </div>
         </aside>
       </div>
+
+      {/* Dedicated UAE ↔ India Subsea Fibers & Multi-Orbit Satcom Failover Matrix */}
+      <UaeIndiaFiberSatcomPanel />
     </section>
   );
 };
