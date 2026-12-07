@@ -38,6 +38,8 @@ import { LivePerimeterOtRadarD3 } from './LivePerimeterOtRadarD3';
 import { SocLateralThreatPathFlowD3 } from './SocLateralThreatPathFlowD3';
 import { SocThreatEvolutionTimelineD3 } from './SocThreatEvolutionTimelineD3';
 import { SocGraphqlTelemetryBar } from './SocGraphqlTelemetryBar';
+import { ForensicDatabaseHealthPanel } from './ForensicDatabaseHealthPanel';
+import { SocThreatPath3D } from './SocThreatPath3D';
 import { useI18n } from '../i18n/translations';
 
 interface SocOverviewProps {
@@ -320,6 +322,9 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
       {/* GraphQL Batched SOC Telemetry & Relational Asset Federation */}
       <SocGraphqlTelemetryBar onNavigateTab={onNavigateTab} />
 
+      {/* Real-Time PostgreSQL Forensic Database Health (Ingestion Rate · Storage · Query Latency) */}
+      <ForensicDatabaseHealthPanel compact />
+
       {/* KPI Numerical Strip (Tabular Figures) */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
         <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
@@ -574,6 +579,13 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
         isAutonomousMode={isAutonomousMode}
         onNavigateTab={onNavigateTab}
         onExecuteSoarRemediation={onExecuteSoarRemediation}
+      />
+
+      {/* Interactive 3D WebGL Sovereign Network Threat Path Visualizer */}
+      <SocThreatPath3D
+        onExecuteSoarRemediation={onExecuteSoarRemediation}
+        onNavigateTab={onNavigateTab}
+        isSoarExecuting={isSoarExecuting}
       />
 
       {/* Interactive D3.js Threat Evolution Timeline (Last 12 Hours Historical Shift) */}

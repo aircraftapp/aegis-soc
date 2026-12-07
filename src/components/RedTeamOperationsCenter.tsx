@@ -47,6 +47,18 @@ import {
   RedTeamExerciseGql,
   RelationalAssetGql,
 } from '../lib/graphqlClient';
+import {
+  RedTeamExecutionLogPanel,
+  RedTeamExecutionLogEntry,
+  resolveMitreTacticId,
+} from './RedTeamExecutionLogPanel';
+import { RedTeamAttackGlobe3D } from './RedTeamAttackGlobe3D';
+import {
+  RedTeamScenarioBuilder,
+  CustomEmulationScenarioPayload,
+  SovereignEnclaveId,
+} from './RedTeamScenarioBuilder';
+import { RedTeamCampaignDashboard } from './RedTeamCampaignDashboard';
 
 interface RedTeamOperationsCenterProps {
   firewalls: FirewallNode[];
@@ -69,6 +81,8 @@ interface KillChainStepDef {
   baseBlockProbability: number;
   baseDetectionSeconds: number;
   blueTeamCountermeasure: string;
+  targetEnclave?: SovereignEnclaveId;
+  flowSpeedMbps?: number;
 }
 
 interface AdversaryProfile {
@@ -478,10 +492,13 @@ export const RedTeamOperationsCenter: React.FC<RedTeamOperationsCenterProps> = (
   const { user, authReady, signInWithGoogle } = useFirebase();
 
   const [selectedProfileId, setSelectedProfileId] = useState<string>(ADVERSARY_PROFILES[0].id);
+  const [customScenarioProfile, setCustomScenarioProfile] = useState<AdversaryProfile | null>(null);
+  const [workspaceView, setWorkspaceView] = useState<'combined' | 'dashboard' | 'theater'>('combined');
   const [executionMode, setExecutionMode] = useState<ExecutionMode>('DORA_TLPT_AUDIT');
   const [isRunning, setIsRunning] = useState(false);
   const [activeStepIndex, setActiveStepIndex] = useState<number>(-1);
   const [stepResults, setStepResults] = useState<StepExecutionResult[]>([]);
+  const [executionLogEntries, setExecutionLogEntries] = useState<RedTeamExecutionLogEntry[]>([]);
   const [highContrastMatrix, setHighContrastMatrix] = useState(false);
   const [hoveredCell, setHoveredCell] = useState<MatrixCellDatum | null>(null);
 
@@ -509,10 +526,12 @@ export const RedTeamOperationsCenter: React.FC<RedTeamOperationsCenterProps> = (
   const matrixContainerRef = useRef<HTMLDivElement | null>(null);
   const timerIdsRef = useRef<number[]>([]);
 
-  const selectedProfile = useMemo(
-    () => ADVERSARY_PROFILES.find((p) => p.id === selectedProfileId) || ADVERSARY_PROFILES[0],
-    [selectedProfileId]
-  );
+  const selectedProfile = useMemo(() => {
+    if (selectedProfileId === 'custom-builder-chain' && customScenarioProfile) {
+      return customScenarioProfile;
+    }
+    return ADVERSARY_PROFILES.find((p) => p.id === selectedProfileId) || ADVERSARY_PROFILES[0];
+  }, [selectedProfileId, customScenarioProfile]);
 
   // Fleet posture modifier: healthier firewalls + active EDR sensors raise block probability
   const fleetReadinessBonus = useMemo(() => {
@@ -864,7 +883,10 @@ export const RedTeamOperationsCenter: React.FC<RedTeamOperationsCenterProps> = (
     return () => ro.disconnect();
   }, [matrixData, highContrastMatrix]);
 
-  const persistCompletedExercise = async (finalSteps: StepExecutionResult[]) => {
+  const persistCompletedExercise = async (
+    finalSteps: StepExecutionResult[],
+    profileArg: AdversaryProfile = selectedProfile
+  ) => {
     const blocked = finalSteps.filter((s) => s.verdict === 'BLOCKED').length;
     const detected = finalSteps.filter((s) => s.verdict === 'DETECTED').length;
     const bypassed = finalSteps.filter((s) => s.verdict === 'BYPASSED').length;
@@ -890,7 +912,7 @@ export const RedTeamOperationsCenter: React.FC<RedTeamOperationsCenterProps> = (
     }
 
     const opId = sanitizeFirestoreId(
-      `RT-${selectedProfile.codeName.slice(0, 14)}-${Date.now().toString(36).toUpperCase()}`,
+      `RT-${profileArg.codeName.slice(0, 14)}-${Date.now().toString(36).toUpperCase()}`,
       'RT-OP'
     );
 
@@ -905,10 +927,10 @@ export const RedTeamOperationsCenter: React.FC<RedTeamOperationsCenterProps> = (
         {
           input: {
             exerciseCode: opId,
-            operationName: truncateString(selectedProfile.codeName, 120),
-            adversaryProfile: truncateString(selectedProfile.actorGroup, 100),
-            mitreTactics: truncateString(selectedProfile.mitreSummary, 240),
-            targetScope: truncateString(selectedProfile.targetScope, 120),
+            operationName: truncateString(profileArg.codeName, 120),
+            adversaryProfile: truncateString(profileArg.actorGroup, 100),
+            mitreTactics: truncateString(profileArg.mitreSummary, 240),
+            targetScope: truncateString(profileArg.targetScope, 120),
             executionMode,
             detectionRatePct,
             mttdSeconds: avgMttd,
@@ -933,15 +955,15 @@ export const RedTeamOperationsCenter: React.FC<RedTeamOperationsCenterProps> = (
       const payload = {
         ownerId: user.uid,
         operationId: opId,
-        operationName: truncateString(selectedProfile.codeName, 120),
-        adversaryProfile: truncateString(selectedProfile.actorGroup, 100),
+        operationName: truncateString(profileArg.codeName, 120),
+        adversaryProfile: truncateString(profileArg.actorGroup, 100),
         executionMode,
-        targetScope: truncateString(selectedProfile.targetScope, 120),
+        targetScope: truncateString(profileArg.targetScope, 120),
         detectionRatePct,
         mttdSeconds: avgMttd,
         blockedSteps: blocked,
         totalSteps: total,
-        mitreTactics: truncateString(selectedProfile.mitreSummary, 240),
+        mitreTactics: truncateString(profileArg.mitreSummary, 240),
         status,
         createdAt: serverTimestamp(),
       };
@@ -968,24 +990,49 @@ export const RedTeamOperationsCenter: React.FC<RedTeamOperationsCenterProps> = (
     }
   };
 
-  const handleLaunchSimulation = () => {
+  const runProfileSimulation = (profileToRun: AdversaryProfile) => {
     timerIdsRef.current.forEach((id) => window.clearTimeout(id));
     timerIdsRef.current = [];
     setPersistenceBanner(null);
     setIsRunning(true);
     setActiveStepIndex(0);
 
-    const initialSteps: StepExecutionResult[] = selectedProfile.steps.map((step, idx) => ({
+    const runToken = Date.now().toString(36).toUpperCase();
+    const initialSteps: StepExecutionResult[] = profileToRun.steps.map((step, idx) => ({
       ...step,
       verdict: idx === 0 ? 'RUNNING' : 'PENDING',
       observedMttdSec: null,
-      telemetryNote: idx === 0 ? 'Executing emulated adversary payload...' : 'Queued in kill-chain',
+      telemetryNote: idx === 0 ? 'Executing emulated adversary telemetry check...' : 'Queued in kill-chain',
     }));
     setStepResults(initialSteps);
 
-    const computedOutcomes: StepExecutionResult[] = selectedProfile.steps.map((step, idx) => {
+    const firstStep = profileToRun.steps[0];
+    if (firstStep) {
+      setExecutionLogEntries((prev) => [
+        {
+          id: `${runToken}-${firstStep.id}`,
+          phaseOrder: firstStep.order,
+          timestampUtc: new Date().toISOString(),
+          operationCode: profileToRun.codeName,
+          adversaryGroup: profileToRun.actorGroup,
+          tactic: firstStep.tactic,
+          tacticId: resolveMitreTacticId(firstStep.tactic),
+          techniqueId: firstStep.techniqueId,
+          techniqueName: firstStep.techniqueName,
+          defenseLayer: firstStep.defenseLayer,
+          commandPreview: firstStep.commandPreview,
+          verdict: 'RUNNING',
+          mttdSeconds: null,
+          telemetryNote: 'Executing emulated adversary telemetry check...',
+          countermeasure: firstStep.blueTeamCountermeasure,
+        },
+        ...prev.slice(0, 48),
+      ]);
+    }
+
+    const computedOutcomes: StepExecutionResult[] = profileToRun.steps.map((step, idx) => {
       const effectiveProb = Math.max(0.35, Math.min(0.98, step.baseBlockProbability + fleetReadinessBonus));
-      const roll = ((idx * 17 + Date.now() % 100) % 100) / 100;
+      const roll = ((idx * 17 + (Date.now() % 100)) % 100) / 100;
       let verdict: StepVerdict = 'BLOCKED';
       if (roll > effectiveProb + 0.08) {
         verdict = 'BYPASSED';
@@ -998,7 +1045,7 @@ export const RedTeamOperationsCenter: React.FC<RedTeamOperationsCenterProps> = (
           ? `Blocked automatically by ${step.defenseLayer} within ${mttdJitter}s.`
           : verdict === 'DETECTED'
           ? `Alert raised by ${step.defenseLayer} (${mttdJitter}s); manual or SOAR containment recommended.`
-          : `Control gap on ${step.defenseLayer} — payload evaded inline prevention.`;
+          : `Control gap on ${step.defenseLayer} — telemetry evaded inline prevention.`;
 
       return {
         ...step,
@@ -1022,7 +1069,7 @@ export const RedTeamOperationsCenter: React.FC<RedTeamOperationsCenterProps> = (
               return {
                 ...item,
                 verdict: 'RUNNING',
-                telemetryNote: 'Executing emulated adversary payload...',
+                telemetryNote: 'Executing emulated adversary telemetry check...',
               };
             }
             return item;
@@ -1030,13 +1077,102 @@ export const RedTeamOperationsCenter: React.FC<RedTeamOperationsCenterProps> = (
         );
         setActiveStepIndex(index + 1 < computedOutcomes.length ? index + 1 : -1);
 
+        const resolvedId = `${runToken}-${outcome.id}`;
+        const nextStep = profileToRun.steps[index + 1];
+        const nowIso = new Date().toISOString();
+        setExecutionLogEntries((prev) => {
+          const updated = prev.map((entry) =>
+            entry.id === resolvedId
+              ? {
+                  ...entry,
+                  timestampUtc: nowIso,
+                  verdict: outcome.verdict,
+                  mttdSeconds: outcome.observedMttdSec,
+                  telemetryNote: outcome.telemetryNote,
+                }
+              : entry
+          );
+          const hasResolved = updated.some((entry) => entry.id === resolvedId);
+          const withResolved = hasResolved
+            ? updated
+            : [
+                {
+                  id: resolvedId,
+                  phaseOrder: outcome.order,
+                  timestampUtc: nowIso,
+                  operationCode: profileToRun.codeName,
+                  adversaryGroup: profileToRun.actorGroup,
+                  tactic: outcome.tactic,
+                  tacticId: resolveMitreTacticId(outcome.tactic),
+                  techniqueId: outcome.techniqueId,
+                  techniqueName: outcome.techniqueName,
+                  defenseLayer: outcome.defenseLayer,
+                  commandPreview: outcome.commandPreview,
+                  verdict: outcome.verdict,
+                  mttdSeconds: outcome.observedMttdSec,
+                  telemetryNote: outcome.telemetryNote,
+                  countermeasure: outcome.blueTeamCountermeasure,
+                },
+                ...updated,
+              ];
+
+          if (!nextStep) {
+            return withResolved.slice(0, 50);
+          }
+
+          return [
+            {
+              id: `${runToken}-${nextStep.id}`,
+              phaseOrder: nextStep.order,
+              timestampUtc: nowIso,
+              operationCode: profileToRun.codeName,
+              adversaryGroup: profileToRun.actorGroup,
+              tactic: nextStep.tactic,
+              tacticId: resolveMitreTacticId(nextStep.tactic),
+              techniqueId: nextStep.techniqueId,
+              techniqueName: nextStep.techniqueName,
+              defenseLayer: nextStep.defenseLayer,
+              commandPreview: nextStep.commandPreview,
+              verdict: 'RUNNING' as const,
+              mttdSeconds: null,
+              telemetryNote: 'Executing emulated adversary telemetry check...',
+              countermeasure: nextStep.blueTeamCountermeasure,
+            },
+            ...withResolved,
+          ].slice(0, 50);
+        });
+
         if (index === computedOutcomes.length - 1) {
           setIsRunning(false);
-          void persistCompletedExercise(computedOutcomes);
+          void persistCompletedExercise(computedOutcomes, profileToRun);
         }
       }, (index + 1) * stepDelayMs);
       timerIdsRef.current.push(timerId);
     });
+  };
+
+  const handleLaunchSimulation = () => {
+    runProfileSimulation(selectedProfile);
+  };
+
+  const handleExecuteCustomScenario = (payload: CustomEmulationScenarioPayload) => {
+    const customProf: AdversaryProfile = {
+      id: 'custom-builder-chain',
+      codeName: payload.codeName,
+      actorGroup: payload.actorGroup,
+      originMotivation: 'Custom SOC-authored MITRE ATT&CK detection validation chain',
+      targetScope: payload.targetScope,
+      doraTlptCategory: 'Custom Scenario Builder — Declarative Simulation Suite',
+      socScenarioId: 'scenario-c2-lateral',
+      mitreSummary: payload.mitreSummary,
+      steps: payload.steps,
+    };
+    setCustomScenarioProfile(customProf);
+    setSelectedProfileId('custom-builder-chain');
+    // Defer one tick so the selectedProfile reset effect settles before launching
+    window.setTimeout(() => {
+      runProfileSimulation(customProf);
+    }, 30);
   };
 
   const handleResetSimulation = () => {
@@ -1307,6 +1443,72 @@ export const RedTeamOperationsCenter: React.FC<RedTeamOperationsCenterProps> = (
         </div>
       </div>
 
+      {/* Dedicated Workspace Mode Switcher */}
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-900 border border-slate-800 rounded-xl px-4 py-2.5 text-xs font-mono">
+        <span className="text-slate-400">Red Team Command View:</span>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(
+            [
+              { id: 'combined', label: 'Unified Command (Dashboard + 3D Theater)' },
+              { id: 'dashboard', label: 'Red Team Operations Dashboard Only' },
+              { id: 'theater', label: '3D Globe & Scenario Builder Only' },
+            ] as const
+          ).map((mode) => (
+            <button
+              key={mode.id}
+              type="button"
+              onClick={() => setWorkspaceView(mode.id)}
+              className={`px-3 py-1.5 rounded-lg border transition-colors cursor-pointer ${
+                workspaceView === mode.id
+                  ? 'bg-cyan-500/15 border-cyan-500/50 text-cyan-200 font-semibold'
+                  : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              {mode.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Dedicated Red Team Operations Dashboard (Aggregated Campaigns + MITRE ATT&CK Success + Initiate/Halt Controls) */}
+      {(workspaceView === 'combined' || workspaceView === 'dashboard') && (
+        <RedTeamCampaignDashboard
+          onFocusCampaignInTheater={(profId) => {
+            if (ADVERSARY_PROFILES.some((p) => p.id === profId)) {
+              setSelectedProfileId(profId);
+            } else if (customScenarioProfile) {
+              setSelectedProfileId('custom-builder-chain');
+            }
+            if (workspaceView === 'dashboard') {
+              setWorkspaceView('combined');
+            }
+          }}
+          onInjectSocScenario={onInjectScenario}
+        />
+      )}
+
+      {/* 3D Global Adversary Emulation Kill-Chain Globe (D3.js + WebGL Animated Flow Lines) */}
+      {(workspaceView === 'combined' || workspaceView === 'theater') && (
+        <>
+          <RedTeamAttackGlobe3D
+            profileId={selectedProfile.id}
+            profileCodeName={selectedProfile.codeName}
+            actorGroup={selectedProfile.actorGroup}
+            targetScope={selectedProfile.targetScope}
+            steps={stepResults}
+            activeStepIndex={activeStepIndex}
+            isRunning={isRunning}
+            onLaunchSimulation={handleLaunchSimulation}
+          />
+
+          {/* Red Team Scenario Builder (MITRE ATT&CK Chain Composer + Declarative JSON Suite) */}
+          <RedTeamScenarioBuilder
+            isSimulationRunning={isRunning}
+            onExecuteCustomScenario={handleExecuteCustomScenario}
+          />
+        </>
+      )}
+
       {/* Main Split: Profile Selector + Kill-Chain Execution Stream */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
         {/* Left: Adversary Profile & Execution Mode */}
@@ -1317,10 +1519,39 @@ export const RedTeamOperationsCenter: React.FC<RedTeamOperationsCenterProps> = (
                 <ShieldAlert className="w-4 h-4 text-red-400" />
                 Adversary Emulation Profiles
               </h2>
-              <span className="text-[11px] font-mono text-slate-400">4 Profiles</span>
+              <span className="text-[11px] font-mono text-slate-400">
+                {customScenarioProfile ? '4 Built-in + Custom' : '4 Profiles'}
+              </span>
             </div>
 
             <div className="space-y-2.5">
+              {customScenarioProfile && (
+                <button
+                  type="button"
+                  disabled={isRunning}
+                  onClick={() => setSelectedProfileId('custom-builder-chain')}
+                  className={`w-full text-left p-3.5 rounded-lg border transition-colors cursor-pointer disabled:opacity-60 ${
+                    selectedProfile.id === 'custom-builder-chain'
+                      ? 'bg-cyan-950/40 border-cyan-500/60 text-slate-100'
+                      : 'bg-slate-950/60 border-slate-800 hover:border-slate-700 text-slate-300'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-xs font-bold text-cyan-300">
+                      {customScenarioProfile.codeName}
+                    </span>
+                    <span className="text-[11px] font-mono text-cyan-400">
+                      {customScenarioProfile.steps.length} Chained TTPs
+                    </span>
+                  </div>
+                  <div className="text-sm font-semibold text-slate-100 mt-1">
+                    {customScenarioProfile.actorGroup}
+                  </div>
+                  <div className="text-xs text-slate-400 mt-0.5">
+                    {customScenarioProfile.targetScope}
+                  </div>
+                </button>
+              )}
               {ADVERSARY_PROFILES.map((profile) => {
                 const isSelected = profile.id === selectedProfile.id;
                 return (
@@ -1665,6 +1896,17 @@ export const RedTeamOperationsCenter: React.FC<RedTeamOperationsCenterProps> = (
           </div>
         </div>
       </div>
+
+      {/* Real-Time Red Team Execution Log Mapped to MITRE ATT&CK Matrix */}
+      <RedTeamExecutionLogPanel
+        operationCode={selectedProfile.codeName}
+        adversaryGroup={selectedProfile.actorGroup}
+        isRunning={isRunning}
+        mappedSteps={stepResults}
+        entries={executionLogEntries}
+        onLaunchSimulation={handleLaunchSimulation}
+        onClearEntries={() => setExecutionLogEntries([])}
+      />
 
       {/* Exercise Audit Ledger (Unified GraphQL/PostgreSQL + Firestore) */}
       <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-3">

@@ -9,6 +9,8 @@ import { requireAuth, type AuthRequest } from './src/middleware/auth.ts';
 import { adminAuth } from './src/lib/firebase-admin.ts';
 import {
   createUserCheckpoint,
+  getForensicDatabaseHealthMetrics,
+  getRelationalForensicAssetJoins,
   insertForensicLedgerEntry,
   listUserCheckpoints,
   listUserForensicLedger,
@@ -4060,6 +4062,69 @@ type OpenSourceDbEngine {
   graphqlLayer: String!
 }
 
+type ForensicDatabaseHealth {
+  status: String!
+  engineLabel: String!
+  measuredQueryLatencyMs: Float!
+  p95QueryLatencyMs: Float!
+  ingestionRateEps: Int!
+  peakIngestionRateEps: Int!
+  storageUsedMb: Float!
+  storageQuotaMb: Float!
+  storageUtilizationPct: Float!
+  forensicTableMb: Float!
+  indexFootprintMb: Float!
+  walBufferMb: Float!
+  bufferCacheHitPct: Float!
+  activeConnections: Int!
+  maxConnections: Int!
+  forensicRowCount: Int!
+  relationalAssetCount: Int!
+  redTeamExerciseCount: Int!
+  nsxPolicyCount: Int!
+  tuplesInsertedTotal: Int!
+  walSyncMode: String!
+  sampledAtUtc: String!
+}
+
+type AssetStateChangeEvent {
+  eventId: String!
+  sourceTable: String!
+  timestampUtc: String!
+  changeType: String!
+  summary: String!
+  integrityRef: String!
+  severity: String!
+}
+
+type RelationalForensicAssetJoinRecord {
+  assetCode: String!
+  hostname: String!
+  ipAddress: String!
+  assetTier: String!
+  osPlatform: String!
+  criticality: String!
+  ownerTeam: String!
+  vulnerabilityCount: Int!
+  edrCoverage: Boolean!
+  lastAuditedAt: String!
+  forensicEventCount: Int!
+  threatChainCount: Int!
+  nsxPolicyCount: Int!
+  redTeamExerciseCount: Int!
+  latestIncidentId: String!
+  latestStateSummary: String!
+  stateHistory: [AssetStateChangeEvent!]!
+}
+
+type RelationalForensicJoinResult {
+  sqlJoinLatencyMs: Float!
+  joinedTablesCount: Int!
+  totalMatchedAssets: Int!
+  dataSource: String!
+  records: [RelationalForensicAssetJoinRecord!]!
+}
+
 input RedTeamExerciseInput {
   operationName: String!
   adversaryProfile: String!
@@ -4087,6 +4152,8 @@ input RelationalAssetInput {
 
 type Query {
   socOverviewSnapshot: SocOverviewSnapshot!
+  forensicDatabaseHealth: ForensicDatabaseHealth!
+  forensicAssetJoins(tier: String, criticality: String, search: String): RelationalForensicJoinResult!
   relationalAssets(tier: String, criticality: String): [RelationalAsset!]!
   forensicLogs(limit: Int): [ForensicLogEntry!]!
   redTeamExercises: [RedTeamExercise!]!
@@ -4202,6 +4269,51 @@ app.get('/api/graphql/sdl', (_req, res) => {
   res.type('text/plain').send(AEGIS_GRAPHQL_SDL);
 });
 
+function extractInlineFieldArgs(
+  queryText: string,
+  fieldName: string
+): Record<string, string | number> {
+  const result: Record<string, string | number> = {};
+  const fieldRegex = new RegExp(`\\b${fieldName}\\s*\\(([^)]*)\\)`);
+  const match = fieldRegex.exec(queryText);
+  if (!match) return result;
+  const argBody = match[1];
+  const pairRegex = /([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(?:"([^"]*)"|'([^']*)'|(-?\d+(?:\.\d+)?))/g;
+  let pair: RegExpExecArray | null;
+  while ((pair = pairRegex.exec(argBody)) !== null) {
+    const key = pair[1];
+    if (pair[2] !== undefined) {
+      result[key] = pair[2];
+    } else if (pair[3] !== undefined) {
+      result[key] = pair[3];
+    } else if (pair[4] !== undefined) {
+      result[key] = Number(pair[4]);
+    }
+  }
+  return result;
+}
+
+function computeGraphqlQueryDepth(queryText: string): number {
+  let depth = 0;
+  let maxDepth = 0;
+  let inString = false;
+  for (let i = 0; i < queryText.length; i++) {
+    const ch = queryText[i];
+    if (ch === '"' && queryText[i - 1] !== '\\') {
+      inString = !inString;
+      continue;
+    }
+    if (inString) continue;
+    if (ch === '{') {
+      depth++;
+      if (depth > maxDepth) maxDepth = depth;
+    } else if (ch === '}') {
+      depth = Math.max(0, depth - 1);
+    }
+  }
+  return maxDepth;
+}
+
 app.post('/api/graphql', async (req: AuthRequest, res) => {
   try {
     const queryText = String(req.body?.query || '');
@@ -4211,6 +4323,17 @@ app.post('/api/graphql', async (req: AuthRequest, res) => {
 
     if (!queryText.trim()) {
       return res.status(400).json({ errors: [{ message: 'GraphQL query string is required.' }] });
+    }
+
+    const queryDepth = computeGraphqlQueryDepth(queryText);
+    if (queryDepth > 8) {
+      return res.status(400).json({
+        errors: [
+          {
+            message: `Query nesting depth (${queryDepth}) exceeds AegisCore NSX WAF policy limit (max 8).`,
+          },
+        ],
+      });
     }
 
     // Attempt optional Firebase Bearer verification (required for mutations and private user rows)
@@ -4342,6 +4465,18 @@ app.post('/api/graphql', async (req: AuthRequest, res) => {
     }
 
     if (queryText.includes('relationalAssets')) {
+      const inlineArgs = extractInlineFieldArgs(queryText, 'relationalAssets');
+      const effTier = typeof variables.tier === 'string'
+        ? variables.tier
+        : typeof inlineArgs.tier === 'string'
+        ? inlineArgs.tier
+        : undefined;
+      const effCriticality = typeof variables.criticality === 'string'
+        ? variables.criticality
+        : typeof inlineArgs.criticality === 'string'
+        ? inlineArgs.criticality
+        : undefined;
+
       let rows = [...BASELINE_RELATIONAL_ASSETS];
       if (uid) {
         try {
@@ -4353,17 +4488,19 @@ app.post('/api/graphql', async (req: AuthRequest, res) => {
           // Fall back to baseline catalog
         }
       }
-      if (variables.tier && variables.tier !== 'ALL') {
-        rows = rows.filter((a) => a.assetTier === variables.tier);
+      if (effTier && effTier !== 'ALL') {
+        rows = rows.filter((a) => a.assetTier === effTier);
       }
-      if (variables.criticality && variables.criticality !== 'ALL') {
-        rows = rows.filter((a) => a.criticality === variables.criticality);
+      if (effCriticality && effCriticality !== 'ALL') {
+        rows = rows.filter((a) => a.criticality === effCriticality);
       }
       data.relationalAssets = rows;
     }
 
     if (queryText.includes('forensicLogs')) {
-      const lim = Math.max(1, Math.min(50, Math.round(Number(variables.limit) || 15)));
+      const inlineArgs = extractInlineFieldArgs(queryText, 'forensicLogs');
+      const rawLim = variables.limit ?? inlineArgs.limit ?? 15;
+      const lim = Math.max(1, Math.min(50, Math.round(Number(rawLim) || 15)));
       if (uid) {
         try {
           const ledger = await listUserForensicLedger(uid);
@@ -4407,6 +4544,36 @@ app.post('/api/graphql', async (req: AuthRequest, res) => {
       data.forensicLedgerCount = uid ? (await listUserForensicLedger(uid)).length : 0;
     }
 
+    if (queryText.includes('forensicDatabaseHealth')) {
+      data.forensicDatabaseHealth = await getForensicDatabaseHealthMetrics();
+    }
+
+    if (queryText.includes('forensicAssetJoins')) {
+      const inlineArgs = extractInlineFieldArgs(queryText, 'forensicAssetJoins');
+      const effTier = typeof variables.tier === 'string'
+        ? variables.tier
+        : typeof inlineArgs.tier === 'string'
+        ? inlineArgs.tier
+        : undefined;
+      const effCriticality = typeof variables.criticality === 'string'
+        ? variables.criticality
+        : typeof inlineArgs.criticality === 'string'
+        ? inlineArgs.criticality
+        : undefined;
+      const effSearch = typeof variables.search === 'string'
+        ? variables.search
+        : typeof inlineArgs.search === 'string'
+        ? inlineArgs.search
+        : undefined;
+
+      data.forensicAssetJoins = await getRelationalForensicAssetJoins({
+        uid,
+        tier: effTier,
+        criticality: effCriticality,
+        search: effSearch,
+      });
+    }
+
     if (queryText.includes('openSourceDatabases')) {
       data.openSourceDatabases = OPEN_SOURCE_DATABASE_CATALOG;
     }
@@ -4415,7 +4582,27 @@ app.post('/api/graphql', async (req: AuthRequest, res) => {
       data.__schema = { sdl: AEGIS_GRAPHQL_SDL };
     }
 
-    return res.json({ data });
+    if (Object.keys(data).length === 0) {
+      return res.status(400).json({
+        errors: [
+          {
+            message:
+              'No recognized GraphQL root field found. Valid Query fields: socOverviewSnapshot, forensicDatabaseHealth, forensicAssetJoins, relationalAssets, forensicLogs, redTeamExercises, nsxPolicies, threatChains, forensicLedgerCount, openSourceDatabases, __schema.',
+          },
+        ],
+      });
+    }
+
+    return res.json({
+      data,
+      extensions: {
+        validated: true,
+        operationType: isMutation ? 'mutation' : 'query',
+        resolvedFields: Object.keys(data),
+        queryDepth,
+        authenticatedScope: Boolean(uid),
+      },
+    });
   } catch (error: any) {
     console.error('GraphQL query execution failed:', error);
     return res.status(500).json({

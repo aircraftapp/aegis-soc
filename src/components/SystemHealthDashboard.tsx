@@ -62,6 +62,7 @@ import { RegulatoryComplianceHeatmapWidget } from './RegulatoryComplianceHeatmap
 import { RoutingProtocolHealthPanel } from './RoutingProtocolHealthPanel';
 import { RpkiBgpSecurityMonitorPanel } from './RpkiBgpSecurityMonitorPanel';
 import { PredictiveDivergenceGaugeD3 } from './PredictiveDivergenceGaugeD3';
+import { ForensicDatabaseHealthPanel } from './ForensicDatabaseHealthPanel';
 
 export interface PacketHealthPoint {
   hour: string;
@@ -615,6 +616,9 @@ export const SystemHealthDashboard: React.FC<SystemHealthDashboardProps> = ({
 
       {/* RPKI BGP SECURITY MONITOR (REAL-TIME ROA VALIDATION · INVALID HIJACK & UNKNOWN PREFIX ALERTS) */}
       <RpkiBgpSecurityMonitorPanel />
+
+      {/* FORENSIC DATABASE HEALTH — REAL-TIME POSTGRESQL INGESTION RATE, STORAGE UTILIZATION & SQL QUERY LATENCY */}
+      <ForensicDatabaseHealthPanel />
 
       {/* CEPH STORAGE CLUSTER HEALTH MONITOR (OSD UTILIZATION · CRUSH MAP · MDS LATENCY · PG RECOVERY TIMELINE) */}
       <CephStorageClusterHealthPanel />

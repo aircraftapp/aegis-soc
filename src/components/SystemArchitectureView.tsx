@@ -21,6 +21,8 @@ import { OnPremCloudSecurityConsole } from './OnPremCloudSecurityConsole';
 import { ComputePerformanceProfiler } from './ComputePerformanceProfiler';
 import { DigitalTwinTopologyExplorer } from './DigitalTwinTopologyExplorer';
 import { ComplianceDigitalTwinArchitecturesLibrary } from './ComplianceDigitalTwinArchitecturesLibrary';
+import { GraphqlSchemaExplorerPlayground } from './GraphqlSchemaExplorerPlayground';
+import { DataLineageGraphPanel } from './DataLineageGraphPanel';
 import { useI18n } from '../i18n/translations';
 
 interface SystemArchitectureViewProps {
@@ -30,7 +32,7 @@ interface SystemArchitectureViewProps {
   onNavigateToFirewalls?: () => void;
 }
 
-type DiagramScope = 'all' | 'ha_clustering' | 'ztna_gateway' | 'ebpf_offload' | 'sovereign_eu_deploy' | 'compute_profiler';
+type DiagramScope = 'all' | 'ha_clustering' | 'ztna_gateway' | 'ebpf_offload' | 'sovereign_eu_deploy' | 'compute_profiler' | 'graphql_playground' | 'data_lineage';
 type FailoverScenario = 'nominal' | 'primary_node_down' | 'control_partition';
 type PacketFlowClass = 'ddos_drop' | 'pqc_tls' | 'wg_oob_psk' | 'edr_lsm_block';
 
@@ -555,12 +557,14 @@ flowchart TB
           <div className="inline-flex flex-wrap p-1 bg-slate-900 border border-slate-800 rounded-lg font-mono text-xs">
             {(
               [
-                { id: 'all', label: 'All Blueprints (5)' },
+                { id: 'all', label: 'All Blueprints (7)' },
                 { id: 'ha_clustering', label: '01. HA Clustering' },
                 { id: 'ztna_gateway', label: '02. ZTNA Gateway' },
                 { id: 'ebpf_offload', label: '03. eBPF Offload' },
                 { id: 'sovereign_eu_deploy', label: '04. Sovereign EU Deploy (.zip + PQC)' },
                 { id: 'compute_profiler', label: t.gpuOps.profilerTabLabel },
+                { id: 'graphql_playground', label: '06. GraphQL Query Architect' },
+                { id: 'data_lineage', label: '07. Data Lineage Graph' },
               ] as const
             ).map((opt) => (
               <button
@@ -623,6 +627,16 @@ flowchart TB
           <div className="text-[10px] text-slate-500">eBPF LSM · Capsicum · TPM 2.0 attested</div>
         </div>
       </div>
+
+      {/* GraphQL Schema Explorer & Interactive Query Testing Playground */}
+      {(diagramScope === 'all' || diagramScope === 'graphql_playground') && (
+        <GraphqlSchemaExplorerPlayground />
+      )}
+
+      {/* Interactive D3.js Data Lineage Graph (GraphQL <-> PostgreSQL <-> Firestore) */}
+      {(diagramScope === 'all' || diagramScope === 'data_lineage') && (
+        <DataLineageGraphPanel />
+      )}
 
       {/* ===================================================================
           DIAGRAM 01: HIGH-AVAILABILITY CLUSTERING & FAILOVER TOPOLOGY

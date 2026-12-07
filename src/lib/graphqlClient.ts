@@ -53,6 +53,74 @@ export interface OpenSourceDbEngineGql {
   graphqlLayer: string;
 }
 
+export interface ForensicDatabaseHealthGql {
+  status: 'HEALTHY' | 'DEGRADED' | 'STANDBY' | string;
+  engineLabel: string;
+  measuredQueryLatencyMs: number;
+  p95QueryLatencyMs: number;
+  ingestionRateEps: number;
+  peakIngestionRateEps: number;
+  storageUsedMb: number;
+  storageQuotaMb: number;
+  storageUtilizationPct: number;
+  forensicTableMb: number;
+  indexFootprintMb: number;
+  walBufferMb: number;
+  bufferCacheHitPct: number;
+  activeConnections: number;
+  maxConnections: number;
+  forensicRowCount: number;
+  relationalAssetCount: number;
+  redTeamExerciseCount: number;
+  nsxPolicyCount: number;
+  tuplesInsertedTotal: number;
+  walSyncMode: string;
+  sampledAtUtc: string;
+}
+
+export interface AssetStateChangeEventGql {
+  eventId: string;
+  sourceTable:
+    | 'forensic_ledger_entries'
+    | 'threat_chain_snapshots'
+    | 'nsx_microseg_policies'
+    | 'red_team_exercises'
+    | string;
+  timestampUtc: string;
+  changeType: string;
+  summary: string;
+  integrityRef: string;
+  severity: 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'INFO' | string;
+}
+
+export interface RelationalForensicAssetJoinGql {
+  assetCode: string;
+  hostname: string;
+  ipAddress: string;
+  assetTier: string;
+  osPlatform: string;
+  criticality: string;
+  ownerTeam: string;
+  vulnerabilityCount: number;
+  edrCoverage: boolean;
+  lastAuditedAt: string;
+  forensicEventCount: number;
+  threatChainCount: number;
+  nsxPolicyCount: number;
+  redTeamExerciseCount: number;
+  latestIncidentId: string;
+  latestStateSummary: string;
+  stateHistory: AssetStateChangeEventGql[];
+}
+
+export interface RelationalForensicJoinResultGql {
+  sqlJoinLatencyMs: number;
+  joinedTablesCount: number;
+  totalMatchedAssets: number;
+  dataSource: string;
+  records: RelationalForensicAssetJoinGql[];
+}
+
 export interface GraphQLResponse<TData> {
   data?: TData;
   errors?: Array<{ message: string }>;
@@ -160,6 +228,73 @@ mutation RegisterRelationalAsset($input: RelationalAssetInput!) {
     ownerTeam
     vulnerabilityCount
     edrCoverage
+  }
+}
+`.trim();
+
+export const FORENSIC_DB_HEALTH_QUERY = `
+query ForensicDatabaseHealthSample {
+  forensicDatabaseHealth {
+    status
+    engineLabel
+    measuredQueryLatencyMs
+    p95QueryLatencyMs
+    ingestionRateEps
+    peakIngestionRateEps
+    storageUsedMb
+    storageQuotaMb
+    storageUtilizationPct
+    forensicTableMb
+    indexFootprintMb
+    walBufferMb
+    bufferCacheHitPct
+    activeConnections
+    maxConnections
+    forensicRowCount
+    relationalAssetCount
+    redTeamExerciseCount
+    nsxPolicyCount
+    tuplesInsertedTotal
+    walSyncMode
+    sampledAtUtc
+  }
+}
+`.trim();
+
+export const FORENSIC_ASSET_JOINS_QUERY = `
+query RelationalForensicAssetJoins($tier: String, $criticality: String, $search: String) {
+  forensicAssetJoins(tier: $tier, criticality: $criticality, search: $search) {
+    sqlJoinLatencyMs
+    joinedTablesCount
+    totalMatchedAssets
+    dataSource
+    records {
+      assetCode
+      hostname
+      ipAddress
+      assetTier
+      osPlatform
+      criticality
+      ownerTeam
+      vulnerabilityCount
+      edrCoverage
+      lastAuditedAt
+      forensicEventCount
+      threatChainCount
+      nsxPolicyCount
+      redTeamExerciseCount
+      latestIncidentId
+      latestStateSummary
+      stateHistory {
+        eventId
+        sourceTable
+        timestampUtc
+        changeType
+        summary
+        integrityRef
+        severity
+      }
+    }
   }
 }
 `.trim();

@@ -13,6 +13,7 @@ import {
   Scale,
   Fingerprint,
   Sparkles,
+  Database,
 } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -24,6 +25,10 @@ import {
   TelemetryEvent,
 } from '../types/security';
 import { useFirebase } from '../context/FirebaseContext';
+import {
+  RelationalForensicAssetBrowser,
+  PromotedRelationalEventPayload,
+} from './RelationalForensicAssetBrowser';
 
 interface ForensicChainOfCustodyDashboardProps {
   latestAnalysis: IncidentAnalysisResult | null;
@@ -389,6 +394,8 @@ export const ForensicChainOfCustodyDashboard: React.FC<ForensicChainOfCustodyDas
   const [lastReceipt, setLastReceipt] = useState<ChainSealReceipt | null>(null);
   const [lastAiArtifactReceipt, setLastAiArtifactReceipt] =
     useState<ForensicArtifactSignatureReceipt | null>(null);
+  const [workspaceView, setWorkspaceView] = useState<'combined' | 'custody' | 'relational'>('combined');
+  const [promotedBanner, setPromotedBanner] = useState<string | null>(null);
 
   const activeCase = useMemo(
     () => cases.find((c) => c.incidentId === selectedIncidentId) || cases[0],
@@ -466,6 +473,52 @@ export const ForensicChainOfCustodyDashboard: React.FC<ForensicChainOfCustodyDas
       } catch {
         // Non-blocking: SHA-256 chain remains intact in UI and can still be sealed for court PDF
       }
+    }
+  };
+
+  const handlePromoteRelationalEventToCustody = (ev: PromotedRelationalEventPayload) => {
+    const nextIndex = activeCase.stages.length + 1;
+    const nextStage: RawCustodyStage = {
+      stageIndex: nextIndex,
+      phase: 'FORENSIC_PRESERVATION',
+      timestampUtc: new Date().toISOString(),
+      custodian: user?.displayName || 'PostgreSQL Relational Forensics Bridge',
+      systemRef: `${ev.hostname} (${ev.assetCode})`,
+      actionSummary: `[${ev.sourceTable} · ${ev.changeType}] ${ev.summary}`,
+      artifactRef: `pgjoin://${ev.sourceTable}/${ev.eventId}#${ev.integrityRef}`,
+    };
+
+    setCases((prev) =>
+      prev.map((c) =>
+        c.incidentId === activeCase.incidentId
+          ? { ...c, stages: [...c.stages, nextStage] }
+          : c
+      )
+    );
+    setTamperedStageIndex(null);
+    setPromotedBanner(
+      `Appended PostgreSQL event ${ev.eventId} (${ev.hostname}) as SHA-256 Custody Block #${nextIndex} on ${activeCase.incidentId}.`
+    );
+
+    if (user) {
+      void user
+        .getIdToken()
+        .then((idToken) =>
+          fetch('/api/sql/ledger', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${idToken}`,
+            },
+            body: JSON.stringify({
+              incidentId: activeCase.incidentId,
+              sectorCode: 'RELATIONAL_FORENSIC_BRIDGE',
+              actionType: 'FORENSIC_PRESERVATION',
+              summary: nextStage.actionSummary,
+            }),
+          })
+        )
+        .catch(() => undefined);
     }
   };
 
@@ -1074,9 +1127,70 @@ export const ForensicChainOfCustodyDashboard: React.FC<ForensicChainOfCustodyDas
         </div>
       </div>
 
-      {/* Incident Case Switcher + Chain Integrity Strip */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-8 bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2.5">
+      {/* Forensics Workspace View Switcher */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div
+          role="tablist"
+          aria-label="Forensic dashboard workspace view"
+          className="inline-flex p-0.5 bg-slate-900 border border-slate-800 rounded-lg text-xs font-mono"
+        >
+          {(
+            [
+              { id: 'combined', label: 'Combined View (Chain + PostgreSQL Explorer)' },
+              { id: 'relational', label: 'PostgreSQL Asset Explorer' },
+              { id: 'custody', label: 'SHA-256 Custody Chain Only' },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={workspaceView === tab.id}
+              onClick={() => setWorkspaceView(tab.id)}
+              className={`px-3 py-1.5 rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                workspaceView === tab.id
+                  ? 'bg-slate-800 text-cyan-300 font-semibold'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <span className="text-[11px] font-mono text-slate-400 flex items-center gap-1.5">
+          <Database className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+          Active Incident: <strong className="text-slate-200">{activeCase.incidentId}</strong> ({hashedChain.length} SHA-256 blocks)
+        </span>
+      </div>
+
+      {promotedBanner && (
+        <div className="px-3.5 py-2.5 rounded-lg bg-emerald-950/40 border border-emerald-800/70 text-xs text-emerald-200 flex items-center justify-between gap-2">
+          <span className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            {promotedBanner}
+          </span>
+          <button
+            type="button"
+            onClick={() => setPromotedBanner(null)}
+            className="text-[11px] font-mono text-emerald-300 hover:text-emerald-100 cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {workspaceView === 'relational' && (
+        <RelationalForensicAssetBrowser
+          onAppendEventToCustodyChain={handlePromoteRelationalEventToCustody}
+        />
+      )}
+
+      {workspaceView !== 'relational' && (
+        <>
+          {/* Incident Case Switcher + Chain Integrity Strip */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div className="lg:col-span-8 bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2.5">
           <div className="text-[11px] font-mono uppercase text-slate-400">
             Select Incident Lifecycle Docket
           </div>
@@ -1416,6 +1530,14 @@ export const ForensicChainOfCustodyDashboard: React.FC<ForensicChainOfCustodyDas
           </form>
         </section>
       </div>
+        </>
+      )}
+
+      {workspaceView === 'combined' && (
+        <RelationalForensicAssetBrowser
+          onAppendEventToCustodyChain={handlePromoteRelationalEventToCustody}
+        />
+      )}
     </div>
   );
 };
