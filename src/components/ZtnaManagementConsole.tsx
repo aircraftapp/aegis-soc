@@ -44,8 +44,10 @@ import { ZtnaMicrosegmentationRuleBuilder } from './ZtnaMicrosegmentationRuleBui
 import { ZtnaMtlsEncryptionPolicyPanel } from './ZtnaMtlsEncryptionPolicyPanel';
 import { QuantumResistantTunnelMonitor } from './QuantumResistantTunnelMonitor';
 import { PqcTunnelLatencyGaugeD3 } from './PqcTunnelLatencyGaugeD3';
+import { PqcRechartsTelemetrySuite } from './PqcRechartsTelemetrySuite';
 import { ZtnaTrustPathVisualizerD3 } from './ZtnaTrustPathVisualizerD3';
 import { AutomatedZtnaPolicyAuditor } from './AutomatedZtnaPolicyAuditor';
+import { ZtnaDeviceHealthDrawer } from './ZtnaDeviceHealthDrawer';
 
 // ZTNA Policy Interface
 export interface ZtnaAccessPolicy {
@@ -466,6 +468,8 @@ export const ZtnaManagementConsole: React.FC<ZtnaManagementConsoleProps> = ({
   const [sessions, setSessions] = useState<ZtnaLiveSession[]>(INITIAL_ZTNA_SESSIONS);
   const [sessionSearchQuery, setSessionSearchQuery] = useState('');
   const [sessionActionNotification, setSessionActionNotification] = useState<string | null>(null);
+  const [isDeviceHealthDrawerOpen, setIsDeviceHealthDrawerOpen] = useState(false);
+  const [selectedHealthSessionId, setSelectedHealthSessionId] = useState<string | null>(null);
 
   // Trust Evaluation Simulator State
   const [simPersona, setSimPersona] = useState<'lead_secops' | 'ot_field_tech' | 'remote_contractor' | 'compromised_laptop'>('lead_secops');
@@ -552,6 +556,32 @@ export const ZtnaManagementConsole: React.FC<ZtnaManagementConsoleProps> = ({
     }));
     setSessionActionNotification(`Device at ${clientIp} (${userEmail}) isolated. Host injected into OpenBSD PF table <ztna_quarantine> & FreeBSD dummynet drop.`);
     setTimeout(() => setSessionActionNotification(null), 5000);
+  };
+
+  const handleGrantPeerAccess = (sessionId: string) => {
+    const target = sessions.find(s => s.sessionId === sessionId);
+    setSessions(prev => prev.map(s => {
+      if (s.sessionId === sessionId) {
+        return {
+          ...s,
+          sessionStatus: 'AUTHENTICATED',
+          trustScore: Math.max(s.trustScore, 92),
+          postureState: {
+            ...s.postureState,
+            tpmVerified: true,
+            diskEncrypted: true,
+            edrActive: true,
+            edrAnomalyScore: Math.min(s.postureState.edrAnomalyScore, 14),
+            knownCvesCount: 0,
+          },
+        };
+      }
+      return s;
+    }));
+    if (target) {
+      setSessionActionNotification(`Pre-access posture attested for ${target.displayName} (${target.deviceId}). ZTNA enclave access granted.`);
+      setTimeout(() => setSessionActionNotification(null), 4500);
+    }
   };
 
   const handleUpgradeToPqc = (sessionId: string, userEmail: string) => {
@@ -722,6 +752,22 @@ export const ZtnaManagementConsole: React.FC<ZtnaManagementConsoleProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedHealthSessionId(null);
+              setIsDeviceHealthDrawerOpen(true);
+            }}
+            className="px-3 py-1.5 text-xs font-semibold text-emerald-200 bg-emerald-950/60 hover:bg-emerald-900/60 border border-emerald-700/80 rounded-lg transition-colors flex items-center gap-1.5 font-mono whitespace-nowrap cursor-pointer"
+          >
+            <Fingerprint className="w-3.5 h-3.5 text-emerald-400" />
+            <span>Device Health Telemetry</span>
+            {sessions.some(s => s.sessionStatus !== 'AUTHENTICATED') && (
+              <span className="ml-0.5 px-1.5 py-0.2 rounded bg-amber-500/20 border border-amber-500/50 text-amber-300 text-[10px] tabular-nums">
+                {sessions.filter(s => s.sessionStatus !== 'AUTHENTICATED').length} Alert
+              </span>
+            )}
+          </button>
           {onOpenComplianceArtifacts && (
             <button
               type="button"
@@ -797,6 +843,9 @@ export const ZtnaManagementConsole: React.FC<ZtnaManagementConsoleProps> = ({
           <span className="text-[10px] text-slate-400">WireGuard + Hybrid Diode</span>
         </div>
       </div>
+
+      {/* Recharts PQC Tunnelling Latency Gauge & Interactive PQC Encryption Heatmap */}
+      <PqcRechartsTelemetrySuite />
 
       {/* D3.js PQC Tunnelling Latency Gauge: ML-KEM-768 vs Standard AES-GCM Overhead & Impact Score */}
       <PqcTunnelLatencyGaugeD3 />
@@ -1200,6 +1249,17 @@ export const ZtnaManagementConsole: React.FC<ZtnaManagementConsoleProps> = ({
                       EDR Anomaly Score: <strong className={session.postureState.edrAnomalyScore > 30 ? 'text-red-400' : 'text-slate-200'}>{session.postureState.edrAnomalyScore}</strong>
                     </span>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedHealthSessionId(session.sessionId);
+                      setIsDeviceHealthDrawerOpen(true);
+                    }}
+                    className="px-2.5 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-cyan-800/80 text-cyan-300 font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+                  >
+                    <Fingerprint className="w-3 h-3" />
+                    <span>Inspect Device Health</span>
+                  </button>
                 </div>
               </div>
             ))}
@@ -1643,6 +1703,17 @@ export const ZtnaManagementConsole: React.FC<ZtnaManagementConsoleProps> = ({
           </div>
         </div>
       )}
+      <ZtnaDeviceHealthDrawer
+        isOpen={isDeviceHealthDrawerOpen}
+        onClose={() => setIsDeviceHealthDrawerOpen(false)}
+        sessions={sessions}
+        edrSensors={edrSensors}
+        initialSessionId={selectedHealthSessionId}
+        onGrantAccess={handleGrantPeerAccess}
+        onChallengeMfa={handleChallengeMfa}
+        onUpgradeToPqc={handleUpgradeToPqc}
+        onQuarantineDevice={handleQuarantineDevice}
+      />
     </div>
   );
 };

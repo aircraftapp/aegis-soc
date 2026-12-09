@@ -27,7 +27,7 @@ import {
   HelpCircle,
   BookOpen
 } from 'lucide-react';
-import { TelemetryEvent, ThreatIntelIoc } from '../types/security';
+import { FirewallNode, TelemetryEvent, ThreatIntelIoc } from '../types/security';
 import { 
   factualWorldLand, 
   factualCountryBorders, 
@@ -36,9 +36,25 @@ import {
 } from '../utils/geoCartography';
 import { SimpleCveDownloader } from './SimpleCveDownloader';
 import { ZeroDayDarkwebAndBrandAudit } from './ZeroDayDarkwebAndBrandAudit';
+import { ActiveIocWatchlistWidget } from './ActiveIocWatchlistWidget';
+import { RegionalThreatIntensityHeatmapD3 } from './RegionalThreatIntensityHeatmapD3';
+import {
+  GlobalDenyListEntry,
+  INITIAL_GLOBAL_DENY_LIST,
+} from '../data/complianceAuditLogData';
 
 interface ThreatIntelFeedProps {
   telemetryEvents: TelemetryEvent[];
+  firewalls?: FirewallNode[];
+  globalDenyList?: GlobalDenyListEntry[];
+  onAddToGlobalDenyList?: (entry: {
+    indicator: string;
+    type: 'IPv4' | 'SHA256';
+    severity: 'critical' | 'high' | 'medium';
+    reason: string;
+  }) => void;
+  onRemoveFromGlobalDenyList?: (indicator: string) => void;
+  onSyncAllPerimeterFirewalls?: () => void;
   onQuarantineIp?: (ip: string) => void;
 }
 
@@ -240,9 +256,81 @@ export const INITIAL_IOCS: ThreatIntelIoc[] = [
 
 export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
   telemetryEvents,
+  firewalls = [],
+  globalDenyList,
+  onAddToGlobalDenyList,
+  onRemoveFromGlobalDenyList,
+  onSyncAllPerimeterFirewalls,
   onQuarantineIp,
 }) => {
   const [iocs, setIocs] = useState<ThreatIntelIoc[]>(INITIAL_IOCS);
+  const [localDenyList, setLocalDenyList] = useState<GlobalDenyListEntry[]>(
+    INITIAL_GLOBAL_DENY_LIST
+  );
+  const effectiveDenyList = globalDenyList ?? localDenyList;
+
+  const handleFallbackAddDeny = useCallback(
+    (entry: {
+      indicator: string;
+      type: 'IPv4' | 'SHA256';
+      severity: 'critical' | 'high' | 'medium';
+      reason: string;
+    }) => {
+      if (onAddToGlobalDenyList) {
+        onAddToGlobalDenyList(entry);
+        return;
+      }
+      setLocalDenyList((prev) => {
+        if (prev.some((d) => d.indicator.toLowerCase() === entry.indicator.toLowerCase())) {
+          return prev;
+        }
+        return [
+          {
+            id: `GDL-${Date.now()}`,
+            indicator: entry.indicator,
+            type: entry.type,
+            severity: entry.severity,
+            addedBy: 'SOC-ENG-M.CHEN',
+            addedAtUtc: new Date().toISOString(),
+            reason: entry.reason,
+            syncedFirewallsCount: firewalls.length,
+          },
+          ...prev,
+        ];
+      });
+      if (entry.type === 'IPv4' && onQuarantineIp) {
+        onQuarantineIp(entry.indicator);
+      }
+    },
+    [firewalls.length, onAddToGlobalDenyList, onQuarantineIp]
+  );
+
+  const handleFallbackRemoveDeny = useCallback(
+    (indicator: string) => {
+      if (onRemoveFromGlobalDenyList) {
+        onRemoveFromGlobalDenyList(indicator);
+        return;
+      }
+      setLocalDenyList((prev) =>
+        prev.filter((d) => d.indicator.toLowerCase() !== indicator.toLowerCase())
+      );
+    },
+    [onRemoveFromGlobalDenyList]
+  );
+
+  const handleFallbackSyncFirewalls = useCallback(() => {
+    if (onSyncAllPerimeterFirewalls) {
+      onSyncAllPerimeterFirewalls();
+      return;
+    }
+    setLocalDenyList((prev) =>
+      prev.map((item) => ({
+        ...item,
+        syncedFirewallsCount: firewalls.length,
+      }))
+    );
+  }, [firewalls.length, onSyncAllPerimeterFirewalls]);
+
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedSource, setSelectedSource] = useState<string>('all');
   const [selectedSeverity, setSelectedSeverity] = useState<string>('all');
@@ -527,6 +615,36 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Active IOC Watchlist & Global Perimeter Firewall Deny List Sync */}
+      <ActiveIocWatchlistWidget
+        telemetryEvents={telemetryEvents}
+        firewalls={firewalls}
+        globalDenyList={effectiveDenyList}
+        onAddToGlobalDenyList={handleFallbackAddDeny}
+        onRemoveFromGlobalDenyList={handleFallbackRemoveDeny}
+        onSyncAllPerimeterFirewalls={handleFallbackSyncFirewalls}
+      />
+
+      {/* Real-Time Regional Threat Intensity Heatmap (D3.js) */}
+      <RegionalThreatIntensityHeatmapD3
+        iocs={iocs}
+        telemetryEvents={telemetryEvents}
+        firewalls={firewalls}
+        deniedIndicators={
+          new Set(effectiveDenyList.map((d) => d.indicator.toLowerCase()))
+        }
+        onPrioritizeRegionalRuleUpdate={({ indicators }) => {
+          indicators.forEach((item) => {
+            handleFallbackAddDeny({
+              indicator: item.indicator,
+              type: 'IPv4',
+              severity: item.severity,
+              reason: item.reason,
+            });
+          });
+        }}
+      />
 
       {/* Simple & Friendly CVE / CVSS Threshold Downloader */}
       <SimpleCveDownloader />

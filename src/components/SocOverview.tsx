@@ -40,6 +40,8 @@ import { SocThreatEvolutionTimelineD3 } from './SocThreatEvolutionTimelineD3';
 import { SocGraphqlTelemetryBar } from './SocGraphqlTelemetryBar';
 import { ForensicDatabaseHealthPanel } from './ForensicDatabaseHealthPanel';
 import { SocThreatPath3D } from './SocThreatPath3D';
+import { SocActiveThreatFeedPanel } from './SocActiveThreatFeedPanel';
+import { SocMonthlyExecutiveSummaryPanel } from './SocMonthlyExecutiveSummaryPanel';
 import { useI18n } from '../i18n/translations';
 
 interface SocOverviewProps {
@@ -181,6 +183,13 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
                   className="px-3 py-1.5 text-xs font-medium bg-slate-800 hover:bg-slate-700/80 text-purple-300 border border-purple-500/30 rounded-lg transition-colors whitespace-nowrap"
                 >
                   Multi-OS SSH Key Spray
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onInjectScenario('scenario-luna-hsm-fault')}
+                  className="px-3 py-1.5 text-xs font-medium bg-slate-800 hover:bg-slate-700/80 text-rose-300 border border-rose-500/30 rounded-lg transition-colors whitespace-nowrap"
+                >
+                  Thales Luna HSM 7 Tamper &amp; PKCS#11 Fault
                 </button>
               </div>
             </div>
@@ -376,6 +385,15 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
         </div>
       </div>
 
+      {/* Active Threat Feed: Real-Time IOCs (IPv4, Domains, SHA-256, Thales Luna HSM) + MITRE & SOAR Details Modal */}
+      <SocActiveThreatFeedPanel
+        telemetryEvents={telemetryEvents}
+        playbooks={playbooks}
+        onExecuteSoarRemediation={onExecuteSoarRemediation}
+        onNavigateTab={onNavigateTab}
+        isSoarExecuting={isSoarExecuting}
+      />
+
       {/* Global Threat Intelligence Summary (Top 3 Emerging CVEs + Fleet Impact + GPU Security Use Cases) */}
       <GlobalThreatIntelSummaryWidget
         firewalls={firewalls}
@@ -551,6 +569,15 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
           </div>
         </div>
       )}
+
+      {/* Automated SOC Monthly Executive Summary (Attack Frequency · Playbook Efficacy · Compliance Coverage Delta PDF) */}
+      <SocMonthlyExecutiveSummaryPanel
+        telemetryEvents={telemetryEvents}
+        firewalls={firewalls}
+        edrSensors={edrSensors}
+        playbooks={playbooks}
+        aiAgents={aiAgents}
+      />
 
       {/* Cloud Sovereign Partner: 3DS OUTSCALE IaaS/PaaS SecNumCloud 3.2 Telemetry */}
       <CloudSovereignPartnerModule onOpenComplianceArtifacts={onOpenComplianceArtifacts} />

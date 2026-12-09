@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { 
   HeartPulse, 
   Server, 
@@ -26,6 +26,7 @@ import {
   Leaf,
   Download,
   FileCheck,
+  FileText,
   ArrowRight
 } from 'lucide-react';
 import { 
@@ -63,6 +64,23 @@ import { RoutingProtocolHealthPanel } from './RoutingProtocolHealthPanel';
 import { RpkiBgpSecurityMonitorPanel } from './RpkiBgpSecurityMonitorPanel';
 import { PredictiveDivergenceGaugeD3 } from './PredictiveDivergenceGaugeD3';
 import { ForensicDatabaseHealthPanel } from './ForensicDatabaseHealthPanel';
+import { RegionalRpkiTrustMatrixD3 } from './RegionalRpkiTrustMatrixD3';
+import { ThalesLunaHsmMatrixD3 } from './ThalesLunaHsmMatrixD3';
+import { ArtexSecurityFrameworkPanelD3 } from './ArtexSecurityFrameworkPanelD3';
+import { ArtexGapAnalysisOverlayD3 } from './ArtexGapAnalysisOverlayD3';
+import { ArtexOperationalTopologyMapD3 } from './ArtexOperationalTopologyMapD3';
+import { ArtexControlId } from '../utils/artexDefenseFramework';
+import { generateArtexOperationalHandbookPdf } from '../utils/artexOperationalHandbookPdf';
+import { INITIAL_ARCHITECTURE_SNAPSHOTS } from './SystemArchitectureVersionHistoryPanel';
+import {
+  INITIAL_RPKI_INVALID_ANNOUNCEMENTS,
+  RpkiInvalidAnnouncement,
+  RpkiRouteMapRejectionRequest,
+  RpkiHijackAlertBell,
+  RpkiHijackPopupToast,
+  RpkiHijackAlertDrawer,
+  buildRpkiRouteMapRejectionRequest,
+} from './RpkiHijackAlertCenter';
 
 export interface PacketHealthPoint {
   hour: string;
@@ -228,6 +246,8 @@ interface SystemHealthDashboardProps {
   onTriggerPingTest: (deviceId: string) => void;
   isPinging: boolean;
   onNavigateToGreenDc?: () => void;
+  activeRpkiRejections?: RpkiRouteMapRejectionRequest[];
+  onInitiateRpkiRouteMapRejection?: (req: RpkiRouteMapRejectionRequest) => void;
 }
 
 export const SystemHealthDashboard: React.FC<SystemHealthDashboardProps> = ({
@@ -237,6 +257,8 @@ export const SystemHealthDashboard: React.FC<SystemHealthDashboardProps> = ({
   onTriggerPingTest,
   isPinging,
   onNavigateToGreenDc,
+  activeRpkiRejections = [],
+  onInitiateRpkiRouteMapRejection,
 }) => {
   const { t } = useI18n();
   const [filterCategory, setFilterCategory] = useState<'all' | 'firewalls' | 'edr'>('all');
@@ -250,6 +272,130 @@ export const SystemHealthDashboard: React.FC<SystemHealthDashboardProps> = ({
     seal: string;
   } | null>(null);
   const [doraExportError, setDoraExportError] = useState<string | null>(null);
+
+  // Real-time RPKI Hijack Monitor State (Bell + Immediate Pop-Up + Slide-Over Drawer)
+  const [rpkiAnnouncements, setRpkiAnnouncements] = useState<RpkiInvalidAnnouncement[]>(
+    INITIAL_RPKI_INVALID_ANNOUNCEMENTS
+  );
+  const [localMitigatedRpkiIds, setLocalMitigatedRpkiIds] = useState<string[]>([]);
+  const [isRpkiDrawerOpen, setIsRpkiDrawerOpen] = useState<boolean>(false);
+  const [isLiveBgpMonitorEnabled, setIsLiveBgpMonitorEnabled] = useState<boolean>(true);
+  const [isArtexGapOverlayOpen, setIsArtexGapOverlayOpen] = useState<boolean>(false);
+  const [artexOverlayFocus, setArtexOverlayFocus] = useState<{
+    primitiveId: ArtexControlId | null;
+    drawerOpen: boolean;
+  }>({ primitiveId: null, drawerOpen: false });
+  const [activeHijackPopup, setActiveHijackPopup] = useState<RpkiInvalidAnnouncement | null>(
+    INITIAL_RPKI_INVALID_ANNOUNCEMENTS[0]
+  );
+  const [artexHandbookNotice, setArtexHandbookNotice] = useState<string | null>(null);
+
+  const mitigatedRpkiAlertIds = useMemo(() => {
+    const ids = new Set<string>(localMitigatedRpkiIds);
+    activeRpkiRejections.forEach((r) => ids.add(r.alertId));
+    return Array.from(ids);
+  }, [localMitigatedRpkiIds, activeRpkiRejections]);
+
+  const unmitigatedRpkiCount = useMemo(
+    () => rpkiAnnouncements.filter((a) => !mitigatedRpkiAlertIds.includes(a.id)).length,
+    [rpkiAnnouncements, mitigatedRpkiAlertIds]
+  );
+
+  const handleTriggerSimulatedHijack = useCallback(() => {
+    setRpkiAnnouncements((prev) => {
+      const regions: Array<'EMEA' | 'APAC' | 'AMER'> = ['APAC', 'EMEA', 'AMER'];
+      const region = regions[prev.length % regions.length];
+      const peeringByRegion = {
+        APAC: 'BBIX Tokyo IX',
+        EMEA: 'LINX LON1 London',
+        AMER: 'IX.br São Paulo',
+      };
+      const monitorByRegion = {
+        APAC: 'bmp-tyo-edge-01',
+        EMEA: 'bmp-lon-edge-02',
+        AMER: 'bmp-gru-edge-01',
+      };
+      const reasons: Array<RpkiInvalidAnnouncement['violationReason']> = [
+        'Sub-Prefix Hijack',
+        'Invalid Origin ASN',
+        'MaxLength Exceeded',
+      ];
+      const octet2 = 110 + ((prev.length * 17) % 120);
+      const octet3 = 40 + ((prev.length * 23) % 190);
+      const rogueAsn = 61200 + prev.length * 19;
+      const expectedAsn = region === 'EMEA' ? 24940 : region === 'APAC' ? 4775 : 15169;
+
+      const freshAlert: RpkiInvalidAnnouncement = {
+        id: `rpki-live-${Date.now().toString(36)}-${prev.length}`,
+        prefix: `203.${octet2}.${octet3}.0/24`,
+        region,
+        peeringPoint: peeringByRegion[region],
+        originAsn: rogueAsn,
+        expectedRoaAsn: expectedAsn,
+        violationReason: reasons[prev.length % reasons.length],
+        bgpMonitorNode: monitorByRegion[region],
+        detectedAtUtc: new Date().toISOString(),
+        targetFirewallId: firewalls[prev.length % Math.max(1, firewalls.length)]?.id || 'fw-openbsd-01',
+        asnPath: [
+          { asn: 64512, org: 'AegisCore Edge' },
+          { asn: 3356, org: 'Lumen Transit' },
+          { asn: 6939, org: `${peeringByRegion[region]} Transit`, highRisk: true },
+          { asn: rogueAsn, org: `Unauthorized Origin AS${rogueAsn}`, highRisk: true },
+        ],
+      };
+
+      setActiveHijackPopup(freshAlert);
+      return [freshAlert, ...prev].slice(0, 12);
+    });
+  }, [firewalls]);
+
+  // Live real-time BGP BMP monitor feed: emits periodic Invalid prefix alerts when stream is active
+  useEffect(() => {
+    if (!isLiveBgpMonitorEnabled) return;
+    const timer = window.setInterval(() => {
+      handleTriggerSimulatedHijack();
+    }, 28000);
+    return () => window.clearInterval(timer);
+  }, [isLiveBgpMonitorEnabled, handleTriggerSimulatedHijack]);
+
+  const handleDispatchRouteMapRejection = (ann: RpkiInvalidAnnouncement, ttlHours: number = 4) => {
+    const req = buildRpkiRouteMapRejectionRequest(ann, ttlHours);
+    setLocalMitigatedRpkiIds((prev) => (prev.includes(ann.id) ? prev : [...prev, ann.id]));
+    setActiveHijackPopup((prev) => (prev?.id === ann.id ? null : prev));
+    setIsRpkiDrawerOpen(false);
+    if (onInitiateRpkiRouteMapRejection) {
+      onInitiateRpkiRouteMapRejection(req);
+    }
+  };
+
+  const handleBatchRejectOpenRpki = (openList: RpkiInvalidAnnouncement[], ttlHours: number) => {
+    if (openList.length === 0) return;
+    const ids = openList.map((a) => a.id);
+    setLocalMitigatedRpkiIds((prev) => Array.from(new Set([...prev, ...ids])));
+    setActiveHijackPopup(null);
+    setIsRpkiDrawerOpen(false);
+    if (onInitiateRpkiRouteMapRejection) {
+      openList.forEach((ann) => {
+        onInitiateRpkiRouteMapRejection(buildRpkiRouteMapRejectionRequest(ann, ttlHours));
+      });
+    }
+  };
+
+  const handleDownloadArtexHandbook = () => {
+    const result = generateArtexOperationalHandbookPdf({
+      firewalls,
+      edrSensors,
+      telemetryEvents,
+      snapshots: INITIAL_ARCHITECTURE_SNAPSHOTS,
+      activeSnapshot: INITIAL_ARCHITECTURE_SNAPSHOTS[0],
+      activeRpkiRejections,
+      rpkiAnnouncements,
+    });
+    setArtexHandbookNotice(
+      `Exported ${result.filename} (${result.pageCount} pages: diagrams, ARTEX control mappings, fleet & RPKI benchmarks).`
+    );
+    window.setTimeout(() => setArtexHandbookNotice(null), 6500);
+  };
   
   // Selected firewall node for deep 24-hour KPI/KRI dossier modal
   const [selectedFirewallForDossier, setSelectedFirewallForDossier] = useState<FirewallNode | null>(null);
@@ -494,16 +640,85 @@ export const SystemHealthDashboard: React.FC<SystemHealthDashboardProps> = ({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => onTriggerPingTest('all')}
-          disabled={isPinging}
-          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 rounded-lg shadow-sm transition-colors disabled:opacity-50 whitespace-nowrap self-start sm:self-auto font-mono"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${isPinging ? 'animate-spin' : ''}`} />
-          {isPinging ? 'Polling Fleet Diagnostics...' : 'Poll All Devices'}
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <RpkiHijackAlertBell
+            unmitigatedCount={unmitigatedRpkiCount}
+            isDrawerOpen={isRpkiDrawerOpen}
+            isLiveStreamActive={isLiveBgpMonitorEnabled}
+            onToggleDrawer={() => setIsRpkiDrawerOpen((v) => !v)}
+            onSimulateLiveHijack={handleTriggerSimulatedHijack}
+          />
+          <button
+            type="button"
+            onClick={handleDownloadArtexHandbook}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-emerald-300 bg-slate-900 hover:bg-slate-800 border border-emerald-500/40 rounded-lg transition-colors whitespace-nowrap font-mono cursor-pointer shrink-0"
+          >
+            <FileText className="w-3.5 h-3.5 text-emerald-400" />
+            <span>ARTEX Handbook (PDF)</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setArtexOverlayFocus({ primitiveId: null, drawerOpen: false });
+              setIsArtexGapOverlayOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-cyan-300 bg-slate-900 hover:bg-slate-800 border border-cyan-500/40 rounded-lg transition-colors whitespace-nowrap font-mono cursor-pointer shrink-0"
+          >
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+            <span>ARTEX Gap-Analysis</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onTriggerPingTest('all')}
+            disabled={isPinging}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 rounded-lg shadow-sm transition-colors disabled:opacity-50 whitespace-nowrap font-mono cursor-pointer shrink-0"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isPinging ? 'animate-spin' : ''}`} />
+            {isPinging ? 'Polling Fleet Diagnostics...' : 'Poll All Devices'}
+          </button>
+        </div>
       </div>
+
+      {artexHandbookNotice && (
+        <div className="px-4 py-2.5 rounded-lg bg-emerald-950/30 border border-emerald-800 text-xs font-mono text-emerald-300 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span>{artexHandbookNotice}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setArtexHandbookNotice(null)}
+            aria-label="Dismiss ARTEX handbook export notice"
+            className="text-slate-400 hover:text-slate-200 cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Real-Time RPKI Hijack Immediate Pop-Up & Slide-Over Drawer */}
+      <RpkiHijackPopupToast
+        alert={activeHijackPopup}
+        isMitigated={Boolean(activeHijackPopup && mitigatedRpkiAlertIds.includes(activeHijackPopup.id))}
+        onDismiss={() => setActiveHijackPopup(null)}
+        onOpenDrawer={() => {
+          setActiveHijackPopup(null);
+          setIsRpkiDrawerOpen(true);
+        }}
+        onInitiateRouteMapRejection={handleDispatchRouteMapRejection}
+      />
+
+      <RpkiHijackAlertDrawer
+        isOpen={isRpkiDrawerOpen}
+        onClose={() => setIsRpkiDrawerOpen(false)}
+        announcements={rpkiAnnouncements}
+        mitigatedAlertIds={mitigatedRpkiAlertIds}
+        isLiveStreamActive={isLiveBgpMonitorEnabled}
+        onToggleLiveStream={() => setIsLiveBgpMonitorEnabled((v) => !v)}
+        onInitiateRouteMapRejection={handleDispatchRouteMapRejection}
+        onRejectAllOpen={handleBatchRejectOpenRpki}
+        onSimulateLiveHijack={handleTriggerSimulatedHijack}
+      />
 
       {/* Aggregate Health & KPI/KRI Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5 font-sans">
@@ -613,6 +828,41 @@ export const SystemHealthDashboard: React.FC<SystemHealthDashboardProps> = ({
 
       {/* ROUTING PROTOCOL HEALTH (DATACENTER BACKBONE BGP ADJACENCIES · ECMP DISTRIBUTION · IS-IS FLOODING) */}
       <RoutingProtocolHealthPanel />
+
+      {/* REGIONAL RPKI TRUST MATRIX (D3.JS: APAC · EMEA · AMER ROA VALIDATION + ASN PATH DRILL-DOWN) */}
+      <RegionalRpkiTrustMatrixD3
+        invalidAnnouncements={rpkiAnnouncements}
+        mitigatedAlertIds={mitigatedRpkiAlertIds}
+        onInitiateRouteMapRejection={handleDispatchRouteMapRejection}
+      />
+
+      {/* THALES LUNA HSM HEALTH & INTEGRITY MATRIX (D3.JS: HA SYNC · PED TAMPER HISTORY · ML-KEM-1024 LATENCY) */}
+      <ThalesLunaHsmMatrixD3 telemetryEvents={telemetryEvents} />
+
+      {/* ARTEX SECURITY FRAMEWORK INTEGRATION (D3.JS RADAR: DEFENSE PRIMITIVE ALIGNMENT & COVERAGE GAPS) */}
+      <ArtexSecurityFrameworkPanelD3
+        firewalls={firewalls}
+        edrSensors={edrSensors}
+        telemetryEvents={telemetryEvents}
+        activeRpkiRejectionsCount={mitigatedRpkiAlertIds.length}
+        unmitigatedRpkiCount={unmitigatedRpkiCount}
+        onOpenGapAnalysisOverlay={() => {
+          setArtexOverlayFocus({ primitiveId: null, drawerOpen: false });
+          setIsArtexGapOverlayOpen(true);
+        }}
+        onSelectRadarPrimitive={(primitiveId) => {
+          setArtexOverlayFocus({ primitiveId, drawerOpen: true });
+          setIsArtexGapOverlayOpen(true);
+        }}
+      />
+
+      {/* ARTEX OPERATIONAL TOPOLOGY MAP (D3.JS: REAL-TIME NODE-TO-NODE COVERAGE · GAP VS FULL COVERAGE) */}
+      <ArtexOperationalTopologyMapD3
+        firewalls={firewalls}
+        edrSensors={edrSensors}
+        telemetryEvents={telemetryEvents}
+        unmitigatedRpkiCount={unmitigatedRpkiCount}
+      />
 
       {/* RPKI BGP SECURITY MONITOR (REAL-TIME ROA VALIDATION · INVALID HIJACK & UNKNOWN PREFIX ALERTS) */}
       <RpkiBgpSecurityMonitorPanel />
@@ -1491,6 +1741,18 @@ export const SystemHealthDashboard: React.FC<SystemHealthDashboardProps> = ({
           </div>
         );
       })()}
+
+      {/* ARTEX Security Framework Gap-Analysis Overlay (D3.js Node Coverage Delta Matrix & Drill-Down Drawer) */}
+      <ArtexGapAnalysisOverlayD3
+        isOpen={isArtexGapOverlayOpen}
+        onClose={() => setIsArtexGapOverlayOpen(false)}
+        firewalls={firewalls}
+        edrSensors={edrSensors}
+        telemetryEvents={telemetryEvents}
+        unmitigatedRpkiCount={unmitigatedRpkiCount}
+        initialPrimitiveId={artexOverlayFocus.primitiveId}
+        initialDrawerOpen={artexOverlayFocus.drawerOpen}
+      />
     </div>
   );
 };

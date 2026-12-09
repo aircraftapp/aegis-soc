@@ -96,6 +96,8 @@ export const LiveTelemetryStreamDrawer: React.FC<LiveTelemetryStreamDrawerProps>
   const [selectedSeverity, setSelectedSeverity] = useState<string>('all');
   const [selectedEvent, setSelectedEvent] = useState<TelemetryEvent | null>(null);
   const [gpuOffloadEnabled, setGpuOffloadEnabled] = useState<boolean>(true);
+  const [freshAlertIds, setFreshAlertIds] = useState<Set<string>>(() => new Set());
+  const pulseTimersRef = useRef<number[]>([]);
 
   const [densityBuckets, setDensityBuckets] = useState<DensityBucket[]>(() =>
     buildInitialDensityBuckets(events)
@@ -119,6 +121,7 @@ export const LiveTelemetryStreamDrawer: React.FC<LiveTelemetryStreamDrawerProps>
     let addedTotal = 0;
     let addedCritHigh = 0;
     let addedBlocked = 0;
+    const newlyPushedHighCrit: string[] = [];
 
     for (const evt of events) {
       if (!seenIdsRef.current.has(evt.id)) {
@@ -126,11 +129,28 @@ export const LiveTelemetryStreamDrawer: React.FC<LiveTelemetryStreamDrawerProps>
         addedTotal += 1;
         if (evt.severity === 'critical' || evt.severity === 'high') {
           addedCritHigh += 1;
+          newlyPushedHighCrit.push(evt.id);
         }
         if (evt.action === 'BLOCK' || evt.action === 'QUARANTINE') {
           addedBlocked += 1;
         }
       }
+    }
+
+    if (newlyPushedHighCrit.length > 0) {
+      setFreshAlertIds((prev) => {
+        const next = new Set(prev);
+        newlyPushedHighCrit.forEach((id) => next.add(id));
+        return next;
+      });
+      const decayTimer = window.setTimeout(() => {
+        setFreshAlertIds((prev) => {
+          const next = new Set(prev);
+          newlyPushedHighCrit.forEach((id) => next.delete(id));
+          return next;
+        });
+      }, 6500);
+      pulseTimersRef.current.push(decayTimer);
     }
 
     if (addedTotal > 0) {
@@ -153,6 +173,13 @@ export const LiveTelemetryStreamDrawer: React.FC<LiveTelemetryStreamDrawerProps>
       });
     }
   }, [events]);
+
+  useEffect(() => {
+    return () => {
+      pulseTimersRef.current.forEach((tId) => window.clearTimeout(tId));
+      pulseTimersRef.current = [];
+    };
+  }, []);
 
   // Roll the 60-second Telemetry Density ring buffer once per second while streaming
   useEffect(() => {
@@ -580,7 +607,7 @@ export const LiveTelemetryStreamDrawer: React.FC<LiveTelemetryStreamDrawerProps>
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs pb-2 border-b border-slate-800 shrink-0">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-slate-400 font-medium">Platform:</span>
-              {['all', 'OpenBSD', 'FreeBSD', 'Linux', 'PaloAlto', 'Fortinet', 'EDR'].map((plat) => (
+              {['all', 'OpenBSD', 'FreeBSD', 'Linux', 'PaloAlto', 'Fortinet', 'EDR', 'ThalesHSM'].map((plat) => (
                 <button
                   key={plat}
                   type="button"
@@ -615,70 +642,94 @@ export const LiveTelemetryStreamDrawer: React.FC<LiveTelemetryStreamDrawerProps>
             </div>
           </div>
 
-          {/* Events Stream Table */}
-          <div className="overflow-y-auto flex-1 font-mono text-xs min-h-[120px]">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="text-slate-500 border-b border-slate-900 text-[11px]">
-                  <th className="py-1.5 px-2">Timestamp</th>
-                  <th className="py-1.5 px-2">Platform</th>
-                  <th className="py-1.5 px-2">Device</th>
-                  <th className="py-1.5 px-2">Severity</th>
-                  <th className="py-1.5 px-2">Flow (Src ➔ Dst)</th>
-                  <th className="py-1.5 px-2">Action</th>
-                  <th className="py-1.5 px-2">Message / MITRE</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-900/60">
-                {filteredEvents.slice(0, 30).map((evt) => (
-                  <tr
-                    key={evt.id}
-                    onClick={() => setSelectedEvent(evt)}
-                    className="hover:bg-slate-900 cursor-pointer transition-colors"
-                  >
-                    <td className="py-1 px-2 text-slate-400 whitespace-nowrap tabular-nums">
+          {/* Events Stream Cards (Pulsing emphasis for freshly pushed & active Critical/High alerts) */}
+          <div className="overflow-y-auto flex-1 font-mono text-xs min-h-[140px] space-y-1.5 pr-1">
+            {filteredEvents.slice(0, 30).map((evt, idx) => {
+              const isCritical = evt.severity === 'critical';
+              const isHigh = evt.severity === 'high';
+              const isFreshPulse = freshAlertIds.has(evt.id);
+              const shouldPulse =
+                (isCritical || isHigh) && (isFreshPulse || idx < 6);
+              const cardClasses = isCritical
+                ? `bg-red-950/30 border-red-800/75 hover:bg-red-950/45 ${
+                    shouldPulse ? 'telemetry-card-pulse-critical' : ''
+                  }`
+                : isHigh
+                ? `bg-amber-950/25 border-amber-800/65 hover:bg-amber-950/40 ${
+                    shouldPulse ? 'telemetry-card-pulse-high' : ''
+                  }`
+                : 'bg-slate-900/70 border-slate-800/80 hover:bg-slate-900';
+
+              return (
+                <div
+                  key={evt.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setSelectedEvent(evt)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setSelectedEvent(evt);
+                    }
+                  }}
+                  className={`rounded-lg border px-3 py-2 cursor-pointer transition-colors grid grid-cols-1 lg:grid-cols-12 items-center gap-1.5 lg:gap-2 ${cardClasses}`}
+                >
+                  <div className="lg:col-span-3 flex items-center gap-2 min-w-0">
+                    <span className="text-slate-400 whitespace-nowrap tabular-nums text-[11px]">
                       {normalizeToZuluStamp(evt.timestamp)}
-                    </td>
-                    <td className="py-1 px-2 text-cyan-400 font-semibold">{evt.platform}</td>
-                    <td className="py-1 px-2 text-slate-300">{evt.device}</td>
-                    <td className="py-1 px-2">
-                      <span
-                        className={`text-[10px] uppercase font-semibold ${
-                          evt.severity === 'critical'
-                            ? 'text-red-400'
-                            : evt.severity === 'high'
-                            ? 'text-amber-400'
-                            : evt.severity === 'medium'
-                            ? 'text-slate-300'
-                            : 'text-slate-500'
-                        }`}
-                      >
-                        {evt.severity}
-                      </span>
-                    </td>
-                    <td className="py-1 px-2 text-slate-300 whitespace-nowrap tabular-nums">
-                      {evt.srcIp}:{evt.srcPort} ➔ {evt.dstIp}:{evt.dstPort} ({evt.proto})
-                    </td>
-                    <td className="py-1 px-2">
-                      <span
-                        className={`font-bold ${
-                          evt.action === 'BLOCK'
-                            ? 'text-red-400'
-                            : evt.action === 'ALERT'
-                            ? 'text-amber-400'
-                            : 'text-emerald-400'
-                        }`}
-                      >
-                        {evt.action}
-                      </span>
-                    </td>
-                    <td className="py-1 px-2 text-slate-300 truncate max-w-xs sm:max-w-md">
-                      {evt.message}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                    </span>
+                    <span
+                      className={`font-semibold whitespace-nowrap ${
+                        evt.platform === 'ThalesHSM' ? 'text-purple-300' : 'text-cyan-400'
+                      }`}
+                    >
+                      {evt.platform}
+                    </span>
+                    <span className="text-slate-300 truncate">{evt.device}</span>
+                  </div>
+
+                  <div className="lg:col-span-2 flex items-center gap-2 whitespace-nowrap">
+                    <span
+                      className={`inline-flex items-center gap-1 text-[10px] uppercase font-bold ${
+                        isCritical
+                          ? 'text-red-400'
+                          : isHigh
+                          ? 'text-amber-300'
+                          : evt.severity === 'medium'
+                          ? 'text-slate-300'
+                          : 'text-slate-500'
+                      }`}
+                    >
+                      {(isCritical || isHigh) && <AlertTriangle className="w-3 h-3 shrink-0" />}
+                      <span>{evt.severity}</span>
+                    </span>
+                    <span className="text-slate-600" aria-hidden="true">·</span>
+                    <span
+                      className={`font-bold text-[11px] ${
+                        evt.action === 'BLOCK' || evt.action === 'QUARANTINE'
+                          ? 'text-red-400'
+                          : evt.action === 'ALERT'
+                          ? 'text-amber-400'
+                          : 'text-emerald-400'
+                      }`}
+                    >
+                      {evt.action}
+                    </span>
+                    {isFreshPulse && (isCritical || isHigh) && (
+                      <span className="text-[10px] font-bold text-rose-300 uppercase">NEW</span>
+                    )}
+                  </div>
+
+                  <div className="lg:col-span-3 text-slate-300 whitespace-nowrap tabular-nums text-[11px] truncate">
+                    {evt.srcIp}:{evt.srcPort} ➔ {evt.dstIp}:{evt.dstPort} ({evt.proto})
+                  </div>
+
+                  <div className="lg:col-span-4 text-slate-200 truncate text-[11px]" title={evt.message}>
+                    {evt.message}
+                  </div>
+                </div>
+              );
+            })}
           </div>
 
           {/* Event Inspector Modal if clicked */}

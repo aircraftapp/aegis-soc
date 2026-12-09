@@ -1,21 +1,32 @@
 # AegisCore XDR & Unified Multi-OS Firewall Command Center
 
-Enterprise autonomous SOC orchestration platform uniting **OpenBSD PF**, **FreeBSD IPFW/dummynet**, **Linux eBPF/nftables**, **Cilium/Tetragon**, **Stormshield SNS**, **OPNsense**, **VMware NSX-T 4.2 (DFW + Tier-0/T1)**, **VMware NSX Advanced (ATP Distributed IDS/IPS + NSX-ALB / Avi WAF)**, and commercial perimeter appliances with real-time **D3.js** telemetry visualizations, **Firebase Firestore**, **PostgreSQL 16 (Drizzle ORM)**, and a **GraphQL API**.
+Enterprise autonomous SOC orchestration platform uniting **OpenBSD PF**, **FreeBSD IPFW/dummynet**, **Linux eBPF/nftables**, **Cilium/Tetragon**, **Stormshield SNS**, **OPNsense**, **VMware NSX-T 4.2 (DFW + Tier-0/T1)**, **VMware NSX Advanced (ATP Distributed IDS/IPS + NSX-ALB / Avi WAF)**, **Thales Luna Network HSM 7**, and commercial perimeter appliances with real-time **D3.js** and **Recharts** telemetry visualizations, **ARTEX Defensive Framework alignment**, **Firebase Firestore**, **PostgreSQL 16 (Drizzle ORM)**, and a **GraphQL API**.
 
 ---
 
 ## Key Capabilities
 
-- **Interactive D3.js Threat Path Flow**: Visualizes real-time EDR lateral movement across internal VLAN segments and Purdue OT diodes, featuring:
-  - **Attack-Chain Pulse Isolation**: Clicking any hop or node smoothly dims non-involved nodes (`0.22` opacity) and pulses the entire upstream-to-downstream attack chain.
-  - **Legend Threat Filter Toggle**: One-click filtering between **Confirmed Exfiltration** and **Internal Probing** lateral paths.
-- **12-Hour D3.js Threat Evolution Timeline**: Tracks hourly attack vector shifts correlated with live telemetry and active incidents across Stacked Area and Multi-Line modes.
-- **VMware NSX-T 4.2 & NSX Advanced Control Plane**: Manage hypervisor-level Distributed Firewall (DFW) micro-segmentation policies, Tier-0 Active-Active BGP/ECMP gateways, NSX Advanced Threat Prevention (ATP) Distributed IDS/IPS prevention rules, and NSX-ALB (Avi) L7 WAF policies with declarative Policy API JSON previews.
-- **Sovereign Edge Gateway Hardware Integrity**: Real-time TPM 2.0 PCR0–7 attestation and radial Trust Score gauge synchronized via Firebase Firestore.
-- **Dual Persistence (Firestore + PostgreSQL) & GraphQL API**:
-  - **Firebase Firestore** (`/firebase-blueprint.json`, `/firestore.rules`) for real-time operator sync (`sovereignEdgeGateways`, `nsxPolicyDeployments`, `legalEvidenceVault`, `privilegedSessions`, `doraEvidenceArchives`, etc.).
-  - **PostgreSQL 16 + Drizzle ORM** (`/src/db/schema.ts`, `/sql/schema.sql`) for ACID forensic ledgers, Point-in-Time Recovery (PITR) checkpoints, critical sector drills, NSX-T policy revisions, and lateral threat-chain snapshots.
-  - **GraphQL Gateway**: Authenticated `POST /api/graphql` and schema endpoint `GET /api/graphql/sdl`.
+### ARTEX Defensive Security Framework Integration
+- **Active Threat Feed (`SocActiveThreatFeedPanel`)**: Correlates live telemetry IOCs (IPv4, Domain, SHA-256, and Thales Luna HSM 7 faults) against **MITRE ATT&CK** and **ARTEX Defensive Control Categories (`ARTEX-DC-01`–`ARTEX-DC-06`)**, with a dedicated **ARTEX Mitigation** tab inside the incident modal for behavioral signatures and interactive control enforcement.
+- **ARTEX Playbook Repository (`ArtexPlaybookRepository`)**: Embedded in the **AI Agent SOAR Center**, enabling SOC engineers to filter playbooks by ARTEX category (**Boundary Defense**, **Internal Segmentation**, **Runtime Containment**, **Cryptographic Custody**) and visually rank them by their real-time **Automated Efficacy Score** against current incident telemetry.
+- **ARTEX Security Framework Radar & Gap-Analysis Overlay (`ArtexSecurityFrameworkPanelD3`, `ArtexGapAnalysisOverlayD3`)**: D3.js radar visualization and full-screen Gap-Analysis overlay that computes real-time **Coverage Deltas** by auditing live firewall rules and EDR `preventionPolicy` flags against required ARTEX control primitives, complete with a **Coverage Delta Drill-Down Drawer** triggered by clicking any radar node to inspect missing firewall rules, EDR policies, and system settings.
+- **ARTEX Operational Topology Map (`ArtexOperationalTopologyMapD3`)**: D3.js node-to-node control coverage graph across Perimeter Ingress, Core & Segmentation, EDR Workload Hosts, and Sovereign HSM/ZTNA Trust tiers—flagging `Gap` nodes in red and `Full Coverage` nodes in emerald, with immediate hover mitigation playbook suggestions.
+
+### Post-Quantum Cryptography, Thales Luna HSM 7 & RPKI Security
+- **Thales Luna HSM 7 Health & Integrity Matrix (`ThalesLunaHsmMatrixD3`)**: D3.js cluster matrix tracking HA synchronization state, 24-hour PED tamper alarm history, and ML-KEM-1024 wrapping latency across the 4-node European HSM cluster (`EU-PQC-HA01`).
+- **ZTNA PQC Telemetry & Device Health (`ZtnaPqcTelemetrySuite`, `ZtnaDeviceHealthDrawer`)**: Real-time ML-KEM-768 vs. AES-GCM tunnel latency gauge, geo-node encryption overhead heatmap, and continuous pre-access peer posture inspection.
+- **Regional RPKI Trust Matrix & Hijack Alerts (`RegionalRpkiTrustMatrixD3`, `RpkiHijackAlertCenter`, `TopologyRpkiBgpOverlayD3`)**: D3.js APAC/EMEA/AMER ROA validation matrix with ASN path drill-down, live hijack alert bell/drawer, and one-click upstream route-map rejection via the Firewall Fleet.
+
+### Supply Chain SBOM & Hardware Lifecycle Governance
+- **SBOM Vulnerability Summary & Dependency Path (`PermissiveOssSbomCatalogView`, `SbomDependencyVulnerabilityPath`)**: Fleet-wide SBOM security posture scorecard paired with a Recharts Sankey **Dependency Vulnerability Path** mapping high-risk OSS packages to dependent hardware assets.
+- **Hardware Inventory & Lifecycle Tracker (`HardwareInventoryLifecycleTracker`)**: Unified lifecycle visibility across Thales Luna HSM 7, NGFW appliances, OT gateways, server racks, firmware versions, SHA-256 integrity, and EOL timelines.
+
+### Dual Persistence (Firestore + PostgreSQL) & GraphQL API
+- **Interactive D3.js Threat Path & Evolution Timeline**: Attack-chain pulse isolation across VLANs/Purdue OT diodes and 12-hour threat evolution tracking.
+- **VMware NSX-T 4.2 & NSX Advanced Control Plane**: Hypervisor DFW micro-segmentation, Tier-0 BGP/ECMP, ATP IDS/IPS, and Avi WAF Policy API previews.
+- **Firebase Firestore** (`/firebase-blueprint.json`, `/firestore.rules`) for real-time operator sync and **PostgreSQL 16 + Drizzle ORM** (`/src/db/schema.ts`, `/sql/schema.sql`) for ACID forensic ledgers, PITR checkpoints, and GraphQL queries (`POST /api/graphql`, `GET /api/graphql/sdl`).
+
+For full defensive control mapping and Coverage Delta architecture details, see [`docs/ARTEX_ARCHITECTURE_GUIDE.md`](docs/ARTEX_ARCHITECTURE_GUIDE.md).
 
 ---
 
@@ -36,35 +47,6 @@ AegisCore XDR is designed to run cleanly on **100% open-source, permissively lic
 
 - **Schema SDL**: `GET /api/graphql/sdl`
 - **Authenticated Query Execution**: `POST /api/graphql` (requires `Authorization: Bearer <Firebase_ID_Token>`)
-
-Example query:
-```graphql
-query SocPosture {
-  nsxPolicies {
-    policyCode
-    platformTier
-    policyName
-    enforcementAction
-    status
-    revisionNumber
-  }
-  threatChains {
-    chainCode
-    threatCategory
-    entryNode
-    targetNode
-    hopCount
-    mitreSequence
-  }
-  forensicLedgerCount
-  openSourceDatabases {
-    name
-    license
-    role
-    graphqlLayer
-  }
-}
-```
 
 ---
 
@@ -122,32 +104,41 @@ make dev
 
 ```text
 .
-├── Makefile                     # GitHub developer & PostgreSQL / Firestore automation targets
-├── README.md                    # Architecture, NSX-T/NSX Adv, GraphQL & OSS DB documentation
-├── firebase-blueprint.json      # Authoritative Firestore JSON schema (12 collections)
-├── firestore.rules              # Eight-Pillar hardened Firestore Security Rules
-├── server.ts                    # Express API, Gemini proxy, PostgreSQL/Drizzle & /api/graphql
+├── Makefile                                  # Developer, PostgreSQL & Firestore automation targets
+├── README.md                                 # Platform, ARTEX, HSM, SBOM, GraphQL & OSS DB documentation
+├── docs/
+│   ├── ARTEX_ARCHITECTURE_GUIDE.md           # ARTEX defensive primitives, Coverage Delta & topology guide
+│   └── POSTGRESQL_SETUP.md                   # PostgreSQL 16 + Drizzle ORM setup documentation
+├── firebase-blueprint.json                   # Authoritative Firestore JSON schema
+├── firestore.rules                           # Eight-Pillar hardened Firestore Security Rules
+├── security_spec.md                          # Firestore Payload-First security invariants
+├── server.ts                                 # Express API, Gemini proxy, PostgreSQL/Drizzle & /api/graphql
 ├── sql/
-│   ├── schema.sql               # Version-controlled PostgreSQL 16 DDL mirror for GitHub/psql
+│   ├── schema.sql                            # Version-controlled PostgreSQL 16 DDL mirror
 │   └── scaleway_sovereign_setup.sql
 └── src/
-    ├── db/
-    │   ├── drizzle.config.ts    # Drizzle Kit PostgreSQL migration config
-    │   ├── index.ts             # pg.Pool (Object Method) + Drizzle client
-    │   ├── repository.ts        # ACID transactional queries (ledger, PITR, NSX, threat chains)
-    │   └── schema.ts            # Drizzle ORM PostgreSQL schema
-    ├── components/
-    │   ├── FirewallFleetView.tsx
-    │   ├── NsxControlPlanePanel.tsx
-    │   ├── SocLateralThreatPathFlowD3.tsx
-    │   ├── SocThreatEvolutionTimelineD3.tsx
-    │   └── SovereignEdgeGatewayNode.tsx
-    └── data/mockSecurityData.ts
+    ├── db/                                   # Drizzle ORM schema, pg.Pool client & repository
+    ├── utils/
+    │   ├── artexDefenseFramework.ts          # ARTEX defensive control correlation & fleet alignment engine
+    │   └── firmwareIntegrity.ts              # Firmware SHA-256 & CycloneDX SBOM builder
+    └── components/
+        ├── SocActiveThreatFeedPanel.tsx      # Active Threat Feed with ARTEX Mapping & Mitigation tab
+        ├── ArtexPlaybookRepository.tsx       # SOAR ARTEX category filter & Automated Efficacy Score ranking
+        ├── ArtexSecurityFrameworkPanelD3.tsx # D3.js ARTEX defensive radar chart & gap inspector
+        ├── ArtexGapAnalysisOverlayD3.tsx     # D3.js Coverage Delta matrix, radar & drill-down drawer
+        ├── ArtexOperationalTopologyMapD3.tsx # D3.js node-to-node ARTEX coverage map with hover playbooks
+        ├── ThalesLunaHsmMatrixD3.tsx         # D3.js European Luna HSM 7 HA, PED tamper & ML-KEM-1024 matrix
+        ├── SbomDependencyVulnerabilityPath.tsx # Recharts Sankey OSS-to-Hardware vulnerability path graph
+        ├── HardwareInventoryLifecycleTracker.tsx # Fleet hardware, HSM & EOL lifecycle tracker
+        ├── RegionalRpkiTrustMatrixD3.tsx     # D3.js APAC/EMEA/AMER RPKI trust matrix & ASN drill-down
+        ├── SystemArchitectureView.tsx        # Multi-plane HA, PQC-ZTNA, eBPF & ARTEX blueprints
+        └── TogafSocArchitectureMapPanel.tsx  # TOGAF / SABSA enterprise architecture governance map
 ```
 
 ---
 
 ## Security & Compliance Notes
 
+- AegisCore strictly implements **defensive** ARTEX threat-control correlation, behavioral burst/signature detection, and automated containment playbooks—never offensive execution agents.
 - Review and harden `firestore.rules` before broad production deployment (`make lint-rules` must pass with 0 errors).
 - Keep all database credentials, OAuth secrets, and `GEMINI_API_KEY` strictly server-side; never prefix server secrets with `VITE_`.

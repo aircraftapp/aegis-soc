@@ -719,6 +719,21 @@ export const PERMISSIVE_OSS_CATALOG: PermissiveOssSolution[] = [
     presets: ['telco_openstack', 'ztna_pqc'],
     verifyCommand: 'opa version',
   },
+  {
+    id: 'pkcs11-provider-hsm',
+    name: 'OpenSSL pkcs11-provider (Thales Luna 7 / PKCS#11 v3.0)',
+    licenseFamily: 'APACHE_2',
+    spdxId: 'Apache-2.0',
+    patentGrant: 'Explicit (Apache-2.0)',
+    category: 'PKI, PQC & Cryptography',
+    summary:
+      'Permissively licensed OpenSSL 3.x PKCS#11 v3.0 provider bridging TLS/PQC daemons to FIPS 140-3 Level 3 Thales Luna Network HSM 7 partitions and SoftHSM2 CI vaults.',
+    sovereignRole: 'Zero-export root key signing, ML-DSA-65/ML-KEM-1024 envelope wrapping, and NTLS/PKCS#11 session attestation.',
+    commercialEmbedding: 'Zero Copyleft · Attribution Only',
+    complianceFit: ['FIPS 140-3 L3', 'ANSSI', 'NIS2', 'DORA', 'PCI-DSS'],
+    presets: ['bsd_appliance', 'ztna_pqc'],
+    verifyCommand: 'openssl list -providers -provider pkcs11 && vtl verify',
+  },
 ];
 
 export const COPYLEFT_WATCHLIST: CopyleftWatchlistItem[] = [

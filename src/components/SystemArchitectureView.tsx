@@ -23,6 +23,15 @@ import { DigitalTwinTopologyExplorer } from './DigitalTwinTopologyExplorer';
 import { ComplianceDigitalTwinArchitecturesLibrary } from './ComplianceDigitalTwinArchitecturesLibrary';
 import { GraphqlSchemaExplorerPlayground } from './GraphqlSchemaExplorerPlayground';
 import { DataLineageGraphPanel } from './DataLineageGraphPanel';
+import { ArtexOperationalTopologyMapD3 } from './ArtexOperationalTopologyMapD3';
+import {
+  INITIAL_ARCHITECTURE_SNAPSHOTS,
+  SystemArchitectureVersionHistoryPanel,
+} from './SystemArchitectureVersionHistoryPanel';
+import {
+  ArchitectureVersionSnapshot,
+  generateArtexOperationalHandbookPdf,
+} from '../utils/artexOperationalHandbookPdf';
 import { useI18n } from '../i18n/translations';
 
 interface SystemArchitectureViewProps {
@@ -32,7 +41,7 @@ interface SystemArchitectureViewProps {
   onNavigateToFirewalls?: () => void;
 }
 
-type DiagramScope = 'all' | 'ha_clustering' | 'ztna_gateway' | 'ebpf_offload' | 'sovereign_eu_deploy' | 'compute_profiler' | 'graphql_playground' | 'data_lineage';
+type DiagramScope = 'all' | 'ha_clustering' | 'ztna_gateway' | 'ebpf_offload' | 'sovereign_eu_deploy' | 'compute_profiler' | 'graphql_playground' | 'data_lineage' | 'artex_defense_plane' | 'version_history';
 type FailoverScenario = 'nominal' | 'primary_node_down' | 'control_partition';
 type PacketFlowClass = 'ddos_drop' | 'pqc_tls' | 'wg_oob_psk' | 'edr_lsm_block';
 
@@ -396,6 +405,20 @@ const HA_GUARANTEES_TABLE = [
     rpo: '0 log loss (SLH-DSA-SHA2-128s sealed)',
     compliance: 'CERT-In 180d/6h · DORA Art. 17/25',
   },
+  {
+    subsystem: 'ARTEX Automated Defense Control Plane (DC-01..DC-06)',
+    haTopology: 'Real-Time Coverage Delta Engine + D3 Operational Topology + SOAR Playbook Repository',
+    rto: '1.6s – 3.8s automated containment SLA',
+    rpo: 'Continuous rule & EDR preventionPolicy audit',
+    compliance: 'ARTEX Defensive Controls · MITRE ATT&CK · NIS2',
+  },
+  {
+    subsystem: 'Thales Luna HSM 7 & Regional RPKI / SBOM Fabric',
+    haTopology: '4-Node European Luna HSM 7 HA Quorum + APAC/EMEA/AMER RPKI Validators + CycloneDX 1.5 Graph',
+    rto: '< 2.2s route-map reject · instant HSM HA slot failover',
+    rpo: 'Zero key zeroization · full hardware-to-OSS lineage',
+    compliance: 'FIPS 140-3 L3 · EU CRA SBOM · RFC 6811 RPKI',
+  },
 ];
 
 export const SystemArchitectureView: React.FC<SystemArchitectureViewProps> = ({
@@ -412,6 +435,107 @@ export const SystemArchitectureView: React.FC<SystemArchitectureViewProps> = ({
   const [selectedZtnaDaemonId, setSelectedZtnaDaemonId] = useState<string>('ztna-pep');
   const [selectedOffloadStageId, setSelectedOffloadStageId] = useState<string>('stage-xdp');
   const [exportFeedback, setExportFeedback] = useState<string | null>(null);
+  const [archSnapshots, setArchSnapshots] = useState<ArchitectureVersionSnapshot[]>(
+    INITIAL_ARCHITECTURE_SNAPSHOTS
+  );
+  const [activeArchSnapshotId, setActiveArchSnapshotId] = useState<string>(
+    INITIAL_ARCHITECTURE_SNAPSHOTS[0].id
+  );
+
+  const activeArchSnapshot = useMemo(
+    () => archSnapshots.find((s) => s.id === activeArchSnapshotId) || archSnapshots[0],
+    [archSnapshots, activeArchSnapshotId]
+  );
+
+  const handleRevertToSnapshot = (target: ArchitectureVersionSnapshot) => {
+    const rollbackEntry: ArchitectureVersionSnapshot = {
+      ...target,
+      id: `snap-rb-${Date.now().toString(36)}`,
+      versionTag: `${target.versionTag}-RB`,
+      title: `Reverted to ${target.versionTag} — ${target.title}`,
+      timestampUtc: new Date().toISOString(),
+      author: 'SOC Auditor · Rollback Enforcement',
+      validationStatus: 'Rollback Snapshot',
+      sha256Seal: `sha256:${Math.random().toString(16).slice(2, 10)}${target.sha256Seal.slice(15, 39)}`,
+      configChanges: [
+        {
+          scope: 'ARTEX Control',
+          changeType: 'REVERTED',
+          detail: `Restored validated architectural state ${target.versionTag} (ARTEX alignment ${target.artexAlignmentPct}%, ${target.activeFirewallRules} firewall rules).`,
+        },
+        ...target.configChanges,
+      ],
+    };
+    setArchSnapshots((prev) => [rollbackEntry, ...prev]);
+    setActiveArchSnapshotId(rollbackEntry.id);
+    showFeedback(
+      `Architecture state reverted to validated baseline ${target.versionTag} (${rollbackEntry.versionTag}).`
+    );
+  };
+
+  const handleCaptureNewSnapshot = (title: string, summary: string) => {
+    const totalRules = firewalls.reduce((acc, f) => acc + f.activeRulesCount, 0);
+    const enforcingCount = firewalls.filter((f) => f.status === 'enforcing').length;
+    const enabledPolicies = edrSensors.reduce(
+      (acc, s) =>
+        acc +
+        [
+          s.preventionPolicy.blockMemfdExecution,
+          s.preventionPolicy.ptraceAntiInjection,
+          s.preventionPolicy.autoQuarantineOnHighScore,
+          s.preventionPolicy.ransomwareCanaryShield,
+          s.preventionPolicy.blockUnsignedBinaries,
+        ].filter(Boolean).length,
+      0
+    );
+    const edrPct = Math.round((enabledPolicies / Math.max(1, edrSensors.length * 5)) * 100);
+    const nextPatch = archSnapshots.length + 1;
+    const newSnap: ArchitectureVersionSnapshot = {
+      id: `snap-live-${Date.now().toString(36)}`,
+      versionTag: `ARCH-v3.4.${nextPatch}`,
+      title,
+      timestampUtc: new Date().toISOString(),
+      author: 'SOC Auditor · Live Capture',
+      validator: 'Automated Integrity Seal',
+      category: 'ARTEX Framework',
+      validationStatus: 'Validated',
+      sha256Seal: `sha256:${Date.now().toString(16)}c4e91f0b77a32d88e41c`,
+      artexAlignmentPct: activeArchSnapshot?.artexAlignmentPct ?? 95,
+      enforcingFirewallsCount: enforcingCount,
+      activeFirewallRules: totalRules,
+      edrPolicyCoveragePct: edrPct,
+      rtoSlaLabel: '1.6s – 3.8s',
+      artexPrimitivesTouched: ['ARTEX-DC-01', 'ARTEX-DC-02', 'ARTEX-DC-03', 'ARTEX-DC-04'],
+      summary,
+      configChanges: [
+        {
+          scope: 'Firewall Rule',
+          changeType: 'HARDENED',
+          detail: `Captured ${enforcingCount}/${firewalls.length} enforcing firewalls (${totalRules} active rules).`,
+        },
+        {
+          scope: 'EDR Policy',
+          changeType: 'HARDENED',
+          detail: `Captured live kernel prevention policy coverage at ${edrPct}% across ${edrSensors.length} sensors.`,
+        },
+      ],
+    };
+    setArchSnapshots((prev) => [newSnap, ...prev]);
+    setActiveArchSnapshotId(newSnap.id);
+    showFeedback(`Captured validated snapshot ${newSnap.versionTag} into architecture history.`);
+  };
+
+  const handleDownloadArtexHandbookPdf = () => {
+    const result = generateArtexOperationalHandbookPdf({
+      firewalls,
+      edrSensors,
+      snapshots: archSnapshots,
+      activeSnapshot: activeArchSnapshot,
+    });
+    showFeedback(
+      `Downloaded ${result.filename} (${result.pageCount} pages: diagrams, ARTEX primitives & coverage benchmarks).`
+    );
+  };
 
   const haSvgRef = useRef<SVGSVGElement | null>(null);
   const ztnaSvgRef = useRef<SVGSVGElement | null>(null);
@@ -557,7 +681,7 @@ flowchart TB
           <div className="inline-flex flex-wrap p-1 bg-slate-900 border border-slate-800 rounded-lg font-mono text-xs">
             {(
               [
-                { id: 'all', label: 'All Blueprints (7)' },
+                { id: 'all', label: 'All Blueprints (9)' },
                 { id: 'ha_clustering', label: '01. HA Clustering' },
                 { id: 'ztna_gateway', label: '02. ZTNA Gateway' },
                 { id: 'ebpf_offload', label: '03. eBPF Offload' },
@@ -565,6 +689,8 @@ flowchart TB
                 { id: 'compute_profiler', label: t.gpuOps.profilerTabLabel },
                 { id: 'graphql_playground', label: '06. GraphQL Query Architect' },
                 { id: 'data_lineage', label: '07. Data Lineage Graph' },
+                { id: 'artex_defense_plane', label: '08. ARTEX Defense Plane' },
+                { id: 'version_history', label: '09. Version History' },
               ] as const
             ).map((opt) => (
               <button
@@ -584,8 +710,17 @@ flowchart TB
 
           <button
             type="button"
+            onClick={handleDownloadArtexHandbookPdf}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-mono font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>ARTEX Handbook (PDF)</span>
+          </button>
+
+          <button
+            type="button"
             onClick={handleExportMermaid}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-mono font-semibold text-slate-950 bg-cyan-400 hover:bg-cyan-300 rounded-lg transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-mono font-semibold text-slate-950 bg-cyan-400 hover:bg-cyan-300 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
           >
             <FileCode2 className="w-3.5 h-3.5" />
             <span>Export Mermaid (.mmd)</span>
@@ -636,6 +771,24 @@ flowchart TB
       {/* Interactive D3.js Data Lineage Graph (GraphQL <-> PostgreSQL <-> Firestore) */}
       {(diagramScope === 'all' || diagramScope === 'data_lineage') && (
         <DataLineageGraphPanel />
+      )}
+
+      {/* ARTEX Defensive Control Plane & Operational Topology Blueprint */}
+      {(diagramScope === 'all' || diagramScope === 'artex_defense_plane') && (
+        <ArtexOperationalTopologyMapD3 firewalls={firewalls} edrSensors={edrSensors} />
+      )}
+
+      {/* System Architecture Version History & Validated Snapshot Rollback Ledger */}
+      {(diagramScope === 'all' || diagramScope === 'version_history') && (
+        <SystemArchitectureVersionHistoryPanel
+          firewalls={firewalls}
+          edrSensors={edrSensors}
+          snapshots={archSnapshots}
+          activeSnapshotId={activeArchSnapshotId}
+          onSelectActiveSnapshot={(snap) => setActiveArchSnapshotId(snap.id)}
+          onRevertToSnapshot={handleRevertToSnapshot}
+          onCaptureNewSnapshot={handleCaptureNewSnapshot}
+        />
       )}
 
       {/* ===================================================================

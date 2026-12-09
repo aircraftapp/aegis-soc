@@ -4,6 +4,7 @@ import { WorkspaceBreadcrumb } from './components/WorkspaceBreadcrumb';
 import { SocOverview } from './components/SocOverview';
 import { SystemHealthDashboard } from './components/SystemHealthDashboard';
 import { FirewallFleetView } from './components/FirewallFleetView';
+import { RpkiRouteMapRejectionRequest } from './components/RpkiHijackAlertCenter';
 import { EdrXdrTelemetryView } from './components/EdrXdrTelemetryView';
 import { PredictiveBehavioralView } from './components/PredictiveBehavioralView';
 import { UnsupervisedModelTrainer } from './components/UnsupervisedModelTrainer';
@@ -46,8 +47,10 @@ import { GlobalInfrastructureStatus } from './components/GlobalInfrastructureSta
 import { GreenDataCenterDashboard } from './components/GreenDataCenterDashboard';
 import { KnowledgeHubView } from './components/KnowledgeHubView';
 import { PermissiveOssSbomCatalogView } from './components/PermissiveOssSbomCatalogView';
+import { HardwareInventoryLifecycleTracker } from './components/HardwareInventoryLifecycleTracker';
 import { EnterpriseBillingAndInvestors } from './components/EnterpriseBillingAndInvestors';
 import { SystemArchitectureView } from './components/SystemArchitectureView';
+import { TopologyRpkiBgpOverlayD3 } from './components/TopologyRpkiBgpOverlayD3';
 import { MilitaryDefenseCommandView, InfoconLevel } from './components/MilitaryDefenseCommandView';
 import { LandingPage } from './components/LandingPage';
 import { I18nProvider, useI18n, LanguageCode } from './i18n/translations';
@@ -64,6 +67,14 @@ import {
   ATTACK_SCENARIOS 
 } from './data/mockSecurityData';
 import { INITIAL_FIREWALL_LIFECYCLES } from './data/lifecycleAndSandboxData';
+import {
+  ComplianceAuditActionType,
+  ComplianceAuditActorType,
+  ComplianceAuditLogEntry,
+  GlobalDenyListEntry,
+  INITIAL_COMPLIANCE_AUDIT_LOG_30D,
+  INITIAL_GLOBAL_DENY_LIST,
+} from './data/complianceAuditLogData';
 import { autonomousAuditorService } from './services/autonomousAuditorService';
 import { 
   FirewallNode, 
@@ -222,6 +233,180 @@ function AppContent() {
   const [isSoarExecuting, setIsSoarExecuting] = useState<boolean>(false);
   const [isPinging, setIsPinging] = useState<boolean>(false);
   const [isDeploying, setIsDeploying] = useState<boolean>(false);
+  const [rpkiRouteMapRejections, setRpkiRouteMapRejections] = useState<RpkiRouteMapRejectionRequest[]>([]);
+  const [globalDenyList, setGlobalDenyList] = useState<GlobalDenyListEntry[]>(
+    INITIAL_GLOBAL_DENY_LIST
+  );
+  const [complianceAuditLog, setComplianceAuditLog] = useState<ComplianceAuditLogEntry[]>(
+    INITIAL_COMPLIANCE_AUDIT_LOG_30D
+  );
+
+  const appendComplianceAuditEntry = (entry: {
+    actionType: ComplianceAuditActionType;
+    actorType: ComplianceAuditActorType;
+    actorId: string;
+    actorName: string;
+    targetAsset: string;
+    summary: string;
+    complianceRef: string;
+    outcome?: 'ENFORCED' | 'REVERTED' | 'VERIFIED';
+  }) => {
+    const record: ComplianceAuditLogEntry = {
+      id: `AUD-${new Date().getUTCFullYear()}-${String(Math.floor(1000 + Math.random() * 9000))}`,
+      timestampUtc: new Date().toISOString(),
+      actionType: entry.actionType,
+      actorType: entry.actorType,
+      actorId: entry.actorId,
+      actorName: entry.actorName,
+      targetAsset: entry.targetAsset,
+      summary: entry.summary,
+      complianceRef: entry.complianceRef,
+      outcome: entry.outcome ?? 'ENFORCED',
+    };
+    setComplianceAuditLog((prev) => [record, ...prev]);
+  };
+
+  const activeSocActor = {
+    actorType: 'SOC_ENGINEER' as const,
+    actorId: user?.email
+      ? `SOC-ENG-${user.email.split('@')[0].toUpperCase().slice(0, 12)}`
+      : 'SOC-ENG-M.CHEN',
+    actorName: user?.displayName || 'Marcus Chen (Tier-3 SOC Lead)',
+  };
+
+  const handleAddToGlobalDenyList = (entry: {
+    indicator: string;
+    type: 'IPv4' | 'SHA256';
+    severity: 'critical' | 'high' | 'medium';
+    reason: string;
+  }) => {
+    const normalized = entry.indicator.trim();
+    if (!normalized) return;
+    const fwToken =
+      entry.type === 'SHA256' ? `sha256:${normalized.slice(0, 16)}` : normalized;
+
+    setFirewalls((prev) =>
+      prev.map((fw) => {
+        if (fw.activeDynamicTables.length === 0) return fw;
+        const updatedTables = fw.activeDynamicTables.map((t, idx) => {
+          if (idx === 0 && !t.sampleEntries.includes(fwToken)) {
+            return {
+              ...t,
+              entryCount: t.entryCount + 1,
+              sampleEntries: [fwToken, ...t.sampleEntries],
+            };
+          }
+          return t;
+        });
+        return { ...fw, activeDynamicTables: updatedTables };
+      })
+    );
+
+    const fwCount = firewalls.length;
+    setGlobalDenyList((prev) => {
+      if (prev.some((d) => d.indicator.toLowerCase() === normalized.toLowerCase())) {
+        return prev;
+      }
+      return [
+        {
+          id: `gdl-${Date.now()}`,
+          indicator: normalized,
+          type: entry.type,
+          severity: entry.severity,
+          addedBy: activeSocActor.actorId,
+          addedAtUtc: new Date().toISOString(),
+          reason: entry.reason,
+          syncedFirewallsCount: fwCount,
+        },
+        ...prev,
+      ];
+    });
+
+    appendComplianceAuditEntry({
+      actionType: 'FIREWALL_RULE_CHANGE',
+      ...activeSocActor,
+      targetAsset: `All ${fwCount} Perimeter Firewalls`,
+      summary: `Added ${entry.type} indicator ${entry.type === 'SHA256' ? `${normalized.slice(0, 20)}...` : normalized} to Global Deny List and synced dynamic block tables fleet-wide (${entry.reason}).`,
+      complianceRef: 'NIS2 Art. 21 · ARTEX-DC-01',
+      outcome: 'ENFORCED',
+    });
+  };
+
+  const handleRemoveFromGlobalDenyList = (indicator: string) => {
+    const normalized = indicator.trim();
+    const shaToken = `sha256:${normalized.slice(0, 16)}`;
+
+    setGlobalDenyList((prev) =>
+      prev.filter((d) => d.indicator.toLowerCase() !== normalized.toLowerCase())
+    );
+
+    setFirewalls((prev) =>
+      prev.map((fw) => ({
+        ...fw,
+        activeDynamicTables: fw.activeDynamicTables.map((t) => {
+          const filtered = t.sampleEntries.filter(
+            (e) => e !== normalized && e !== shaToken
+          );
+          const removedDelta = t.sampleEntries.length - filtered.length;
+          return removedDelta > 0
+            ? {
+                ...t,
+                entryCount: Math.max(0, t.entryCount - removedDelta),
+                sampleEntries: filtered,
+              }
+            : t;
+        }),
+      }))
+    );
+
+    appendComplianceAuditEntry({
+      actionType: 'FIREWALL_RULE_CHANGE',
+      ...activeSocActor,
+      targetAsset: `All ${firewalls.length} Perimeter Firewalls`,
+      summary: `Removed indicator ${normalized.length > 24 ? `${normalized.slice(0, 20)}...` : normalized} from Global Deny List and purged synchronized perimeter firewall tables.`,
+      complianceRef: 'SecNumCloud 3.2 · Change Control',
+      outcome: 'REVERTED',
+    });
+  };
+
+  const handleSyncAllPerimeterFirewalls = () => {
+    const tokens = globalDenyList.map((d) =>
+      d.type === 'SHA256' ? `sha256:${d.indicator.slice(0, 16)}` : d.indicator
+    );
+
+    setFirewalls((prev) =>
+      prev.map((fw) => {
+        if (fw.activeDynamicTables.length === 0) return fw;
+        const updatedTables = fw.activeDynamicTables.map((t, idx) => {
+          if (idx !== 0) return t;
+          const missing = tokens.filter((tok) => !t.sampleEntries.includes(tok));
+          if (missing.length === 0) return t;
+          return {
+            ...t,
+            entryCount: t.entryCount + missing.length,
+            sampleEntries: [...missing, ...t.sampleEntries],
+          };
+        });
+        return { ...fw, activeDynamicTables: updatedTables };
+      })
+    );
+
+    setGlobalDenyList((prev) =>
+      prev.map((item) => ({
+        ...item,
+        syncedFirewallsCount: firewalls.length,
+      }))
+    );
+
+    appendComplianceAuditEntry({
+      actionType: 'FIREWALL_RULE_CHANGE',
+      ...activeSocActor,
+      targetAsset: `All ${firewalls.length} Perimeter Firewalls`,
+      summary: `Verified & force-synced ${globalDenyList.length} Global Deny List indicators across OpenBSD PF, FreeBSD IPFW, Linux eBPF/nftables & PAN-OS perimeter nodes.`,
+      complianceRef: 'DORA Art. 9 · ARTEX-DC-01',
+      outcome: 'VERIFIED',
+    });
+  };
 
   // Keep background Autonomous Auditor synchronized with live fleet telemetry across all tabs
   useEffect(() => {
@@ -395,19 +580,21 @@ function AppContent() {
       const now = new Date();
       const timeStr = now.toTimeString().split(' ')[0] + '.' + String(now.getMilliseconds()).padStart(3, '0');
 
-      const platforms = ['OpenBSD', 'FreeBSD', 'Linux', 'PaloAlto', 'Fortinet', 'EDR'] as const;
+      const platforms = ['OpenBSD', 'FreeBSD', 'Linux', 'PaloAlto', 'Fortinet', 'EDR', 'ThalesHSM'] as const;
       const selectedPlat = platforms[Math.floor(Math.random() * platforms.length)];
       
       let device = 'obsd-gw-edge-alpha';
       let proto: 'TCP' | 'UDP' | 'TLS' | 'DNS' | 'SSH' = 'TCP';
       let action: 'PASS' | 'BLOCK' | 'ALERT' = 'PASS';
-      let severity: 'info' | 'low' | 'medium' | 'high' = 'info';
+      let severity: 'info' | 'low' | 'medium' | 'high' | 'critical' = 'info';
       let msg = 'Stateful packet flow validated';
       let srcIp = `192.168.${Math.floor(Math.random() * 20)}.${Math.floor(Math.random() * 250) + 1}`;
       let srcPort = Math.floor(Math.random() * 40000) + 1024;
       let dstIp = '10.200.0.1';
       let dstPort = 443;
       let anomalyDelta = 0.05;
+      let mitreTactic: string | undefined;
+      let mitreTechnique: string | undefined;
 
       if (selectedPlat === 'OpenBSD') {
         device = 'obsd-gw-edge-alpha';
@@ -418,6 +605,8 @@ function AppContent() {
           msg = 'pflog0: packet dropped by rule 14 [table <bruteforce>]: connection rate ceiling breached';
           srcIp = '198.51.100.187';
           anomalyDelta = 3.8;
+          mitreTactic = 'Initial Access';
+          mitreTechnique = 'T1190 - Exploit Public-Facing Application';
         } else {
           msg = 'pf pass in quick on egress: state evaluated (flags S/SA synproxy)';
         }
@@ -438,8 +627,13 @@ function AppContent() {
         if (Math.random() > 0.7) {
           action = 'BLOCK';
           severity = 'high';
-          msg = 'eBPF XDP hook: kernel bypass drop matched @c2_blacklist';
+          msg = 'eBPF XDP hook: kernel bypass drop matched @c2_blacklist (185.220.101.5)';
+          srcIp = '10.200.4.19';
+          dstIp = '185.220.101.5';
+          dstPort = 8443;
           anomalyDelta = 3.9;
+          mitreTactic = 'Command and Control';
+          mitreTechnique = 'T1071.001 - Application Layer Protocol: Web Protocols';
         } else {
           msg = 'nftables inet filter: ct state established,related accept';
         }
@@ -449,19 +643,49 @@ function AppContent() {
         if (Math.random() > 0.7) {
           action = 'ALERT';
           severity = 'high';
-          msg = 'Palo Alto App-ID: ssl session inspected, Threat ID 91021 flagged';
+          msg = 'Palo Alto App-ID: ssl session inspected, Threat ID 91021 flagged (c2-relay.edge-sync[.]net)';
+          srcIp = '198.51.100.187';
           anomalyDelta = 3.2;
+          mitreTactic = 'Command and Control';
+          mitreTechnique = 'T1071 - Standard Application Layer Protocol';
         } else {
           msg = 'PAN-OS policy: allow ssl-decrypt to web-tier (Security Zone Trust)';
+        }
+      } else if (selectedPlat === 'ThalesHSM') {
+        device = Math.random() > 0.45 ? 'luna-hsm7-eu-vault01' : 'luna-hsm7-ha-standby02';
+        proto = 'TLS';
+        srcIp = '10.200.9.42';
+        dstIp = '10.200.9.10';
+        dstPort = 1792;
+        const roll = Math.random();
+        if (roll > 0.68) {
+          action = 'ALERT';
+          severity = 'critical';
+          msg = 'Thales Luna HSM 7 [Slot 0]: PED tamper alarm / Crypto Officer PKCS#11 C_Login lockout warning (8/10 failed attempts before zeroization)';
+          anomalyDelta = 5.18;
+          mitreTactic = 'Credential Access';
+          mitreTechnique = 'T1110.001 - Brute Force: Password Guessing';
+        } else if (roll > 0.35) {
+          action = 'ALERT';
+          severity = 'high';
+          msg = 'Thales Luna HSM 7 HA [EU-PQC-HA01]: NTLS client cert pinning mismatch & PKCS#11 ML-KEM-1024 key-wrap timeout (>850ms)';
+          anomalyDelta = 3.85;
+          mitreTactic = 'Impact';
+          mitreTechnique = 'T1489 - Service Stop';
+        } else {
+          msg = 'Thales Luna HSM 7: FIPS 140-3 L3 partition heartbeat nominal (thermal 41°C · battery OK)';
         }
       } else {
         device = 'edr-lin-k8s01';
         proto = 'TCP';
-        if (Math.random() > 0.8) {
+        if (Math.random() > 0.78) {
           action = 'ALERT';
           severity = 'high';
-          msg = 'EDR LSM tracepoint: ptrace syscall monitored on worker thread';
+          msg = 'EDR LSM tracepoint: ptrace syscall monitored on worker thread (sha256:9f84b2c1e04a...d712)';
+          srcIp = '10.200.4.19';
           anomalyDelta = 4.1;
+          mitreTactic = 'Privilege Escalation';
+          mitreTechnique = 'T1055.008 - Ptrace System Calls';
         } else {
           msg = 'Capsicum pledge/unveil audit passed cleanly for system daemon';
         }
@@ -480,6 +704,8 @@ function AppContent() {
         proto,
         action,
         message: msg,
+        mitreTactic,
+        mitreTechnique,
         anomalyDelta,
       };
 
@@ -622,6 +848,19 @@ function AppContent() {
 
   // Handler: Execute Multi-Firewall SOAR Remediation
   const handleExecuteSoarRemediation = () => {
+    const activePb = playbooks.find((pb) => pb.playbookId === activePlaybookId);
+    appendComplianceAuditEntry({
+      actionType: 'PLAYBOOK_EXECUTION',
+      actorType: isAutonomousMode ? 'AI_AGENT' : 'SOC_ENGINEER',
+      actorId: isAutonomousMode ? 'AI-AGENT-SOAR-01' : activeSocActor.actorId,
+      actorName: isAutonomousMode
+        ? 'AegisCore Autonomous Responder'
+        : activeSocActor.actorName,
+      targetAsset: activePb ? `${activePb.playbookId} (${activePb.title})` : activePlaybookId,
+      summary: `Executed full automated SOAR containment playbook across multi-OS firewall and EDR telemetry layers.`,
+      complianceRef: 'DORA Art. 17 · ARTEX-DC-03',
+      outcome: 'ENFORCED',
+    });
     executePlaybookRemediation(activePlaybookId);
   };
 
@@ -664,6 +903,16 @@ function AppContent() {
     setActivePlaybookId(playbookId);
 
     // 2. Isolate EDR sensor or inject peer firewall containment entry
+    appendComplianceAuditEntry({
+      actionType: 'QUARANTINE_ACTION',
+      actorType: 'AI_AGENT',
+      actorId: 'AI-AGENT-SOAR-01',
+      actorName: 'AegisCore Autonomous Responder',
+      targetAsset: `${request.assetName} (${request.hardwareModel})`,
+      summary: `Triggered firmware tamper isolation playbook ${playbookId} following SHA-256 SBOM mismatch detection.`,
+      complianceRef: 'SecNumCloud 3.2 · NIST SP 800-193',
+      outcome: 'ENFORCED',
+    });
     if (request.assetKind === 'EDR_SENSOR') {
       setEdrSensors((prev) =>
         prev.map((s) =>
@@ -733,40 +982,92 @@ function AppContent() {
       setActivePlaybookId(sc.linkedPlaybookId);
     }
 
-    const burstEvents: TelemetryEvent[] = sc.targetIps.flatMap((ip, i) => [
-      {
-        id: 'evt-atk-' + Math.floor(1000 + Math.random() * 9000),
-        timestamp: new Date().toTimeString().split(' ')[0] + '.' + String(Math.floor(Math.random() * 900)).padStart(3, '0'),
-        device: 'obsd-gw-edge-alpha',
-        platform: 'OpenBSD',
-        severity: sc.severity === 'CRITICAL' ? 'critical' : 'high',
-        srcIp: ip,
-        srcPort: 54100 + i,
-        dstIp: '198.51.100.1',
-        dstPort: 443,
-        proto: 'TCP',
-        action: 'BLOCK',
-        message: `pflog0: [${sc.title}] matched overload rule: dynamic rate limit tripped`,
-        mitreTechnique: sc.mitre[0],
-        anomalyDelta: 4.82,
-      },
-      {
-        id: 'evt-atk-' + Math.floor(1000 + Math.random() * 9000),
-        timestamp: new Date().toTimeString().split(' ')[0] + '.' + String(Math.floor(Math.random() * 900)).padStart(3, '0'),
-        device: 'lin-ebpf-nft-node01',
-        platform: 'Linux',
-        severity: sc.severity === 'CRITICAL' ? 'critical' : 'high',
-        srcIp: '10.200.4.19',
-        srcPort: 49100 + i,
-        dstIp: ip,
-        dstPort: 8443,
-        proto: 'TLS',
-        action: 'ALERT',
-        message: `eBPF tracepoint alert: anomalous socket connection during [${sc.title}]`,
-        mitreTechnique: sc.mitre[1] || sc.mitre[0],
-        anomalyDelta: 4.1,
-      }
-    ]);
+    const burstEvents: TelemetryEvent[] =
+      scenarioId === 'scenario-luna-hsm-fault'
+        ? [
+            {
+              id: 'evt-hsm-' + Math.floor(1000 + Math.random() * 9000),
+              timestamp:
+                new Date().toTimeString().split(' ')[0] +
+                '.' +
+                String(Math.floor(Math.random() * 900)).padStart(3, '0'),
+              device: 'luna-hsm7-eu-vault01',
+              platform: 'ThalesHSM',
+              severity: 'critical',
+              srcIp: '10.200.9.42',
+              srcPort: 51910,
+              dstIp: '10.200.9.10',
+              dstPort: 1792,
+              proto: 'TLS',
+              action: 'ALERT',
+              message:
+                'Thales Luna HSM 7 [Slot 0 · Sovereign-PQC-Root]: PED tamper pre-trip & repeated PKCS#11 C_Login failures approaching zeroization (8/10)',
+              mitreTactic: 'Credential Access',
+              mitreTechnique: 'T1110.001 - Brute Force: Password Guessing',
+              anomalyDelta: 5.32,
+            },
+            {
+              id: 'evt-hsm-' + Math.floor(1000 + Math.random() * 9000),
+              timestamp:
+                new Date().toTimeString().split(' ')[0] +
+                '.' +
+                String(Math.floor(Math.random() * 900)).padStart(3, '0'),
+              device: 'luna-hsm7-ha-standby02',
+              platform: 'ThalesHSM',
+              severity: 'high',
+              srcIp: '10.200.9.11',
+              srcPort: 1792,
+              dstIp: '10.200.9.10',
+              dstPort: 1792,
+              proto: 'TLS',
+              action: 'ALERT',
+              message:
+                'Thales Luna HSM 7 HA [EU-PQC-HA01]: NTLS mutual-TLS cert mismatch & HA quorum split-brain degraded ML-DSA-65 signing',
+              mitreTactic: 'Impact',
+              mitreTechnique: 'T1489 - Service Stop',
+              anomalyDelta: 4.15,
+            },
+          ]
+        : sc.targetIps.flatMap((ip, i) => [
+            {
+              id: 'evt-atk-' + Math.floor(1000 + Math.random() * 9000),
+              timestamp:
+                new Date().toTimeString().split(' ')[0] +
+                '.' +
+                String(Math.floor(Math.random() * 900)).padStart(3, '0'),
+              device: 'obsd-gw-edge-alpha',
+              platform: 'OpenBSD',
+              severity: sc.severity === 'CRITICAL' ? 'critical' : 'high',
+              srcIp: ip,
+              srcPort: 54100 + i,
+              dstIp: '198.51.100.1',
+              dstPort: 443,
+              proto: 'TCP',
+              action: 'BLOCK',
+              message: `pflog0: [${sc.title}] matched overload rule: dynamic rate limit tripped`,
+              mitreTechnique: sc.mitre[0],
+              anomalyDelta: 4.82,
+            },
+            {
+              id: 'evt-atk-' + Math.floor(1000 + Math.random() * 9000),
+              timestamp:
+                new Date().toTimeString().split(' ')[0] +
+                '.' +
+                String(Math.floor(Math.random() * 900)).padStart(3, '0'),
+              device: 'lin-ebpf-nft-node01',
+              platform: 'Linux',
+              severity: sc.severity === 'CRITICAL' ? 'critical' : 'high',
+              srcIp: '10.200.4.19',
+              srcPort: 49100 + i,
+              dstIp: ip,
+              dstPort: 8443,
+              proto: 'TLS',
+              action: 'ALERT',
+              message: `eBPF tracepoint alert: anomalous socket connection during [${sc.title}]`,
+              mitreTechnique: sc.mitre[1] || sc.mitre[0],
+              anomalyDelta: 4.1,
+            },
+          ]);
 
     setTelemetryEvents(prev => [...burstEvents, ...prev.slice(0, 150)]);
 
@@ -965,6 +1266,7 @@ function AppContent() {
 
   // Dynamic Table Injection / Removal Handlers
   const handleInjectIpToTable = (fwId: string, tableName: string, ip: string) => {
+    const targetFw = firewalls.find((f) => f.id === fwId);
     setFirewalls(prev => prev.map(f => {
       if (f.id === fwId) {
         const updated = f.activeDynamicTables.map(t => {
@@ -981,9 +1283,18 @@ function AppContent() {
       }
       return f;
     }));
+    appendComplianceAuditEntry({
+      actionType: 'FIREWALL_RULE_CHANGE',
+      ...activeSocActor,
+      targetAsset: targetFw ? `${targetFw.id} (${targetFw.name})` : fwId,
+      summary: `Injected ${ip} into dynamic firewall table ${tableName}.`,
+      complianceRef: 'NIS2 Art. 21 · ARTEX-DC-01',
+      outcome: 'ENFORCED',
+    });
   };
 
   const handleRemoveIpFromTable = (fwId: string, tableName: string, ip: string) => {
+    const targetFw = firewalls.find((f) => f.id === fwId);
     setFirewalls(prev => prev.map(f => {
       if (f.id === fwId) {
         const updated = f.activeDynamicTables.map(t => {
@@ -1000,16 +1311,33 @@ function AppContent() {
       }
       return f;
     }));
+    appendComplianceAuditEntry({
+      actionType: 'FIREWALL_RULE_CHANGE',
+      ...activeSocActor,
+      targetAsset: targetFw ? `${targetFw.id} (${targetFw.name})` : fwId,
+      summary: `Removed ${ip} from dynamic firewall table ${tableName}.`,
+      complianceRef: 'SecNumCloud 3.2 · Change Control',
+      outcome: 'REVERTED',
+    });
   };
 
   // EDR Sensor Controls
   const handleQuarantineHost = (hostId: string) => {
+    const targetHost = edrSensors.find((s) => s.id === hostId);
     setEdrSensors(prev => prev.map(s => {
       if (s.id === hostId) {
         return { ...s, status: 'quarantined', anomalyScore: 5 };
       }
       return s;
     }));
+    appendComplianceAuditEntry({
+      actionType: 'QUARANTINE_ACTION',
+      ...activeSocActor,
+      targetAsset: targetHost ? `${targetHost.hostname} (${targetHost.ip})` : hostId,
+      summary: `Isolated endpoint sensor into network quarantine containment state.`,
+      complianceRef: 'DORA Art. 17 · ARTEX-DC-02',
+      outcome: 'ENFORCED',
+    });
   };
 
   const handleReleaseHost = (hostId: string) => {
@@ -1144,6 +1472,8 @@ function AppContent() {
 
   // SOAR Playbook Runner Handlers
   const handleExecutePlaybookStep = (stepNumber: number) => {
+    const activePb = playbooks.find((pb) => pb.playbookId === activePlaybookId);
+    const stepObj = activePb?.steps.find((s) => s.stepNumber === stepNumber);
     setPlaybooks(prev => prev.map(pb => {
       if (pb.playbookId === activePlaybookId) {
         return {
@@ -1162,6 +1492,16 @@ function AppContent() {
       }
       return pb;
     }));
+    appendComplianceAuditEntry({
+      actionType: 'PLAYBOOK_EXECUTION',
+      ...activeSocActor,
+      targetAsset: activePb ? `${activePb.playbookId} · Step ${stepNumber}` : `${activePlaybookId} · Step ${stepNumber}`,
+      summary: stepObj
+        ? `Executed playbook step "${stepObj.name}" on ${stepObj.targetPlatform} (rc=0).`
+        : `Executed playbook step #${stepNumber} cleanly.`,
+      complianceRef: 'DORA Art. 17 · SOAR Audit',
+      outcome: 'ENFORCED',
+    });
   };
 
   const handleRollbackStep = (stepNumber: number) => {
@@ -1409,6 +1749,11 @@ function AppContent() {
           <div className="space-y-4">
             <ThreatIntelFeed
               telemetryEvents={telemetryEvents}
+              firewalls={firewalls}
+              globalDenyList={globalDenyList}
+              onAddToGlobalDenyList={handleAddToGlobalDenyList}
+              onRemoveFromGlobalDenyList={handleRemoveFromGlobalDenyList}
+              onSyncAllPerimeterFirewalls={handleSyncAllPerimeterFirewalls}
               onQuarantineIp={(ip) => {
                 handleInjectIpToTable('fw-openbsd-01', '<bruteforce>', ip);
               }}
@@ -1523,6 +1868,25 @@ function AppContent() {
               </div>
             </div>
 
+            <TopologyRpkiBgpOverlayD3
+              activeRpkiRejections={rpkiRouteMapRejections}
+              onInitiateRpkiRouteMapRejection={(req) => {
+                setRpkiRouteMapRejections((prev) => [
+                  req,
+                  ...prev.filter((r) => r.alertId !== req.alertId),
+                ]);
+                const targetFw =
+                  firewalls.find((f) => f.id === req.targetFirewallId) || firewalls[0];
+                if (targetFw) {
+                  const tableName =
+                    targetFw.activeDynamicTables[0]?.tableName || '<bruteforce>';
+                  handleInjectIpToTable(targetFw.id, tableName, req.prefix);
+                  setSelectedFwId(targetFw.id);
+                }
+                handleSetActiveTab('firewalls');
+              }}
+            />
+
             {topologySubView === 'threat_heatmap' ? (
               <ThreatDensityHeatmap
                 telemetryEvents={telemetryEvents}
@@ -1575,6 +1939,7 @@ function AppContent() {
             edrSensors={edrSensors}
             telemetryEvents={telemetryEvents}
             playbooks={playbooks}
+            auditLogEntries={complianceAuditLog}
             onNavigateToGateway={() => handleSetActiveTab('file_gateway')}
             onNavigateToHealthLocker={() => handleSetActiveTab('health')}
             onOpenComplianceArtifacts={() => setIsComplianceArtifactsOpen(true)}
@@ -1622,6 +1987,22 @@ function AppContent() {
             onTriggerPingTest={handleTriggerPingTest}
             isPinging={isPinging}
             onNavigateToGreenDc={() => handleSetActiveTab('green_dc')}
+            activeRpkiRejections={rpkiRouteMapRejections}
+            onInitiateRpkiRouteMapRejection={(req) => {
+              setRpkiRouteMapRejections((prev) => [
+                req,
+                ...prev.filter((r) => r.alertId !== req.alertId),
+              ]);
+              const targetFw =
+                firewalls.find((f) => f.id === req.targetFirewallId) || firewalls[0];
+              if (targetFw) {
+                const tableName =
+                  targetFw.activeDynamicTables[0]?.tableName || '<bruteforce>';
+                handleInjectIpToTable(targetFw.id, tableName, req.prefix);
+                setSelectedFwId(targetFw.id);
+              }
+              handleSetActiveTab('firewalls');
+            }}
           />
         )}
 
@@ -1729,6 +2110,10 @@ function AppContent() {
             onRemoveIpFromTable={handleRemoveIpFromTable}
             onOpenRuleSynthesizer={() => setIsRuleConverterOpen(true)}
             edrSensors={edrSensors}
+            rpkiRouteMapRejections={rpkiRouteMapRejections}
+            onRemoveRpkiRouteMapRejection={(alertId) => {
+              setRpkiRouteMapRejections((prev) => prev.filter((r) => r.alertId !== alertId));
+            }}
           />
         )}
 
@@ -1759,28 +2144,49 @@ function AppContent() {
         )}
 
         {activeTab === 'lifecycle' && (
-          <AssetLifecycleDashboard
-            assets={lifecycleAssets}
-            setAssets={setLifecycleAssets}
-            edrSensors={edrSensors}
-            onNavigateToDiscovery={() => handleSetActiveTab('discovery')}
-            onQuarantineAsset={handleQuarantineFirmwareAsset}
-            onInspectSoarPlaybook={(playbookId) => {
-              setActivePlaybookId(playbookId);
-              handleSetActiveTab('soar');
-            }}
-          />
+          <div className="space-y-6">
+            <HardwareInventoryLifecycleTracker
+              lifecycleAssets={lifecycleAssets}
+              firewalls={firewalls}
+              edrSensors={edrSensors}
+            />
+            <AssetLifecycleDashboard
+              assets={lifecycleAssets}
+              setAssets={setLifecycleAssets}
+              edrSensors={edrSensors}
+              onNavigateToDiscovery={() => handleSetActiveTab('discovery')}
+              onQuarantineAsset={handleQuarantineFirmwareAsset}
+              onInspectSoarPlaybook={(playbookId) => {
+                setActivePlaybookId(playbookId);
+                handleSetActiveTab('soar');
+              }}
+            />
+          </div>
         )}
 
         {activeTab === 'hardware_audit' && (
-          <PhysicalHardwareAuditView
-            firewalls={firewalls}
+          <div className="space-y-6">
+            <HardwareInventoryLifecycleTracker
+              lifecycleAssets={lifecycleAssets}
+              firewalls={firewalls}
+              edrSensors={edrSensors}
+            />
+            <PhysicalHardwareAuditView
+              firewalls={firewalls}
+              lifecycleAssets={lifecycleAssets}
+              onNavigateTab={handleSetActiveTab}
+            />
+          </div>
+        )}
+
+        {activeTab === 'oss_sbom' && (
+          <PermissiveOssSbomCatalogView
             lifecycleAssets={lifecycleAssets}
+            firewalls={firewalls}
+            edrSensors={edrSensors}
             onNavigateTab={handleSetActiveTab}
           />
         )}
-
-        {activeTab === 'oss_sbom' && <PermissiveOssSbomCatalogView />}
 
         {activeTab === 'edr' && (
           <EdrXdrTelemetryView
@@ -1830,6 +2236,18 @@ function AppContent() {
             onExecuteFullPlaybook={handleExecuteSoarRemediation}
             onRollbackStep={handleRollbackStep}
             onGenerateCustomPlaybook={handleGenerateCustomPlaybook}
+            onDeployArchitectedPlaybook={(newPlaybook) => {
+              setPlaybooks((prev) => [newPlaybook, ...prev]);
+              setActivePlaybookId(newPlaybook.playbookId);
+              appendComplianceAuditEntry({
+                actionType: 'PLAYBOOK_EXECUTION',
+                ...activeSocActor,
+                targetAsset: `${newPlaybook.playbookId} (${newPlaybook.title})`,
+                summary: `Deployed custom visual SOAR workflow (${newPlaybook.steps.length} chained ARTEX control steps) into active repository.`,
+                complianceRef: 'ARTEX-WF · SecNumCloud 3.2',
+                outcome: 'VERIFIED',
+              });
+            }}
             isExecutingPlaybook={isSoarExecuting}
             isAutonomousMode={isAutonomousMode}
             onToggleAutonomousMode={handleToggleAutonomousMode}
@@ -1877,6 +2295,7 @@ function AppContent() {
         lifecycleAssets={lifecycleAssets}
         telemetryEvents={telemetryEvents}
         latestAnalysis={latestAnalysis}
+        auditLogEntries={complianceAuditLog}
       />
     </>
   );

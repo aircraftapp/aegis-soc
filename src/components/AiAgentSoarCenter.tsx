@@ -37,6 +37,9 @@ import {
   Cloud,
   Ticket,
   Swords,
+  Shield,
+  Workflow,
+  BarChart3,
 } from 'lucide-react';
 import { 
   AiAgentStatus, 
@@ -52,6 +55,10 @@ import { SupportTicketingWorkbench } from './SupportTicketingWorkbench';
 import { RedBluePurpleConsole } from './RedBluePurpleConsole';
 import { LegalEvidenceExportButton } from './LegalEvidenceExportButton';
 import { AutonomousSoarImpactForecastModal } from './AutonomousSoarImpactForecastModal';
+import { ArtexPlaybookRepository } from './ArtexPlaybookRepository';
+import { PlaybookWorkflowArchitect } from './PlaybookWorkflowArchitect';
+import { PlaybookPerformanceTrendChart } from './PlaybookPerformanceTrendChart';
+import { SocMonthlyExecutiveSummaryPanel } from './SocMonthlyExecutiveSummaryPanel';
 import { useI18n } from '../i18n/translations';
 import { useFirebase } from '../context/FirebaseContext';
 
@@ -78,6 +85,7 @@ interface AiAgentSoarCenterProps {
   onExecuteFullPlaybook: () => void;
   onRollbackStep: (stepNumber: number) => void;
   onGenerateCustomPlaybook: (scenario: string) => void;
+  onDeployArchitectedPlaybook?: (playbook: SoarPlaybook) => void;
   isExecutingPlaybook: boolean;
   isAutonomousMode: boolean;
   onToggleAutonomousMode: () => void;
@@ -97,6 +105,7 @@ export const AiAgentSoarCenter: React.FC<AiAgentSoarCenterProps> = ({
   onExecuteFullPlaybook,
   onRollbackStep,
   onGenerateCustomPlaybook,
+  onDeployArchitectedPlaybook,
   isExecutingPlaybook,
   isAutonomousMode,
   onToggleAutonomousMode,
@@ -108,7 +117,7 @@ export const AiAgentSoarCenter: React.FC<AiAgentSoarCenterProps> = ({
 }) => {
   const { lang, t } = useI18n();
   const { user, signInWithGoogle, savedBriefings, saveIncidentBriefing, supportTickets } = useFirebase();
-  const [soarTab, setSoarTab] = useState<'playbooks' | 'incident_briefing' | 'forensic_summary' | 'timeline' | 'support_tickets' | 'red_purple_blue'>('playbooks');
+  const [soarTab, setSoarTab] = useState<'playbooks' | 'workflow_architect' | 'artex_repository' | 'executive_summary' | 'incident_briefing' | 'forensic_summary' | 'timeline' | 'support_tickets' | 'red_purple_blue'>('playbooks');
   const [customScenarioInput, setCustomScenarioInput] = useState('');
   const [selectedAgentId, setSelectedAgentId] = useState<string>(agents[0].id);
   const [copiedJson, setCopiedJson] = useState(false);
@@ -576,6 +585,45 @@ export const AiAgentSoarCenter: React.FC<AiAgentSoarCenterProps> = ({
 
         <button
           type="button"
+          onClick={() => setSoarTab('workflow_architect')}
+          className={`px-3.5 py-2 rounded-lg font-semibold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap ${
+            soarTab === 'workflow_architect'
+              ? 'bg-cyan-400 text-slate-950 shadow-sm font-bold'
+              : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
+          }`}
+        >
+          <Workflow className="w-4 h-4" />
+          <span>Workflow Architect</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setSoarTab('artex_repository')}
+          className={`px-3.5 py-2 rounded-lg font-semibold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap ${
+            soarTab === 'artex_repository'
+              ? 'bg-emerald-500 text-slate-950 shadow-sm font-bold'
+              : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
+          }`}
+        >
+          <Shield className="w-4 h-4" />
+          <span>ARTEX Playbook Repository</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setSoarTab('executive_summary')}
+          className={`px-3.5 py-2 rounded-lg font-semibold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap ${
+            soarTab === 'executive_summary'
+              ? 'bg-cyan-500 text-slate-950 shadow-sm font-bold'
+              : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
+          }`}
+        >
+          <BarChart3 className="w-4 h-4" />
+          <span>Monthly Executive Summary</span>
+        </button>
+
+        <button
+          type="button"
           onClick={() => setSoarTab('incident_briefing')}
           className={`px-3.5 py-2 rounded-lg font-semibold transition-all flex items-center gap-2 ${
             soarTab === 'incident_briefing'
@@ -838,7 +886,80 @@ export const AiAgentSoarCenter: React.FC<AiAgentSoarCenterProps> = ({
               })}
             </div>
           </div>
+
+          {/* Playbook Performance Trend — Historical Automated Efficacy Score (Recharts) */}
+          <PlaybookPerformanceTrendChart
+            playbooks={playbooks}
+            telemetryEvents={telemetryEvents}
+            firewalls={firewalls}
+            edrSensors={edrSensors}
+            activePlaybookId={activePlaybookId}
+            onSelectPlaybook={onSelectPlaybook}
+            onOpenWorkflowArchitect={() => setSoarTab('workflow_architect')}
+          />
+
+          {/* Embedded ARTEX Playbook Repository below Orchestrator */}
+          <ArtexPlaybookRepository
+            playbooks={playbooks}
+            activePlaybookId={activePlaybookId}
+            telemetryEvents={telemetryEvents}
+            firewalls={firewalls}
+            edrSensors={edrSensors}
+            isExecutingPlaybook={isExecutingPlaybook}
+            onSelectPlaybookInOrchestrator={(id) => {
+              onSelectPlaybook(id);
+              setSoarTab('playbooks');
+            }}
+            onSelectPlaybookWithForecast={handleSelectPlaybookWithForecast}
+            onGenerateCustomPlaybook={onGenerateCustomPlaybook}
+          />
         </div>
+      )}
+
+      {/* DEDICATED TAB: DRAG-AND-DROP PLAYBOOK WORKFLOW ARCHITECT */}
+      {soarTab === 'workflow_architect' && (
+        <PlaybookWorkflowArchitect
+          onDeployPlaybook={(newPb) => {
+            if (onDeployArchitectedPlaybook) {
+              onDeployArchitectedPlaybook(newPb);
+            } else {
+              onGenerateCustomPlaybook(newPb.title);
+            }
+            setSoarTab('playbooks');
+          }}
+        />
+      )}
+
+      {/* DEDICATED TAB: ARTEX PLAYBOOK REPOSITORY */}
+      {soarTab === 'artex_repository' && (
+        <ArtexPlaybookRepository
+          playbooks={playbooks}
+          activePlaybookId={activePlaybookId}
+          telemetryEvents={telemetryEvents}
+          firewalls={firewalls}
+          edrSensors={edrSensors}
+          isExecutingPlaybook={isExecutingPlaybook}
+          onSelectPlaybookInOrchestrator={(id) => {
+            onSelectPlaybook(id);
+            setSoarTab('playbooks');
+          }}
+          onSelectPlaybookWithForecast={handleSelectPlaybookWithForecast}
+          onGenerateCustomPlaybook={(scenario) => {
+            onGenerateCustomPlaybook(scenario);
+            setSoarTab('playbooks');
+          }}
+        />
+      )}
+
+      {/* DEDICATED TAB: AUTOMATED SOC MONTHLY EXECUTIVE SUMMARY */}
+      {soarTab === 'executive_summary' && (
+        <SocMonthlyExecutiveSummaryPanel
+          telemetryEvents={telemetryEvents}
+          firewalls={firewalls}
+          edrSensors={edrSensors}
+          playbooks={playbooks}
+          aiAgents={agents}
+        />
       )}
 
       {/* TAB 2: AUTOMATED FORENSIC SUMMARY (PARSED JSON DOSSIER) */}

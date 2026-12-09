@@ -44,6 +44,9 @@ import { DoraRiskTransferTrendD3 } from './DoraRiskTransferTrendD3';
 import { DoraComplianceDriftVelocityD3 } from './DoraComplianceDriftVelocityD3';
 import { DoraComplianceDriftDensityHeatmapD3 } from './DoraComplianceDriftDensityHeatmapD3';
 import { TogafSocArchitectureMapPanel } from './TogafSocArchitectureMapPanel';
+import { DoraIncidentReportGenerator } from './DoraIncidentReportGenerator';
+import { DoraComplianceGapAnalysisD3 } from './DoraComplianceGapAnalysisD3';
+import { ComplianceAuditLogEntry } from '../data/complianceAuditLogData';
 import {
   autonomousAuditorService,
   useAutonomousAuditor,
@@ -70,6 +73,7 @@ interface DoraComplianceDashboardProps {
   edrSensors: EdrSensor[];
   telemetryEvents: TelemetryEvent[];
   playbooks: SoarPlaybook[];
+  auditLogEntries?: ComplianceAuditLogEntry[];
   onNavigateToGateway?: () => void;
   onNavigateToHealthLocker?: () => void;
   onOpenComplianceArtifacts?: () => void;
@@ -98,6 +102,7 @@ export const DoraComplianceDashboard: React.FC<DoraComplianceDashboardProps> = (
   edrSensors,
   telemetryEvents,
   playbooks,
+  auditLogEntries,
   onNavigateToGateway,
   onNavigateToHealthLocker,
   onOpenComplianceArtifacts,
@@ -584,6 +589,27 @@ export const DoraComplianceDashboard: React.FC<DoraComplianceDashboardProps> = (
           </div>
         )}
       </div>
+
+      {/* DORA Compliance Incident Report Generator — Formal Art. 19 Regulatory Dossier */}
+      <DoraIncidentReportGenerator
+        selectedPeriod={selectedPeriod}
+        firewalls={firewalls}
+        edrSensors={edrSensors}
+        telemetryEvents={telemetryEvents}
+        playbooks={playbooks}
+        auditLogEntries={auditLogEntries}
+        onReportGenerated={setCisoNotice}
+      />
+
+      {/* DORA Compliance Gap-Analysis — D3 Control Primitive Coverage Map */}
+      <DoraComplianceGapAnalysisD3
+        firewalls={firewalls}
+        edrSensors={edrSensors}
+        playbooks={playbooks}
+        telemetryEvents={telemetryEvents}
+        auditLogEntries={auditLogEntries}
+        onRemediationNotice={setCisoNotice}
+      />
 
       {/* DORA Compliance Readiness Gauge — Hardened vs. Non-Compliant (Configuration Drift) Nodes */}
       <DoraComplianceReadinessGauge />

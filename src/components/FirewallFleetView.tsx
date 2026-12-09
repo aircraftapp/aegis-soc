@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { FirewallNode, FirewallType, EdrSensor, AdaptiveFirewallRule } from '../types/security';
 import { NsxControlPlanePanel } from './NsxControlPlanePanel';
+import { RpkiRouteMapRejectionRequest } from './RpkiHijackAlertCenter';
 
 interface FirewallFleetViewProps {
   firewalls: FirewallNode[];
@@ -36,6 +37,8 @@ interface FirewallFleetViewProps {
   onRemoveIpFromTable: (fwId: string, tableName: string, ip: string) => void;
   onOpenRuleSynthesizer: () => void;
   edrSensors?: EdrSensor[];
+  rpkiRouteMapRejections?: RpkiRouteMapRejectionRequest[];
+  onRemoveRpkiRouteMapRejection?: (alertId: string) => void;
 }
 
 export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
@@ -46,6 +49,8 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
   onRemoveIpFromTable,
   onOpenRuleSynthesizer,
   edrSensors = [],
+  rpkiRouteMapRejections = [],
+  onRemoveRpkiRouteMapRejection,
 }) => {
   // View mode switcher: 'nodes' (Fleet nodes & tables) | 'adaptive' (Adaptive EDR Rule Logic) | 'nsx' (VMware NSX-T & NSX Advanced)
   const [viewMode, setViewMode] = useState<'nodes' | 'adaptive' | 'nsx'>('nodes');
@@ -424,6 +429,83 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
           </button>
         </div>
       </div>
+
+      {/* ACTIVE TEMPORARY UPSTREAM BGP ROUTE-MAP REJECTIONS (INITIATED VIA RPKI HIJACK ALERT DRAWER) */}
+      {rpkiRouteMapRejections.length > 0 && (
+        <div className="bg-slate-900 border border-red-700/70 rounded-xl p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800">
+            <div className="flex items-center gap-2 text-xs font-mono">
+              <AlertOctagon className="w-4 h-4 text-red-400 shrink-0" />
+              <span className="font-bold text-red-300 uppercase">
+                Active Temporary Upstream BGP Route-Map Rejections ({rpkiRouteMapRejections.length})
+              </span>
+              <span className="text-slate-500">·</span>
+              <span className="text-emerald-400">Auto-Injected from RPKI Hijack Monitor</span>
+            </div>
+            <span className="text-[11px] font-mono text-slate-400">
+              Enforced on Edge BGP Peers (Configurable TTL)
+            </span>
+          </div>
+
+          <div className="space-y-2.5">
+            {rpkiRouteMapRejections.map((rej) => (
+              <div
+                key={rej.alertId}
+                className="p-3 rounded-lg bg-slate-950 border border-slate-800 space-y-2"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+                  <div className="flex flex-wrap items-center gap-2 tabular-nums">
+                    <span className="text-red-400 font-bold">{rej.routeMapName}</span>
+                    <span className="text-slate-100 font-semibold">{rej.prefix}</span>
+                    <span className="text-amber-300">Origin AS{rej.originAsn}</span>
+                    <span className="text-slate-400">via {rej.peeringPoint} ({rej.region})</span>
+                    <span aria-hidden="true" className="text-slate-600">·</span>
+                    <span className="text-cyan-300">{rej.targetFirewallId}</span>
+                    <span aria-hidden="true" className="text-slate-600">·</span>
+                    <span className="text-emerald-400">{rej.ttlHours}h TTL</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(rej.cliSnippet);
+                        setCopiedKey(`rpki-${rej.alertId}`);
+                        window.setTimeout(() => setCopiedKey(null), 1800);
+                      }}
+                      className="px-2 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] text-cyan-300 flex items-center gap-1 cursor-pointer"
+                    >
+                      {copiedKey === `rpki-${rej.alertId}` ? (
+                        <>
+                          <Check className="w-3 h-3 text-emerald-400" />
+                          Copied CLI
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3 h-3" />
+                          Copy Route-Map
+                        </>
+                      )}
+                    </button>
+                    {onRemoveRpkiRouteMapRejection && (
+                      <button
+                        type="button"
+                        onClick={() => onRemoveRpkiRouteMapRejection(rej.alertId)}
+                        className="px-2 py-1 rounded bg-slate-900 hover:bg-red-950/70 border border-slate-700 hover:border-red-700 text-[11px] text-slate-300 hover:text-red-300 flex items-center gap-1 cursor-pointer"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        Revoke TTL
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <pre className="p-2.5 rounded bg-slate-900 border border-slate-800/80 text-[11px] font-mono text-slate-300 overflow-x-auto leading-relaxed">
+                  {rej.cliSnippet}
+                </pre>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* ADAPTIVE RULE LOGIC VIEW */}
       {viewMode === 'adaptive' ? (

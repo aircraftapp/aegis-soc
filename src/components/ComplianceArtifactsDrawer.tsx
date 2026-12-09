@@ -17,6 +17,14 @@ import {
   Play,
   RefreshCw,
   FileJson,
+  ClipboardList,
+  Flame,
+  ShieldAlert,
+  Workflow,
+  UserCheck,
+  Bot,
+  Search,
+  FileSpreadsheet,
 } from 'lucide-react';
 import {
   FirewallAssetLifecycle,
@@ -28,6 +36,12 @@ import {
   useAutonomousAuditor,
   ResilienceSnapshotArtifact,
 } from '../services/autonomousAuditorService';
+import {
+  ComplianceAuditActionType,
+  ComplianceAuditActorType,
+  ComplianceAuditLogEntry,
+  INITIAL_COMPLIANCE_AUDIT_LOG_30D,
+} from '../data/complianceAuditLogData';
 
 interface ComplianceArtifactsDrawerProps {
   isOpen: boolean;
@@ -35,6 +49,7 @@ interface ComplianceArtifactsDrawerProps {
   lifecycleAssets: FirewallAssetLifecycle[];
   telemetryEvents: TelemetryEvent[];
   latestAnalysis: IncidentAnalysisResult | null;
+  auditLogEntries?: ComplianceAuditLogEntry[];
 }
 
 function bytesToBase64(bytes: Uint8Array): string {
@@ -65,11 +80,16 @@ export const ComplianceArtifactsDrawer: React.FC<ComplianceArtifactsDrawerProps>
   lifecycleAssets,
   telemetryEvents,
   latestAnalysis,
+  auditLogEntries = INITIAL_COMPLIANCE_AUDIT_LOG_30D,
 }) => {
   const [includePqcCerts, setIncludePqcCerts] = useState<boolean>(true);
   const [includeSignedSboms, setIncludeSignedSboms] = useState<boolean>(true);
   const [includeDailyIncidents, setIncludeDailyIncidents] = useState<boolean>(true);
   const [includeResilienceSnapshots, setIncludeResilienceSnapshots] = useState<boolean>(true);
+  const [includeAuditLog30d, setIncludeAuditLog30d] = useState<boolean>(true);
+  const [auditActionFilter, setAuditActionFilter] = useState<'ALL' | ComplianceAuditActionType>('ALL');
+  const [auditActorFilter, setAuditActorFilter] = useState<'ALL' | ComplianceAuditActorType>('ALL');
+  const [auditSearch, setAuditSearch] = useState<string>('');
   const [inspectedSnapshotId, setInspectedSnapshotId] = useState<string | null>(null);
   const [isCapturingSnapshot, setIsCapturingSnapshot] = useState<boolean>(false);
   const [passphrase, setPassphrase] = useState<string>(() => generateSecurePassphrase());
@@ -108,13 +128,108 @@ export const ComplianceArtifactsDrawer: React.FC<ComplianceArtifactsDrawerProps>
     };
   }, [telemetryEvents]);
 
+  const auditLogLast30Days = useMemo(() => {
+    const nowMs = Date.now();
+    const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
+    return auditLogEntries
+      .filter((entry) => {
+        const ts = Date.parse(entry.timestampUtc);
+        if (Number.isNaN(ts)) return true;
+        return nowMs - ts <= thirtyDaysMs;
+      })
+      .sort((a, b) => Date.parse(b.timestampUtc) - Date.parse(a.timestampUtc));
+  }, [auditLogEntries]);
+
+  const auditStats = useMemo(() => {
+    let fwRules = 0;
+    let quarantines = 0;
+    let playbooks = 0;
+    let aiActors = 0;
+    let socActors = 0;
+    auditLogLast30Days.forEach((e) => {
+      if (e.actionType === 'FIREWALL_RULE_CHANGE') fwRules += 1;
+      else if (e.actionType === 'QUARANTINE_ACTION') quarantines += 1;
+      else if (e.actionType === 'PLAYBOOK_EXECUTION') playbooks += 1;
+      if (e.actorType === 'AI_AGENT') aiActors += 1;
+      else socActors += 1;
+    });
+    return {
+      total: auditLogLast30Days.length,
+      fwRules,
+      quarantines,
+      playbooks,
+      aiActors,
+      socActors,
+    };
+  }, [auditLogLast30Days]);
+
+  const filteredAuditLog = useMemo(() => {
+    const q = auditSearch.trim().toLowerCase();
+    return auditLogLast30Days.filter((entry) => {
+      if (auditActionFilter !== 'ALL' && entry.actionType !== auditActionFilter) return false;
+      if (auditActorFilter !== 'ALL' && entry.actorType !== auditActorFilter) return false;
+      if (!q) return true;
+      return (
+        entry.id.toLowerCase().includes(q) ||
+        entry.actorId.toLowerCase().includes(q) ||
+        entry.actorName.toLowerCase().includes(q) ||
+        entry.targetAsset.toLowerCase().includes(q) ||
+        entry.summary.toLowerCase().includes(q) ||
+        entry.complianceRef.toLowerCase().includes(q)
+      );
+    });
+  }, [auditLogLast30Days, auditActionFilter, auditActorFilter, auditSearch]);
+
   if (!isOpen) return null;
 
   const selectedCount =
     (includeResilienceSnapshots ? resilienceSnapshots.length : 0) +
     (includePqcCerts ? INITIAL_PQC_TUNNELS.length : 0) +
     (includeSignedSboms ? lifecycleAssets.length : 0) +
-    (includeDailyIncidents ? 1 : 0);
+    (includeDailyIncidents ? 1 : 0) +
+    (includeAuditLog30d ? auditLogLast30Days.length : 0);
+
+  const handleExportAuditLogCsv = () => {
+    const headers = [
+      'Audit ID',
+      'Timestamp (UTC)',
+      'Action Type',
+      'Actor Type',
+      'Actor ID',
+      'Actor Name',
+      'Target Asset',
+      'Summary',
+      'Compliance Reference',
+      'Outcome',
+    ];
+    const escapeCsv = (val: string) => `"${val.replace(/"/g, '""')}"`;
+    const rows = filteredAuditLog.map((e) =>
+      [
+        e.id,
+        e.timestampUtc,
+        e.actionType,
+        e.actorType,
+        e.actorId,
+        e.actorName,
+        e.targetAsset,
+        e.summary,
+        e.complianceRef,
+        e.outcome,
+      ]
+        .map(escapeCsv)
+        .join(',')
+    );
+    const csvContent = [headers.join(','), ...rows].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `AegisCore-Compliance-Audit-Log-30d-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  };
 
   const handleDownloadSingleSnapshot = (snap: ResilienceSnapshotArtifact) => {
     const blob = new Blob([JSON.stringify(snap.payload, null, 2)], {
@@ -155,7 +270,8 @@ export const ComplianceArtifactsDrawer: React.FC<ComplianceArtifactsDrawerProps>
       !includeResilienceSnapshots &&
       !includePqcCerts &&
       !includeSignedSboms &&
-      !includeDailyIncidents
+      !includeDailyIncidents &&
+      !includeAuditLog30d
     ) {
       setErrorMsg('Select at least one compliance artifact category to export.');
       return;
@@ -240,6 +356,7 @@ export const ComplianceArtifactsDrawer: React.FC<ComplianceArtifactsDrawerProps>
                   })),
               }
             : null,
+          complianceAuditLog30d: includeAuditLog30d ? auditLogLast30Days : [],
         },
       };
 
@@ -302,6 +419,7 @@ export const ComplianceArtifactsDrawer: React.FC<ComplianceArtifactsDrawerProps>
             pqcTunnelCertificates: includePqcCerts ? INITIAL_PQC_TUNNELS.length : 0,
             signedSboms: includeSignedSboms ? lifecycleAssets.length : 0,
             dailyIncidentSummaries: includeDailyIncidents ? 1 : 0,
+            complianceAuditLog30d: includeAuditLog30d ? auditLogLast30Days.length : 0,
           },
         },
         encryptedPayloadBase64: bytesToBase64(ciphertextBytes),
@@ -351,7 +469,7 @@ export const ComplianceArtifactsDrawer: React.FC<ComplianceArtifactsDrawerProps>
       />
 
       {/* Slide-Over Panel */}
-      <aside className="relative z-10 w-full max-w-xl h-full bg-slate-900 border-l border-slate-800 flex flex-col shadow-2xl">
+      <aside className="relative z-10 w-full max-w-2xl h-full bg-slate-900 border-l border-slate-800 flex flex-col shadow-2xl">
         {/* Header */}
         <div className="px-6 py-4 bg-slate-950 border-b border-slate-800 flex items-center justify-between gap-4">
           <div className="space-y-0.5">
@@ -643,6 +761,190 @@ export const ComplianceArtifactsDrawer: React.FC<ComplianceArtifactsDrawerProps>
                 Blocked: {incidentSummary.blockedCount} · Quarantined: {incidentSummary.quarantineCount} · Critical/High: {incidentSummary.criticalCount + incidentSummary.highCount}
               </div>
             </label>
+
+            {/* 4. Compliance Audit Log (Last 30 Days) */}
+            <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+              <div className="flex items-start justify-between gap-3">
+                <label className="flex items-start gap-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={includeAuditLog30d}
+                    onChange={(e) => setIncludeAuditLog30d(e.target.checked)}
+                    className="mt-0.5 rounded border-slate-700 bg-slate-900 text-cyan-400"
+                  />
+                  <div className="space-y-0.5">
+                    <div className="text-xs font-bold text-slate-100 flex items-center gap-1.5">
+                      <ClipboardList className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                      <span>Compliance Audit Log (Last 30 Days)</span>
+                    </div>
+                    <p className="text-[11px] text-slate-400 leading-relaxed">
+                      Immutable 30-day ledger of every automated firewall rule change, quarantine action, and SOAR playbook execution with SOC engineer or AI agent ID and UTC timestamp.
+                    </p>
+                  </div>
+                </label>
+                <span className="text-xs font-mono font-bold text-cyan-300 tabular-nums shrink-0">
+                  {auditStats.total} records
+                </span>
+              </div>
+
+              {/* Compact 30-Day Audit Metrics */}
+              <div className="pl-7 grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-800/80 font-mono">
+                <div className="rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-1.5">
+                  <div className="text-[10px] uppercase text-slate-500">Firewall Rules</div>
+                  <div className="text-sm font-bold text-cyan-300 tabular-nums">{auditStats.fwRules}</div>
+                </div>
+                <div className="rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-1.5">
+                  <div className="text-[10px] uppercase text-slate-500">Quarantines</div>
+                  <div className="text-sm font-bold text-rose-400 tabular-nums">{auditStats.quarantines}</div>
+                </div>
+                <div className="rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-1.5">
+                  <div className="text-[10px] uppercase text-slate-500">Playbooks</div>
+                  <div className="text-sm font-bold text-emerald-400 tabular-nums">{auditStats.playbooks}</div>
+                </div>
+                <div className="rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-1.5">
+                  <div className="text-[10px] uppercase text-slate-500">AI / SOC Split</div>
+                  <div className="text-sm font-bold text-slate-200 tabular-nums">
+                    {auditStats.aiActors} / {auditStats.socActors}
+                  </div>
+                </div>
+              </div>
+
+              {/* Filter & CSV Export Controls */}
+              <div className="pl-7 flex flex-wrap items-center gap-2 font-mono text-[11px]">
+                <select
+                  aria-label="Filter audit log by action type"
+                  value={auditActionFilter}
+                  onChange={(e) =>
+                    setAuditActionFilter(e.target.value as 'ALL' | ComplianceAuditActionType)
+                  }
+                  className="bg-slate-900 border border-slate-800 rounded-lg px-2 py-1 text-slate-200 focus:outline-none focus:border-cyan-500"
+                >
+                  <option value="ALL">All Actions</option>
+                  <option value="FIREWALL_RULE_CHANGE">Firewall Rule</option>
+                  <option value="QUARANTINE_ACTION">Quarantine</option>
+                  <option value="PLAYBOOK_EXECUTION">Playbook</option>
+                </select>
+
+                <select
+                  aria-label="Filter audit log by actor type"
+                  value={auditActorFilter}
+                  onChange={(e) =>
+                    setAuditActorFilter(e.target.value as 'ALL' | ComplianceAuditActorType)
+                  }
+                  className="bg-slate-900 border border-slate-800 rounded-lg px-2 py-1 text-slate-200 focus:outline-none focus:border-cyan-500"
+                >
+                  <option value="ALL">All Actors</option>
+                  <option value="SOC_ENGINEER">SOC Engineer</option>
+                  <option value="AI_AGENT">AI Agent</option>
+                </select>
+
+                <div className="relative flex-1 min-w-[140px]">
+                  <Search className="w-3 h-3 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={auditSearch}
+                    onChange={(e) => setAuditSearch(e.target.value)}
+                    placeholder="Filter actor ID, asset, ref..."
+                    className="w-full bg-slate-900 border border-slate-800 rounded-lg pl-7 pr-2.5 py-1 text-[11px] text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500"
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleExportAuditLogCsv}
+                  className="px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-900 hover:border-cyan-600 text-cyan-300 inline-flex items-center gap-1 transition-colors cursor-pointer shrink-0"
+                >
+                  <FileSpreadsheet className="w-3 h-3" />
+                  <span>Export CSV</span>
+                </button>
+              </div>
+
+              {/* 30-Day Audit Entries Stream */}
+              <div className="pl-7 space-y-2 max-h-72 overflow-y-auto pr-1">
+                {filteredAuditLog.length === 0 ? (
+                  <div className="rounded-lg bg-slate-900 border border-slate-800 p-4 text-center text-xs text-slate-400 font-mono">
+                    No 30-day compliance audit entries match the current filters.
+                  </div>
+                ) : (
+                  filteredAuditLog.map((entry) => {
+                    const actionMeta =
+                      entry.actionType === 'FIREWALL_RULE_CHANGE'
+                        ? {
+                            label: 'Firewall Rule',
+                            color: 'text-cyan-300',
+                            Icon: Flame,
+                          }
+                        : entry.actionType === 'QUARANTINE_ACTION'
+                          ? {
+                              label: 'Quarantine',
+                              color: 'text-rose-400',
+                              Icon: ShieldAlert,
+                            }
+                          : {
+                              label: 'Playbook Run',
+                              color: 'text-emerald-400',
+                              Icon: Workflow,
+                            };
+
+                    const outcomeColor =
+                      entry.outcome === 'ENFORCED'
+                        ? 'text-emerald-400'
+                        : entry.outcome === 'VERIFIED'
+                          ? 'text-cyan-300'
+                          : 'text-amber-400';
+
+                    const formattedTs = entry.timestampUtc.replace('T', ' ');
+
+                    return (
+                      <div
+                        key={entry.id}
+                        className="rounded-lg bg-slate-900 border border-slate-800 p-3 space-y-1.5"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span
+                              className={`inline-flex items-center gap-1 font-semibold ${actionMeta.color}`}
+                            >
+                              <actionMeta.Icon className="w-3.5 h-3.5 shrink-0" />
+                              <span>{actionMeta.label}</span>
+                            </span>
+                            <span className="text-slate-600">·</span>
+                            <span className="text-slate-200 font-semibold truncate">
+                              {entry.targetAsset}
+                            </span>
+                          </div>
+                          <span className="text-[10px] text-slate-400 tabular-nums shrink-0">
+                            {formattedTs}
+                          </span>
+                        </div>
+
+                        <p className="text-xs text-slate-300 leading-relaxed">
+                          {entry.summary}
+                        </p>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-800/70 text-[10px] font-mono">
+                          <div className="flex items-center gap-1.5 text-slate-300">
+                            {entry.actorType === 'AI_AGENT' ? (
+                              <Bot className="w-3 h-3 text-cyan-400 shrink-0" />
+                            ) : (
+                              <UserCheck className="w-3 h-3 text-emerald-400 shrink-0" />
+                            )}
+                            <span className="font-bold text-slate-100">{entry.actorId}</span>
+                            <span className="text-slate-500">({entry.actorName})</span>
+                          </div>
+
+                          <div className="flex items-center gap-2 text-slate-400">
+                            <span>{entry.complianceRef}</span>
+                            <span className="text-slate-600">·</span>
+                            <span className={`font-bold ${outcomeColor}`}>{entry.outcome}</span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </div>
           </div>
 
           {/* Archive Encryption Configuration */}

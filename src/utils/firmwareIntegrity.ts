@@ -133,6 +133,15 @@ export function buildComponentsForPlatform(platform: string, firmware: string): 
       { name: 'openssl', version: '3.0.13', license: 'Apache-2.0', purl: 'pkg:generic/openssl@3.0.13', supplier: 'OpenSSL Software Foundation' },
     ];
   }
+  if (lower.includes('thales') || lower.includes('luna')) {
+    return [
+      { name: 'thales-luna-hsm-firmware', version: firmware.includes('7.8.5') ? '7.8.5-fips3' : '7.8.4-fips3', license: 'Commercial', purl: `pkg:vendor/thales/luna-hsm-fw@${firmware.includes('7.8.5') ? '7.8.5' : '7.8.4'}`, supplier: 'Thales Trusted Cyber Technologies' },
+      { name: 'luna-cryptoki-pkcs11-sdk', version: firmware.includes('10.7.2') ? '10.7.2' : '10.7.1', license: 'Commercial', purl: 'pkg:vendor/thales/luna-cryptoki@10.7.1', supplier: 'Thales Trusted Cyber Technologies' },
+      { name: 'thales-ntls-vtl-daemon', version: '10.7.1', license: 'Commercial', purl: 'pkg:vendor/thales/ntls-vtl@10.7.1', supplier: 'Thales Trusted Cyber Technologies' },
+      { name: 'luna-pqc-mlkem-mldsa-fm', version: '2.1.0', license: 'Commercial', purl: 'pkg:vendor/thales/luna-pqc-fm@2.1.0', supplier: 'Thales Trusted Cyber Technologies' },
+      { name: 'openssl-fips-provider', version: '3.1.2', license: 'Apache-2.0', purl: 'pkg:generic/openssl@3.1.2-fips', supplier: 'OpenSSL Software Foundation' },
+    ];
+  }
   return [
     { name: 'industrial-rtos-core', version: firmware.slice(0, 18), license: 'Commercial', purl: `pkg:vendor/industrial/firmware@${firmware.replace(/\s+/g, '-')}`, supplier: 'Industrial OEM' },
     { name: 'modbus-dpi-enforcer', version: '3.5.0', license: 'Commercial', purl: 'pkg:vendor/industrial/modbus-dpi@3.5.0', supplier: 'Industrial OEM' },
@@ -153,6 +162,9 @@ export function inferManufacturer(platform: string): { manufacturer: string; aut
   if (lower.includes('forti')) return { manufacturer: 'Fortinet Inc.', authority: 'Fortinet Firmware Signing Authority' };
   if (lower.includes('cisco')) return { manufacturer: 'Cisco Systems', authority: 'Cisco Abraxas Hardware Trust Anchor' };
   if (lower.includes('moxa')) return { manufacturer: 'Moxa Inc.', authority: 'Moxa IEC 62443 Secure Boot Root' };
+  if (lower.includes('thales') || lower.includes('luna')) {
+    return { manufacturer: 'Thales Trusted Cyber Technologies', authority: 'Thales Luna FIPS 140-3 L3 Hardware Root CA + PED' };
+  }
   return { manufacturer: 'Belden / Hirschmann (Legacy Monitored)', authority: 'Vendor Hardware Signing Key (Proprietary)' };
 }
 
@@ -183,7 +195,7 @@ export function buildInitialFirmwareSbomRecords(
       trustedManufacturerSha256: trustedHash,
       deployedObservedSha256: observedHash,
       tpmPcrBaseline: isInitiallyTampered ? 'PCR0 OK · PCR4 DRIFT' : 'PCR0+PCR4 MATCHED',
-      lastVerifiedUtc: '2026-11-29T10:30:00Z',
+      lastVerifiedUtc: '2026-12-07T02:15:00Z',
       tamperDetail: isInitiallyTampered
         ? 'Unsigned 14 KB delta detected in /sbin/modbus-proxy and SPI flash boot partition (TPM PCR-4 mismatch against Moxa Secure Boot manifest).'
         : undefined,
@@ -209,7 +221,7 @@ export function buildInitialFirmwareSbomRecords(
       trustedManufacturerSha256: trustedHash,
       deployedObservedSha256: trustedHash,
       tpmPcrBaseline: 'IMA + PCR7 MATCHED',
-      lastVerifiedUtc: '2026-11-29T10:30:00Z',
+      lastVerifiedUtc: '2026-12-07T02:15:00Z',
       isQuarantined: sensor.status === 'quarantined',
       components: buildComponentsForPlatform(sensor.os, sensor.kernelEngine),
     };
