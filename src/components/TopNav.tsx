@@ -72,6 +72,7 @@ export type AppNavTab =
   | 'infra_status'
   | 'threat_intel'
   | 'siem_hub'
+  | 'telecom_carrier'
   | 'dark_web_intel'
   | 'zero_day_intel'
   | 'topology'
@@ -154,6 +155,7 @@ const NAV_GROUPS: NavGroupConfig[] = [
       { id: 'infra_status', icon: Satellite, iconColor: 'text-sky-400', accent: 'cyan', keywords: 'satellite leo meo geo subsea fiber cable infrastructure status global caribbean fiber southern caribbean fiber nap of the americas miami guadeloupe arcos-1 amx-1 sam-1 monet pccs maya-1 brusa aero maritime security overlay satcom ais adsb spoofing firmware ml-dsa ecdis flight control' },
       { id: 'threat_intel', icon: Radio, iconColor: 'text-cyan-400', accent: 'cyan', keywords: 'ioc cisa kev feodo threat feed cve cvss 7.0 download export csv json vulnerability risk management zero day darkweb osint leak brand audit open source commercial' },
       { id: 'siem_hub', icon: Database, iconColor: 'text-emerald-400', accent: 'emerald', keywords: 'siem splunk hec spl ibm qradar leef aql microsoft sentinel kql asim google secops chronicle udm yara-l sekoia exabeam logrhythm cef wazuh elastic elk ecs opensearch sigma graylog gelf clickhouse vector otlp syslog commercial open source log forwarding' },
+      { id: 'telecom_carrier', icon: Radio, iconColor: 'text-cyan-400', accent: 'cyan', keywords: 'telecom carrier mno 5g sa sba slicing sepp ss7 diameter gtp-u gtp-c signaling firewall salt typhoon lawful intercept calea etsi paw camara gsma open gateway sim swap ddos flowspec bgp rpki open ran oran wg11 nesas scas tm forum oda subsea das orange deutsche telekom vodafone telefonica bt att verizon tmobile ntt singtel airtel jio etisalat stc' },
       { id: 'dark_web_intel', icon: Eye, iconColor: 'text-rose-400', accent: 'purple', keywords: 'dark web threat intelligence google search grounding leaked credentials infostealer stealer logs enterprise infrastructure paste dumps ransomware breach monitoring' },
       { id: 'zero_day_intel', icon: AlertTriangle, iconColor: 'text-rose-400', accent: 'amber', keywords: 'proactive zero-day intelligence cisa kev nvd cve database openbsd freebsd linux alerts panel version cross-reference vulnerability exposure' },
     ],

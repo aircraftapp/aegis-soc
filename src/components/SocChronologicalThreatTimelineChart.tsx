@@ -33,31 +33,46 @@ type SeverityFilter = 'ALL' | 'critical' | 'high' | 'medium' | 'info';
 
 const SEVERITY_META: Record<
   Exclude<SeverityFilter, 'ALL'>,
-  { label: string; color: string; textClass: string; dataKey: keyof TimelineBucket }
+  {
+    label: string;
+    shortLabel: string;
+    color: string;
+    thresholdLabelColor: string;
+    textClass: string;
+    activeBorderClass: string;
+  }
 > = {
   critical: {
     label: 'Critical',
+    shortLabel: 'Critical',
     color: '#ef4444',
+    thresholdLabelColor: '#fca5a5',
     textClass: 'text-rose-400',
-    dataKey: 'criticalAlerts',
+    activeBorderClass: 'border-rose-700/80 bg-rose-950/40',
   },
   high: {
     label: 'High',
+    shortLabel: 'High',
     color: '#f59e0b',
+    thresholdLabelColor: '#fcd34d',
     textClass: 'text-amber-300',
-    dataKey: 'highAlerts',
+    activeBorderClass: 'border-amber-700/80 bg-amber-950/40',
   },
   medium: {
     label: 'Medium',
+    shortLabel: 'Medium',
     color: '#38bdf8',
+    thresholdLabelColor: '#7dd3fc',
     textClass: 'text-sky-300',
-    dataKey: 'mediumAlerts',
+    activeBorderClass: 'border-sky-700/80 bg-sky-950/40',
   },
   info: {
     label: 'Info',
+    shortLabel: 'Info',
     color: '#94a3b8',
-    textClass: 'text-slate-300',
-    dataKey: 'infoEvents',
+    thresholdLabelColor: '#cbd5e1',
+    textClass: 'text-slate-200',
+    activeBorderClass: 'border-slate-600 bg-slate-800/70',
   },
 };
 
@@ -126,6 +141,7 @@ interface TimelineBucket {
   utcStamp: string;
   telemetryVolume: number;
   infoEvents: number;
+  lowAlerts: number;
   mediumAlerts: number;
   highAlerts: number;
   criticalAlerts: number;
@@ -171,16 +187,15 @@ export const SocChronologicalThreatTimelineChart: React.FC<
 
   const activeConfig = WINDOW_CONFIGS[windowRange];
 
-  const { timelineBuckets, stats, spikeBuckets } = useMemo(() => {
+  const { timelineBuckets, stats, spikeBuckets, categoryTotals } = useMemo(() => {
     const cfg = WINDOW_CONFIGS[windowRange];
     const now = new Date();
     const liveTotalEvents = telemetryEvents.length;
     const liveCritical = telemetryEvents.filter((e) => e.severity === 'critical').length;
     const liveHigh = telemetryEvents.filter((e) => e.severity === 'high').length;
     const liveMedium = telemetryEvents.filter((e) => e.severity === 'medium').length;
-    const liveInfo = telemetryEvents.filter(
-      (e) => e.severity === 'info' || e.severity === 'low'
-    ).length;
+    const liveLow = telemetryEvents.filter((e) => e.severity === 'low').length;
+    const liveInfo = telemetryEvents.filter((e) => e.severity === 'info').length;
     const liveBlocked = telemetryEvents.filter(
       (e) => e.action === 'BLOCK' || e.action === 'QUARANTINE'
     ).length;
@@ -280,11 +295,23 @@ export const SocChronologicalThreatTimelineChart: React.FC<
         )
       );
 
+      let lowAlerts = Math.max(
+        2,
+        Math.round(
+          (isHistoricalSpike
+            ? 16 + (offset % 5)
+            : isShoulder
+              ? 11 + (offset % 4)
+              : 6 + (dt.getUTCHours() % 5)) * cfg.alertScale
+        )
+      );
+
       // Anchor live incoming stream events into the latest active window
       if (offset === 0) {
         telemetryVolume += Math.round(liveTotalEvents * (windowRange === '1H' ? 4 : 14));
         highAlerts += Math.max(1, Math.round(liveHigh * (windowRange === '1H' ? 0.45 : 1)));
         mediumAlerts += Math.max(1, Math.round(liveMedium * (windowRange === '1H' ? 0.5 : 1)));
+        lowAlerts += Math.max(liveLow > 0 ? 1 : 0, Math.round(liveLow * (windowRange === '1H' ? 0.5 : 1)));
         criticalAlerts += Math.max(
           liveCritical > 0 ? 1 : 0,
           Math.round(liveCritical * (windowRange === '1H' ? 0.5 : 1))
@@ -293,11 +320,16 @@ export const SocChronologicalThreatTimelineChart: React.FC<
         telemetryVolume += Math.round(liveTotalEvents * (windowRange === '1H' ? 1.5 : 4));
         highAlerts += Math.round(liveHigh * 0.3);
         mediumAlerts += Math.round(liveMedium * 0.35);
+        lowAlerts += Math.round(liveLow * 0.35);
       }
 
       const infoEvents = Math.max(
-        4,
-        telemetryVolume - criticalAlerts - highAlerts - mediumAlerts + (offset === 0 ? liveInfo : 0)
+        6,
+        telemetryVolume -
+          criticalAlerts -
+          highAlerts -
+          mediumAlerts +
+          (offset === 0 ? liveInfo + liveLow : 0)
       );
 
       const totalAlertSpikes = highAlerts + criticalAlerts;
@@ -340,6 +372,7 @@ export const SocChronologicalThreatTimelineChart: React.FC<
         utcStamp,
         telemetryVolume,
         infoEvents,
+        lowAlerts,
         mediumAlerts,
         highAlerts,
         criticalAlerts,
@@ -351,6 +384,18 @@ export const SocChronologicalThreatTimelineChart: React.FC<
         primaryPlatform,
       });
     }
+
+    const totals = buckets.reduce(
+      (acc, b) => {
+        acc.critical += b.criticalAlerts;
+        acc.high += b.highAlerts;
+        acc.medium += b.mediumAlerts;
+        acc.low += b.lowAlerts;
+        acc.info += b.infoEvents;
+        return acc;
+      },
+      { critical: 0, high: 0, medium: 0, low: 0, info: 0 }
+    );
 
     const totalVolume = buckets.reduce((sum, b) => sum + b.telemetryVolume, 0);
     const totalAlerts = buckets.reduce((sum, b) => sum + b.selectedSeverityCount, 0);
@@ -365,11 +410,17 @@ export const SocChronologicalThreatTimelineChart: React.FC<
       avgBucketAlerts > 0 && peakBucket
         ? Math.round(((peakBucket.selectedSeverityCount - avgBucketAlerts) / avgBucketAlerts) * 100)
         : 0;
+    const categorySharePct =
+      totalVolume > 0 ? Number(((totalAlerts / totalVolume) * 100).toFixed(1)) : 0;
     const spikes = buckets.filter((b) => b.isSpikeWindow);
 
     return {
       timelineBuckets: buckets,
       spikeBuckets: spikes,
+      categoryTotals: {
+        ...totals,
+        allEvents: totals.critical + totals.high + totals.medium + totals.info,
+      },
       stats: {
         totalVolume,
         avgBucketVolume,
@@ -378,6 +429,7 @@ export const SocChronologicalThreatTimelineChart: React.FC<
         peakLabel: peakBucket?.bucketLabel || 'Now',
         peakAlerts: peakBucket?.selectedSeverityCount || 0,
         peakSpikeDeltaPct,
+        categorySharePct,
         effectiveSpikeThreshold,
       },
     };
@@ -397,8 +449,12 @@ export const SocChronologicalThreatTimelineChart: React.FC<
 
   const handleExportTimelineCsv = () => {
     const exportedAtUtc = new Date().toISOString();
-    const escapeCsv = (val: string | number) =>
-      `"${String(val).replace(/"/g, '""')}"`;
+    const escapeCsv = (val: string | number) => {
+      const raw = String(val);
+      const safe =
+        typeof val === 'string' && /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
 
     const headers = [
       'Report Exported (UTC)',
@@ -409,6 +465,7 @@ export const SocChronologicalThreatTimelineChart: React.FC<
       'Bucket Label',
       'Telemetry Volume',
       'Info Events',
+      'Low Alerts',
       'Medium Alerts',
       'High Alerts',
       'Critical Spikes',
@@ -430,6 +487,7 @@ export const SocChronologicalThreatTimelineChart: React.FC<
         b.bucketLabel,
         b.telemetryVolume,
         b.infoEvents,
+        b.lowAlerts,
         b.mediumAlerts,
         b.highAlerts,
         b.criticalAlerts,
@@ -444,10 +502,10 @@ export const SocChronologicalThreatTimelineChart: React.FC<
         .join(',')
     );
 
-    const csvContent = [headers.map(escapeCsv).join(','), ...rows].join('\n');
+    const csvContent = '\uFEFF' + [headers.map(escapeCsv).join(','), ...rows].join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
-    const sevSlug = selectedSeverity === 'ALL' ? 'all' : selectedSeverity;
+    const sevSlug = selectedSeverity === 'ALL' ? 'all' : selectedSeverity.toLowerCase();
     const anchor = document.createElement('a');
     anchor.href = url;
     anchor.download = `aegiscore_soc_threat_timeline_${windowRange.toLowerCase()}_${sevSlug}_${exportedAtUtc.slice(0, 10)}.csv`;
@@ -531,29 +589,50 @@ export const SocChronologicalThreatTimelineChart: React.FC<
 
         {/* Severity Level Filter Dropdown & Series Focus Mode */}
         <div className="flex flex-wrap items-center gap-2.5 self-start md:self-auto">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800">
+          <div
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border transition-colors focus-within:ring-2 focus-within:ring-cyan-400/60 ${
+              selectedSeverity === 'ALL'
+                ? 'bg-slate-900 border-slate-800'
+                : SEVERITY_META[selectedSeverity].activeBorderClass
+            }`}
+          >
             <Filter className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
             <label
               htmlFor="soc-timeline-severity-filter"
               className="text-slate-400 whitespace-nowrap"
             >
-              Severity:
+              Severity Level:
             </label>
             <select
               id="soc-timeline-severity-filter"
+              data-testid="soc-timeline-severity-dropdown"
               aria-label="Filter chronological threat timeline by severity level"
               value={selectedSeverity}
               onChange={(e) => {
                 setSelectedSeverity(e.target.value as SeverityFilter);
                 setSelectedBucketKey(null);
               }}
-              className="bg-transparent text-xs font-mono font-semibold text-slate-100 focus:outline-none cursor-pointer"
+              className={`bg-transparent text-xs font-mono font-semibold focus:outline-none cursor-pointer tabular-nums ${
+                selectedSeverity === 'ALL'
+                  ? 'text-slate-100'
+                  : SEVERITY_META[selectedSeverity].textClass
+              }`}
             >
-              <option value="ALL" className="bg-slate-950">All Severities</option>
-              <option value="critical" className="bg-slate-950">Critical</option>
-              <option value="high" className="bg-slate-950">High</option>
-              <option value="medium" className="bg-slate-950">Medium</option>
-              <option value="info" className="bg-slate-950">Info</option>
+              <option value="ALL" className="bg-slate-950 text-slate-100">
+                All Severities ({categoryTotals.allEvents.toLocaleString()})
+              </option>
+              <option value="critical" className="bg-slate-950 text-rose-300">
+                Critical ({categoryTotals.critical.toLocaleString()})
+              </option>
+              <option value="high" className="bg-slate-950 text-amber-300">
+                High ({categoryTotals.high.toLocaleString()})
+              </option>
+              <option value="medium" className="bg-slate-950 text-sky-300">
+                Medium ({categoryTotals.medium.toLocaleString()})
+              </option>
+              <option value="info" className="bg-slate-950 text-slate-200">
+                Info ({categoryTotals.info.toLocaleString()})
+              </option>
             </select>
           </div>
 
@@ -582,7 +661,9 @@ export const SocChronologicalThreatTimelineChart: React.FC<
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              Alert Spikes Only
+              {selectedSeverity === 'ALL'
+                ? 'Alert Spikes Only'
+                : `${SEVERITY_META[selectedSeverity].label} Only`}
             </button>
           </div>
         </div>
@@ -605,7 +686,7 @@ export const SocChronologicalThreatTimelineChart: React.FC<
           <span>
             {selectedSeverity === 'ALL'
               ? 'High/Crit Alerts'
-              : `${SEVERITY_META[selectedSeverity].label} Events`}
+              : `${SEVERITY_META[selectedSeverity].shortLabel} Isolated`}
             :{' '}
             <strong
               className={
@@ -616,6 +697,9 @@ export const SocChronologicalThreatTimelineChart: React.FC<
             >
               {stats.totalAlerts.toLocaleString()}
             </strong>
+            {selectedSeverity !== 'ALL' && (
+              <span className="text-slate-500"> ({stats.categorySharePct}% of volume)</span>
+            )}
           </span>
           <span className="text-slate-600">·</span>
           <span>
@@ -659,13 +743,12 @@ export const SocChronologicalThreatTimelineChart: React.FC<
               <span>Telemetry Volume</span>
             </span>
           )}
-          {(selectedSeverity === 'ALL' || selectedSeverity === 'info') &&
-            selectedSeverity === 'info' && (
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2 rounded-xs bg-slate-400 inline-block" />
-                <span>Info Events</span>
-              </span>
-            )}
+          {selectedSeverity === 'info' && (
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-2 rounded-xs bg-slate-400 inline-block" />
+              <span>Info Telemetry</span>
+            </span>
+          )}
           {(selectedSeverity === 'ALL' || selectedSeverity === 'medium') && (
             <span className="inline-flex items-center gap-1.5">
               <span className="w-2.5 h-2 rounded-xs bg-sky-400 inline-block" />
@@ -744,6 +827,7 @@ export const SocChronologicalThreatTimelineChart: React.FC<
                   const labelMap: Record<string, string> = {
                     telemetryVolume: 'Telemetry Volume',
                     infoEvents: 'Info Telemetry Events',
+                    lowAlerts: 'Low Severity Alerts',
                     mediumAlerts: 'Medium Severity Alerts',
                     highAlerts: 'High Severity Alerts',
                     criticalAlerts: 'Critical Alert Spikes',
@@ -755,13 +839,24 @@ export const SocChronologicalThreatTimelineChart: React.FC<
               <ReferenceLine
                 yAxisId="alerts"
                 y={stats.effectiveSpikeThreshold}
-                stroke="#ef4444"
+                stroke={
+                  selectedSeverity === 'ALL'
+                    ? '#ef4444'
+                    : SEVERITY_META[selectedSeverity].color
+                }
                 strokeDasharray="4 4"
-                strokeOpacity={0.8}
+                strokeOpacity={0.85}
                 label={{
-                  value: `Spike Threshold (${stats.effectiveSpikeThreshold})`,
+                  value: `${
+                    selectedSeverity === 'ALL'
+                      ? 'Spike Threshold'
+                      : `${SEVERITY_META[selectedSeverity].label} Threshold`
+                  } (${stats.effectiveSpikeThreshold})`,
                   position: 'insideTopRight',
-                  fill: '#fca5a5',
+                  fill:
+                    selectedSeverity === 'ALL'
+                      ? '#fca5a5'
+                      : SEVERITY_META[selectedSeverity].thresholdLabelColor,
                   fontSize: 10,
                   fontFamily: 'ui-monospace, monospace',
                 }}
@@ -772,8 +867,10 @@ export const SocChronologicalThreatTimelineChart: React.FC<
                   type="monotone"
                   dataKey="telemetryVolume"
                   stroke="#22d3ee"
-                  strokeWidth={2}
+                  strokeWidth={selectedSeverity === 'ALL' ? 2 : 1.5}
+                  strokeOpacity={selectedSeverity === 'ALL' ? 1 : 0.45}
                   fill="url(#socHourlyVolFill)"
+                  fillOpacity={selectedSeverity === 'ALL' ? 1 : 0.4}
                 />
               )}
               {selectedSeverity === 'info' && (
@@ -827,7 +924,11 @@ export const SocChronologicalThreatTimelineChart: React.FC<
                       : sp.selectedSeverityCount
                   }
                   r={4}
-                  fill="#ef4444"
+                  fill={
+                    selectedSeverity === 'ALL'
+                      ? '#ef4444'
+                      : SEVERITY_META[selectedSeverity].color
+                  }
                   stroke="#fef2f2"
                   strokeWidth={1.5}
                 />

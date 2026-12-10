@@ -1,4 +1,5 @@
 import {
+  AiAgentStatus,
   EdrSensor,
   FirewallNode,
   SoarPlaybook,
@@ -220,14 +221,23 @@ export function exportSoarEfficacyJson(
     activeFirewalls: number;
     activeEdrSensors: number;
     tunedCount: number;
+    agents?: AiAgentStatus[];
   }
-): { reportId: string; filename: string } {
+): { reportId: string; filename: string; workflowCount: number; periodCount: number } {
   const exportedAtUtc = new Date().toISOString();
   const reportId = `SOAR-EFF-${exportedAtUtc.slice(0, 10).replace(/-/g, '')}-${exportedAtUtc.slice(11, 19).replace(/:/g, '')}`;
   const filename = `aegiscore_soar_efficacy_metrics_${dataset.windowRange.toLowerCase()}_${exportedAtUtc.slice(0, 10)}.json`;
+  const agents = context.agents || [];
+  const totalAgentEventsProcessed = agents.reduce((acc, a) => acc + a.eventsProcessed, 0);
+  const avgAgentConfidencePct =
+    agents.length > 0
+      ? Number(
+          (agents.reduce((acc, a) => acc + a.modelConfidence, 0) / agents.length).toFixed(1)
+        )
+      : null;
 
   const payload = {
-    schema_version: 'aegiscore-soar-efficacy/1.0',
+    schema_version: 'aegiscore-soar-efficacy/1.1',
     report_id: reportId,
     exported_at_utc: exportedAtUtc,
     window_range: dataset.windowRange,
@@ -243,7 +253,19 @@ export function exportSoarEfficacyJson(
       soar_mode: context.isAutonomousMode ? 'AUTONOMOUS_ZERO_TOUCH' : 'SUPERVISED_HUMAN_IN_LOOP',
       active_firewalls: context.activeFirewalls,
       active_edr_sensors: context.activeEdrSensors,
+      active_ai_agents: agents.length,
+      total_agent_events_processed: totalAgentEventsProcessed,
+      mean_agent_model_confidence_pct: avgAgentConfidencePct,
     },
+    ai_agent_pipeline_metrics: agents.map((a) => ({
+      agent_id: a.id,
+      name: a.name,
+      role: a.role,
+      status: a.status,
+      events_processed: a.eventsProcessed,
+      model_confidence_pct: a.modelConfidence,
+      last_action: a.lastAction,
+    })),
     pipeline_metrics: dataset.seriesMeta.map((m) => ({
       playbook_id: m.playbookId,
       title: m.title,
@@ -271,21 +293,39 @@ export function exportSoarEfficacyJson(
     filename
   );
 
-  return { reportId, filename };
+  return {
+    reportId,
+    filename,
+    workflowCount: dataset.seriesMeta.length,
+    periodCount: dataset.chartData.length,
+  };
 }
 
 export function exportSoarEfficacyCsv(
   dataset: SoarEfficacyDataset,
   context: {
     isAutonomousMode: boolean;
+    agents?: AiAgentStatus[];
   }
-): { reportId: string; filename: string } {
+): { reportId: string; filename: string; workflowCount: number; periodCount: number } {
   const exportedAtUtc = new Date().toISOString();
   const reportId = `SOAR-EFF-${exportedAtUtc.slice(0, 10).replace(/-/g, '')}-${exportedAtUtc.slice(11, 19).replace(/:/g, '')}`;
   const filename = `aegiscore_soar_efficacy_metrics_${dataset.windowRange.toLowerCase()}_${exportedAtUtc.slice(0, 10)}.csv`;
+  const agents = context.agents || [];
+  const totalAgentEventsProcessed = agents.reduce((acc, a) => acc + a.eventsProcessed, 0);
+  const avgAgentConfidencePct =
+    agents.length > 0
+      ? Number(
+          (agents.reduce((acc, a) => acc + a.modelConfidence, 0) / agents.length).toFixed(1)
+        )
+      : '';
 
-  const escapeCsv = (value: string | number | boolean) =>
-    `"${String(value ?? '').replace(/"/g, '""')}"`;
+  const escapeCsv = (value: string | number | boolean) => {
+    const raw = String(value ?? '');
+    const safe =
+      typeof value === 'string' && /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+    return `"${safe.replace(/"/g, '""')}"`;
+  };
 
   const periods = dataset.chartData.map((row) => String(row.period));
   const headers = [
@@ -293,6 +333,9 @@ export function exportSoarEfficacyCsv(
     'Exported (UTC)',
     'Time Window',
     'SOAR Mode',
+    'Active AI Agents',
+    'Agent Events Processed',
+    'Mean Agent Confidence (%)',
     'Playbook ID',
     'Workflow Title',
     'Pipeline Status',
@@ -314,6 +357,9 @@ export function exportSoarEfficacyCsv(
       exportedAtUtc,
       dataset.windowRange,
       context.isAutonomousMode ? 'AUTONOMOUS' : 'SUPERVISED',
+      agents.length,
+      totalAgentEventsProcessed,
+      avgAgentConfidencePct,
       m.playbookId,
       m.title,
       m.status,
@@ -334,5 +380,10 @@ export function exportSoarEfficacyCsv(
   const csvContent = '\uFEFF' + [headers.map(escapeCsv).join(','), ...rows].join('\n');
   triggerFileDownload(csvContent, 'text/csv;charset=utf-8;', filename);
 
-  return { reportId, filename };
+  return {
+    reportId,
+    filename,
+    workflowCount: dataset.seriesMeta.length,
+    periodCount: dataset.chartData.length,
+  };
 }

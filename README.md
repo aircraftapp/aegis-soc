@@ -26,7 +26,12 @@ Enterprise autonomous SOC orchestration platform uniting **OpenBSD PF**, **FreeB
 - **VMware NSX-T 4.2 & NSX Advanced Control Plane**: Hypervisor DFW micro-segmentation, Tier-0 BGP/ECMP, ATP IDS/IPS, and Avi WAF Policy API previews.
 - **Firebase Firestore** (`/firebase-blueprint.json`, `/firestore.rules`) for real-time operator sync and **PostgreSQL 16 + Drizzle ORM** (`/src/db/schema.ts`, `/sql/schema.sql`) for ACID forensic ledgers, PITR checkpoints, and GraphQL queries (`POST /api/graphql`, `GET /api/graphql/sdl`).
 
-For full defensive control mapping and Coverage Delta architecture details, see [`docs/ARTEX_ARCHITECTURE_GUIDE.md`](docs/ARTEX_ARCHITECTURE_GUIDE.md).
+### Multi-Tenant Overlay Standards, RFC Graphics & IEEE Fabric Governance
+- **Interactive RFC 7348 (VXLAN) & RFC 8926 (GENEVE) Protocol Graphics (`VxlanGeneveRfcDiagrams`)**: 32-bit word-aligned SVG header diagrams, Wire Stack & MTU overhead calculator (IPv4/IPv6, 802.1Q, ML-KEM-1024 PQC), VTEP/NVE data-path flow schematic, detailed RFC 7348 §5 byte-offset encapsulation breakdown table, BUM replication mode comparison (EVPN RFC 8365 vs. HER vs. IP Multicast), and vector SVG download.
+- **GENEVE RFC 8926 §3.5 Option-TLV Negotiation Inspector (`GeneveTlvNegotiationInspector`)**: Live egress NVE peer capability negotiation (VMware NSX-T 4.2, Cilium eBPF/OVN, AWS GWLB, Legacy ASIC), fail-closed Critical (`C=1`) TLV drop evaluation, custom TLV composer, 32-bit wire hex dump, and JSON manifest export.
+- **IETF RFC & IEEE 802/1588 Normative Standards Matrix (`OverlayRfcIeeeStandardsMatrix`)**: Filterable 26-specification matrix covering **17 IETF RFCs** (RFC 7348, 8926, 8927, 7637, 8300, 8986, 6935/6936, 8200/8201, 7432, 8365, 9135/9136, 5880/8971, 6811/8205/5082, 7938, 4303/7296, 9370, 8446) and **9 IEEE standards** (802.1Q, 802.1ad, 802.1AE MACsec, 802.1X/MKA, 802.1AX, 802.1Qbb/Qaz, 802.1AB, 802.3bs/ck/df, 1588v2 PTP) with SOC enforcement controls and CSV export.
+
+For full defensive control mapping and Coverage Delta architecture details, see [`docs/ARTEX_ARCHITECTURE_GUIDE.md`](docs/ARTEX_ARCHITECTURE_GUIDE.md). For VXLAN/GENEVE bit-level wire layouts, TLV negotiation rules, and the complete IETF RFC & IEEE standards matrix, see [`docs/OVERLAY_RFC_IEEE_STANDARDS_GUIDE.md`](docs/OVERLAY_RFC_IEEE_STANDARDS_GUIDE.md).
 
 ---
 
@@ -108,6 +113,7 @@ make dev
 ├── README.md                                 # Platform, ARTEX, HSM, SBOM, GraphQL & OSS DB documentation
 ├── docs/
 │   ├── ARTEX_ARCHITECTURE_GUIDE.md           # ARTEX defensive primitives, Coverage Delta & topology guide
+│   ├── OVERLAY_RFC_IEEE_STANDARDS_GUIDE.md   # VXLAN RFC 7348, GENEVE RFC 8926 TLV & 26 IETF/IEEE specs
 │   └── POSTGRESQL_SETUP.md                   # PostgreSQL 16 + Drizzle ORM setup documentation
 ├── firebase-blueprint.json                   # Authoritative Firestore JSON schema
 ├── firestore.rules                           # Eight-Pillar hardened Firestore Security Rules
@@ -131,6 +137,10 @@ make dev
         ├── SbomDependencyVulnerabilityPath.tsx # Recharts Sankey OSS-to-Hardware vulnerability path graph
         ├── HardwareInventoryLifecycleTracker.tsx # Fleet hardware, HSM & EOL lifecycle tracker
         ├── RegionalRpkiTrustMatrixD3.tsx     # D3.js APAC/EMEA/AMER RPKI trust matrix & ASN drill-down
+        ├── VxlanGeneveMultiTenancyGuide.tsx  # Multi-tenant overlay workbench (4-tier topologies & blueprints)
+        ├── VxlanGeneveRfcDiagrams.tsx        # 32-bit RFC 7348/8926 SVG headers, MTU & BUM replication breakdown
+        ├── GeneveTlvNegotiationInspector.tsx # Interactive RFC 8926 §3.5 Option-TLV peer negotiation inspector
+        ├── OverlayRfcIeeeStandardsMatrix.tsx # Filterable 26-spec IETF RFC & IEEE 802/1588 standards catalog
         ├── SystemArchitectureView.tsx        # Multi-plane HA, PQC-ZTNA, eBPF & ARTEX blueprints
         └── TogafSocArchitectureMapPanel.tsx  # TOGAF / SABSA enterprise architecture governance map
 ```

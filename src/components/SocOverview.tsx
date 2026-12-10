@@ -60,6 +60,7 @@ interface SocOverviewProps {
   onViewFirewall: (fwId: string) => void;
   onViewEdr: (edrId: string) => void;
   onNavigateTab: (tab: any) => void;
+  onOpenVxlanGeneveRfc?: () => void;
   onOpenComplianceArtifacts?: () => void;
   isSoarExecuting: boolean;
 }
@@ -77,6 +78,7 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
   onViewFirewall,
   onViewEdr,
   onNavigateTab,
+  onOpenVxlanGeneveRfc,
   onOpenComplianceArtifacts,
   isSoarExecuting,
 }) => {
@@ -255,9 +257,20 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigateTab('topology')}
-                className="text-slate-300 hover:text-cyan-300 bg-slate-800/80 hover:bg-slate-750 px-2.5 py-1 rounded-md border border-slate-700/60 font-mono text-[11px] transition-colors"
+                className="text-slate-300 hover:text-cyan-300 bg-slate-800/80 hover:bg-slate-750 px-2.5 py-1 rounded-md border border-slate-700/60 font-mono text-[11px] transition-colors whitespace-nowrap"
               >
                 Global Topology
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  onOpenVxlanGeneveRfc
+                    ? onOpenVxlanGeneveRfc()
+                    : onNavigateTab('topology')
+                }
+                className="text-purple-300 hover:text-purple-200 bg-purple-950/70 hover:bg-purple-900/80 px-2.5 py-1 rounded-md border border-purple-800/80 font-mono text-[11px] transition-colors font-semibold whitespace-nowrap"
+              >
+                VXLAN &amp; GENEVE [RFC 7348·8926]
               </button>
               <button
                 type="button"
@@ -314,6 +327,13 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
                 className="text-cyan-300 hover:text-cyan-200 bg-cyan-950/70 hover:bg-cyan-900/80 px-2.5 py-1 rounded-md border border-cyan-800/80 font-mono text-[11px] transition-colors font-semibold whitespace-nowrap"
               >
                 SIEM Hub [Splunk·QRadar·Wazuh·ELK]
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigateTab('telecom_carrier')}
+                className="text-sky-300 hover:text-sky-200 bg-sky-950/70 hover:bg-sky-900/80 px-2.5 py-1 rounded-md border border-sky-800/80 font-mono text-[11px] transition-colors font-semibold whitespace-nowrap"
+              >
+                Telecom Carrier SOC [5G·SS7·LI·O-RAN]
               </button>
             </div>
             <button

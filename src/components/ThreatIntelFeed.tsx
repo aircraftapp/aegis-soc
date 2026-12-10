@@ -30,7 +30,9 @@ import {
   FileSpreadsheet,
   FileJson,
   Network,
-  ArrowUpDown
+  ArrowUpDown,
+  Flag,
+  ChevronDown
 } from 'lucide-react';
 import { FirewallNode, TelemetryEvent, ThreatIntelIoc } from '../types/security';
 import { 
@@ -45,10 +47,26 @@ import { ActiveIocWatchlistWidget } from './ActiveIocWatchlistWidget';
 import { RegionalThreatIntensityHeatmapD3 } from './RegionalThreatIntensityHeatmapD3';
 import { ThreatIntelDpiModal } from './ThreatIntelDpiModal';
 import { ThreatIntelAsnLookupTool } from './ThreatIntelAsnLookupTool';
+import { useTheme } from '../context/ThemeContext';
 import {
   GlobalDenyListEntry,
   INITIAL_GLOBAL_DENY_LIST,
 } from '../data/complianceAuditLogData';
+
+type SiemTargetSchema = 'ELASTIC_ECS' | 'SPLUNK_HEC' | 'SENTINEL_ASIM' | 'QRADAR_JSON';
+
+const SIEM_SCHEMA_LABELS: Record<SiemTargetSchema, string> = {
+  ELASTIC_ECS: 'Elastic ECS 8.11',
+  SPLUNK_HEC: 'Splunk HEC JSON',
+  SENTINEL_ASIM: 'Sentinel ASIM',
+  QRADAR_JSON: 'IBM QRadar JSON',
+};
+
+const PROTECTED_SOC_HUBS = [
+  { id: 'hub-pa4', label: 'Paris PA4 SOC', lat: 48.8566, lng: 2.3522 },
+  { id: 'hub-fr5', label: 'Frankfurt FR5', lat: 50.1109, lng: 8.6821 },
+  { id: 'hub-zh2', label: 'Zurich ZH2', lat: 47.3769, lng: 8.5417 },
+];
 
 interface ThreatIntelFeedProps {
   telemetryEvents: TelemetryEvent[];
@@ -440,6 +458,7 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
   onQuarantineIp,
   onOpenOssAudit,
 }) => {
+  const { isSocLight } = useTheme();
   const [iocs, setIocs] = useState<ThreatIntelIoc[]>(INITIAL_IOCS);
   const [localDenyList, setLocalDenyList] = useState<GlobalDenyListEntry[]>(
     INITIAL_GLOBAL_DENY_LIST
@@ -512,6 +531,13 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
   const [selectedSource, setSelectedSource] = useState<string>('all');
   const [selectedSeverity, setSelectedSeverity] = useState<string>('all');
   const [selectedTheater, setSelectedTheater] = useState<string>('all');
+  const [originFilterMode, setOriginFilterMode] = useState<'actor' | 'hosting'>('actor');
+  const [selectedCountries, setSelectedCountries] = useState<string[]>([]);
+  const [isCountryDropdownOpen, setIsCountryDropdownOpen] = useState<boolean>(false);
+  const [isHeaderOriginDropdownOpen, setIsHeaderOriginDropdownOpen] = useState<boolean>(false);
+  const [countrySearchQuery, setCountrySearchQuery] = useState<string>('');
+  const countryDropdownRef = useRef<HTMLDivElement | null>(null);
+  const headerOriginDropdownRef = useRef<HTMLDivElement | null>(null);
   const [isolateHighCritical, setIsolateHighCritical] = useState<boolean>(false);
   const [selectedClassification, setSelectedClassification] = useState<
     'all' | ThreatIntelIoc['type']
@@ -527,7 +553,24 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
     filename: string;
     exportedAtUtc: string;
   } | null>(null);
+  const [siemTargetSchema, setSiemTargetSchema] = useState<SiemTargetSchema>('ELASTIC_ECS');
   const [siemExportNotice, setSiemExportNotice] = useState<string | null>(null);
+  const [siemExportReceipt, setSiemExportReceipt] = useState<{
+    payloadId: string;
+    schemaLabel: string;
+    count: number;
+    sha256Short: string;
+    filename: string;
+    exportedAtUtc: string;
+    previewJson: string;
+  } | null>(null);
+  const [showSiemPreview, setShowSiemPreview] = useState<boolean>(false);
+  const [copiedSiemJson, setCopiedSiemJson] = useState<boolean>(false);
+  const [showMapAttackArcs, setShowMapAttackArcs] = useState<boolean>(true);
+  const [showMapLabels, setShowMapLabels] = useState<boolean>(true);
+  const [hoveredMapIocId, setHoveredMapIocId] = useState<string | null>(null);
+  const [mapSvgNotice, setMapSvgNotice] = useState<boolean>(false);
+  const worldMapSvgRef = useRef<SVGSVGElement | null>(null);
   const [asnLookupQuery, setAsnLookupQuery] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -645,6 +688,160 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
     return { id: 'GLOBAL', label: 'Global Advisory / Multi-Theater' };
   }, []);
 
+  const getIocThreatActorOrigin = useCallback(
+    (
+      ioc: ThreatIntelIoc
+    ): { country: string; countryCode: string; basis: 'Actor Attribution' | 'Infrastructure Geo' } => {
+      const actor = `${ioc.threatActor} ${ioc.description}`.toLowerCase();
+      if (
+        /(volt typhoon|bronze silhouette|mustang panda|earth preta|uta0218|salt typhoon|apt41|apt10|winnti)/.test(
+          actor
+        )
+      ) {
+        return { country: 'China', countryCode: 'CN', basis: 'Actor Attribution' };
+      }
+      if (
+        /(apt29|midnight blizzard|sandworm|gru\b|lockbit|fin7|carbanak|qakbot|blackbasta|apt28|fancy bear|cozy bear|turla)/.test(
+          actor
+        )
+      ) {
+        return { country: 'Russia', countryCode: 'RU', basis: 'Actor Attribution' };
+      }
+      if (/(lazarus|hidden cobra|kimsuky|andariel)/.test(actor)) {
+        return { country: 'North Korea', countryCode: 'KP', basis: 'Actor Attribution' };
+      }
+      if (/(apt33|apt34|oilrig|muddywater|charming kitten)/.test(actor)) {
+        return { country: 'Iran', countryCode: 'IR', basis: 'Actor Attribution' };
+      }
+
+      const rawCountry = ioc.geolocation?.country?.trim();
+      const rawCode = ioc.geolocation?.countryCode?.trim().toUpperCase();
+      if (!rawCountry) {
+        return { country: 'Unspecified', countryCode: 'UN', basis: 'Infrastructure Geo' };
+      }
+      return {
+        country: rawCountry,
+        countryCode: rawCode || rawCountry.slice(0, 2).toUpperCase(),
+        basis: 'Infrastructure Geo',
+      };
+    },
+    []
+  );
+
+  const getIocOriginCountry = useCallback(
+    (
+      ioc: ThreatIntelIoc
+    ): { country: string; countryCode: string; basis: 'Actor Attribution' | 'Infrastructure Geo' } => {
+      if (originFilterMode === 'actor') {
+        return getIocThreatActorOrigin(ioc);
+      }
+      const rawCountry = ioc.geolocation?.country?.trim();
+      const rawCode = ioc.geolocation?.countryCode?.trim().toUpperCase();
+      if (!rawCountry) {
+        return { country: 'Unspecified', countryCode: 'UN', basis: 'Infrastructure Geo' };
+      }
+      return {
+        country: rawCountry,
+        countryCode: rawCode || rawCountry.slice(0, 2).toUpperCase(),
+        basis: 'Infrastructure Geo',
+      };
+    },
+    [originFilterMode, getIocThreatActorOrigin]
+  );
+
+  // Close Geographical Origin multi-select dropdowns on outside click or Escape key
+  useEffect(() => {
+    if (!isCountryDropdownOpen && !isHeaderOriginDropdownOpen) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (
+        isCountryDropdownOpen &&
+        countryDropdownRef.current &&
+        !countryDropdownRef.current.contains(target)
+      ) {
+        setIsCountryDropdownOpen(false);
+      }
+      if (
+        isHeaderOriginDropdownOpen &&
+        headerOriginDropdownRef.current &&
+        !headerOriginDropdownRef.current.contains(target)
+      ) {
+        setIsHeaderOriginDropdownOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsCountryDropdownOpen(false);
+        setIsHeaderOriginDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isCountryDropdownOpen, isHeaderOriginDropdownOpen]);
+
+  const availableOriginCountries = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        country: string;
+        countryCode: string;
+        count: number;
+        criticalCount: number;
+        hasActorAttribution: boolean;
+      }
+    >();
+    iocs.forEach((ioc) => {
+      const { country, countryCode, basis } = getIocOriginCountry(ioc);
+      const existing = map.get(country);
+      if (existing) {
+        existing.count += 1;
+        if (ioc.severity === 'critical') existing.criticalCount += 1;
+        if (basis === 'Actor Attribution') existing.hasActorAttribution = true;
+      } else {
+        map.set(country, {
+          country,
+          countryCode,
+          count: 1,
+          criticalCount: ioc.severity === 'critical' ? 1 : 0,
+          hasActorAttribution: basis === 'Actor Attribution',
+        });
+      }
+    });
+    return Array.from(map.values()).sort((a, b) => {
+      if (b.count !== a.count) return b.count - a.count;
+      return a.country.localeCompare(b.country);
+    });
+  }, [iocs, getIocOriginCountry]);
+
+  const filteredCountryOptions = useMemo(() => {
+    const q = countrySearchQuery.trim().toLowerCase();
+    if (!q) return availableOriginCountries;
+    return availableOriginCountries.filter(
+      (item) =>
+        item.country.toLowerCase().includes(q) ||
+        item.countryCode.toLowerCase().includes(q)
+    );
+  }, [availableOriginCountries, countrySearchQuery]);
+
+  const toggleOriginCountry = useCallback((country: string) => {
+    setSelectedCountries((prev) =>
+      prev.includes(country) ? prev.filter((c) => c !== country) : [...prev, country]
+    );
+  }, []);
+
+  const handleChangeOriginFilterMode = useCallback((mode: 'actor' | 'hosting') => {
+    setOriginFilterMode((prev) => {
+      if (prev !== mode) {
+        setSelectedCountries([]);
+      }
+      return mode;
+    });
+  }, []);
+
   const theaterCounts = useMemo(() => {
     const counts: Record<string, number> = {
       EU_WEST: 0,
@@ -696,6 +893,10 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
         selectedClassification === 'all' || ioc.type === selectedClassification;
       const theater = getIocTheater(ioc);
       const matchesTheater = selectedTheater === 'all' || theater.id === selectedTheater;
+      const origin = getIocOriginCountry(ioc);
+      const actorOrigin = getIocThreatActorOrigin(ioc);
+      const matchesCountry =
+        selectedCountries.length === 0 || selectedCountries.includes(origin.country);
       const query = searchTerm.toLowerCase();
       const matchesSearch = 
         ioc.indicatorValue.toLowerCase().includes(query) ||
@@ -703,6 +904,8 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
         ioc.targetSector.toLowerCase().includes(query) ||
         ioc.mitreTactic.toLowerCase().includes(query) ||
         theater.label.toLowerCase().includes(query) ||
+        actorOrigin.country.toLowerCase().includes(query) ||
+        actorOrigin.countryCode.toLowerCase().includes(query) ||
         (ioc.geolocation && ioc.geolocation.city.toLowerCase().includes(query)) ||
         (ioc.geolocation && ioc.geolocation.country.toLowerCase().includes(query)) ||
         (ioc.geolocation && ioc.geolocation.asn.toLowerCase().includes(query)) ||
@@ -714,6 +917,7 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
         matchesHighCritical &&
         matchesClassification &&
         matchesTheater &&
+        matchesCountry &&
         matchesSearch
       );
     });
@@ -743,10 +947,40 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
     isolateHighCritical,
     selectedClassification,
     selectedTheater,
+    selectedCountries,
     searchTerm,
     regionSortOrder,
     getIocTheater,
+    getIocOriginCountry,
+    getIocThreatActorOrigin,
   ]);
+
+  // Deterministic signature used to smoothly replay subtle staggered table row fade-in whenever any filter updates
+  const filterTransitionKey = useMemo(
+    () =>
+      [
+        selectedSource,
+        selectedSeverity,
+        selectedTheater,
+        originFilterMode,
+        isolateHighCritical ? 'hc1' : 'hc0',
+        selectedClassification,
+        selectedCountries.slice().sort().join('|'),
+        searchTerm.trim().toLowerCase(),
+        regionSortOrder,
+      ].join('::'),
+    [
+      selectedSource,
+      selectedSeverity,
+      selectedTheater,
+      originFilterMode,
+      isolateHighCritical,
+      selectedClassification,
+      selectedCountries,
+      searchTerm,
+      regionSortOrder,
+    ]
+  );
 
   const handleRefreshFeeds = useCallback(async (manualTrigger = false) => {
     setIsRefreshing(true);
@@ -944,6 +1178,7 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
       'Compliance Log ID',
       'Export Timestamp (UTC)',
       'Active Theater Filter',
+      'Active Origin Countries Filter',
       'Active Severity Filter',
       'Active Classification Filter',
       'IOC ID',
@@ -971,6 +1206,8 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
 
     const activeTheaterLabel =
       selectedTheater === 'all' ? 'ALL_THEATERS' : selectedTheater;
+    const activeOriginCountriesLabel =
+      selectedCountries.length === 0 ? 'ALL_COUNTRIES' : selectedCountries.join('; ');
     const activeSeverityLabel = isolateHighCritical
       ? 'HIGH_AND_CRITICAL_ONLY'
       : selectedSeverity === 'all'
@@ -996,6 +1233,7 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
         complianceLogId,
         exportedAtUtc,
         activeTheaterLabel,
+        activeOriginCountriesLabel,
         activeSeverityLabel,
         activeClassificationLabel,
         ioc.id,
@@ -1065,9 +1303,10 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
     setTimeout(() => setCsvExportNotice(null), 3000);
   };
 
-  const handleExportSiemJsonCompliancePayload = () => {
+  const handleExportSiemJsonCompliancePayload = async () => {
     const now = new Date();
     const exportedAtUtc = now.toISOString();
+    const epochSeconds = Math.floor(now.getTime() / 1000);
     const payloadId = `SIEM-CTI-${exportedAtUtc.slice(0, 10).replace(/-/g, '')}-${exportedAtUtc.slice(11, 19).replace(/:/g, '')}`;
     const denyLookup = new Set(effectiveDenyList.map((d) => d.indicator.toLowerCase()));
     const severityCodeMap: Record<ThreatIntelIoc['severity'], number> = {
@@ -1076,8 +1315,22 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
       medium: 45,
     };
 
+    const complianceFrameworks = [
+      'ISO/IEC 27001:2022 A.5.7',
+      'EBIOS-RM',
+      'ISO/IEC 27005',
+      'HDS',
+      'HIPAA Security Rule',
+      'LPM (Loi de Programmation Militaire)',
+      'EU DORA Art. 19',
+      'NIS2 Directive Art. 21',
+      'SecNumCloud 3.2',
+      'NIST SP 800-150',
+    ];
+
     const events = filteredIocs.map((ioc) => {
       const theater = getIocTheater(ioc);
+      const actorOrigin = getIocThreatActorOrigin(ioc);
       const isDenied = denyLookup.has(ioc.indicatorValue.toLowerCase());
       const asnRaw = ioc.geolocation?.asn || '';
       const asnNumMatch = asnRaw.match(/AS(\d+)/i);
@@ -1085,7 +1338,7 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
       const asnOrgMatch = asnRaw.match(/\(([^)]+)\)/);
       const asnOrganization = asnOrgMatch ? asnOrgMatch[1] : asnRaw || undefined;
 
-      return {
+      const ecsCore = {
         '@timestamp': exportedAtUtc,
         ecs: { version: '8.11.0' },
         event: {
@@ -1110,7 +1363,12 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
             last_updated: ioc.lastUpdated,
             description: ioc.description,
           },
-          group: { name: ioc.threatActor },
+          group: {
+            name: ioc.threatActor,
+            attributed_origin_country: actorOrigin.country,
+            attributed_origin_iso: actorOrigin.countryCode,
+            attribution_basis: actorOrigin.basis,
+          },
           tactic: { name: ioc.mitreTactic },
           feed: { name: ioc.feedSource },
         },
@@ -1144,18 +1402,90 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
         },
         compliance: {
           payload_id: payloadId,
-          frameworks: ['EU DORA Art. 19', 'NIS2 Art. 21', 'SecNumCloud 3.2', 'ISO/IEC 27001:2022 A.5.7'],
+          frameworks: complianceFrameworks,
           enforcement_status: isDenied ? 'ENFORCED_GLOBAL_DENY' : 'MONITORED',
           target_sector: ioc.targetSector,
           geographical_theater: theater.id,
         },
       };
+
+      if (siemTargetSchema === 'SPLUNK_HEC') {
+        return {
+          time: epochSeconds,
+          host: 'aegiscore-xdr-soc01',
+          source: 'aegiscore:threat_intel_feed',
+          sourcetype: 'aegiscore:cti:compliance:json',
+          index: 'secops_cti_compliance',
+          event: ecsCore,
+        };
+      }
+      if (siemTargetSchema === 'SENTINEL_ASIM') {
+        return {
+          EventSchema: 'ThreatIntelligenceIndicator',
+          EventSchemaVersion: '0.2',
+          EventVendor: 'AegisCore XDR',
+          EventProduct: 'ThreatIntelFeed',
+          TimeGenerated: exportedAtUtc,
+          ThreatSeverity: ioc.severity.toUpperCase(),
+          ConfidenceScore: ioc.confidenceScore,
+          NetworkIP: ioc.type === 'IPv4' ? ioc.indicatorValue : undefined,
+          IndicatorValue: ioc.indicatorValue,
+          IndicatorType: ioc.type,
+          ThreatActor: ioc.threatActor,
+          ActorOriginIso: actorOrigin.countryCode,
+          SrcAsn: asnNumber,
+          EnforcementAction: isDenied ? 'Deny' : 'Monitor',
+          ComplianceTags: complianceFrameworks,
+          RawEcsRecord: ecsCore,
+        };
+      }
+      if (siemTargetSchema === 'QRADAR_JSON') {
+        return {
+          leef_version: '2.0',
+          vendor: 'AegisCore',
+          product: 'XDR_ThreatIntelFeed',
+          event_id: ioc.id,
+          sev: ioc.severity === 'critical' ? 10 : ioc.severity === 'high' ? 8 : 5,
+          cat: ioc.mitreTactic,
+          src: ioc.type === 'IPv4' ? ioc.indicatorValue : undefined,
+          indicator: ioc.indicatorValue,
+          indicatorType: ioc.type,
+          asn: asnNumber ? `AS${asnNumber}` : undefined,
+          originNation: actorOrigin.countryCode,
+          enforcement: isDenied ? 'ENFORCED_GLOBAL_DENY' : 'MONITORED',
+          complianceFrameworks,
+          ecs: ecsCore,
+        };
+      }
+      return ecsCore;
     });
 
+    const canonicalEventsJson = JSON.stringify(events);
+    let sha256Full = 'SHA256-UNAVAILABLE';
+    let sha256Short = 'SHA256-LOCAL';
+    try {
+      if (typeof crypto !== 'undefined' && crypto.subtle) {
+        const encoded = new TextEncoder().encode(`${payloadId}\n${siemTargetSchema}\n${canonicalEventsJson}`);
+        const hashBuffer = await crypto.subtle.digest('SHA-256', encoded);
+        sha256Full = Array.from(new Uint8Array(hashBuffer))
+          .map((b) => b.toString(16).padStart(2, '0'))
+          .join('');
+        sha256Short = sha256Full.slice(0, 16).toUpperCase();
+      }
+    } catch {
+      sha256Short = `${payloadId.slice(-8)}-LOCAL`;
+    }
+
     const siemPayload = {
-      schema_version: 'aegiscore-siem-compliance/1.2',
+      schema_version: 'aegiscore-siem-compliance/2.0',
+      target_siem_format: SIEM_SCHEMA_LABELS[siemTargetSchema],
       payload_id: payloadId,
       generated_at_utc: exportedAtUtc,
+      integrity: {
+        algorithm: 'SHA-256',
+        digest_hex: sha256Full,
+        chain_of_custody_id: payloadId,
+      },
       producer: {
         platform: 'AegisCore XDR & Unified Multi-OS Firewall Command Center',
         component: 'ThreatIntelFeed',
@@ -1173,17 +1503,13 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
         'Splunk HEC JSON',
         'Microsoft Sentinel ASIM',
         'OpenSearch Security Analytics',
-        'IBM QRadar JSON',
+        'IBM QRadar LEEF-JSON',
       ],
-      compliance_frameworks: [
-        'EU DORA Art. 19',
-        'NIS2 Directive Art. 21',
-        'SecNumCloud 3.2',
-        'ISO/IEC 27001:2022 A.5.7',
-        'NIST SP 800-150',
-      ],
+      compliance_frameworks: complianceFrameworks,
       filter_context: {
         geographical_theater: selectedTheater,
+        origin_filter_mode: originFilterMode,
+        origin_countries: selectedCountries.length > 0 ? selectedCountries : ['ALL'],
         feed_source: selectedSource,
         severity: selectedSeverity,
         isolate_high_critical: isolateHighCritical,
@@ -1196,8 +1522,8 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
         critical_count: filteredIocs.filter((i) => i.severity === 'critical').length,
         high_count: filteredIocs.filter((i) => i.severity === 'high').length,
         medium_count: filteredIocs.filter((i) => i.severity === 'medium').length,
-        enforced_global_deny_count: events.filter(
-          (e) => e.compliance.enforcement_status === 'ENFORCED_GLOBAL_DENY'
+        enforced_global_deny_count: filteredIocs.filter((i) =>
+          denyLookup.has(i.indicatorValue.toLowerCase())
         ).length,
         composite_risk_score: feedRiskMetrics.score,
         risk_tier: feedRiskMetrics.tier,
@@ -1209,17 +1535,136 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
     const blob = new Blob([jsonContent], { type: 'application/json;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const theaterSlug = selectedTheater.toLowerCase();
+    const schemaSlug = siemTargetSchema.toLowerCase();
+    const filename = `aegiscore_siem_${schemaSlug}_compliance_${theaterSlug}_${exportedAtUtc.slice(0, 10)}.json`;
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = `aegiscore_siem_compliance_payload_${theaterSlug}_${exportedAtUtc.slice(0, 10)}.json`;
+    anchor.download = filename;
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
     URL.revokeObjectURL(url);
 
-    setSiemExportNotice(`Exported ${events.length} SIEM events (${payloadId})`);
+    setSiemExportReceipt({
+      payloadId,
+      schemaLabel: SIEM_SCHEMA_LABELS[siemTargetSchema],
+      count: events.length,
+      sha256Short,
+      filename,
+      exportedAtUtc,
+      previewJson: jsonContent,
+    });
+    setSiemExportNotice(`SIEM JSON Exported (${events.length})`);
     setTimeout(() => setSiemExportNotice(null), 3500);
   };
+
+  const handleExportWorldMapSvg = () => {
+    const svgNode = worldMapSvgRef.current;
+    if (!svgNode) return;
+    const raw = new XMLSerializer().serializeToString(svgNode);
+    const withXmlns = raw.includes('xmlns=')
+      ? raw
+      : raw.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
+    const blob = new Blob([withXmlns], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `aegiscore_global_threat_map_${selectedTheater.toLowerCase()}_${new Date().toISOString().slice(0, 10)}.svg`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    setMapSvgNotice(true);
+    setTimeout(() => setMapSvgNotice(false), 2600);
+  };
+
+  // Visual telemetry analytics computed from current filteredIocs for SVG graphics strip
+  const visualTelemetryStats = useMemo(() => {
+    const total = filteredIocs.length;
+    const crit = filteredIocs.filter((i) => i.severity === 'critical').length;
+    const high = filteredIocs.filter((i) => i.severity === 'high').length;
+    const med = filteredIocs.filter((i) => i.severity === 'medium').length;
+
+    const originMap = new Map<
+      string,
+      { country: string; code: string; total: number; critical: number }
+    >();
+    const sourceMap = new Map<string, { source: string; total: number; avgConf: number }>();
+
+    filteredIocs.forEach((ioc) => {
+      const origin = getIocOriginCountry(ioc);
+      const curr = originMap.get(origin.country) || {
+        country: origin.country,
+        code: origin.countryCode,
+        total: 0,
+        critical: 0,
+      };
+      curr.total += 1;
+      if (ioc.severity === 'critical') curr.critical += 1;
+      originMap.set(origin.country, curr);
+
+      const src = sourceMap.get(ioc.feedSource) || {
+        source: ioc.feedSource,
+        total: 0,
+        avgConf: 0,
+      };
+      src.avgConf = (src.avgConf * src.total + ioc.confidenceScore) / (src.total + 1);
+      src.total += 1;
+      sourceMap.set(ioc.feedSource, src);
+    });
+
+    const topOrigins = Array.from(originMap.values())
+      .sort((a, b) => b.total - a.total || b.critical - a.critical)
+      .slice(0, 5);
+    const topSources = Array.from(sourceMap.values())
+      .sort((a, b) => b.total - a.total)
+      .slice(0, 5);
+
+    const avgConfidence =
+      total > 0
+        ? Math.round(filteredIocs.reduce((sum, i) => sum + i.confidenceScore, 0) / total)
+        : 0;
+
+    return { total, crit, high, med, topOrigins, topSources, avgConfidence };
+  }, [filteredIocs, getIocOriginCountry]);
+
+  // Theme-aware Global Threat Map SVG palette
+  const mapPal = useMemo(() => {
+    if (isSocLight) {
+      return {
+        ocean: '#f1f5f9',
+        grid: '#cbd5e1',
+        land: '#ffffff',
+        landStroke: '#0284c7',
+        border: '#94a3b8',
+        axis: '#64748b',
+        label: '#0f172a',
+        hubFill: '#0284c7',
+        hubRing: '#0ea5e9',
+        arcCrit: '#e11d48',
+        arcHigh: '#d97706',
+        arcMed: '#0284c7',
+        tooltipBg: '#ffffff',
+        tooltipBorder: '#cbd5e1',
+      };
+    }
+    return {
+      ocean: '#020617',
+      grid: '#1e293b',
+      land: '#0a1529',
+      landStroke: '#0ea5e9',
+      border: '#1e3a5f',
+      axis: '#475569',
+      label: '#e2e8f0',
+      hubFill: '#38bdf8',
+      hubRing: '#0ea5e9',
+      arcCrit: '#f43f5e',
+      arcHigh: '#f59e0b',
+      arcMed: '#38bdf8',
+      tooltipBg: '#0b1224',
+      tooltipBorder: '#334155',
+    };
+  }, [isSocLight]);
 
   const handleTriggerAsnLookup = (query: string) => {
     setAsnLookupQuery(query);
@@ -1237,6 +1682,166 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
     const y = ((90 - lat) / 180) * 500;
     return { x, y };
   };
+
+  // Shared Geographical Origin Multi-Select Dropdown Panel (used in both Top Header & IOC Table Toolbar)
+  const renderOriginDropdownPanel = (
+    onClose: () => void,
+    options?: { alignRight?: boolean; showJumpToFeed?: boolean }
+  ) => (
+    <div
+      role="listbox"
+      aria-label="Filter IOCs by geographical origin nation"
+      aria-multiselectable="true"
+      className={`absolute ${
+        options?.alignRight ? 'right-0' : 'left-0'
+      } top-full mt-1.5 z-50 w-80 bg-slate-950 border border-slate-700 rounded-xl shadow-2xl overflow-hidden`}
+    >
+      {/* Attribution Scope Toggle: Threat Actor Origin Nation vs Physical Relay Hosting Geo */}
+      <div className="p-2.5 border-b border-slate-800 space-y-2">
+        <div
+          className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-slate-900 border border-slate-800 text-[11px] font-mono"
+          role="group"
+          aria-label="Origin filter basis"
+        >
+          <button
+            type="button"
+            onClick={() => handleChangeOriginFilterMode('actor')}
+            className={`px-2 py-1 rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+              originFilterMode === 'actor'
+                ? 'bg-cyan-950 text-cyan-200 font-semibold border border-cyan-700/80'
+                : 'text-slate-400 hover:text-slate-200 border border-transparent'
+            }`}
+          >
+            Actor Origin
+          </button>
+          <button
+            type="button"
+            onClick={() => handleChangeOriginFilterMode('hosting')}
+            className={`px-2 py-1 rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+              originFilterMode === 'hosting'
+                ? 'bg-cyan-950 text-cyan-200 font-semibold border border-cyan-700/80'
+                : 'text-slate-400 hover:text-slate-200 border border-transparent'
+            }`}
+          >
+            Hosting Geo
+          </button>
+        </div>
+
+        <div className="relative">
+          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={countrySearchQuery}
+            onChange={(e) => setCountrySearchQuery(e.target.value)}
+            placeholder="Search nation or ISO code..."
+            aria-label="Search origin nations"
+            className="w-full bg-slate-900 border border-slate-800 rounded-lg pl-8 pr-2.5 py-1 text-xs font-mono text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500"
+          />
+        </div>
+
+        <div className="flex items-center justify-between text-[11px] font-mono">
+          <button
+            type="button"
+            onClick={() => setSelectedCountries(availableOriginCountries.map((c) => c.country))}
+            className="text-cyan-400 hover:text-cyan-300 transition-colors cursor-pointer"
+          >
+            Select All ({availableOriginCountries.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setSelectedCountries([])}
+            disabled={selectedCountries.length === 0}
+            className="text-slate-400 hover:text-slate-200 disabled:opacity-40 transition-colors cursor-pointer"
+          >
+            Clear ({selectedCountries.length})
+          </button>
+        </div>
+      </div>
+
+      <div className="max-h-60 overflow-y-auto divide-y divide-slate-800/60">
+        {filteredCountryOptions.length === 0 ? (
+          <div className="py-4 px-3 text-center text-xs font-mono text-slate-500">
+            No origin nations match &ldquo;{countrySearchQuery}&rdquo;
+          </div>
+        ) : (
+          filteredCountryOptions.map((item) => {
+            const isChecked = selectedCountries.includes(item.country);
+            return (
+              <button
+                key={item.country}
+                type="button"
+                role="option"
+                aria-selected={isChecked}
+                onClick={() => toggleOriginCountry(item.country)}
+                className={`w-full px-3 py-2 flex items-center justify-between gap-2 text-left text-xs font-mono transition-colors cursor-pointer ${
+                  isChecked
+                    ? 'bg-cyan-950/50 text-cyan-200'
+                    : 'text-slate-300 hover:bg-slate-900'
+                }`}
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <span
+                    className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-colors ${
+                      isChecked
+                        ? 'bg-cyan-500 border-cyan-400 text-slate-950'
+                        : 'bg-slate-900 border-slate-700'
+                    }`}
+                  >
+                    {isChecked && <Check className="w-3 h-3 stroke-[3]" />}
+                  </span>
+                  <span className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800 text-[10px] font-bold text-cyan-300 shrink-0">
+                    {item.countryCode}
+                  </span>
+                  <span className="truncate font-sans font-medium">{item.country}</span>
+                  {originFilterMode === 'actor' && item.hasActorAttribution && (
+                    <span className="text-[9px] font-mono uppercase tracking-wider text-amber-400/90 shrink-0">
+                      APT
+                    </span>
+                  )}
+                </span>
+                <span className="flex items-center gap-1.5 shrink-0 tabular-nums text-[11px]">
+                  {item.criticalCount > 0 && (
+                    <span
+                      className="w-1.5 h-1.5 rounded-full bg-red-500"
+                      title={`${item.criticalCount} critical IOC${item.criticalCount > 1 ? 's' : ''}`}
+                    />
+                  )}
+                  <span className="text-slate-400">{item.count}</span>
+                </span>
+              </button>
+            );
+          })
+        )}
+      </div>
+
+      <div className="px-3 py-2 border-t border-slate-800 bg-slate-900/80 flex items-center justify-between gap-2 text-[11px] font-mono">
+        <span className="text-slate-400 tabular-nums">
+          Matching: <strong className="text-slate-200">{filteredIocs.length}</strong> / {iocs.length}
+        </span>
+        <div className="flex items-center gap-1.5">
+          {options?.showJumpToFeed && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                feedTableRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }}
+              className="px-2 py-0.5 rounded bg-cyan-950/70 hover:bg-cyan-900/70 border border-cyan-800 text-cyan-300 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              View Table
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 transition-colors cursor-pointer"
+          >
+            Done
+          </button>
+        </div>
+      </div>
+    </div>
+  );
 
   return (
     <div className="space-y-6">
@@ -1349,7 +1954,9 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
               <span className="ml-2 text-cyan-400">· +{newlyIngestedIds.size} ingested</span>
             )}
           </span>
-          {(isolateHighCritical || selectedClassification !== 'all') && (
+          {(isolateHighCritical ||
+            selectedClassification !== 'all' ||
+            selectedCountries.length > 0) && (
             <>
               <button
                 type="button"
@@ -1365,6 +1972,7 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
                 onClick={() => {
                   setIsolateHighCritical(false);
                   setSelectedClassification('all');
+                  setSelectedCountries([]);
                 }}
                 className="px-2 py-1 rounded-md text-[11px] font-mono text-slate-300 hover:text-slate-100 bg-slate-950 hover:bg-slate-800 border border-slate-800 whitespace-nowrap transition-colors cursor-pointer"
               >
@@ -1424,7 +2032,7 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
           </div>
         </div>
 
-        {/* Action Buttons & Quick Geographical Theater Filter */}
+        {/* Action Buttons & Quick Geographical Theater + Origin Nation Filters */}
         <div className="flex items-center gap-2 flex-wrap">
           <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-slate-900 border border-slate-800 rounded-lg text-xs font-mono">
             <MapPin className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
@@ -1446,6 +2054,45 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
               <option value="EE_TRANSIT" className="bg-slate-950">Eastern Europe &amp; Transit ({theaterCounts.EE_TRANSIT})</option>
               <option value="GLOBAL" className="bg-slate-950">Global Advisory ({theaterCounts.GLOBAL})</option>
             </select>
+          </div>
+
+          {/* Synchronized Above-the-Fold Geographical Origin Multi-Select Filter Dropdown */}
+          <div ref={headerOriginDropdownRef} className="relative">
+            <button
+              type="button"
+              data-testid="header-geo-origin-multiselect-btn"
+              aria-haspopup="listbox"
+              aria-expanded={isHeaderOriginDropdownOpen}
+              onClick={() => setIsHeaderOriginDropdownOpen((prev) => !prev)}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-mono whitespace-nowrap transition-colors cursor-pointer tabular-nums ${
+                selectedCountries.length > 0
+                  ? 'bg-cyan-950/60 border-cyan-600/80 text-cyan-200 font-semibold'
+                  : 'bg-slate-900 border-slate-800 text-slate-200 hover:border-slate-700'
+              }`}
+              title="Isolate IOCs by specific threat actor origin nations"
+            >
+              <Flag className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+              <span className="text-slate-400">
+                {originFilterMode === 'actor' ? 'Actor Origin:' : 'Hosting Geo:'}
+              </span>
+              <span>
+                {selectedCountries.length === 0
+                  ? `All Nations (${availableOriginCountries.length})`
+                  : selectedCountries.length === 1
+                    ? selectedCountries[0]
+                    : `${selectedCountries.length} Nations`}
+              </span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform duration-150 ${
+                  isHeaderOriginDropdownOpen ? 'rotate-180 text-cyan-300' : ''
+                }`}
+              />
+            </button>
+            {isHeaderOriginDropdownOpen &&
+              renderOriginDropdownPanel(() => setIsHeaderOriginDropdownOpen(false), {
+                alignRight: false,
+                showJumpToFeed: true,
+              })}
           </div>
 
           <button
@@ -1476,20 +2123,34 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
             </span>
           </button>
 
-          <button
-            type="button"
-            onClick={handleExportSiemJsonCompliancePayload}
-            disabled={filteredIocs.length === 0}
-            className="px-3 py-1.5 text-xs font-mono font-semibold text-indigo-200 bg-indigo-950/70 hover:bg-indigo-900/80 disabled:opacity-40 border border-indigo-700/80 rounded-lg flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
-            title="Export filtered ThreatIntelFeed items as an ECS-aligned structured JSON compliance payload for SIEM ingestion (Elastic, Splunk HEC, Sentinel, OpenSearch)"
-          >
-            <FileJson className="w-3.5 h-3.5 text-indigo-300 shrink-0" />
-            <span>
-              {siemExportNotice
-                ? siemExportNotice
-                : `Export SIEM JSON (${filteredIocs.length})`}
-            </span>
-          </button>
+          <div className="inline-flex items-stretch rounded-lg border border-indigo-700/80 bg-indigo-950/70 overflow-hidden text-xs font-mono">
+            <select
+              aria-label="Select SIEM JSON compliance target schema"
+              value={siemTargetSchema}
+              onChange={(e) => setSiemTargetSchema(e.target.value as SiemTargetSchema)}
+              className="bg-slate-950/90 text-indigo-200 px-2 py-1.5 text-[11px] border-r border-indigo-800/80 focus:outline-none cursor-pointer"
+            >
+              <option value="ELASTIC_ECS" className="bg-slate-950">ECS 8.11</option>
+              <option value="SPLUNK_HEC" className="bg-slate-950">Splunk HEC</option>
+              <option value="SENTINEL_ASIM" className="bg-slate-950">Sentinel ASIM</option>
+              <option value="QRADAR_JSON" className="bg-slate-950">QRadar JSON</option>
+            </select>
+            <button
+              type="button"
+              data-testid="export-siem-json-compliance-btn"
+              onClick={() => void handleExportSiemJsonCompliancePayload()}
+              disabled={filteredIocs.length === 0}
+              className="px-3 py-1.5 font-semibold text-indigo-100 hover:bg-indigo-900/80 disabled:opacity-40 inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer tabular-nums"
+              title="Export filtered ThreatIntelFeed items as a SHA-256 verified structured JSON compliance payload for SIEM ingestion"
+            >
+              <FileJson className="w-3.5 h-3.5 text-indigo-300 shrink-0" />
+              <span>
+                {siemExportNotice
+                  ? siemExportNotice
+                  : `Export SIEM JSON (${filteredIocs.length})`}
+              </span>
+            </button>
+          </div>
 
           {onOpenOssAudit && (
             <button
@@ -1513,6 +2174,79 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
           </button>
         </div>
       </div>
+
+      {siemExportReceipt && (
+        <div
+          role="status"
+          className="bg-slate-900 border border-indigo-800/80 rounded-xl px-4 py-3 space-y-2.5 text-xs font-mono"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-300 tabular-nums">
+              <span className="inline-flex items-center gap-1.5 text-indigo-300 font-semibold">
+                <CheckCircle2 className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                <span>SIEM JSON Compliance Payload Generated</span>
+              </span>
+              <span className="text-slate-600" aria-hidden="true">·</span>
+              <span>
+                Format: <strong className="text-slate-100">{siemExportReceipt.schemaLabel}</strong>
+              </span>
+              <span className="text-slate-600" aria-hidden="true">·</span>
+              <span>
+                Payload ID: <strong className="text-slate-100">{siemExportReceipt.payloadId}</strong>
+              </span>
+              <span className="text-slate-600" aria-hidden="true">·</span>
+              <span>
+                Events: <strong className="text-indigo-300">{siemExportReceipt.count}</strong>
+              </span>
+              <span className="text-slate-600" aria-hidden="true">·</span>
+              <span>
+                SHA-256: <strong className="text-cyan-300">{siemExportReceipt.sha256Short}</strong>
+              </span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setShowSiemPreview((v) => !v)}
+                className="px-2 py-0.5 rounded bg-slate-950 hover:bg-slate-800 border border-slate-700 text-indigo-300 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                {showSiemPreview ? 'Hide JSON Preview' : 'Inspect Payload'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard.writeText(siemExportReceipt.previewJson);
+                  setCopiedSiemJson(true);
+                  setTimeout(() => setCopiedSiemJson(false), 2000);
+                }}
+                className="px-2 py-0.5 rounded bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                {copiedSiemJson ? (
+                  <Check className="w-3 h-3 text-emerald-400" />
+                ) : (
+                  <Copy className="w-3 h-3" />
+                )}
+                <span>{copiedSiemJson ? 'Copied' : 'Copy JSON'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSiemExportReceipt(null);
+                  setShowSiemPreview(false);
+                }}
+                className="text-slate-400 hover:text-slate-200 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+          {showSiemPreview && (
+            <pre className="max-h-56 overflow-auto rounded-lg bg-slate-950 border border-slate-800 p-3 text-[11px] text-cyan-200/90 leading-relaxed">
+              {siemExportReceipt.previewJson.slice(0, 4000)}
+              {siemExportReceipt.previewJson.length > 4000 ? '\n… (truncated preview — full payload saved to JSON file)' : ''}
+            </pre>
+          )}
+        </div>
+      )}
 
       {csvExportReceipt && (
         <div
@@ -1659,155 +2393,341 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
         </div>
       )}
 
-      {/* FACTUAL GLOBAL THREAT MAP & GOOGLE EARTH INTEGRATION */}
+      {/* FACTUAL GLOBAL THREAT MAP, ATTACK VECTOR ARCS & VISUAL TELEMETRY GRAPHICS */}
       <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-sm space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <Globe className="w-4 h-4 text-cyan-400" />
+              <Globe className="w-4 h-4 text-cyan-400 shrink-0" />
               <h2 className="text-sm font-bold text-slate-100">
-                Factual Global Threat Map & Satellite Geospatial Projections
+                Factual Global Threat Map, Geodesic Attack Vectors &amp; Visual CTI Telemetry
               </h2>
             </div>
             <p className="text-xs text-slate-400 mt-0.5">
-              Verified physical infrastructure locations of threat vector servers. Click any node to open the Google Earth 3D Inspector.
+              Verified physical infrastructure coordinates with curved threat-to-SOC vector arcs toward European sovereign hubs. Click any node to open the 3D Geospatial Inspector or hover for live telemetry.
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="flex items-center gap-1.5 text-xs text-slate-400 font-mono">
-              <span className="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse" />
-              Critical Threat
-            </span>
-            <span className="flex items-center gap-1.5 text-xs text-slate-400 font-mono">
-              <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
-              High Severity
-            </span>
+          <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
+            <button
+              type="button"
+              onClick={() => setShowMapAttackArcs((v) => !v)}
+              className={`px-2.5 py-1 rounded-md border transition-colors whitespace-nowrap cursor-pointer ${
+                showMapAttackArcs
+                  ? 'bg-rose-950/60 border-rose-800 text-rose-200 font-semibold'
+                  : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              Attack Vectors: {showMapAttackArcs ? 'ON' : 'OFF'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowMapLabels((v) => !v)}
+              className={`px-2.5 py-1 rounded-md border transition-colors whitespace-nowrap cursor-pointer ${
+                showMapLabels
+                  ? 'bg-cyan-950/60 border-cyan-800 text-cyan-200 font-semibold'
+                  : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              Labels &amp; Grid: {showMapLabels ? 'ON' : 'OFF'}
+            </button>
+            <button
+              type="button"
+              onClick={handleExportWorldMapSvg}
+              className="px-2.5 py-1 rounded-md bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
+              title="Download the threat vector map as an SVG file"
+            >
+              <Download className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+              <span>{mapSvgNotice ? 'Map Saved' : 'Export SVG'}</span>
+            </button>
           </div>
         </div>
 
-        {/* Interactive World Map SVG */}
-        <div className="relative w-full aspect-[2/1] max-h-[380px] bg-slate-950 rounded-xl border border-slate-800/80 overflow-hidden flex items-center justify-center">
-          {/* Subtle grid pattern background */}
-          <svg className="w-full h-full" viewBox="0 0 1000 500">
+        {/* Interactive Theme-Aware World Map SVG with Geodesic Vector Arcs */}
+        <div className="relative w-full aspect-[2/1] max-h-[400px] bg-slate-950 rounded-xl border border-slate-800/80 overflow-hidden flex items-center justify-center">
+          <svg
+            ref={worldMapSvgRef}
+            data-theme-aware="true"
+            className="w-full h-full"
+            viewBox="0 0 1000 500"
+            role="img"
+            aria-label="Global Threat Intelligence map showing active IOC coordinates and geodesic attack vectors"
+          >
             <defs>
               <pattern id="world-grid" width="40" height="40" patternUnits="userSpaceOnUse">
-                <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" strokeWidth="0.5" strokeOpacity="0.4" />
+                <path
+                  d="M 40 0 L 0 0 0 40"
+                  fill="none"
+                  stroke={mapPal.grid}
+                  strokeWidth="0.6"
+                  strokeOpacity="0.55"
+                />
               </pattern>
-              {/* Radial gradient glow for threat points */}
               <radialGradient id="threatGlowRed" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stopColor="#ef4444" stopOpacity="0.9" />
-                <stop offset="50%" stopColor="#ef4444" stopOpacity="0.4" />
+                <stop offset="0%" stopColor="#ef4444" stopOpacity="0.85" />
+                <stop offset="50%" stopColor="#ef4444" stopOpacity="0.35" />
                 <stop offset="100%" stopColor="#ef4444" stopOpacity="0" />
               </radialGradient>
               <radialGradient id="threatGlowAmber" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stopColor="#f59e0b" stopOpacity="0.9" />
-                <stop offset="50%" stopColor="#f59e0b" stopOpacity="0.4" />
+                <stop offset="0%" stopColor="#f59e0b" stopOpacity="0.85" />
+                <stop offset="50%" stopColor="#f59e0b" stopOpacity="0.35" />
                 <stop offset="100%" stopColor="#f59e0b" stopOpacity="0" />
               </radialGradient>
+              <radialGradient id="hubGlowCyan" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.85" />
+                <stop offset="60%" stopColor="#38bdf8" stopOpacity="0.2" />
+                <stop offset="100%" stopColor="#38bdf8" stopOpacity="0" />
+              </radialGradient>
+              <linearGradient id="arcGradCrit" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor={mapPal.arcCrit} stopOpacity="0.9" />
+                <stop offset="100%" stopColor={mapPal.hubFill} stopOpacity="0.7" />
+              </linearGradient>
+              <linearGradient id="arcGradHigh" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor={mapPal.arcHigh} stopOpacity="0.8" />
+                <stop offset="100%" stopColor={mapPal.hubFill} stopOpacity="0.6" />
+              </linearGradient>
+              <marker
+                id="vectorArrowCrit"
+                viewBox="0 0 10 10"
+                refX="8"
+                refY="5"
+                markerWidth="5"
+                markerHeight="5"
+                orient="auto"
+              >
+                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill={mapPal.arcCrit} />
+              </marker>
             </defs>
 
-            {/* Background grid */}
-            <rect width="1000" height="500" fill="url(#world-grid)" />
+            {/* Ocean & Grid */}
+            <rect width="1000" height="500" fill={mapPal.ocean} />
+            {showMapLabels && <rect width="1000" height="500" fill="url(#world-grid)" />}
 
             {/* Factual Natural Earth Continental Landmasses (110m resolution) */}
             <path
               d={landSvgPath}
-              fill="#0a1324"
-              stroke="#0284c7"
-              strokeWidth="0.8"
+              fill={mapPal.land}
+              stroke={mapPal.landStroke}
+              strokeWidth="0.85"
               strokeLinejoin="round"
-              className="transition-colors hover:fill-[#0d1b33]"
             />
             {/* Factual Sovereign Country Borders */}
             <path
               d={bordersSvgPath}
               fill="none"
-              stroke="#1e3a5f"
-              strokeWidth="0.5"
+              stroke={mapPal.border}
+              strokeWidth="0.55"
               strokeDasharray="2 2"
-              opacity="0.7"
+              opacity="0.75"
             />
 
-            {/* Equator & Meridian Guides */}
-            <line x1="0" y1="250" x2="1000" y2="250" stroke="#334155" strokeWidth="0.8" strokeDasharray="3 3" opacity="0.6" />
-            <line x1="500" y1="0" x2="500" y2="500" stroke="#334155" strokeWidth="0.8" strokeDasharray="3 3" opacity="0.6" />
-            <text x="12" y="245" fill="#475569" fontSize="10" fontFamily="monospace">EQUATOR 0°</text>
-            <text x="505" y="20" fill="#475569" fontSize="10" fontFamily="monospace">PRIME MERIDIAN 0°</text>
+            {/* Graticule Equator & Meridian Guides */}
+            {showMapLabels && (
+              <g>
+                <line
+                  x1="0"
+                  y1="250"
+                  x2="1000"
+                  y2="250"
+                  stroke={mapPal.axis}
+                  strokeWidth="0.75"
+                  strokeDasharray="3 3"
+                  opacity="0.55"
+                />
+                <line
+                  x1="500"
+                  y1="0"
+                  x2="500"
+                  y2="500"
+                  stroke={mapPal.axis}
+                  strokeWidth="0.75"
+                  strokeDasharray="3 3"
+                  opacity="0.55"
+                />
+                <text x="12" y="244" fill={mapPal.axis} fontSize="9.5" fontFamily="JetBrains Mono, monospace">
+                  EQUATOR 0°
+                </text>
+                <text x="506" y="18" fill={mapPal.axis} fontSize="9.5" fontFamily="JetBrains Mono, monospace">
+                  PRIME MERIDIAN 0°
+                </text>
+              </g>
+            )}
+
+            {/* Geodesic Curved Attack Vector Arcs toward Protected European SOC Hubs */}
+            {showMapAttackArcs &&
+              filteredIocs.map((ioc, idx) => {
+                if (!ioc.geolocation) return null;
+                const src = projectGeo(ioc.geolocation.lat, ioc.geolocation.lng);
+                const hub = PROTECTED_SOC_HUBS[idx % PROTECTED_SOC_HUBS.length];
+                const dst = projectGeo(hub.lat, hub.lng);
+                const dx = dst.x - src.x;
+                const dy = dst.y - src.y;
+                const dist = Math.hypot(dx, dy);
+                if (dist < 18) return null;
+                const midX = (src.x + dst.x) / 2;
+                const lift = Math.min(95, dist * 0.28);
+                const midY = Math.max(16, (src.y + dst.y) / 2 - lift);
+                const isCrit = ioc.severity === 'critical';
+                const isHovered = hoveredMapIocId === ioc.id || inspectedIoc?.id === ioc.id;
+                return (
+                  <path
+                    key={`arc-${ioc.id}`}
+                    d={`M ${src.x.toFixed(1)} ${src.y.toFixed(1)} Q ${midX.toFixed(1)} ${midY.toFixed(1)} ${dst.x.toFixed(1)} ${dst.y.toFixed(1)}`}
+                    fill="none"
+                    stroke={isCrit ? 'url(#arcGradCrit)' : 'url(#arcGradHigh)'}
+                    strokeWidth={isHovered ? 2.2 : isCrit ? 1.35 : 0.95}
+                    strokeOpacity={isHovered ? 0.95 : isCrit ? 0.62 : 0.38}
+                    strokeDasharray={isCrit ? '5 3' : '3 4'}
+                    markerEnd={isCrit ? 'url(#vectorArrowCrit)' : undefined}
+                  />
+                );
+              })}
+
+            {/* Protected Sovereign SOC Hubs */}
+            {PROTECTED_SOC_HUBS.map((hub) => {
+              const p = projectGeo(hub.lat, hub.lng);
+              return (
+                <g key={hub.id}>
+                  <circle cx={p.x} cy={p.y} r={11} fill="url(#hubGlowCyan)" />
+                  <polygon
+                    points={`${p.x},${p.y - 5} ${p.x + 5},${p.y} ${p.x},${p.y + 5} ${p.x - 5},${p.y}`}
+                    fill={mapPal.hubFill}
+                    stroke={mapPal.ocean}
+                    strokeWidth={1.2}
+                  />
+                </g>
+              );
+            })}
 
             {/* Plot each filtered IoC Node at factual coordinates */}
             {filteredIocs.map((ioc) => {
               if (!ioc.geolocation) return null;
               const { x, y } = projectGeo(ioc.geolocation.lat, ioc.geolocation.lng);
               const isSelected = inspectedIoc?.id === ioc.id;
+              const isHovered = hoveredMapIocId === ioc.id;
               const isCrit = ioc.severity === 'critical';
+              const isHigh = ioc.severity === 'high';
+              const nodeColor = isCrit ? '#ef4444' : isHigh ? '#f59e0b' : '#38bdf8';
 
               return (
-                <g 
-                  key={ioc.id} 
+                <g
+                  key={ioc.id}
                   className="cursor-pointer group"
+                  onMouseEnter={() => setHoveredMapIocId(ioc.id)}
+                  onMouseLeave={() => setHoveredMapIocId(null)}
                   onClick={() => setInspectedIoc(ioc)}
                 >
-                  {/* Outer pulsating wave */}
                   <circle
                     cx={x}
                     cy={y}
-                    r={isSelected ? 18 : 12}
+                    r={isSelected || isHovered ? 18 : 11}
                     fill={isCrit ? 'url(#threatGlowRed)' : 'url(#threatGlowAmber)'}
-                    className="animate-ping"
-                    style={{ animationDuration: isCrit ? '2s' : '3.5s' }}
                   />
-
-                  {/* Ring */}
                   <circle
                     cx={x}
                     cy={y}
-                    r={isSelected ? 8 : 5}
+                    r={isSelected || isHovered ? 8 : 5}
                     fill="none"
-                    stroke={isCrit ? '#ef4444' : '#f59e0b'}
-                    strokeWidth={isSelected ? 2.5 : 1.5}
+                    stroke={nodeColor}
+                    strokeWidth={isSelected || isHovered ? 2.2 : 1.4}
                   />
-
-                  {/* Core dot */}
                   <circle
                     cx={x}
                     cy={y}
-                    r={isSelected ? 4 : 2.5}
-                    fill={isCrit ? '#f87171' : '#fbbf24'}
+                    r={isSelected || isHovered ? 3.8 : 2.5}
+                    fill={nodeColor}
                   />
-
-                  {/* Marker label */}
-                  <text
-                    x={x + 8}
-                    y={y + 3}
-                    fill="#e2e8f0"
-                    fontSize="10"
-                    fontFamily="monospace"
-                    fontWeight="bold"
-                    className="opacity-75 group-hover:opacity-100 transition-opacity drop-shadow-md select-none"
-                  >
-                    {ioc.geolocation.city}
-                  </text>
+                  {showMapLabels && (
+                    <text
+                      x={x + 8}
+                      y={y + 3}
+                      fill={mapPal.label}
+                      fontSize="9.5"
+                      fontFamily="JetBrains Mono, monospace"
+                      fontWeight={isHovered || isSelected ? 800 : 600}
+                      opacity={isHovered || isSelected ? 1 : 0.8}
+                      className="select-none"
+                    >
+                      {ioc.geolocation.city}
+                    </text>
+                  )}
                 </g>
               );
             })}
+
+            {/* Live Hover Callout HUD directly inside SVG */}
+            {hoveredMapIocId &&
+              (() => {
+                const hIoc = filteredIocs.find((i) => i.id === hoveredMapIocId);
+                if (!hIoc || !hIoc.geolocation) return null;
+                const { x, y } = projectGeo(hIoc.geolocation.lat, hIoc.geolocation.lng);
+                const boxW = 248;
+                const boxH = 66;
+                const bx = x + 16 + boxW > 985 ? x - boxW - 14 : x + 14;
+                const by = y - 34 < 12 ? 14 : y + 34 > 480 ? 416 : y - 32;
+                const actorOri = getIocThreatActorOrigin(hIoc);
+                return (
+                  <g pointerEvents="none">
+                    <rect
+                      x={bx}
+                      y={by}
+                      width={boxW}
+                      height={boxH}
+                      rx={7}
+                      fill={mapPal.tooltipBg}
+                      stroke={hIoc.severity === 'critical' ? '#ef4444' : '#38bdf8'}
+                      strokeWidth={1.3}
+                    />
+                    <text
+                      x={bx + 10}
+                      y={by + 18}
+                      fontSize="10.5"
+                      fontFamily="JetBrains Mono, monospace"
+                      fontWeight={700}
+                      fill={mapPal.label}
+                    >
+                      {hIoc.indicatorValue.slice(0, 26)} ({hIoc.severity.toUpperCase()})
+                    </text>
+                    <text
+                      x={bx + 10}
+                      y={by + 35}
+                      fontSize="9.5"
+                      fontFamily="Plus Jakarta Sans, sans-serif"
+                      fill={mapPal.axis}
+                    >
+                      {hIoc.threatActor.slice(0, 34)}
+                    </text>
+                    <text
+                      x={bx + 10}
+                      y={by + 52}
+                      fontSize="9"
+                      fontFamily="JetBrains Mono, monospace"
+                      fill={mapPal.landStroke}
+                    >
+                      Origin: {actorOri.countryCode} · {hIoc.geolocation.city} · Conf {hIoc.confidenceScore}%
+                    </text>
+                  </g>
+                );
+              })()}
           </svg>
 
           {/* Quick HUD Overlays */}
           <div className="absolute bottom-3 left-3 bg-slate-950/90 border border-slate-800 rounded-lg px-3 py-1.5 text-[11px] font-mono text-slate-300 flex items-center gap-3">
             <span className="flex items-center gap-1.5 text-cyan-400 font-semibold">
-              <Compass className="w-3.5 h-3.5" />
-              <span>Plate Carrée · Natural Earth 110m (Factual)</span>
+              <Compass className="w-3.5 h-3.5 shrink-0" />
+              <span>Natural Earth 110m · Geodesic Vectors</span>
             </span>
             <span className="text-slate-600">|</span>
-            <span>Active CTI Nodes: {filteredIocs.length}/{iocs.length}</span>
+            <span className="tabular-nums">
+              Nodes: {filteredIocs.length}/{iocs.length}
+            </span>
             <span className="text-slate-600">|</span>
             <button
               type="button"
               onClick={() => setShowCartoModal(true)}
-              className="text-amber-400 hover:text-amber-300 underline flex items-center gap-1 font-sans font-medium"
+              className="text-amber-400 hover:text-amber-300 underline flex items-center gap-1 font-sans font-medium cursor-pointer"
             >
-              <HelpCircle className="w-3 h-3" />
+              <HelpCircle className="w-3 h-3 shrink-0" />
               Why do maps distort?
             </button>
           </div>
@@ -1816,23 +2736,260 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
             <button
               type="button"
               onClick={() => setShowCartoModal(true)}
-              className="px-2.5 py-1 text-[11px] font-mono font-medium rounded bg-amber-950/80 hover:bg-amber-900 border border-amber-700 text-amber-300 flex items-center gap-1.5 transition-colors shadow-sm"
+              className="px-2.5 py-1 text-[11px] font-mono font-medium rounded bg-amber-950/80 hover:bg-amber-900 border border-amber-700 text-amber-300 flex items-center gap-1.5 transition-colors shadow-sm cursor-pointer whitespace-nowrap"
               title="Cartographic Projection Analysis & Gauss Theorema Egregium"
             >
-              <BookOpen className="w-3.5 h-3.5 text-amber-400" />
+              <BookOpen className="w-3.5 h-3.5 text-amber-400 shrink-0" />
               <span>Cartography Inspector</span>
             </button>
             <a
               href="https://earth.google.com/web/"
               target="_blank"
               rel="noopener noreferrer"
-              className="px-2.5 py-1 text-[11px] font-mono font-medium rounded bg-cyan-950/80 hover:bg-cyan-900 border border-cyan-700 text-cyan-300 flex items-center gap-1.5 transition-colors shadow-sm"
+              className="px-2.5 py-1 text-[11px] font-mono font-medium rounded bg-cyan-950/80 hover:bg-cyan-900 border border-cyan-700 text-cyan-300 flex items-center gap-1.5 transition-colors shadow-sm whitespace-nowrap"
               title="Launch Google Earth Global Orbit"
             >
-              <Globe className="w-3.5 h-3.5 text-cyan-400" />
-              <span>Launch Google Earth 3D</span>
-              <ExternalLink className="w-3 h-3" />
+              <Globe className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+              <span>Google Earth 3D</span>
+              <ExternalLink className="w-3 h-3 shrink-0" />
             </a>
+          </div>
+        </div>
+
+        {/* Enhanced Interactive SVG Visual Telemetry Strip (Synced to Filtered IOCs) */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 pt-1">
+          {/* Graphic 1: Interactive Severity Distribution Segmented Donut SVG */}
+          <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-4 flex items-center justify-between gap-4">
+            <div className="space-y-1.5 min-w-0">
+              <div className="text-xs font-mono font-semibold text-slate-200">
+                Severity Distribution
+              </div>
+              <div className="space-y-1 text-[11px] font-mono tabular-nums">
+                {(
+                  [
+                    { key: 'critical', label: 'Critical', count: visualTelemetryStats.crit, color: 'text-rose-400', swatch: '#f43f5e' },
+                    { key: 'high', label: 'High', count: visualTelemetryStats.high, color: 'text-amber-400', swatch: '#f59e0b' },
+                    { key: 'medium', label: 'Medium', count: visualTelemetryStats.med, color: 'text-cyan-400', swatch: '#38bdf8' },
+                  ] as const
+                ).map((sev) => (
+                  <button
+                    key={sev.key}
+                    type="button"
+                    onClick={() =>
+                      setSelectedSeverity((prev) => (prev === sev.key ? 'all' : sev.key))
+                    }
+                    className={`w-full flex items-center justify-between gap-3 py-0.5 rounded px-1 -mx-1 transition-colors cursor-pointer ${
+                      selectedSeverity === sev.key
+                        ? 'bg-slate-800/80 font-bold'
+                        : 'hover:bg-slate-900'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-1.5 text-slate-300">
+                      <span
+                        className="w-2 h-2 rounded-xs shrink-0"
+                        style={{ backgroundColor: sev.swatch }}
+                      />
+                      <span>{sev.label}</span>
+                    </span>
+                    <span className={`font-semibold ${sev.color}`}>{sev.count}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Crisp SVG Segmented Donut Chart */}
+            {(() => {
+              const r = 34;
+              const circ = 2 * Math.PI * r;
+              const tot = Math.max(1, visualTelemetryStats.total);
+              const critLen = (visualTelemetryStats.crit / tot) * circ;
+              const highLen = (visualTelemetryStats.high / tot) * circ;
+              const medLen = (visualTelemetryStats.med / tot) * circ;
+              return (
+                <svg
+                  viewBox="0 0 92 92"
+                  className="w-24 h-24 shrink-0"
+                  role="img"
+                  aria-label={`Severity donut chart: ${visualTelemetryStats.crit} critical, ${visualTelemetryStats.high} high, ${visualTelemetryStats.med} medium`}
+                >
+                  <circle cx="46" cy="46" r={r} fill="none" stroke={mapPal.grid} strokeWidth="9" />
+                  {critLen > 0 && (
+                    <circle
+                      cx="46"
+                      cy="46"
+                      r={r}
+                      fill="none"
+                      stroke="#f43f5e"
+                      strokeWidth="9"
+                      strokeDasharray={`${critLen} ${circ - critLen}`}
+                      transform="rotate(-90 46 46)"
+                    />
+                  )}
+                  {highLen > 0 && (
+                    <circle
+                      cx="46"
+                      cy="46"
+                      r={r}
+                      fill="none"
+                      stroke="#f59e0b"
+                      strokeWidth="9"
+                      strokeDasharray={`${highLen} ${circ - highLen}`}
+                      strokeDashoffset={-critLen}
+                      transform="rotate(-90 46 46)"
+                    />
+                  )}
+                  {medLen > 0 && (
+                    <circle
+                      cx="46"
+                      cy="46"
+                      r={r}
+                      fill="none"
+                      stroke="#38bdf8"
+                      strokeWidth="9"
+                      strokeDasharray={`${medLen} ${circ - medLen}`}
+                      strokeDashoffset={-(critLen + highLen)}
+                      transform="rotate(-90 46 46)"
+                    />
+                  )}
+                  <text
+                    x="46"
+                    y="43"
+                    textAnchor="middle"
+                    fontSize="15"
+                    fontFamily="JetBrains Mono, monospace"
+                    fontWeight="800"
+                    fill={mapPal.label}
+                  >
+                    {visualTelemetryStats.total}
+                  </text>
+                  <text
+                    x="46"
+                    y="56"
+                    textAnchor="middle"
+                    fontSize="8.5"
+                    fontFamily="JetBrains Mono, monospace"
+                    fill={mapPal.axis}
+                  >
+                    AVG {visualTelemetryStats.avgConfidence}%
+                  </text>
+                </svg>
+              );
+            })()}
+          </div>
+
+          {/* Graphic 2: Interactive Origin Nation Concentration Bar Graphic */}
+          <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-2.5">
+            <div className="flex items-center justify-between gap-2 text-xs font-mono">
+              <span className="font-semibold text-slate-200">
+                Top {originFilterMode === 'actor' ? 'Actor Origin' : 'Hosting Geo'} Nations
+              </span>
+              <span className="text-[10.5px] text-slate-500">Click bar to isolate</span>
+            </div>
+            <div className="space-y-1.5">
+              {visualTelemetryStats.topOrigins.length === 0 ? (
+                <div className="text-xs font-mono text-slate-500 py-4 text-center">
+                  No active indicators
+                </div>
+              ) : (
+                visualTelemetryStats.topOrigins.map((item) => {
+                  const maxVal = visualTelemetryStats.topOrigins[0]?.total || 1;
+                  const pct = Math.max(12, Math.round((item.total / maxVal) * 100));
+                  const isActive = selectedCountries.includes(item.country);
+                  return (
+                    <button
+                      key={item.country}
+                      type="button"
+                      onClick={() => toggleOriginCountry(item.country)}
+                      className="w-full text-left group cursor-pointer space-y-0.5"
+                    >
+                      <div className="flex items-center justify-between text-[11px] font-mono tabular-nums">
+                        <span
+                          className={`truncate ${
+                            isActive
+                              ? 'text-cyan-300 font-bold'
+                              : 'text-slate-300 group-hover:text-slate-100'
+                          }`}
+                        >
+                          {item.code} · {item.country}
+                        </span>
+                        <span className="text-slate-400 shrink-0 ml-2">
+                          {item.total} ({item.critical} crit)
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full rounded-full bg-slate-900 overflow-hidden">
+                        <div
+                          className="h-full rounded-full transition-all duration-300"
+                          style={{
+                            width: `${pct}%`,
+                            backgroundColor:
+                              item.critical > 0
+                                ? isActive
+                                  ? '#38bdf8'
+                                  : '#f43f5e'
+                                : '#38bdf8',
+                          }}
+                        />
+                      </div>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>
+
+          {/* Graphic 3: CTI Feed Source & Mean Confidence Breakdown */}
+          <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-2.5">
+            <div className="flex items-center justify-between gap-2 text-xs font-mono">
+              <span className="font-semibold text-slate-200">CTI Feed Provenance &amp; Confidence</span>
+              <span className="text-[10.5px] text-slate-500">Click to filter</span>
+            </div>
+            <div className="space-y-1.5">
+              {visualTelemetryStats.topSources.length === 0 ? (
+                <div className="text-xs font-mono text-slate-500 py-4 text-center">
+                  No active feeds
+                </div>
+              ) : (
+                visualTelemetryStats.topSources.map((src) => {
+                  const maxVal = visualTelemetryStats.topSources[0]?.total || 1;
+                  const pct = Math.max(14, Math.round((src.total / maxVal) * 100));
+                  const isActive = selectedSource === src.source;
+                  return (
+                    <button
+                      key={src.source}
+                      type="button"
+                      onClick={() =>
+                        setSelectedSource((prev) => (prev === src.source ? 'all' : src.source))
+                      }
+                      className="w-full text-left group cursor-pointer space-y-0.5"
+                    >
+                      <div className="flex items-center justify-between text-[11px] font-mono tabular-nums">
+                        <span
+                          className={`truncate ${
+                            isActive
+                              ? 'text-cyan-300 font-bold'
+                              : 'text-slate-300 group-hover:text-slate-100'
+                          }`}
+                        >
+                          {src.source}
+                        </span>
+                        <span className="text-emerald-400 shrink-0 ml-2">
+                          {src.total} · {Math.round(src.avgConf)}% conf
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full rounded-full bg-slate-900 overflow-hidden">
+                        <div
+                          className="h-full rounded-full transition-all duration-300"
+                          style={{
+                            width: `${pct}%`,
+                            backgroundColor: isActive ? '#34d399' : '#0ea5e9',
+                          }}
+                        />
+                      </div>
+                    </button>
+                  );
+                })
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -1846,161 +3003,244 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
             setSearchTerm(asnToken);
             feedTableRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
           }}
+          onQuarantineIndicator={(indicator) => {
+            handleFallbackAddDeny({
+              indicator,
+              type: 'IPv4',
+              severity: 'critical',
+              reason: 'Quarantined via ThreatIntelFeed ASN & BGP Routing Origin Lookup',
+            });
+          }}
         />
       </div>
 
       {/* Filtering & Search Bar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-slate-900 border border-slate-800 rounded-xl p-3">
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Feed Source Filter */}
-          <div className="flex items-center gap-1">
-            <span className="text-xs text-slate-400 font-mono flex items-center gap-1">
-              <Filter className="w-3.5 h-3.5" />
-              Feed:
-            </span>
-            <select
-              value={selectedSource}
-              onChange={(e) => setSelectedSource(e.target.value)}
-              className="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-cyan-500 font-mono"
-            >
-              <option value="all">All Feeds ({iocs.length})</option>
-              <option value="CISA KEV">CISA KEV</option>
-              <option value="AlienVault OTX">AlienVault OTX</option>
-              <option value="AbuseIPDB">AbuseIPDB</option>
-              <option value="abuse.ch Feodo">abuse.ch Feodo</option>
-              <option value="MISP CIRCL">MISP CIRCL</option>
-            </select>
-          </div>
+      <div className="bg-slate-900 border border-slate-800 rounded-xl p-3 space-y-2.5">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Feed Source Filter */}
+            <div className="flex items-center gap-1">
+              <span className="text-xs text-slate-400 font-mono flex items-center gap-1">
+                <Filter className="w-3.5 h-3.5" />
+                Feed:
+              </span>
+              <select
+                value={selectedSource}
+                onChange={(e) => setSelectedSource(e.target.value)}
+                className="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-cyan-500 font-mono"
+              >
+                <option value="all">All Feeds ({iocs.length})</option>
+                <option value="CISA KEV">CISA KEV</option>
+                <option value="AlienVault OTX">AlienVault OTX</option>
+                <option value="AbuseIPDB">AbuseIPDB</option>
+                <option value="abuse.ch Feodo">abuse.ch Feodo</option>
+                <option value="MISP CIRCL">MISP CIRCL</option>
+              </select>
+            </div>
 
-          {/* Severity Filter */}
-          <div className="flex items-center gap-1">
-            <span className="text-xs text-slate-400 font-mono">Severity:</span>
-            <select
-              aria-label="Filter IOCs by severity"
-              value={selectedSeverity}
-              onChange={(e) => {
-                const nextSeverity = e.target.value;
-                setSelectedSeverity(nextSeverity);
-                if (nextSeverity === 'medium' && isolateHighCritical) {
-                  setIsolateHighCritical(false);
+            {/* Severity Filter */}
+            <div className="flex items-center gap-1">
+              <span className="text-xs text-slate-400 font-mono">Severity:</span>
+              <select
+                aria-label="Filter IOCs by severity"
+                value={selectedSeverity}
+                onChange={(e) => {
+                  const nextSeverity = e.target.value;
+                  setSelectedSeverity(nextSeverity);
+                  if (nextSeverity === 'medium' && isolateHighCritical) {
+                    setIsolateHighCritical(false);
+                  }
+                }}
+                className="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-cyan-500 font-mono"
+              >
+                <option value="all">All Severities</option>
+                <option value="critical">Critical</option>
+                <option value="high">High</option>
+                <option value="medium">Medium</option>
+              </select>
+            </div>
+
+            {/* Geographical Theater / Regional Filter */}
+            <div className="flex items-center gap-1">
+              <span className="text-xs text-slate-400 font-mono flex items-center gap-1">
+                <MapPin className="w-3.5 h-3.5 text-cyan-400" />
+                Theater:
+              </span>
+              <select
+                aria-label="Filter active IOCs by geographical theater"
+                value={selectedTheater}
+                onChange={(e) => setSelectedTheater(e.target.value)}
+                className="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-cyan-500 font-mono cursor-pointer"
+              >
+                <option value="all">All Theaters ({iocs.length})</option>
+                <option value="EU_WEST">Western &amp; Central Europe ({theaterCounts.EU_WEST})</option>
+                <option value="UK_NORTH">UK &amp; Northern Europe ({theaterCounts.UK_NORTH})</option>
+                <option value="NA">North America ({theaterCounts.NA})</option>
+                <option value="APAC">Asia-Pacific / APAC ({theaterCounts.APAC})</option>
+                <option value="EE_TRANSIT">Eastern Europe &amp; Transit ({theaterCounts.EE_TRANSIT})</option>
+                <option value="GLOBAL">Global Advisory ({theaterCounts.GLOBAL})</option>
+              </select>
+            </div>
+
+            {/* Geographical Origin Multi-Select Filter Dropdown */}
+            <div ref={countryDropdownRef} className="relative flex items-center gap-1">
+              <span className="text-xs text-slate-400 font-mono flex items-center gap-1">
+                <Flag className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                {originFilterMode === 'actor' ? 'Actor Origin:' : 'Hosting Geo:'}
+              </span>
+              <button
+                type="button"
+                data-testid="country-origin-multiselect-btn"
+                aria-haspopup="listbox"
+                aria-expanded={isCountryDropdownOpen}
+                onClick={() => setIsCountryDropdownOpen((prev) => !prev)}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-mono whitespace-nowrap transition-colors cursor-pointer tabular-nums ${
+                  selectedCountries.length > 0
+                    ? 'bg-cyan-950/60 border-cyan-600/80 text-cyan-200 font-semibold'
+                    : 'bg-slate-950 border-slate-800 text-slate-200 hover:border-slate-700'
+                }`}
+                title="Isolate IOCs by one or more threat actor origin nations"
+              >
+                <span>
+                  {selectedCountries.length === 0
+                    ? `All Nations (${availableOriginCountries.length})`
+                    : selectedCountries.length === 1
+                      ? selectedCountries[0]
+                      : `${selectedCountries.length} Nations Selected`}
+                </span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform duration-150 ${
+                    isCountryDropdownOpen ? 'rotate-180 text-cyan-300' : ''
+                  }`}
+                />
+              </button>
+
+              {isCountryDropdownOpen &&
+                renderOriginDropdownPanel(() => setIsCountryDropdownOpen(false))}
+            </div>
+
+            {/* Regional Sort Selector */}
+            <div className="flex items-center gap-1">
+              <span className="text-xs text-slate-400 font-mono flex items-center gap-1">
+                <ArrowUpDown className="w-3.5 h-3.5 text-cyan-400" />
+                Sort:
+              </span>
+              <select
+                aria-label="Sort active IOCs by region, severity, or confidence"
+                value={regionSortOrder}
+                onChange={(e) =>
+                  setRegionSortOrder(
+                    e.target.value as 'region_asc' | 'region_desc' | 'severity' | 'confidence'
+                  )
                 }
-              }}
-              className="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-cyan-500 font-mono"
-            >
-              <option value="all">All Severities</option>
-              <option value="critical">Critical</option>
-              <option value="high">High</option>
-              <option value="medium">Medium</option>
-            </select>
+                className="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-cyan-500 font-mono cursor-pointer"
+              >
+                <option value="region_asc">Region / Theater (A → Z)</option>
+                <option value="region_desc">Region / Theater (Z → A)</option>
+                <option value="severity">Severity (Critical First)</option>
+                <option value="confidence">Confidence Score (High → Low)</option>
+              </select>
+            </div>
           </div>
 
-          {/* Geographical Theater / Regional Filter */}
-          <div className="flex items-center gap-1">
-            <span className="text-xs text-slate-400 font-mono flex items-center gap-1">
-              <MapPin className="w-3.5 h-3.5 text-cyan-400" />
-              Theater:
-            </span>
-            <select
-              aria-label="Filter active IOCs by geographical theater"
-              value={selectedTheater}
-              onChange={(e) => setSelectedTheater(e.target.value)}
-              className="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-cyan-500 font-mono cursor-pointer"
-            >
-              <option value="all">All Theaters ({iocs.length})</option>
-              <option value="EU_WEST">Western &amp; Central Europe ({theaterCounts.EU_WEST})</option>
-              <option value="UK_NORTH">UK &amp; Northern Europe ({theaterCounts.UK_NORTH})</option>
-              <option value="NA">North America ({theaterCounts.NA})</option>
-              <option value="APAC">Asia-Pacific / APAC ({theaterCounts.APAC})</option>
-              <option value="EE_TRANSIT">Eastern Europe &amp; Transit ({theaterCounts.EE_TRANSIT})</option>
-              <option value="GLOBAL">Global Advisory ({theaterCounts.GLOBAL})</option>
-            </select>
-          </div>
+          {/* Search Input & Table CSV Export */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative min-w-[220px] flex-1 sm:flex-initial">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                placeholder="Search IP, ASN, threat actor, CVE, city..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-9 pr-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500"
+              />
+            </div>
 
-          {/* Regional Sort Selector */}
-          <div className="flex items-center gap-1">
-            <span className="text-xs text-slate-400 font-mono flex items-center gap-1">
-              <ArrowUpDown className="w-3.5 h-3.5 text-cyan-400" />
-              Sort:
-            </span>
-            <select
-              aria-label="Sort active IOCs by region, severity, or confidence"
-              value={regionSortOrder}
-              onChange={(e) =>
-                setRegionSortOrder(
-                  e.target.value as 'region_asc' | 'region_desc' | 'severity' | 'confidence'
-                )
-              }
-              className="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-cyan-500 font-mono cursor-pointer"
-            >
-              <option value="region_asc">Region / Theater (A → Z)</option>
-              <option value="region_desc">Region / Theater (Z → A)</option>
-              <option value="severity">Severity (Critical First)</option>
-              <option value="confidence">Confidence Score (High → Low)</option>
-            </select>
-          </div>
-        </div>
+            {(selectedSource !== 'all' ||
+              selectedSeverity !== 'all' ||
+              selectedTheater !== 'all' ||
+              selectedCountries.length > 0 ||
+              isolateHighCritical ||
+              selectedClassification !== 'all' ||
+              searchTerm.trim() !== '') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedSource('all');
+                  setSelectedSeverity('all');
+                  setSelectedTheater('all');
+                  setSelectedCountries([]);
+                  setIsolateHighCritical(false);
+                  setSelectedClassification('all');
+                  setSearchTerm('');
+                }}
+                className="px-2.5 py-1.5 text-xs font-mono text-slate-300 hover:text-slate-100 bg-slate-950 hover:bg-slate-800 border border-slate-800 rounded-lg whitespace-nowrap transition-colors cursor-pointer"
+              >
+                Reset Filters
+              </button>
+            )}
 
-        {/* Search Input & Table CSV Export */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-[220px] flex-1 sm:flex-initial">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              placeholder="Search IP, ASN, threat actor, CVE, city..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-9 pr-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500"
-            />
-          </div>
-
-          {(selectedSource !== 'all' ||
-            selectedSeverity !== 'all' ||
-            selectedTheater !== 'all' ||
-            isolateHighCritical ||
-            selectedClassification !== 'all' ||
-            searchTerm.trim() !== '') && (
             <button
               type="button"
-              onClick={() => {
-                setSelectedSource('all');
-                setSelectedSeverity('all');
-                setSelectedTheater('all');
-                setIsolateHighCritical(false);
-                setSelectedClassification('all');
-                setSearchTerm('');
-              }}
-              className="px-2.5 py-1.5 text-xs font-mono text-slate-300 hover:text-slate-100 bg-slate-950 hover:bg-slate-800 border border-slate-800 rounded-lg whitespace-nowrap transition-colors cursor-pointer"
+              onClick={() => void handleExportCsvComplianceLog()}
+              disabled={filteredIocs.length === 0}
+              className="px-3 py-1.5 text-xs font-mono font-semibold text-emerald-300 bg-emerald-950/60 hover:bg-emerald-900/70 disabled:opacity-40 border border-emerald-800 rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
+              title="Download filtered ThreatIntelFeed items as a CSV compliance log for incident reporting"
             >
-              Reset Filters
+              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              <span className="tabular-nums">
+                {csvExportNotice ? csvExportNotice : `Export CSV Log (${filteredIocs.length})`}
+              </span>
             </button>
-          )}
 
-          <button
-            type="button"
-            onClick={() => void handleExportCsvComplianceLog()}
-            disabled={filteredIocs.length === 0}
-            className="px-3 py-1.5 text-xs font-mono font-semibold text-emerald-300 bg-emerald-950/60 hover:bg-emerald-900/70 disabled:opacity-40 border border-emerald-800 rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
-            title="Download filtered ThreatIntelFeed items as a CSV compliance log for incident reporting"
-          >
-            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-            <span className="tabular-nums">
-              {csvExportNotice ? csvExportNotice : `Export CSV Log (${filteredIocs.length})`}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleExportSiemJsonCompliancePayload}
-            disabled={filteredIocs.length === 0}
-            className="px-3 py-1.5 text-xs font-mono font-semibold text-indigo-200 bg-indigo-950/70 hover:bg-indigo-900/80 disabled:opacity-40 border border-indigo-700/80 rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
-            title="Download filtered ThreatIntelFeed items as a structured SIEM JSON compliance payload"
-          >
-            <FileJson className="w-3.5 h-3.5 text-indigo-300 shrink-0" />
-            <span>
-              {siemExportNotice ? siemExportNotice : `SIEM JSON (${filteredIocs.length})`}
-            </span>
-          </button>
+            <button
+              type="button"
+              onClick={() => void handleExportSiemJsonCompliancePayload()}
+              disabled={filteredIocs.length === 0}
+              className="px-3 py-1.5 text-xs font-mono font-semibold text-indigo-200 bg-indigo-950/70 hover:bg-indigo-900/80 disabled:opacity-40 border border-indigo-700/80 rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer tabular-nums"
+              title={`Download filtered ThreatIntelFeed items as a SHA-256 verified ${SIEM_SCHEMA_LABELS[siemTargetSchema]} JSON compliance payload`}
+            >
+              <FileJson className="w-3.5 h-3.5 text-indigo-300 shrink-0" />
+              <span>
+                {siemExportNotice
+                  ? siemExportNotice
+                  : `SIEM JSON · ${SIEM_SCHEMA_LABELS[siemTargetSchema].split(' ')[0]} (${filteredIocs.length})`}
+              </span>
+            </button>
+          </div>
         </div>
+
+        {/* Active Selected Countries of Origin Strip */}
+        {selectedCountries.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-800/80 text-xs font-mono">
+            <span className="text-[11px] text-slate-400 mr-1 whitespace-nowrap">
+              Isolated Origin Nations:
+            </span>
+            {selectedCountries.map((country) => {
+              const meta = availableOriginCountries.find((c) => c.country === country);
+              return (
+                <button
+                  key={country}
+                  type="button"
+                  onClick={() => toggleOriginCountry(country)}
+                  className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-cyan-950/70 hover:bg-cyan-900/70 border border-cyan-700/80 text-cyan-200 text-[11px] whitespace-nowrap transition-colors cursor-pointer"
+                  title={`Remove ${country} from origin nation filter`}
+                >
+                  <span className="font-bold text-cyan-300">{meta?.countryCode || 'GL'}</span>
+                  <span className="font-sans">{country}</span>
+                  <X className="w-3 h-3 text-cyan-400 shrink-0" />
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => setSelectedCountries([])}
+              className="ml-auto text-[11px] text-slate-400 hover:text-slate-200 underline transition-colors cursor-pointer whitespace-nowrap"
+            >
+              Clear origin nations
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Main IoC Table */}
@@ -2039,10 +3279,10 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
                 <tr>
                   <td colSpan={6} className="py-8 px-4 text-center">
                     <div className="text-sm font-sans font-semibold text-slate-200">
-                      No active IOCs match the current regional and feed filters
+                      No active IOCs match the current regional, origin nation, and feed filters
                     </div>
                     <p className="text-xs font-sans text-slate-400 mt-1">
-                      Select a different geographical theater or reset filters to view all {iocs.length} active indicators.
+                      Adjust your selected countries of origin or reset filters to view all {iocs.length} active indicators.
                     </p>
                     <button
                       type="button"
@@ -2050,6 +3290,7 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
                         setSelectedSource('all');
                         setSelectedSeverity('all');
                         setSelectedTheater('all');
+                        setSelectedCountries([]);
                         setIsolateHighCritical(false);
                         setSelectedClassification('all');
                         setSearchTerm('');
@@ -2065,17 +3306,16 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
                 const isHigh = ioc.severity === 'high';
                 const isNewlyIngested = newlyIngestedIds.has(ioc.id);
                 const theater = getIocTheater(ioc);
+                const actorOrigin = getIocThreatActorOrigin(ioc);
                 return (
                   <tr
-                    key={`${ioc.id}-${isNewlyIngested ? ingestWave : 0}`}
+                    key={`${ioc.id}-${filterTransitionKey}-${isNewlyIngested ? ingestWave : 0}`}
                     className={`hover:bg-slate-850/60 transition-colors ${
-                      isNewlyIngested ? 'threat-feed-item-fade-in' : ''
+                      isNewlyIngested ? 'threat-feed-item-fade-in' : 'threat-feed-row-stagger'
                     }`}
-                    style={
-                      isNewlyIngested
-                        ? { animationDelay: `${Math.min(rowIdx * 45, 270)}ms` }
-                        : undefined
-                    }
+                    style={{
+                      animationDelay: `${Math.min(rowIdx * 32, 360)}ms`,
+                    }}
                   >
                     {/* Indicator Value */}
                     <td className="py-3.5 px-4 font-semibold text-slate-100">
@@ -2105,6 +3345,26 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
                     {/* Threat Actor & Sector */}
                     <td className="py-3.5 px-4">
                       <div className="font-bold text-slate-200 font-sans">{ioc.threatActor}</div>
+                      <div className="text-[10px] font-mono mt-0.5 flex items-center gap-1.5 text-slate-400">
+                        <Flag
+                          className={`w-2.5 h-2.5 shrink-0 ${
+                            actorOrigin.basis === 'Actor Attribution'
+                              ? 'text-amber-400'
+                              : 'text-cyan-400'
+                          }`}
+                        />
+                        <span
+                          className={
+                            actorOrigin.basis === 'Actor Attribution'
+                              ? 'text-amber-300/95 font-semibold'
+                              : 'text-slate-300'
+                          }
+                        >
+                          {actorOrigin.countryCode} · {actorOrigin.country}
+                        </span>
+                        <span className="text-slate-600" aria-hidden="true">·</span>
+                        <span className="text-slate-500">{actorOrigin.basis}</span>
+                      </div>
                       <div className="text-[10px] text-slate-400 font-sans mt-0.5 truncate max-w-xs">
                         Target: {ioc.targetSector}
                       </div>

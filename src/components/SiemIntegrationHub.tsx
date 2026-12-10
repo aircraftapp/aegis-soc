@@ -20,6 +20,7 @@ import {
 import { EdrSensor, FirewallNode, TelemetryEvent } from '../types/security';
 import { QRadarLeefConfigPanel } from './QRadarLeefConfigPanel';
 import { SplunkHecConfigCard } from './SplunkHecConfigCard';
+import { AnssiNis2LpmSoftwareHub } from './AnssiNis2LpmSoftwareHub';
 
 interface SiemIntegrationHubProps {
   telemetryEvents: TelemetryEvent[];
@@ -1323,6 +1324,9 @@ export const SiemIntegrationHub: React.FC<SiemIntegrationHubProps> = ({
           </div>
         </div>
       </div>
+
+      {/* ANSSI Visa, NIS2 & LPM Approved Software Integrations Hub */}
+      <AnssiNis2LpmSoftwareHub />
     </div>
   );
 };

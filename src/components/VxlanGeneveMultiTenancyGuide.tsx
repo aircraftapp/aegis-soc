@@ -18,6 +18,9 @@ import {
   GitBranch,
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
+import { VxlanGeneveRfcDiagrams } from './VxlanGeneveRfcDiagrams';
+import { GeneveTlvNegotiationInspector } from './GeneveTlvNegotiationInspector';
+import { OverlayRfcIeeeStandardsMatrix } from './OverlayRfcIeeeStandardsMatrix';
 import vxlanGeneveDiagramImg from '../assets/images/vxlan_geneve_multitenancy_1796245803844.jpg';
 import dwdmDarkFiberDiagramImg from '../assets/images/dwdm_dark_fiber_dci_1796245807104.jpg';
 import evpnBgpDiagramImg from '../assets/images/evpn_bgp_dci_fabric_1796245805769.jpg';
@@ -845,7 +848,13 @@ export const VxlanGeneveMultiTenancyGuide: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* SECTION 0: VISUAL ENGINEERING BLUEPRINTS — VXLAN/GENEVE, DWDM DARK FIBER & EVPN-BGP */}
+      {/* SECTION 0A: INTERACTIVE IETF RFC 7348 (VXLAN) & RFC 8926 (GENEVE) BIT-LEVEL PROTOCOL GRAPHICS */}
+      <VxlanGeneveRfcDiagrams />
+
+      {/* SECTION 0B: INTERACTIVE GENEVE (RFC 8926 §3.5) OPTION-TLV NEGOTIATION INSPECTOR */}
+      <GeneveTlvNegotiationInspector />
+
+      {/* SECTION 0C: VISUAL ENGINEERING BLUEPRINTS — VXLAN/GENEVE, DWDM DARK FIBER & EVPN-BGP */}
       <section className="bg-slate-900 border border-slate-800 rounded-xl p-6 space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3 border-b border-slate-800 pb-4">
           <div className="space-y-1.5">
@@ -1472,6 +1481,9 @@ export const VxlanGeneveMultiTenancyGuide: React.FC = () => {
           </div>
         </div>
       </section>
+
+      {/* SECTION 5: NORMATIVE IETF RFC & IEEE 802 / 1588 OVERLAY STANDARDS MATRIX */}
+      <OverlayRfcIeeeStandardsMatrix />
     </div>
   );
 };

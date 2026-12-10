@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { 
   Bot, 
   Sparkles, 
@@ -65,6 +65,9 @@ import {
   computeSoarEfficacyDataset,
   exportSoarEfficacyCsv,
   exportSoarEfficacyJson,
+  PlaybookSeriesMeta,
+  TrendWindow,
+  TunedWorkflowEntry,
 } from '../utils/soarEfficacyExport';
 import { useI18n } from '../i18n/translations';
 import { useFirebase } from '../context/FirebaseContext';
@@ -138,32 +141,96 @@ export const AiAgentSoarCenter: React.FC<AiAgentSoarCenterProps> = ({
   const [copiedCmdKey, setCopiedCmdKey] = useState<string | null>(null);
   const [downloadNotice, setDownloadNotice] = useState<string | null>(null);
   const [isEfficacyMenuOpen, setIsEfficacyMenuOpen] = useState(false);
+  const [efficacyWindowRange, setEfficacyWindowRange] = useState<TrendWindow>('30D');
+  const [tunedWorkflowsMap, setTunedWorkflowsMap] = useState<Record<string, TunedWorkflowEntry>>({});
   const [efficacyExportNotice, setEfficacyExportNotice] = useState<string | null>(null);
+  const [efficacyExportReceipt, setEfficacyExportReceipt] = useState<{
+    reportId: string;
+    format: 'JSON' | 'CSV';
+    windowRange: TrendWindow;
+    filename: string;
+    workflowCount: number;
+    periodCount: number;
+  } | null>(null);
+  const efficacyMenuRef = useRef<HTMLDivElement | null>(null);
   const [impactForecastModal, setImpactForecastModal] = useState<{
     isOpen: boolean;
     scope: 'FULL_PLAYBOOK' | 'SINGLE_STEP';
     stepNumber?: number;
   }>({ isOpen: false, scope: 'FULL_PLAYBOOK' });
 
+  useEffect(() => {
+    if (!isEfficacyMenuOpen) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (
+        efficacyMenuRef.current &&
+        !efficacyMenuRef.current.contains(event.target as Node)
+      ) {
+        setIsEfficacyMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsEfficacyMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isEfficacyMenuOpen]);
+
+  const handleTuneWorkflow = (meta: PlaybookSeriesMeta) => {
+    const neededBoost = Math.max(6.5, Number((93.5 - meta.currentScore).toFixed(1)));
+    setTunedWorkflowsMap((prev) => ({
+      ...prev,
+      [meta.playbookId]: {
+        boostPct: neededBoost,
+        tunedAtUtc: new Date().toISOString().slice(11, 19) + 'Z',
+        note: 'Tuned: automated guardrail enabled & table sync parallelized',
+      },
+    }));
+  };
+
+  const headerEfficacyDataset = useMemo(
+    () =>
+      computeSoarEfficacyDataset({
+        playbooks,
+        telemetryEvents,
+        firewalls,
+        edrSensors,
+        windowRange: efficacyWindowRange,
+        tunedMap: tunedWorkflowsMap,
+      }),
+    [playbooks, telemetryEvents, firewalls, edrSensors, efficacyWindowRange, tunedWorkflowsMap]
+  );
+
   const handleExportPipelineMetrics = (format: 'json' | 'csv') => {
-    const dataset = computeSoarEfficacyDataset({
-      playbooks,
-      telemetryEvents,
-      firewalls,
-      edrSensors,
-      windowRange: '30D',
-    });
-    const { reportId } =
+    const result =
       format === 'json'
-        ? exportSoarEfficacyJson(dataset, {
+        ? exportSoarEfficacyJson(headerEfficacyDataset, {
             isAutonomousMode,
             activeFirewalls: firewalls.length,
             activeEdrSensors: edrSensors.length,
-            tunedCount: 0,
+            tunedCount: Object.keys(tunedWorkflowsMap).length,
+            agents,
           })
-        : exportSoarEfficacyCsv(dataset, { isAutonomousMode });
+        : exportSoarEfficacyCsv(headerEfficacyDataset, {
+            isAutonomousMode,
+            agents,
+          });
     setIsEfficacyMenuOpen(false);
-    setEfficacyExportNotice(`Exported ${format.toUpperCase()} (${reportId})`);
+    setEfficacyExportReceipt({
+      reportId: result.reportId,
+      format: format === 'json' ? 'JSON' : 'CSV',
+      windowRange: efficacyWindowRange,
+      filename: result.filename,
+      workflowCount: result.workflowCount,
+      periodCount: result.periodCount,
+    });
+    setEfficacyExportNotice(`Exported ${format.toUpperCase()} (${efficacyWindowRange})`);
     setTimeout(() => setEfficacyExportNotice(null), 3500);
   };
 
@@ -550,54 +617,117 @@ export const AiAgentSoarCenter: React.FC<AiAgentSoarCenterProps> = ({
           />
 
           {/* Dedicated JSON/CSV Export Button for Historical Automated Efficacy Scores & Pipeline Metrics */}
-          <div className="relative">
+          <div ref={efficacyMenuRef} className="relative">
             <button
               type="button"
+              data-testid="soar-export-efficacy-btn"
               onClick={() => setIsEfficacyMenuOpen((prev) => !prev)}
               aria-expanded={isEfficacyMenuOpen}
               aria-haspopup="menu"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono font-semibold text-emerald-200 bg-emerald-950/60 hover:bg-emerald-900/70 border border-emerald-800 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono font-semibold text-emerald-200 bg-emerald-950/60 hover:bg-emerald-900/70 border border-emerald-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
               title="Download historical automated efficacy scores and SOAR pipeline metrics in JSON or CSV format"
             >
               <Download className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
               <span>
-                {efficacyExportNotice ? efficacyExportNotice : 'Export Efficacy JSON / CSV'}
+                {efficacyExportNotice
+                  ? efficacyExportNotice
+                  : `Export Efficacy JSON / CSV (${efficacyWindowRange})`}
               </span>
-              <ChevronDown className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+              <ChevronDown
+                className={`w-3.5 h-3.5 text-emerald-300 shrink-0 transition-transform duration-150 ${
+                  isEfficacyMenuOpen ? 'rotate-180' : ''
+                }`}
+              />
             </button>
 
             {isEfficacyMenuOpen && (
               <div
                 role="menu"
-                className="absolute right-0 mt-1.5 w-64 rounded-lg bg-slate-950 border border-slate-700 shadow-xl z-30 py-1 font-mono text-xs"
+                aria-label="Export historical automated efficacy scores and pipeline metrics"
+                className="absolute right-0 mt-1.5 w-80 rounded-xl bg-slate-950 border border-slate-700 shadow-2xl z-40 overflow-hidden font-mono text-xs"
               >
-                <div className="px-3 py-1.5 text-[10px] text-slate-400 border-b border-slate-800">
-                  30D Automated Efficacy &amp; Pipeline Metrics
+                <div className="p-3 border-b border-slate-800 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-slate-200">
+                      Automated Efficacy &amp; Pipeline Metrics
+                    </span>
+                    <span className="text-[11px] text-cyan-300 font-bold tabular-nums">
+                      {headerEfficacyDataset.avgEfficacy}% mean
+                    </span>
+                  </div>
+
+                  {/* Historical Time-Range Selector */}
+                  <div
+                    className="grid grid-cols-4 gap-1 p-0.5 rounded-lg bg-slate-900 border border-slate-800 text-[11px]"
+                    role="group"
+                    aria-label="Select historical export window"
+                  >
+                    {(['7D', '14D', '30D', '90D'] as const).map((win) => (
+                      <button
+                        key={win}
+                        type="button"
+                        onClick={() => setEfficacyWindowRange(win)}
+                        className={`py-1 rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                          efficacyWindowRange === win
+                            ? 'bg-cyan-950 text-cyan-200 font-semibold border border-cyan-700/80'
+                            : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                        }`}
+                      >
+                        {win}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="text-[10px] text-slate-400 flex items-center justify-between tabular-nums">
+                    <span>
+                      {headerEfficacyDataset.seriesMeta.length} workflows · {agents.length} AI agents
+                      {Object.keys(tunedWorkflowsMap).length > 0
+                        ? ` · ${Object.keys(tunedWorkflowsMap).length} tuned`
+                        : ''}
+                    </span>
+                    <span>
+                      {headerEfficacyDataset.chartData.length} periods · SLA ≥ {headerEfficacyDataset.slaTargetPct}%
+                    </span>
+                  </div>
                 </div>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => handleExportPipelineMetrics('json')}
-                  className="w-full px-3 py-2 text-left text-slate-200 hover:bg-slate-900 hover:text-cyan-300 flex items-center justify-between gap-2 transition-colors cursor-pointer"
-                >
-                  <span className="inline-flex items-center gap-2">
-                    <FileJson className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-                    <span>Download JSON Payload</span>
-                  </span>
-                  <span className="text-[10px] text-slate-500">.json</span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => handleExportPipelineMetrics('csv')}
-                  className="w-full px-3 py-2 text-left text-slate-200 hover:bg-slate-900 hover:text-emerald-300 flex items-center justify-between gap-2 transition-colors cursor-pointer"
-                >
-                  <span className="inline-flex items-center gap-2">
-                    <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                    <span>Download CSV Metrics</span>
-                  </span>
-                  <span className="text-[10px] text-slate-500">.csv</span>
-                </button>
+
+                <div className="py-1 divide-y divide-slate-800/70">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => handleExportPipelineMetrics('json')}
+                    className="w-full px-3 py-2.5 text-left text-slate-200 hover:bg-slate-900 hover:text-cyan-300 flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                  >
+                    <span className="inline-flex items-center gap-2 min-w-0">
+                      <FileJson className="w-4 h-4 text-indigo-400 shrink-0" />
+                      <span className="truncate">
+                        <span className="block font-semibold">Download JSON Payload</span>
+                        <span className="block text-[10px] text-slate-500">
+                          Full series, agent telemetry &amp; MTTC metrics
+                        </span>
+                      </span>
+                    </span>
+                    <span className="text-[10px] text-indigo-300 shrink-0">.json</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => handleExportPipelineMetrics('csv')}
+                    className="w-full px-3 py-2.5 text-left text-slate-200 hover:bg-slate-900 hover:text-emerald-300 flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                  >
+                    <span className="inline-flex items-center gap-2 min-w-0">
+                      <FileSpreadsheet className="w-4 h-4 text-emerald-400 shrink-0" />
+                      <span className="truncate">
+                        <span className="block font-semibold">Download CSV Spreadsheet</span>
+                        <span className="block text-[10px] text-slate-500">
+                          Tabular efficacy history &amp; SLA deltas
+                        </span>
+                      </span>
+                    </span>
+                    <span className="text-[10px] text-emerald-300 shrink-0">.csv</span>
+                  </button>
+                </div>
               </div>
             )}
           </div>
@@ -613,6 +743,42 @@ export const AiAgentSoarCenter: React.FC<AiAgentSoarCenterProps> = ({
           </button>
         </div>
       </div>
+
+      {efficacyExportReceipt && (
+        <div
+          role="status"
+          className="bg-slate-900 border border-emerald-800/80 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs font-mono"
+        >
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-300 tabular-nums">
+            <span className="inline-flex items-center gap-1.5 text-emerald-400 font-semibold">
+              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+              <span>SOAR Efficacy {efficacyExportReceipt.format} Exported</span>
+            </span>
+            <span className="text-slate-600" aria-hidden="true">·</span>
+            <span>
+              Report ID: <strong className="text-slate-100">{efficacyExportReceipt.reportId}</strong>
+            </span>
+            <span className="text-slate-600" aria-hidden="true">·</span>
+            <span>
+              Window: <strong className="text-cyan-300">{efficacyExportReceipt.windowRange}</strong>
+            </span>
+            <span className="text-slate-600" aria-hidden="true">·</span>
+            <span>
+              Scope:{' '}
+              <strong className="text-emerald-300">
+                {efficacyExportReceipt.workflowCount} workflows × {efficacyExportReceipt.periodCount} periods
+              </strong>
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setEfficacyExportReceipt(null)}
+            className="text-slate-400 hover:text-slate-200 transition-colors cursor-pointer whitespace-nowrap"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* Autonomous AI Agents Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -1002,11 +1168,17 @@ export const AiAgentSoarCenter: React.FC<AiAgentSoarCenterProps> = ({
           {/* Playbook Performance Trend — Historical Automated Efficacy Score (Recharts) */}
           <PlaybookPerformanceTrendChart
             playbooks={playbooks}
+            agents={agents}
             telemetryEvents={telemetryEvents}
             firewalls={firewalls}
             edrSensors={edrSensors}
             activePlaybookId={activePlaybookId}
             isAutonomousMode={isAutonomousMode}
+            windowRange={efficacyWindowRange}
+            onWindowRangeChange={setEfficacyWindowRange}
+            tunedMap={tunedWorkflowsMap}
+            onTuneWorkflow={handleTuneWorkflow}
+            onExportComplete={setEfficacyExportReceipt}
             onSelectPlaybook={onSelectPlaybook}
             onOpenWorkflowArchitect={() => setSoarTab('workflow_architect')}
           />

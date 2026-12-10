@@ -22,6 +22,7 @@ const PARENT_DASHBOARD_MAP: Partial<Record<AppNavTab, AppNavTab>> = {
   infra_status: 'cti_maps',
   threat_intel: 'cti_maps',
   siem_hub: 'overview',
+  telecom_carrier: 'overview',
   dark_web_intel: 'threat_intel',
   zero_day_intel: 'threat_intel',
 

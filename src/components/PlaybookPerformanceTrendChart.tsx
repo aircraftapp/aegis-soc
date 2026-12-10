@@ -21,6 +21,7 @@ import {
   FileSpreadsheet,
 } from 'lucide-react';
 import {
+  AiAgentStatus,
   EdrSensor,
   FirewallNode,
   SoarPlaybook,
@@ -36,13 +37,28 @@ import {
   TunedWorkflowEntry,
 } from '../utils/soarEfficacyExport';
 
+export interface SoarEfficacyExportReceipt {
+  reportId: string;
+  format: 'JSON' | 'CSV';
+  windowRange: TrendWindow;
+  filename: string;
+  workflowCount: number;
+  periodCount: number;
+}
+
 interface PlaybookPerformanceTrendChartProps {
   playbooks: SoarPlaybook[];
+  agents?: AiAgentStatus[];
   telemetryEvents: TelemetryEvent[];
   firewalls: FirewallNode[];
   edrSensors: EdrSensor[];
   activePlaybookId: string;
   isAutonomousMode?: boolean;
+  windowRange?: TrendWindow;
+  onWindowRangeChange?: (win: TrendWindow) => void;
+  tunedMap?: Record<string, TunedWorkflowEntry>;
+  onTuneWorkflow?: (meta: PlaybookSeriesMeta) => void;
+  onExportComplete?: (receipt: SoarEfficacyExportReceipt) => void;
   onSelectPlaybook: (playbookId: string) => void;
   onOpenWorkflowArchitect?: () => void;
 }
@@ -53,19 +69,35 @@ export const PlaybookPerformanceTrendChart: React.FC<
   PlaybookPerformanceTrendChartProps
 > = ({
   playbooks,
+  agents = [],
   telemetryEvents,
   firewalls,
   edrSensors,
   activePlaybookId,
   isAutonomousMode = true,
+  windowRange: controlledWindowRange,
+  onWindowRangeChange,
+  tunedMap: controlledTunedMap,
+  onTuneWorkflow: externalTuneWorkflow,
+  onExportComplete,
   onSelectPlaybook,
   onOpenWorkflowArchitect,
 }) => {
-  const [windowRange, setWindowRange] = useState<TrendWindow>('30D');
+  const [internalWindowRange, setInternalWindowRange] = useState<TrendWindow>('30D');
   const [onlyUnderperforming, setOnlyUnderperforming] = useState<boolean>(false);
   const [hiddenIds, setHiddenIds] = useState<Set<string>>(new Set());
-  const [tunedMap, setTunedMap] = useState<Record<string, TunedWorkflowEntry>>({});
+  const [internalTunedMap, setInternalTunedMap] = useState<Record<string, TunedWorkflowEntry>>({});
   const [exportNotice, setExportNotice] = useState<string | null>(null);
+
+  const windowRange = controlledWindowRange ?? internalWindowRange;
+  const setWindowRange = (next: TrendWindow) => {
+    if (onWindowRangeChange) {
+      onWindowRangeChange(next);
+    } else {
+      setInternalWindowRange(next);
+    }
+  };
+  const tunedMap = controlledTunedMap ?? internalTunedMap;
 
   const efficacyDataset = useMemo(
     () =>
@@ -83,21 +115,33 @@ export const PlaybookPerformanceTrendChart: React.FC<
   const { chartData, seriesMeta, underperformingCount, avgEfficacy } = efficacyDataset;
 
   const handleExportJson = () => {
-    const { reportId } = exportSoarEfficacyJson(efficacyDataset, {
+    const result = exportSoarEfficacyJson(efficacyDataset, {
       isAutonomousMode,
       activeFirewalls: firewalls.length,
       activeEdrSensors: edrSensors.length,
       tunedCount: Object.keys(tunedMap).length,
+      agents,
     });
-    setExportNotice(`Exported JSON (${reportId})`);
+    onExportComplete?.({
+      ...result,
+      format: 'JSON',
+      windowRange,
+    });
+    setExportNotice(`Exported JSON (${result.reportId})`);
     setTimeout(() => setExportNotice(null), 3500);
   };
 
   const handleExportCsv = () => {
-    const { reportId } = exportSoarEfficacyCsv(efficacyDataset, {
+    const result = exportSoarEfficacyCsv(efficacyDataset, {
       isAutonomousMode,
+      agents,
     });
-    setExportNotice(`Exported CSV (${reportId})`);
+    onExportComplete?.({
+      ...result,
+      format: 'CSV',
+      windowRange,
+    });
+    setExportNotice(`Exported CSV (${result.reportId})`);
     setTimeout(() => setExportNotice(null), 3500);
   };
 
@@ -118,8 +162,12 @@ export const PlaybookPerformanceTrendChart: React.FC<
   };
 
   const handleTuneWorkflow = (meta: PlaybookSeriesMeta) => {
+    if (externalTuneWorkflow) {
+      externalTuneWorkflow(meta);
+      return;
+    }
     const neededBoost = Math.max(6.5, Number((93.5 - meta.currentScore).toFixed(1)));
-    setTunedMap((prev) => ({
+    setInternalTunedMap((prev) => ({
       ...prev,
       [meta.playbookId]: {
         boostPct: neededBoost,

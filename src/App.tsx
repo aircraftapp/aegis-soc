@@ -40,6 +40,7 @@ import { ProactiveZeroDayIntelligence } from './components/ProactiveZeroDayIntel
 import { DoraComplianceDashboard } from './components/DoraComplianceDashboard';
 import { Nis2RecyfGovernanceHub } from './components/Nis2RecyfGovernanceHub';
 import { SiemIntegrationHub } from './components/SiemIntegrationHub';
+import { TelecomCarrierSecurityHub } from './components/TelecomCarrierSecurityHub';
 import { LegalEvidenceVault } from './components/LegalEvidenceVault';
 import { ForensicChainOfCustodyDashboard } from './components/ForensicChainOfCustodyDashboard';
 import { PqcReadinessScorecard } from './components/PqcReadinessScorecard';
@@ -99,6 +100,7 @@ const VALID_TABS: AppNavTab[] = [
   'infra_status',
   'threat_intel',
   'siem_hub',
+  'telecom_carrier',
   'dark_web_intel',
   'zero_day_intel',
   'topology',
@@ -1656,6 +1658,10 @@ function AppContent() {
               handleSetActiveTab('edr');
             }}
             onNavigateTab={handleSetActiveTab}
+            onOpenVxlanGeneveRfc={() => {
+              setTopologySubView('vxlan_geneve');
+              handleSetActiveTab('topology');
+            }}
             onOpenComplianceArtifacts={() => setIsComplianceArtifactsOpen(true)}
             isSoarExecuting={isSoarExecuting}
           />
@@ -1835,7 +1841,7 @@ function AppContent() {
                       : 'text-slate-400 hover:text-slate-200'
                   }`}
                 >
-                  VXLAN / GENEVE Overlay Maps
+                  VXLAN / GENEVE [RFC 7348·8926]
                 </button>
                 <button
                   type="button"
@@ -1966,6 +1972,15 @@ function AppContent() {
             telemetryEvents={telemetryEvents}
             firewalls={firewalls}
             edrSensors={edrSensors}
+            onNavigateTab={handleSetActiveTab}
+          />
+        )}
+
+        {activeTab === 'telecom_carrier' && (
+          <TelecomCarrierSecurityHub
+            firewalls={firewalls}
+            edrSensors={edrSensors}
+            telemetryEvents={telemetryEvents}
             onNavigateTab={handleSetActiveTab}
           />
         )}

@@ -395,6 +395,23 @@ html.soc-light .threat-feed-item-fade-in {
     threatFeedIngestHighlightLight 1.8s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+/* Subtle staggered fade-in transition for ThreatIntelFeed table rows when filters update */
+@keyframes threatFeedRowStaggerIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 5px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.threat-feed-row-stagger {
+  animation: threatFeedRowStaggerIn 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: opacity, transform;
+}
+
 /* Animated pulse and gradient transition for ThreatIntelFeed Risk Score Badge on critical threat ingestion */
 @keyframes riskScoreGradientShift {
   0% {
@@ -506,6 +523,7 @@ html.soc-light .risk-score-badge-critical-ingested svg {
   .conn-indicator-critical,
   .svg-node-pulse-ring,
   .threat-feed-item-fade-in,
+  .threat-feed-row-stagger,
   .risk-score-badge-critical-ingested {
     animation: none;
   }
