@@ -70,6 +70,8 @@ export interface TranslationDictionary {
       sandbox: string;
       training: string;
       dora_compliance: string;
+      nis2_recyf: string;
+      siem_hub: string;
       legal_vault: string;
       chain_of_custody: string;
       six_sigma_qc: string;
@@ -334,6 +336,8 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         sandbox: 'Virtual Sandbox',
         training: 'Model Training',
         dora_compliance: 'DORA CISO Dashboard',
+        nis2_recyf: 'NIS2 & RéCyF SI Hub',
+        siem_hub: 'SIEM Hub (Splunk · QRadar · OSS)',
         legal_vault: 'Legal Evidence Vault',
         chain_of_custody: 'Chain of Custody',
         six_sigma_qc: 'Six Sigma QC (Cp/Cpk)',
@@ -598,6 +602,8 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         sandbox: 'Bac à Sable',
         training: 'Entraînement IA',
         dora_compliance: 'Tableau CISO DORA',
+        nis2_recyf: 'NIS2, RéCyF & Audit SI',
+        siem_hub: 'Hub SIEM (Splunk · QRadar · OSS)',
         legal_vault: 'Coffre Preuves Légales',
         chain_of_custody: 'Chaîne de Conservation',
         six_sigma_qc: 'Six Sigma QC (Cp/Cpk)',
@@ -862,6 +868,8 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         sandbox: 'Virtuelle Sandbox',
         training: 'Modelltraining',
         dora_compliance: 'DORA CISO-Dashboard',
+        nis2_recyf: 'NIS2 & RéCyF SI-Hub',
+        siem_hub: 'SIEM-Hub (Splunk · QRadar · OSS)',
         legal_vault: 'Rechtsbeweis-Tresor',
         chain_of_custody: 'Beweismittelkette',
         six_sigma_qc: 'Six Sigma QC (Cp/Cpk)',
@@ -1126,6 +1134,8 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         sandbox: 'Sandbox Virtual',
         training: 'Entrenamiento IA',
         dora_compliance: 'Panel CISO DORA',
+        nis2_recyf: 'Gobernanza NIS2 y RéCyF',
+        siem_hub: 'Hub SIEM (Splunk · QRadar · OSS)',
         legal_vault: 'Bóveda de Pruebas Legales',
         chain_of_custody: 'Cadena de Custodia',
         six_sigma_qc: 'Six Sigma QC (Cp/Cpk)',
@@ -1390,6 +1400,8 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         sandbox: '仮想サンドボックス',
         training: 'モデル学習',
         dora_compliance: 'DORA CISOダッシュボード',
+        nis2_recyf: 'NIS2・RéCyFガバナンス',
+        siem_hub: 'SIEM連携ハブ (Splunk・QRadar・OSS)',
         legal_vault: '法的証拠保管庫',
         chain_of_custody: '証拠保全チェーン',
         six_sigma_qc: 'Six Sigma QC (Cp/Cpk)',

@@ -1338,10 +1338,10 @@ export const SystemHealthDashboard: React.FC<SystemHealthDashboardProps> = ({
                       <div className="flex items-center gap-2.5">
                         <div className={`w-2 h-2 rounded-full shrink-0 ${
                           isQuarantined
-                            ? 'bg-red-500'
+                            ? 'bg-red-500 conn-indicator-critical'
                             : isWarning
-                              ? 'bg-amber-400'
-                              : 'bg-emerald-400'
+                              ? 'bg-amber-400 conn-indicator-warning'
+                              : 'bg-emerald-400 conn-indicator-nominal'
                         }`} />
                         <div>
                           <span className="font-bold text-slate-100 block">{device.name}</span>

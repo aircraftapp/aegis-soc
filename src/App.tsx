@@ -38,6 +38,8 @@ import { ThreatIntelFeed } from './components/ThreatIntelFeed';
 import { DarkWebThreatIntel } from './components/DarkWebThreatIntel';
 import { ProactiveZeroDayIntelligence } from './components/ProactiveZeroDayIntelligence';
 import { DoraComplianceDashboard } from './components/DoraComplianceDashboard';
+import { Nis2RecyfGovernanceHub } from './components/Nis2RecyfGovernanceHub';
+import { SiemIntegrationHub } from './components/SiemIntegrationHub';
 import { LegalEvidenceVault } from './components/LegalEvidenceVault';
 import { ForensicChainOfCustodyDashboard } from './components/ForensicChainOfCustodyDashboard';
 import { PqcReadinessScorecard } from './components/PqcReadinessScorecard';
@@ -96,6 +98,7 @@ const VALID_TABS: AppNavTab[] = [
   'cti_maps',
   'infra_status',
   'threat_intel',
+  'siem_hub',
   'dark_web_intel',
   'zero_day_intel',
   'topology',
@@ -106,6 +109,7 @@ const VALID_TABS: AppNavTab[] = [
   'ztna',
   'discovery',
   'dora_compliance',
+  'nis2_recyf',
   'legal_vault',
   'chain_of_custody',
   'six_sigma_qc',
@@ -1757,6 +1761,7 @@ function AppContent() {
               onQuarantineIp={(ip) => {
                 handleInjectIpToTable('fw-openbsd-01', '<bruteforce>', ip);
               }}
+              onOpenOssAudit={() => handleSetActiveTab('oss_sbom')}
             />
           </div>
         )}
@@ -1946,6 +1951,25 @@ function AppContent() {
           />
         )}
 
+        {activeTab === 'nis2_recyf' && (
+          <Nis2RecyfGovernanceHub
+            firewalls={firewalls}
+            edrSensors={edrSensors}
+            telemetryEvents={telemetryEvents}
+            playbooks={playbooks}
+            onNavigateTab={handleSetActiveTab}
+          />
+        )}
+
+        {activeTab === 'siem_hub' && (
+          <SiemIntegrationHub
+            telemetryEvents={telemetryEvents}
+            firewalls={firewalls}
+            edrSensors={edrSensors}
+            onNavigateTab={handleSetActiveTab}
+          />
+        )}
+
         {activeTab === 'legal_vault' && (
           <LegalEvidenceVault
             latestAnalysis={latestAnalysis}
@@ -2081,7 +2105,41 @@ function AppContent() {
 
         {activeTab === 'file_gateway' && (
           <div className="space-y-4">
-            <OtItPqcFileGateway />
+            <OtItPqcFileGateway
+              onBlockScadaSourceIp={(entry) => {
+                handleAddToGlobalDenyList({
+                  indicator: entry.ip,
+                  type: 'IPv4',
+                  severity: entry.severity,
+                  reason: entry.reason,
+                });
+                const now = new Date();
+                const ts =
+                  now.toTimeString().split(' ')[0] +
+                  '.' +
+                  String(now.getMilliseconds()).padStart(3, '0');
+                setTelemetryEvents((prev) => [
+                  {
+                    id: `evt-nozomi-${Date.now()}`,
+                    timestamp: ts,
+                    device: 'nozomi-grd-substation-01',
+                    platform: 'Linux',
+                    severity: entry.severity,
+                    srcIp: entry.ip,
+                    srcPort: 502,
+                    dstIp: '10.240.12.14',
+                    dstPort: 502,
+                    proto: 'TCP',
+                    action: 'BLOCK',
+                    message: `Nozomi Guardian + Optical Diode: Blocked ${entry.protocol} (${entry.functionCode}) from ${entry.ip}`,
+                    mitreTactic: 'Impair Process Control',
+                    mitreTechnique: 'T0855 - Unauthorized Command Message',
+                    anomalyDelta: 5.1,
+                  },
+                  ...prev.slice(0, 150),
+                ]);
+              }}
+            />
           </div>
         )}
 
@@ -2256,6 +2314,39 @@ function AppContent() {
             firewalls={firewalls}
             edrSensors={edrSensors}
             onQuarantineIp={(ip) => handleInjectIpToTable('fw-openbsd-01', '<bruteforce>', ip)}
+            onBlockPerimeterFirewall={(entry) => {
+              handleAddToGlobalDenyList({
+                indicator: entry.indicator,
+                type: 'IPv4',
+                severity: entry.severity,
+                reason: entry.reason,
+              });
+              const now = new Date();
+              const ts =
+                now.toTimeString().split(' ')[0] +
+                '.' +
+                String(now.getMilliseconds()).padStart(3, '0');
+              setTelemetryEvents((prev) => [
+                {
+                  id: `evt-darktrace-${Date.now()}`,
+                  timestamp: ts,
+                  device: 'obsd-gw-edge-alpha',
+                  platform: 'OpenBSD',
+                  severity: entry.severity,
+                  srcIp: entry.indicator,
+                  srcPort: 443,
+                  dstIp: '198.51.100.1',
+                  dstPort: 443,
+                  proto: 'TLS',
+                  action: 'BLOCK',
+                  message: `${entry.sourceSystem}: Auto-triggered perimeter firewall block for ${entry.indicator} (${entry.reason})`,
+                  mitreTactic: 'Command and Control',
+                  mitreTechnique: 'T1071.001 - Darktrace RESPOND Autonomous Block',
+                  anomalyDelta: 5.3,
+                },
+                ...prev.slice(0, 150),
+              ]);
+            }}
           />
         )}
         </main>

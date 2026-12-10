@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { 
   ShieldAlert, 
   Cpu, 
@@ -14,7 +14,9 @@ import {
   ShieldCheck,
   Lock,
   Copy,
-  Check
+  Check,
+  Search,
+  X
 } from 'lucide-react';
 import {
   FirewallNode,
@@ -41,6 +43,7 @@ import { SocGraphqlTelemetryBar } from './SocGraphqlTelemetryBar';
 import { ForensicDatabaseHealthPanel } from './ForensicDatabaseHealthPanel';
 import { SocThreatPath3D } from './SocThreatPath3D';
 import { SocActiveThreatFeedPanel } from './SocActiveThreatFeedPanel';
+import { SocChronologicalThreatTimelineChart } from './SocChronologicalThreatTimelineChart';
 import { SocMonthlyExecutiveSummaryPanel } from './SocMonthlyExecutiveSummaryPanel';
 import { useI18n } from '../i18n/translations';
 
@@ -80,9 +83,26 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
   const { t } = useI18n();
   const [radarDomainMode, setRadarDomainMode] = useState<'SPLIT' | 'IT_ONLY' | 'OT_ONLY'>('SPLIT');
   const [copiedRemediationKey, setCopiedRemediationKey] = useState<string | null>(null);
+  const [fleetSearchQuery, setFleetSearchQuery] = useState('');
   const totalBlocked = firewalls.reduce((acc, f) => acc + f.blockedToday, 0);
   const totalThroughput = firewalls.reduce((acc, f) => acc + f.throughputMbps, 0);
   const criticalEventsCount = telemetryEvents.filter(e => e.severity === 'critical').length;
+
+  const filteredOverviewFirewalls = useMemo(() => {
+    const q = fleetSearchQuery.trim().toLowerCase();
+    if (!q) return firewalls;
+    return firewalls.filter((fw) => {
+      const platformSpaced = fw.type.replace(/_/g, ' ').toLowerCase();
+      return (
+        fw.name.toLowerCase().includes(q) ||
+        fw.type.toLowerCase().includes(q) ||
+        platformSpaced.includes(q) ||
+        fw.osVersion.toLowerCase().includes(q) ||
+        fw.ip.toLowerCase().includes(q) ||
+        fw.location.toLowerCase().includes(q)
+      );
+    });
+  }, [firewalls, fleetSearchQuery]);
 
   const handleCopyRemediationSnippet = (key: string, commandText: string) => {
     if (!commandText) return;
@@ -281,6 +301,20 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
               >
                 OSS Stack [BSD·MIT·Apache]
               </button>
+              <button
+                type="button"
+                onClick={() => onNavigateTab('nis2_recyf')}
+                className="text-emerald-300 hover:text-emerald-200 bg-emerald-950/70 hover:bg-emerald-900/80 px-2.5 py-1 rounded-md border border-emerald-800/80 font-mono text-[11px] transition-colors font-semibold whitespace-nowrap"
+              >
+                NIS2 &amp; RéCyF SI [Proxmox·Veeam·FortiGate]
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigateTab('siem_hub')}
+                className="text-cyan-300 hover:text-cyan-200 bg-cyan-950/70 hover:bg-cyan-900/80 px-2.5 py-1 rounded-md border border-cyan-800/80 font-mono text-[11px] transition-colors font-semibold whitespace-nowrap"
+              >
+                SIEM Hub [Splunk·QRadar·Wazuh·ELK]
+              </button>
             </div>
             <button
               type="button"
@@ -384,6 +418,12 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
           <div className="text-[11px] text-slate-400 mt-1">Ingest · Model · Hunt · SOAR</div>
         </div>
       </div>
+
+      {/* Chronological Threat Timeline — Hourly Telemetry Volume & Alert Spikes (Recharts) */}
+      <SocChronologicalThreatTimelineChart
+        telemetryEvents={telemetryEvents}
+        firewalls={firewalls}
+      />
 
       {/* Active Threat Feed: Real-Time IOCs (IPv4, Domains, SHA-256, Thales Luna HSM) + MITRE & SOAR Details Modal */}
       <SocActiveThreatFeedPanel
@@ -649,68 +689,126 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
 
       {/* Multi-OS Firewall Fleet Overview Grid */}
       <div className="space-y-3">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-bold text-slate-100">Multi-OS & Commercial Firewall Fleet</h2>
+            <h2 className="text-base font-bold text-slate-100">Multi-OS &amp; Commercial Firewall Fleet</h2>
             <p className="text-xs text-slate-400">Stateful kernel packet engines, dynamic tables, and hardware appliances</p>
           </div>
-          <button
-            type="button"
-            onClick={() => onNavigateTab('firewalls')}
-            className="text-xs text-cyan-400 hover:text-cyan-300 font-medium flex items-center gap-1"
-          >
-            Manage Fleet Configuration <ArrowRight className="w-3.5 h-3.5" />
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {firewalls.map((fw) => (
-            <div
-              key={fw.id}
-              onClick={() => onViewFirewall(fw.id)}
-              className="bg-slate-900 hover:bg-slate-850 border border-slate-800 hover:border-slate-700 rounded-xl p-4 cursor-pointer transition-all space-y-3"
-            >
-              <div className="flex items-start justify-between">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold text-slate-100">{fw.name}</span>
-                    <span className="w-2 h-2 rounded-full bg-emerald-500" title="Enforcing" />
-                  </div>
-                  <div className="text-xs text-slate-400 font-mono mt-0.5">{fw.ip} · {fw.location}</div>
-                </div>
-                <span className="text-[11px] font-mono uppercase px-2 py-0.5 rounded bg-slate-800 text-cyan-300 border border-slate-700">
-                  {fw.type.replace('_', ' ')}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2 text-xs py-2 border-y border-slate-800/80 font-mono">
-                <div>
-                  <div className="text-[10px] text-slate-400">Rules</div>
-                  <div className="text-slate-200 tabular-nums font-semibold">{fw.activeRulesCount}</div>
-                </div>
-                <div>
-                  <div className="text-[10px] text-slate-400">Dropped</div>
-                  <div className="text-red-400 tabular-nums font-semibold">{fw.blockedToday.toLocaleString()}</div>
-                </div>
-                <div>
-                  <div className="text-[10px] text-slate-400">Bandwidth</div>
-                  <div className="text-slate-200 tabular-nums font-semibold">{(fw.throughputMbps / 1000).toFixed(1)}G</div>
-                </div>
-              </div>
-
-              <div className="text-xs space-y-1">
-                <div className="text-[11px] text-slate-400 font-medium">Dynamic Blacklist Tables:</div>
-                <div className="flex flex-wrap gap-1.5 font-mono text-[11px]">
-                  {fw.activeDynamicTables.map((t, idx) => (
-                    <span key={idx} className="px-2 py-0.5 rounded bg-slate-950 border border-slate-800 text-slate-300">
-                      {t.tableName} ({t.entryCount})
-                    </span>
-                  ))}
-                </div>
-              </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative min-w-[260px] flex-1 sm:flex-initial">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                aria-label="Filter active firewall fleet nodes by name, platform, or IP address"
+                placeholder="Search by name, platform, or IP..."
+                value={fleetSearchQuery}
+                onChange={(e) => setFleetSearchQuery(e.target.value)}
+                className="w-full bg-slate-900 border border-slate-800 rounded-lg pl-9 pr-8 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500/70 transition-colors"
+              />
+              {fleetSearchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setFleetSearchQuery('')}
+                  aria-label="Clear firewall fleet search"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 transition-colors cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
-          ))}
+            <span className="text-xs font-mono text-slate-400 tabular-nums whitespace-nowrap">
+              {filteredOverviewFirewalls.length} / {firewalls.length} nodes
+            </span>
+            <button
+              type="button"
+              onClick={() => onNavigateTab('firewalls')}
+              className="text-xs text-cyan-400 hover:text-cyan-300 font-medium flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Manage Fleet Configuration <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
+
+        {filteredOverviewFirewalls.length === 0 ? (
+          <div className="bg-slate-900 border border-slate-800 rounded-xl p-6 text-center space-y-2">
+            <div className="text-sm font-semibold text-slate-200">
+              No active firewall nodes match &ldquo;{fleetSearchQuery}&rdquo;
+            </div>
+            <p className="text-xs text-slate-400">
+              Try searching by node name, platform (e.g. OpenBSD, FreeBSD, Linux, NSX, Palo Alto), or IP address.
+            </p>
+            <button
+              type="button"
+              onClick={() => setFleetSearchQuery('')}
+              className="mt-1 px-3 py-1.5 text-xs font-medium text-cyan-300 bg-slate-950 hover:bg-slate-800 border border-slate-700 rounded-lg transition-colors cursor-pointer"
+            >
+              Reset Filter
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {filteredOverviewFirewalls.map((fw) => (
+              <div
+                key={fw.id}
+                onClick={() => onViewFirewall(fw.id)}
+                className="fw-fleet-card bg-slate-900 hover:bg-slate-900/95 border border-slate-800 rounded-xl p-4 cursor-pointer space-y-3"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-bold text-slate-100 truncate">{fw.name}</span>
+                      <span
+                        className={`w-2 h-2 rounded-full shrink-0 ${
+                          fw.status === 'enforcing'
+                            ? 'bg-emerald-500 conn-indicator-nominal'
+                            : fw.status === 'monitoring'
+                              ? 'bg-cyan-400 conn-indicator-cyan'
+                              : 'bg-amber-400 conn-indicator-warning'
+                        }`}
+                        title={fw.status}
+                      />
+                    </div>
+                    <div className="text-xs text-slate-400 font-mono mt-0.5 truncate">{fw.ip} · {fw.location}</div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <span className="text-[11px] font-mono uppercase text-cyan-300 font-semibold">
+                      {fw.type.replace(/_/g, ' ')}
+                    </span>
+                    <div className="text-[10px] font-mono text-slate-500 tabular-nums">
+                      {fw.osVersion}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 text-xs py-2 border-y border-slate-800/80 font-mono">
+                  <div>
+                    <div className="text-[10px] text-slate-400">Rules</div>
+                    <div className="text-slate-200 tabular-nums font-semibold">{fw.activeRulesCount}</div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] text-slate-400">Dropped</div>
+                    <div className="text-red-400 tabular-nums font-semibold">{fw.blockedToday.toLocaleString()}</div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] text-slate-400">Bandwidth</div>
+                    <div className="text-slate-200 tabular-nums font-semibold">{(fw.throughputMbps / 1000).toFixed(1)}G</div>
+                  </div>
+                </div>
+
+                <div className="text-xs space-y-1">
+                  <div className="text-[11px] text-slate-400 font-medium">Dynamic Blacklist Tables:</div>
+                  <div className="flex flex-wrap gap-1.5 font-mono text-[11px]">
+                    {fw.activeDynamicTables.map((t, idx) => (
+                      <span key={idx} className="px-2 py-0.5 rounded bg-slate-950 border border-slate-800 text-slate-300">
+                        {t.tableName} ({t.entryCount})
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* EDR Sensor Nodes Preview */}
@@ -736,12 +834,26 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
               onClick={() => onViewEdr(edr.id)}
               className="bg-slate-900 hover:bg-slate-850 border border-slate-800 hover:border-slate-700 rounded-xl p-3.5 cursor-pointer transition-all space-y-2.5"
             >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-100 truncate">{edr.hostname}</span>
-                <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
-                  edr.status === 'warning'
-                    ? 'bg-amber-950 text-amber-300 border border-amber-800'
-                    : 'bg-emerald-950 text-emerald-300 border border-emerald-800'
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    className={`w-2 h-2 rounded-full shrink-0 ${
+                      edr.status === 'quarantined'
+                        ? 'bg-red-500 conn-indicator-critical'
+                        : edr.status === 'warning'
+                          ? 'bg-amber-400 conn-indicator-warning'
+                          : 'bg-emerald-400 conn-indicator-nominal'
+                    }`}
+                    title={`Connection: ${edr.status}`}
+                  />
+                  <span className="text-xs font-bold text-slate-100 truncate">{edr.hostname}</span>
+                </div>
+                <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded shrink-0 ${
+                  edr.status === 'quarantined'
+                    ? 'bg-red-950 text-red-300 border border-red-800'
+                    : edr.status === 'warning'
+                      ? 'bg-amber-950 text-amber-300 border border-amber-800'
+                      : 'bg-emerald-950 text-emerald-300 border border-emerald-800'
                 }`}>
                   {edr.status}
                 </span>

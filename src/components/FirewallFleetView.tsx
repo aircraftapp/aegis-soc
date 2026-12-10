@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { 
   Shield, 
   Terminal, 
@@ -28,6 +28,7 @@ import {
 import { FirewallNode, FirewallType, EdrSensor, AdaptiveFirewallRule } from '../types/security';
 import { NsxControlPlanePanel } from './NsxControlPlanePanel';
 import { RpkiRouteMapRejectionRequest } from './RpkiHijackAlertCenter';
+import { FirewallRuleUsageChart, RuleSyncStatus } from './FirewallRuleUsageChart';
 
 interface FirewallFleetViewProps {
   firewalls: FirewallNode[];
@@ -59,6 +60,93 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
   const [newIpInput, setNewIpInput] = useState('198.51.100.187');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [cliOutput, setCliOutput] = useState<string | null>(null);
+
+  // Per-node firewall rule synchronization status (drives smooth CSS transition badges)
+  const syncTimersRef = useRef<Record<string, number>>({});
+  const [nodeSyncStates, setNodeSyncStates] = useState<
+    Record<string, { state: RuleSyncStatus; lastSyncedAt: string; latencyMs: number }>
+  >(() => {
+    const initial: Record<
+      string,
+      { state: RuleSyncStatus; lastSyncedAt: string; latencyMs: number }
+    > = {};
+    firewalls.forEach((fw, idx) => {
+      const hasDrift =
+        fw.status === 'degraded' || fw.status === 'monitoring' || idx === 2;
+      initial[fw.id] = {
+        state: hasDrift ? 'drift' : 'synced',
+        lastSyncedAt: hasDrift ? '14m ago' : 'Just synced',
+        latencyMs: Math.max(1, Math.round(fw.latencyMs * 2.4)),
+      };
+    });
+    return initial;
+  });
+
+  useEffect(() => {
+    setNodeSyncStates((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      firewalls.forEach((fw) => {
+        if (!next[fw.id]) {
+          changed = true;
+          next[fw.id] = {
+            state: fw.status === 'degraded' ? 'drift' : 'synced',
+            lastSyncedAt: 'Just synced',
+            latencyMs: Math.max(1, Math.round(fw.latencyMs * 2.4)),
+          };
+        }
+      });
+      return changed ? next : prev;
+    });
+  }, [firewalls]);
+
+  useEffect(() => {
+    return () => {
+      Object.values(syncTimersRef.current).forEach((timerId) => {
+        window.clearTimeout(timerId);
+      });
+    };
+  }, []);
+
+  const triggerNodeRuleSync = useCallback((fwId: string) => {
+    if (syncTimersRef.current[fwId]) {
+      window.clearTimeout(syncTimersRef.current[fwId]);
+    }
+    setNodeSyncStates((prev) => ({
+      ...prev,
+      [fwId]: {
+        state: 'syncing',
+        lastSyncedAt: 'Pushing rules…',
+        latencyMs: prev[fwId]?.latencyMs ?? 4,
+      },
+    }));
+
+    syncTimersRef.current[fwId] = window.setTimeout(() => {
+      const utcStamp = new Date().toISOString().slice(11, 19) + 'Z';
+      setNodeSyncStates((prev) => ({
+        ...prev,
+        [fwId]: {
+          state: 'synced',
+          lastSyncedAt: utcStamp,
+          latencyMs: Math.max(1, Math.min(18, (prev[fwId]?.latencyMs ?? 4))),
+        },
+      }));
+      delete syncTimersRef.current[fwId];
+    }, 760);
+  }, []);
+
+  const triggerFleetRuleSync = useCallback(() => {
+    firewalls.forEach((fw, index) => {
+      window.setTimeout(() => {
+        triggerNodeRuleSync(fw.id);
+      }, index * 70);
+    });
+  }, [firewalls, triggerNodeRuleSync]);
+
+  const isAnyNodeSyncing = useMemo(
+    () => Object.values(nodeSyncStates).some((s) => s.state === 'syncing'),
+    [nodeSyncStates]
+  );
 
   // Simulated local sensor overrides for testing EDR anomaly spikes
   const [simulatedScoreSpikes, setSimulatedScoreSpikes] = useState<Record<string, number>>({});
@@ -248,9 +336,16 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
           : filterType === 'commercial' 
             ? ['palo_alto', 'fortinet', 'cisco_firepower', 'checkpoint_quantum'].includes(f.type)
             : f.type === filterType;
-    const matchesSearch = f.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      f.ip.includes(searchTerm) ||
-      f.location.toLowerCase().includes(searchTerm.toLowerCase());
+    const query = searchTerm.trim().toLowerCase();
+    const platformLabel = f.type.replace(/_/g, ' ').toLowerCase();
+    const matchesSearch =
+      !query ||
+      f.name.toLowerCase().includes(query) ||
+      f.type.toLowerCase().includes(query) ||
+      platformLabel.includes(query) ||
+      f.osVersion.toLowerCase().includes(query) ||
+      f.ip.toLowerCase().includes(query) ||
+      f.location.toLowerCase().includes(query);
     return matchesType && matchesSearch;
   });
 
@@ -334,6 +429,7 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
     const targetFw = firewalls.find(f => f.id === targetFwId) || firewalls[0];
     const targetTable = targetFw.activeDynamicTables[0]?.tableName || '<bruteforce>';
     onInjectIpToTable(targetFw.id, targetTable, rule.breachingHostDetails.ip);
+    triggerNodeRuleSync(targetFw.id);
     setCliOutput(
       `[ADAPTIVE ENFORCEMENT] Host ${rule.breachingHostDetails.hostname} (${rule.breachingHostDetails.ip}) dynamically injected into ${targetFw.name} table ${targetTable} for zone ${rule.firewallZone}.`
     );
@@ -679,17 +775,26 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
                                 {rule.id}
                               </span>
                               {isTriggered ? (
-                                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-bold font-mono bg-red-950 text-red-300 border border-red-700 animate-pulse">
-                                  <span className="w-1.5 h-1.5 rounded-full bg-red-400" />
-                                  TRIGGERED & ENFORCING
+                                <span
+                                  key={`${rule.id}-triggered`}
+                                  className="fw-sync-badge fw-sync-badge-enter inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-bold font-mono bg-red-950 text-red-300 border border-red-700"
+                                >
+                                  <AlertOctagon className="w-3 h-3 text-red-400" />
+                                  TRIGGERED &amp; ENFORCING
                                 </span>
                               ) : rule.isEnabled ? (
-                                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-bold font-mono bg-emerald-950/60 text-emerald-300 border border-emerald-800">
-                                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                                  ARMED & MONITORING
+                                <span
+                                  key={`${rule.id}-armed`}
+                                  className="fw-sync-badge fw-sync-badge-synced inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-bold font-mono bg-emerald-950/60 text-emerald-300 border border-emerald-800"
+                                >
+                                  <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                                  ARMED &amp; SYNCED
                                 </span>
                               ) : (
-                                <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-slate-900 text-slate-500 border border-slate-800">
+                                <span
+                                  key={`${rule.id}-disabled`}
+                                  className="fw-sync-badge fw-sync-badge-enter inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-mono bg-slate-900 text-slate-400 border border-slate-800"
+                                >
                                   DISABLED
                                 </span>
                               )}
@@ -908,15 +1013,40 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
               </button>
             </div>
 
-            <div className="relative min-w-[220px]">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                placeholder="Filter firewall nodes..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-9 pr-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500/60"
-              />
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="relative min-w-[240px] flex-1 sm:flex-initial">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  aria-label="Filter active firewall fleet nodes by name, platform, or IP address"
+                  placeholder="Search by name, platform, or IP..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-9 pr-8 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500/70 transition-colors"
+                />
+                {searchTerm && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchTerm('')}
+                    aria-label="Clear firewall node search"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 transition-colors cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+              <span className="hidden xl:inline text-[11px] font-mono text-slate-400 tabular-nums whitespace-nowrap">
+                {filteredFws.length}/{firewalls.length}
+              </span>
+              <button
+                type="button"
+                onClick={triggerFleetRuleSync}
+                className="px-3 py-1.5 text-xs font-medium text-cyan-300 bg-slate-950 hover:bg-slate-800 border border-slate-700 hover:border-cyan-600/60 rounded-lg inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                title="Re-synchronize firewall rule policies across all fleet nodes"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isAnyNodeSyncing ? 'animate-spin text-cyan-400' : ''}`} />
+                <span>{isAnyNodeSyncing ? 'Syncing Fleet…' : 'Sync All Rules'}</span>
+              </button>
             </div>
           </div>
 
@@ -924,38 +1054,100 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* Left Column: Firewall Cards */}
             <div className="lg:col-span-5 space-y-3">
-              {filteredFws.map((fw) => {
+              {filteredFws.length === 0 ? (
+                <div className="p-6 rounded-xl bg-slate-900 border border-slate-800 text-center space-y-2">
+                  <div className="text-sm font-semibold text-slate-200">
+                    No firewall nodes match your filter
+                  </div>
+                  <p className="text-xs text-slate-400">
+                    Search by node name, platform (OpenBSD PF, FreeBSD IPFW, Linux nftables, NSX, Palo Alto), or IP address.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchTerm('');
+                      setFilterType('all');
+                    }}
+                    className="mt-1 px-3 py-1.5 text-xs font-medium text-cyan-300 bg-slate-950 hover:bg-slate-800 border border-slate-700 rounded-lg transition-colors cursor-pointer"
+                  >
+                    Reset Search &amp; Platform Filters
+                  </button>
+                </div>
+              ) : filteredFws.map((fw) => {
                 const isSelected = fw.id === activeFw.id;
+                const syncMeta = nodeSyncStates[fw.id] ?? {
+                  state: 'synced' as RuleSyncStatus,
+                  lastSyncedAt: 'Just synced',
+                  latencyMs: 3,
+                };
                 return (
                   <div
                     key={fw.id}
                     onClick={() => onSelectFw(fw.id)}
-                    className={`p-4 rounded-xl border transition-all cursor-pointer ${
+                    className={`fw-fleet-card p-4 rounded-xl border cursor-pointer ${
                       isSelected
-                        ? 'bg-slate-850 border-cyan-500/70 shadow-md shadow-cyan-950/20'
-                        : 'bg-slate-900/80 border-slate-800 hover:border-slate-700 hover:bg-slate-850/50'
+                        ? 'bg-slate-850 border-cyan-500/80 shadow-md shadow-cyan-950/25'
+                        : 'bg-slate-900/85 border-slate-800 hover:bg-slate-900'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-3">
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-sm text-slate-100">{fw.name}</span>
-                          <span className={`w-2 h-2 rounded-full ${
-                            fw.status === 'enforcing' ? 'bg-emerald-400' : fw.status === 'monitoring' ? 'bg-cyan-400' : 'bg-amber-400'
-                          }`} />
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span
+                            className={`w-2 h-2 rounded-full shrink-0 ${
+                              fw.status === 'enforcing'
+                                ? 'bg-emerald-400 conn-indicator-nominal'
+                                : fw.status === 'monitoring'
+                                  ? 'bg-cyan-400 conn-indicator-cyan'
+                                  : 'bg-amber-400 conn-indicator-warning'
+                            }`}
+                            title={`Link status: ${fw.status}`}
+                          />
+                          <span className="font-bold text-sm text-slate-100 truncate">{fw.name}</span>
+                          <button
+                            key={`${fw.id}-badge-${syncMeta.state}`}
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              triggerNodeRuleSync(fw.id);
+                            }}
+                            title={`Rule Sync: ${syncMeta.state.toUpperCase()} (${syncMeta.lastSyncedAt}) — click to re-sync`}
+                            className={`fw-sync-badge inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[10px] font-mono font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
+                              syncMeta.state === 'syncing'
+                                ? 'fw-sync-badge-syncing bg-cyan-950/70 text-cyan-300 border-cyan-700'
+                                : syncMeta.state === 'drift'
+                                  ? 'fw-sync-badge-drift bg-amber-950/60 text-amber-300 border-amber-700'
+                                  : 'fw-sync-badge-synced bg-emerald-950/60 text-emerald-300 border-emerald-800'
+                            }`}
+                          >
+                            {syncMeta.state === 'syncing' ? (
+                              <RefreshCw className="w-2.5 h-2.5 animate-spin" />
+                            ) : syncMeta.state === 'drift' ? (
+                              <AlertTriangle className="w-2.5 h-2.5" />
+                            ) : (
+                              <CheckCircle2 className="w-2.5 h-2.5" />
+                            )}
+                            <span>
+                              {syncMeta.state === 'syncing'
+                                ? 'Syncing…'
+                                : syncMeta.state === 'drift'
+                                  ? 'Policy Drift'
+                                  : 'Rules Synced'}
+                            </span>
+                          </button>
                         </div>
                         <div className="text-xs font-mono text-slate-400 flex items-center gap-2">
                           <span>{fw.ip}</span>
-                          <span>•</span>
-                          <span>{fw.location}</span>
+                          <span>·</span>
+                          <span className="truncate">{fw.location}</span>
                         </div>
                       </div>
 
-                      <div className="text-right">
-                        <span className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-slate-800 text-cyan-300 border border-slate-700">
-                          {fw.type.replace('_', ' ').toUpperCase()}
+                      <div className="text-right shrink-0">
+                        <span className="text-[11px] font-mono font-semibold text-cyan-300">
+                          {fw.type.replace(/_/g, ' ').toUpperCase()}
                         </span>
-                        <div className="text-[11px] font-mono text-slate-400 mt-1 tabular-nums">
+                        <div className="text-[11px] font-mono text-slate-400 mt-0.5 tabular-nums">
                           {fw.osVersion}
                         </div>
                       </div>
@@ -971,8 +1163,8 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
                         <span className="font-semibold text-cyan-400 tabular-nums">{fw.blockedToday.toLocaleString()}</span>
                       </div>
                       <div>
-                        <span className="text-[10px] text-slate-500 block">UPTIME</span>
-                        <span className="font-semibold text-slate-300">{fw.uptime}</span>
+                        <span className="text-[10px] text-slate-500 block">LAST SYNC</span>
+                        <span className="font-semibold text-slate-300 tabular-nums">{syncMeta.lastSyncedAt}</span>
                       </div>
                     </div>
                   </div>
@@ -982,37 +1174,80 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
 
             {/* Right Column: Active Node Deep Dive & Dynamic Table Management */}
             <div className="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-5">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-800">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h2 className="text-base font-bold text-slate-100">{activeFw.name}</h2>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-800">
-                      ACTIVE ORCHESTRATION
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-400 font-mono mt-0.5">
-                    Node IP: {activeFw.ip} · Engine: {activeFw.type} · Managed via Automated API / SSH-agent
-                  </p>
-                </div>
+              {(() => {
+                const activeSync = nodeSyncStates[activeFw.id] ?? {
+                  state: 'synced' as RuleSyncStatus,
+                  lastSyncedAt: 'Just synced',
+                  latencyMs: 3,
+                };
+                return (
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-800">
+                    <div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h2 className="text-base font-bold text-slate-100">{activeFw.name}</h2>
+                        <span
+                          key={`active-sync-${activeFw.id}-${activeSync.state}`}
+                          className={`fw-sync-badge inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded border text-[11px] font-mono font-semibold whitespace-nowrap ${
+                            activeSync.state === 'syncing'
+                              ? 'fw-sync-badge-syncing bg-cyan-950/70 text-cyan-300 border-cyan-700'
+                              : activeSync.state === 'drift'
+                                ? 'fw-sync-badge-drift bg-amber-950/60 text-amber-300 border-amber-700'
+                                : 'fw-sync-badge-synced bg-emerald-950/60 text-emerald-300 border-emerald-800'
+                          }`}
+                        >
+                          {activeSync.state === 'syncing' ? (
+                            <RefreshCw className="w-3 h-3 animate-spin" />
+                          ) : activeSync.state === 'drift' ? (
+                            <AlertTriangle className="w-3 h-3" />
+                          ) : (
+                            <CheckCircle2 className="w-3 h-3" />
+                          )}
+                          <span>
+                            {activeSync.state === 'syncing'
+                              ? 'Synchronizing Policy…'
+                              : activeSync.state === 'drift'
+                                ? 'Rule Drift Detected'
+                                : `Rules Synced · ${activeSync.latencyMs}ms`}
+                          </span>
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-400 font-mono mt-0.5 tabular-nums">
+                        Node IP: {activeFw.ip} · Engine: {activeFw.type} · {activeFw.activeRulesCount} active rules · Last sync: {activeSync.lastSyncedAt}
+                      </p>
+                    </div>
 
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleSimulateCli(activeFw)}
-                    className="px-3 py-1.5 text-xs font-medium text-slate-200 bg-slate-800 hover:bg-slate-700 rounded-lg border border-slate-700 flex items-center gap-1.5 transition-colors"
-                  >
-                    <Terminal className="w-3.5 h-3.5 text-cyan-400" />
-                    Query Kernel State
-                  </button>
-                </div>
-              </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => triggerNodeRuleSync(activeFw.id)}
+                        className="px-3 py-1.5 text-xs font-medium text-cyan-300 bg-slate-950 hover:bg-slate-800 rounded-lg border border-slate-700 flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+                      >
+                        <RefreshCw
+                          className={`w-3.5 h-3.5 ${
+                            activeSync.state === 'syncing' ? 'animate-spin text-cyan-400' : ''
+                          }`}
+                        />
+                        Sync Rules
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSimulateCli(activeFw)}
+                        className="px-3 py-1.5 text-xs font-medium text-slate-200 bg-slate-800 hover:bg-slate-700 rounded-lg border border-slate-700 flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+                      >
+                        <Terminal className="w-3.5 h-3.5 text-cyan-400" />
+                        Query Kernel State
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Dynamic Tables & IP Blacklist Ingestion */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
                     <Layers className="w-3.5 h-3.5 text-cyan-400" />
-                    Active Dynamic Kernel Tables & Address Sets
+                    Active Dynamic Kernel Tables &amp; Address Sets
                   </span>
                   <span className="text-xs text-slate-500 font-mono">
                     Zero-reload instant kernel update
@@ -1034,9 +1269,10 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
                       if (newIpInput) {
                         const targetTable = activeFw.activeDynamicTables[0]?.tableName || '<bruteforce>';
                         onInjectIpToTable(activeFw.id, targetTable, newIpInput);
+                        triggerNodeRuleSync(activeFw.id);
                       }
                     }}
-                    className="px-3 py-1.5 text-xs font-semibold text-slate-950 bg-cyan-400 hover:bg-cyan-300 rounded-lg flex items-center gap-1 transition-colors whitespace-nowrap"
+                    className="px-3 py-1.5 text-xs font-semibold text-slate-950 bg-cyan-400 hover:bg-cyan-300 rounded-lg flex items-center gap-1 transition-colors whitespace-nowrap cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     Inject Blacklist IP
@@ -1062,8 +1298,11 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
                             <span>{ip}</span>
                             <button
                               type="button"
-                              onClick={() => onRemoveIpFromTable(activeFw.id, t.tableName, ip)}
-                              className="text-slate-400 hover:text-red-400 transition-colors"
+                              onClick={() => {
+                                onRemoveIpFromTable(activeFw.id, t.tableName, ip);
+                                triggerNodeRuleSync(activeFw.id);
+                              }}
+                              className="text-slate-400 hover:text-red-400 transition-colors cursor-pointer"
                               title="Remove IP from table"
                             >
                               <Trash2 className="w-3 h-3" />
@@ -1121,6 +1360,16 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
               )}
             </div>
           </div>
+
+          {/* Recharts Rule Usage Frequency & Hit-Count Breakdown */}
+          {activeFw && (
+            <FirewallRuleUsageChart
+              firewalls={firewalls}
+              activeFw={activeFw}
+              nodeSyncStates={nodeSyncStates}
+              onSyncNode={triggerNodeRuleSync}
+            />
+          )}
         </>
       )}
 

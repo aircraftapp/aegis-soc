@@ -59,6 +59,26 @@
   }
 }
 
+@keyframes telemetrySlideIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(-18px, -8px, 0) scale(0.985);
+  }
+  68% {
+    opacity: 1;
+    transform: translate3d(2px, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.telemetry-event-slide-in {
+  animation: telemetrySlideIn 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
 .telemetry-card-pulse-critical {
   animation: telemetryPulseCritical 2.1s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
@@ -67,10 +87,439 @@
   animation: telemetryPulseHigh 2.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
+.telemetry-event-slide-in.telemetry-card-pulse-critical {
+  animation:
+    telemetrySlideIn 280ms cubic-bezier(0.16, 1, 0.3, 1) both,
+    telemetryPulseCritical 2.1s cubic-bezier(0.4, 0, 0.6, 1) 280ms infinite;
+}
+
+.telemetry-event-slide-in.telemetry-card-pulse-high {
+  animation:
+    telemetrySlideIn 280ms cubic-bezier(0.16, 1, 0.3, 1) both,
+    telemetryPulseHigh 2.5s cubic-bezier(0.4, 0, 0.6, 1) 280ms infinite;
+}
+
+/* Smooth CSS transition animations for Firewall Rule Synchronization Status Badges */
+@keyframes fwSyncStatusSettle {
+  0% {
+    opacity: 0.65;
+    transform: translate3d(0, -2px, 0) scale(0.96);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1.025);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes fwSyncSweep {
+  0% {
+    transform: translate3d(-115%, 0, 0);
+  }
+  100% {
+    transform: translate3d(115%, 0, 0);
+  }
+}
+
+@keyframes fwSyncConfirmGlow {
+  0% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.42);
+  }
+  70% {
+    box-shadow: 0 0 0 5px rgba(16, 185, 129, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+  }
+}
+
+@keyframes fwSyncDriftPulse {
+  0%, 100% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.3);
+  }
+  50% {
+    opacity: 0.9;
+    box-shadow: 0 0 0 4px rgba(245, 158, 11, 0);
+  }
+}
+
+.fw-sync-badge {
+  position: relative;
+  overflow: hidden;
+  transition:
+    color 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform, opacity;
+}
+
+.fw-sync-badge-enter {
+  animation: fwSyncStatusSettle 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.fw-sync-badge-synced {
+  animation:
+    fwSyncStatusSettle 240ms cubic-bezier(0.16, 1, 0.3, 1) both,
+    fwSyncConfirmGlow 750ms cubic-bezier(0.16, 1, 0.3, 1) 1;
+}
+
+.fw-sync-badge-syncing::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    105deg,
+    transparent 20%,
+    rgba(34, 211, 238, 0.24) 50%,
+    transparent 80%
+  );
+  animation: fwSyncSweep 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
+.fw-sync-badge-drift {
+  animation:
+    fwSyncStatusSettle 240ms cubic-bezier(0.16, 1, 0.3, 1) both,
+    fwSyncDriftPulse 2.4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+/* Smooth scaling and border highlight hover transition for Firewall Fleet Cards */
+.fw-fleet-card {
+  transform: translate3d(0, 0, 0) scale(1);
+  transition:
+    transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+.fw-fleet-card:hover,
+.fw-fleet-card:focus-visible {
+  transform: translate3d(0, -1px, 0) scale(1.015);
+  border-color: rgba(34, 211, 238, 0.72);
+  box-shadow:
+    0 10px 24px -10px rgba(2, 6, 23, 0.75),
+    0 0 0 1px rgba(34, 211, 238, 0.24);
+}
+
+.fw-fleet-card:active {
+  transform: translate3d(0, 0, 0) scale(1.004);
+}
+
+html.soc-light .fw-fleet-card:hover,
+html.soc-light .fw-fleet-card:focus-visible {
+  border-color: #0284c7 !important;
+  box-shadow:
+    0 10px 22px -10px rgba(15, 23, 42, 0.2),
+    0 0 0 1px rgba(2, 132, 199, 0.28);
+}
+
+/* Smooth pulsing CSS keyframes for Active Packet Flow Lines & Connection Status Indicators */
+@keyframes packetFlowDash {
+  0% {
+    stroke-dashoffset: 36;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes packetFlowPulse {
+  0%, 100% {
+    opacity: 0.68;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes connPulseNominal {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55);
+  }
+  50% {
+    transform: scale(1.12);
+    box-shadow: 0 0 0 6px rgba(16, 185, 129, 0);
+  }
+}
+
+@keyframes connPulseCyan {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(34, 211, 238, 0.55);
+  }
+  50% {
+    transform: scale(1.12);
+    box-shadow: 0 0 0 6px rgba(34, 211, 238, 0);
+  }
+}
+
+@keyframes connPulseWarning {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.58);
+  }
+  50% {
+    transform: scale(1.14);
+    box-shadow: 0 0 0 6px rgba(245, 158, 11, 0);
+  }
+}
+
+@keyframes connPulseCritical {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.65);
+  }
+  50% {
+    transform: scale(1.16);
+    box-shadow: 0 0 0 7px rgba(239, 68, 68, 0);
+  }
+}
+
+@keyframes svgNodePulseRing {
+  0% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  70% {
+    opacity: 0;
+    transform: scale(1.48);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.48);
+  }
+}
+
+.packet-flow-line {
+  animation: packetFlowPulse 2.4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.packet-flow-stream {
+  stroke-dasharray: 8 4;
+  animation:
+    packetFlowDash 1.35s linear infinite,
+    packetFlowPulse 2.4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.packet-flow-stream-fast {
+  stroke-dasharray: 10 4;
+  animation:
+    packetFlowDash 0.85s linear infinite,
+    packetFlowPulse 1.9s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.packet-flow-stream-degraded {
+  stroke-dasharray: 6 6;
+  animation:
+    packetFlowDash 2.2s linear infinite,
+    packetFlowPulse 1.8s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.conn-indicator-nominal {
+  animation: connPulseNominal 2.2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  will-change: transform, box-shadow;
+}
+
+.conn-indicator-cyan {
+  animation: connPulseCyan 2.2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  will-change: transform, box-shadow;
+}
+
+.conn-indicator-warning {
+  animation: connPulseWarning 1.85s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  will-change: transform, box-shadow;
+}
+
+.conn-indicator-critical {
+  animation: connPulseCritical 1.45s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  will-change: transform, box-shadow;
+}
+
+.svg-node-pulse-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: svgNodePulseRing 2.5s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+/* Subtle fade-in transition animation for newly ingested ThreatIntelFeed items */
+@keyframes threatFeedFadeIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes threatFeedIngestHighlight {
+  0% {
+    background-color: rgba(34, 211, 238, 0.14);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+@keyframes threatFeedIngestHighlightLight {
+  0% {
+    background-color: rgba(2, 132, 199, 0.12);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+.threat-feed-item-fade-in {
+  animation:
+    threatFeedFadeIn 420ms cubic-bezier(0.16, 1, 0.3, 1) both,
+    threatFeedIngestHighlight 1.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: opacity, transform;
+}
+
+html.soc-light .threat-feed-item-fade-in {
+  animation:
+    threatFeedFadeIn 420ms cubic-bezier(0.16, 1, 0.3, 1) both,
+    threatFeedIngestHighlightLight 1.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Animated pulse and gradient transition for ThreatIntelFeed Risk Score Badge on critical threat ingestion */
+@keyframes riskScoreGradientShift {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes riskScoreCriticalPulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow:
+      0 0 0 0 rgba(244, 63, 94, 0.52),
+      0 0 14px -2px rgba(239, 68, 68, 0.4);
+  }
+  50% {
+    transform: scale(1.028);
+    box-shadow:
+      0 0 0 6px rgba(244, 63, 94, 0),
+      0 0 22px 0 rgba(245, 158, 11, 0.38);
+  }
+}
+
+.risk-score-badge {
+  background-size: 220% 220%;
+  transition:
+    background-position 450ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 300ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 300ms cubic-bezier(0.16, 1, 0.3, 1),
+    color 300ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform, box-shadow, background-position;
+}
+
+.risk-score-badge-critical-ingested {
+  background-image: linear-gradient(
+    115deg,
+    rgba(136, 19, 55, 0.95) 0%,
+    rgba(220, 38, 38, 0.92) 38%,
+    rgba(217, 119, 6, 0.88) 70%,
+    rgba(190, 18, 60, 0.95) 100%
+  );
+  border-color: rgba(251, 113, 133, 0.88);
+  color: #fff1f2;
+  animation:
+    riskScoreGradientShift 2.6s ease-in-out infinite,
+    riskScoreCriticalPulse 1.8s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.risk-score-badge-elevated {
+  background-image: linear-gradient(
+    115deg,
+    rgba(120, 53, 15, 0.72) 0%,
+    rgba(153, 27, 27, 0.68) 100%
+  );
+  border-color: rgba(245, 158, 11, 0.55);
+  color: #fef3c7;
+}
+
+.risk-score-badge-nominal {
+  background-image: linear-gradient(
+    115deg,
+    rgba(6, 78, 59, 0.72) 0%,
+    rgba(14, 116, 144, 0.68) 100%
+  );
+  border-color: rgba(16, 185, 129, 0.55);
+  color: #d1fae5;
+}
+
+html.soc-light .risk-score-badge-critical-ingested {
+  background-image: linear-gradient(
+    115deg,
+    #be123c 0%,
+    #dc2626 40%,
+    #d97706 72%,
+    #e11d48 100%
+  ) !important;
+  border-color: #9f1239 !important;
+  color: #ffffff !important;
+}
+
+html.soc-light .risk-score-badge-critical-ingested span,
+html.soc-light .risk-score-badge-critical-ingested svg {
+  color: #ffffff !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .telemetry-event-slide-in,
   .telemetry-card-pulse-critical,
-  .telemetry-card-pulse-high {
+  .telemetry-card-pulse-high,
+  .telemetry-event-slide-in.telemetry-card-pulse-critical,
+  .telemetry-event-slide-in.telemetry-card-pulse-high,
+  .fw-sync-badge-enter,
+  .fw-sync-badge-synced,
+  .fw-sync-badge-drift,
+  .fw-sync-badge-syncing::after,
+  .packet-flow-line,
+  .packet-flow-stream,
+  .packet-flow-stream-fast,
+  .packet-flow-stream-degraded,
+  .conn-indicator-nominal,
+  .conn-indicator-cyan,
+  .conn-indicator-warning,
+  .conn-indicator-critical,
+  .svg-node-pulse-ring,
+  .threat-feed-item-fade-in,
+  .risk-score-badge-critical-ingested {
     animation: none;
+  }
+
+  .fw-sync-badge,
+  .fw-fleet-card,
+  .risk-score-badge {
+    transition-duration: 0.01ms;
+  }
+
+  .fw-fleet-card:hover,
+  .fw-fleet-card:focus-visible,
+  .fw-fleet-card:active {
+    transform: none;
   }
 }
 

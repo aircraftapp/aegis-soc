@@ -26,6 +26,9 @@ import {
   Server,
   Zap,
   Sparkles,
+  ClipboardCheck,
+  Activity,
+  FileSpreadsheet,
 } from 'lucide-react';
 import { AppNavTab } from './TopNav';
 import {
@@ -51,6 +54,7 @@ import { useI18n, SUPPORTED_LANGUAGES } from '../i18n/translations';
 import { useFirebase } from '../context/FirebaseContext';
 import { AegisCoreLogo } from './AegisCoreLogo';
 import { HeroNetworkTrafficCanvas } from './HeroNetworkTrafficCanvas';
+import { LandingPaymentCheckoutSection } from './LandingPaymentCheckoutSection';
 import defenseRackVaultImg from '../assets/images/defense_rack_hardware_vault_1796239627468.jpg';
 import tradeFinanceCorridorImg from '../assets/images/trade_finance_corridor_1795984748932.jpg';
 
@@ -389,27 +393,27 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
                 {/* Operational Specifications Matrix */}
                 <div className="grid grid-cols-2 gap-x-6 gap-y-3 pt-2 text-xs border-t border-slate-800/80">
                   <div>
-                    <div className="text-slate-500 font-mono">Quantum &amp; Optical Crypto</div>
+                    <div className="text-slate-500 font-mono">NIS2, RéCyF &amp; SI Perimeter</div>
                     <div className="text-slate-200 font-semibold mt-0.5">
-                      NIST FIPS 203/204 PQC · ETSI GS QKD 014
+                      Linux · Windows · Proxmox · Docker · Terraform · Veeam · Cisco · FortiGate
                     </div>
                   </div>
                   <div>
-                    <div className="text-slate-500 font-mono">Hardware Root of Trust</div>
+                    <div className="text-slate-500 font-mono">Autonomous AI &amp; Industrial OT</div>
                     <div className="text-slate-200 font-semibold mt-0.5">
-                      TPM 2.0 PCR0/PCR7 · Bulk OOB Firmware Scan
+                      Darktrace AI Analyst SOAR · Nozomi Guardian SCADA
                     </div>
                   </div>
                   <div>
-                    <div className="text-slate-500 font-mono">Fabric, UAE–India Subsea &amp; Satcom</div>
+                    <div className="text-slate-500 font-mono">Live Topology &amp; Threat Telemetry</div>
                     <div className="text-slate-200 font-semibold mt-0.5">
-                      VXLAN / EVPN-BGP · 11 UAE–IN Fibers · LEO/MEO/GEO
+                      D3 Force-Directed Graph · Hourly Spike Timeline · L7 DPI
                     </div>
                   </div>
                   <div>
-                    <div className="text-slate-500 font-mono">Compliance &amp; Cyber Insurance</div>
+                    <div className="text-slate-500 font-mono">Compliance &amp; Quantum Crypto</div>
                     <div className="text-slate-200 font-semibold mt-0.5">
-                      DORA CIS Drift Reconciliation · Underwriting Binder
+                      ML-KEM-768 PQC · DORA Audit · SHA-256 CTI CSV &amp; SIEM JSON
                     </div>
                   </div>
                 </div>
@@ -426,34 +430,33 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
                     <ArrowRight className="w-4 h-4" />
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => onLaunchApp('hardware_audit')}
-                    className="text-sm font-medium text-slate-300 hover:text-emerald-300 transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 underline underline-offset-4 decoration-slate-700 hover:decoration-emerald-400 cursor-pointer"
+                  <a
+                    href="#investors-billing"
+                    className="text-sm font-medium text-emerald-300 hover:text-emerald-200 transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 underline underline-offset-4 decoration-emerald-700 hover:decoration-emerald-400"
                   >
-                    <span>{t.landingNav.inspectHardwareAudit}</span>
-                    <ArrowUpRight className="w-4 h-4" />
-                  </button>
+                    <span>Pricing &amp; Direct Checkout</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </a>
 
                   <button
                     type="button"
-                    onClick={() => onLaunchApp('telemetry_matrix')}
+                    onClick={() => onLaunchApp('nis2_recyf')}
                     className="text-sm font-medium text-slate-300 hover:text-cyan-300 transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 underline underline-offset-4 decoration-slate-700 hover:decoration-cyan-400 cursor-pointer"
                   >
-                    <span>{t.landingNav.qkdFlowMatrix}</span>
+                    <span>NIS2 &amp; RéCyF SI Hub</span>
                     <ArrowUpRight className="w-4 h-4" />
                   </button>
                 </div>
 
                 {/* Unboxed Sovereign Assurance Line */}
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-400 pt-4 border-t border-slate-800/80 font-mono">
-                  <span>ML-KEM-768 PQC &lt; 0.4 ms Overhead</span>
+                  <span>ML-KEM-768 PQC &lt; 0.4 ms</span>
                   <span aria-hidden="true">·</span>
-                  <span>Predictive Divergence &amp; Anomaly Replay</span>
+                  <span>Darktrace SOAR Auto-Block &amp; Nozomi OT</span>
                   <span aria-hidden="true">·</span>
-                  <span>AI SOAR Blast-Radius Forecast</span>
+                  <span>BGP/ASN Lookup &amp; Permissive OSS SBOM</span>
                   <span aria-hidden="true">·</span>
-                  <span>Autonomous DORA Auditor &amp; RPKI Geo-Trace</span>
+                  <span>PCI-DSS SAQ-A Stripe, SEPA &amp; Chorus Pro Checkout</span>
                 </div>
               </div>
             </div>
@@ -502,6 +505,196 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
                 Autonomous Auditor SHA-256 snapshots, CIS Drift Density heatmaps, Lloyds vs. CRA underwriting calculators, and RPKI BGP hijack Geo-Trace forensics
               </div>
             </div>
+          </div>
+        </section>
+
+        {/* New Release Capabilities Bento Grid: Operational Governance, AI/OT Integrations & Compliance Exports */}
+        <section className="max-w-7xl mx-auto px-6 py-16 lg:py-20 border-t border-slate-800/80 space-y-10">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+            <div className="max-w-2xl space-y-2.5">
+              <div className="text-xs font-mono text-cyan-400 font-semibold">
+                Platform Release · Operational Governance, Autonomous AI &amp; Industrial OT
+              </div>
+              <h2
+                className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-100"
+                style={{ textWrap: 'balance' }}
+              >
+                Built for Day-to-Day SOC Operations, Audits, and Multi-Vendor Infrastructure
+              </h2>
+              <p className="text-sm text-slate-400 leading-relaxed">
+                Every workflow below runs live inside the console—from ANSSI RéCyF compliance tracking across nine core infrastructure technologies to autonomous Darktrace firewall blocking and SCADA anomaly detection.
+              </p>
+            </div>
+            <a
+              href="#investors-billing"
+              className="px-4 py-2.5 text-xs font-semibold text-slate-950 bg-cyan-400 hover:bg-cyan-300 rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            >
+              <CreditCard className="w-3.5 h-3.5" />
+              <span>Compare Plans &amp; Subscribe</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </a>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            {/* 01. Marquee 2-column card: NIS2, RéCyF & 9-Tech Perimeter */}
+            <article className="lg:col-span-2 rounded-xl border border-slate-800 bg-slate-900/50 p-6 flex flex-col justify-between space-y-6">
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-slate-400">
+                  <span className="text-emerald-400 font-semibold">01. Regulatory &amp; SI Governance</span>
+                  <span aria-hidden="true">·</span>
+                  <span>EU NIS2 · ANSSI RéCyF (EE 20 / EI 15)</span>
+                </div>
+                <h3 className="text-lg font-bold text-slate-100">
+                  NIS2, RéCyF &amp; Internal SI Audit Command Hub
+                </h3>
+                <p className="text-sm text-slate-300 leading-relaxed max-w-2xl">
+                  Manage operational security dashboards, phishing and user-awareness training campaigns, alert triage queues, internal SI audits, and Security-by-Design project reviews across your full technical estate with downloadable JSON and CSV audit dossiers.
+                </p>
+                <div className="pt-2 grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2 text-xs font-mono text-slate-300 border-t border-slate-800/80">
+                  <span>Linux &amp; Windows Hardening</span>
+                  <span>Proxmox · Docker · Terraform</span>
+                  <span>Veeam Backup 3-2-1-1-0</span>
+                  <span>Cisco · Fortinet · FortiGate</span>
+                  <span>Phishing &amp; User Awareness KPIs</span>
+                  <span>Internal Audit &amp; SI Projects</span>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-800">
+                <span className="text-xs font-mono text-slate-400 tabular-nums">
+                  9 infrastructure technologies · CLI audit checks · Live KPI rollups
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onLaunchApp('nis2_recyf')}
+                  className="text-xs font-semibold text-cyan-400 hover:text-cyan-300 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                >
+                  <ClipboardCheck className="w-3.5 h-3.5" />
+                  <span>Open NIS2 &amp; RéCyF Hub</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </article>
+
+            {/* 02. Darktrace AI Analyst & Nozomi Guardian OT */}
+            <article className="rounded-xl border border-slate-800 bg-slate-900/50 p-6 flex flex-col justify-between space-y-6">
+              <div className="space-y-3">
+                <div className="text-xs font-mono text-amber-400 font-semibold">
+                  02. Autonomous AI &amp; OT Telemetry
+                </div>
+                <h3 className="text-lg font-bold text-slate-100">
+                  Darktrace AI Analyst &amp; Nozomi Guardian SCADA
+                </h3>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  Ingest Darktrace behavioral threat models directly into SOAR to trigger automatic perimeter firewall blocks, export historical efficacy scores in JSON/CSV, and monitor real-time Nozomi Networks Guardian industrial protocol anomalies across Modbus, DNP3, and S7comm gateways.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-4 pt-4 border-t border-slate-800 text-xs font-semibold">
+                <button
+                  type="button"
+                  onClick={() => onLaunchApp('soar')}
+                  className="text-amber-300 hover:text-amber-200 inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                >
+                  <span>Darktrace SOAR</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </button>
+                <span className="text-slate-700" aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  onClick={() => onLaunchApp('file_gateway')}
+                  className="text-cyan-400 hover:text-cyan-300 inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                >
+                  <span>Nozomi OT Gateway</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </article>
+
+            {/* 03. Interactive D3 Topology & Chronological Threat Timeline */}
+            <article className="rounded-xl border border-slate-800 bg-slate-900/50 p-6 flex flex-col justify-between space-y-6">
+              <div className="space-y-3">
+                <div className="text-xs font-mono text-cyan-400 font-semibold">
+                  03. Real-Time Visual Telemetry
+                </div>
+                <h3 className="text-lg font-bold text-slate-100">
+                  Interactive D3 Network Topology &amp; Hourly Spike Timeline
+                </h3>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  Inspect live link states and animated packet flow across perimeter firewalls, EDR nodes, and internal DMZ gateways via force-directed D3 graphs, paired with an hourly chronological timeline isolating Critical, High, Medium, and Info alert spikes.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-4 pt-4 border-t border-slate-800 text-xs font-semibold">
+                <button
+                  type="button"
+                  onClick={() => onLaunchApp('architecture')}
+                  className="text-cyan-400 hover:text-cyan-300 inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                >
+                  <Network className="w-3.5 h-3.5" />
+                  <span>D3 Topology</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </button>
+                <span className="text-slate-700" aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  onClick={() => onLaunchApp('overview')}
+                  className="text-emerald-400 hover:text-emerald-300 inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                >
+                  <Activity className="w-3.5 h-3.5" />
+                  <span>Hourly Timeline</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </article>
+
+            {/* 04. Marquee 2-column card: Threat Intel Exports, L7 DPI, ASN/BGP & OSS SBOM */}
+            <article className="lg:col-span-2 rounded-xl border border-slate-800 bg-slate-900/50 p-6 flex flex-col justify-between space-y-6">
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-slate-400">
+                  <span className="text-cyan-400 font-semibold">04. Incident Reporting &amp; Supply Chain</span>
+                  <span aria-hidden="true">·</span>
+                  <span>SIEM ECS JSON · SHA-256 CSV · Layer 7 DPI · BSD/Apache/GPL SBOM</span>
+                </div>
+                <h3 className="text-lg font-bold text-slate-100">
+                  Threat Intelligence Compliance Exports, Layer 7 DPI &amp; Instant BGP/ASN Lookup
+                </h3>
+                <p className="text-sm text-slate-300 leading-relaxed max-w-2xl">
+                  Filter active IOCs by geographical theater or critical classification, inspect Layer 7 payload signatures in a dedicated deep-packet modal, query real-time BGP routing origins, export SHA-256 verified CSV logs and SIEM JSON payloads, and audit permissive open-source software bills of materials including CVE-2026-136270 coverage.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-800">
+                <span className="text-xs font-mono text-slate-400">
+                  Splunk HEC · IBM QRadar LEEF · Sentinel · Wazuh · Elastic · OpenSearch · Graylog
+                </span>
+                <div className="flex flex-wrap items-center gap-4 text-xs font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => onLaunchApp('siem_hub')}
+                    className="text-cyan-400 hover:text-cyan-300 inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                  >
+                    <span>SIEM Connectors Hub</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </button>
+                  <span className="text-slate-700" aria-hidden="true">·</span>
+                  <button
+                    type="button"
+                    onClick={() => onLaunchApp('threat_intel')}
+                    className="text-emerald-400 hover:text-emerald-300 inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5" />
+                    <span>Threat Intel &amp; Exports</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </button>
+                  <span className="text-slate-700" aria-hidden="true">·</span>
+                  <button
+                    type="button"
+                    onClick={() => onLaunchApp('oss_sbom')}
+                    className="text-slate-300 hover:text-cyan-300 inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                  >
+                    <span>OSS SBOM Catalog</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            </article>
           </div>
         </section>
 
@@ -2069,6 +2262,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
             </button>
           </div>
 
+          {/* Integrated Pricing Tiers & Live Multi-Rail Payment Checkout */}
+          <LandingPaymentCheckoutSection
+            onLaunchBillingRoom={() => onLaunchApp('billing')}
+          />
+
           {/* Target MVP Design-Partner Profiles (Zero Named Clients) */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             {TARGET_MVP_BLUEPRINTS.map((bp) => (
@@ -2399,6 +2597,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
             >
               {t.nav.research}
             </button>
+            <button
+              type="button"
+              onClick={() => onLaunchApp('nis2_recyf')}
+              className="hover:text-slate-200 transition-colors cursor-pointer"
+            >
+              NIS2 &amp; RéCyF SI
+            </button>
+            <a href="#investors-billing" className="hover:text-slate-200 transition-colors">
+              Pricing &amp; Checkout
+            </a>
             <button
               type="button"
               onClick={() => onLaunchApp('billing')}

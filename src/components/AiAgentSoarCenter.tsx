@@ -40,6 +40,7 @@ import {
   Shield,
   Workflow,
   BarChart3,
+  FileSpreadsheet,
 } from 'lucide-react';
 import { 
   AiAgentStatus, 
@@ -59,6 +60,12 @@ import { ArtexPlaybookRepository } from './ArtexPlaybookRepository';
 import { PlaybookWorkflowArchitect } from './PlaybookWorkflowArchitect';
 import { PlaybookPerformanceTrendChart } from './PlaybookPerformanceTrendChart';
 import { SocMonthlyExecutiveSummaryPanel } from './SocMonthlyExecutiveSummaryPanel';
+import { DarktraceAiAnalystCard } from './DarktraceAiAnalystCard';
+import {
+  computeSoarEfficacyDataset,
+  exportSoarEfficacyCsv,
+  exportSoarEfficacyJson,
+} from '../utils/soarEfficacyExport';
 import { useI18n } from '../i18n/translations';
 import { useFirebase } from '../context/FirebaseContext';
 
@@ -94,6 +101,12 @@ interface AiAgentSoarCenterProps {
   firewalls?: FirewallNode[];
   edrSensors?: EdrSensor[];
   onQuarantineIp?: (ip: string) => void;
+  onBlockPerimeterFirewall?: (entry: {
+    indicator: string;
+    severity: 'critical' | 'high' | 'medium';
+    reason: string;
+    sourceSystem: string;
+  }) => void;
 }
 
 export const AiAgentSoarCenter: React.FC<AiAgentSoarCenterProps> = ({
@@ -114,6 +127,7 @@ export const AiAgentSoarCenter: React.FC<AiAgentSoarCenterProps> = ({
   firewalls = [],
   edrSensors = [],
   onQuarantineIp,
+  onBlockPerimeterFirewall,
 }) => {
   const { lang, t } = useI18n();
   const { user, signInWithGoogle, savedBriefings, saveIncidentBriefing, supportTickets } = useFirebase();
@@ -123,11 +137,35 @@ export const AiAgentSoarCenter: React.FC<AiAgentSoarCenterProps> = ({
   const [copiedJson, setCopiedJson] = useState(false);
   const [copiedCmdKey, setCopiedCmdKey] = useState<string | null>(null);
   const [downloadNotice, setDownloadNotice] = useState<string | null>(null);
+  const [isEfficacyMenuOpen, setIsEfficacyMenuOpen] = useState(false);
+  const [efficacyExportNotice, setEfficacyExportNotice] = useState<string | null>(null);
   const [impactForecastModal, setImpactForecastModal] = useState<{
     isOpen: boolean;
     scope: 'FULL_PLAYBOOK' | 'SINGLE_STEP';
     stepNumber?: number;
   }>({ isOpen: false, scope: 'FULL_PLAYBOOK' });
+
+  const handleExportPipelineMetrics = (format: 'json' | 'csv') => {
+    const dataset = computeSoarEfficacyDataset({
+      playbooks,
+      telemetryEvents,
+      firewalls,
+      edrSensors,
+      windowRange: '30D',
+    });
+    const { reportId } =
+      format === 'json'
+        ? exportSoarEfficacyJson(dataset, {
+            isAutonomousMode,
+            activeFirewalls: firewalls.length,
+            activeEdrSensors: edrSensors.length,
+            tunedCount: 0,
+          })
+        : exportSoarEfficacyCsv(dataset, { isAutonomousMode });
+    setIsEfficacyMenuOpen(false);
+    setEfficacyExportNotice(`Exported ${format.toUpperCase()} (${reportId})`);
+    setTimeout(() => setEfficacyExportNotice(null), 3500);
+  };
 
   const openFullPlaybookForecast = () => {
     setImpactForecastModal({ isOpen: true, scope: 'FULL_PLAYBOOK' });
@@ -511,6 +549,59 @@ export const AiAgentSoarCenter: React.FC<AiAgentSoarCenterProps> = ({
             variant="primary"
           />
 
+          {/* Dedicated JSON/CSV Export Button for Historical Automated Efficacy Scores & Pipeline Metrics */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setIsEfficacyMenuOpen((prev) => !prev)}
+              aria-expanded={isEfficacyMenuOpen}
+              aria-haspopup="menu"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono font-semibold text-emerald-200 bg-emerald-950/60 hover:bg-emerald-900/70 border border-emerald-800 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+              title="Download historical automated efficacy scores and SOAR pipeline metrics in JSON or CSV format"
+            >
+              <Download className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              <span>
+                {efficacyExportNotice ? efficacyExportNotice : 'Export Efficacy JSON / CSV'}
+              </span>
+              <ChevronDown className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+            </button>
+
+            {isEfficacyMenuOpen && (
+              <div
+                role="menu"
+                className="absolute right-0 mt-1.5 w-64 rounded-lg bg-slate-950 border border-slate-700 shadow-xl z-30 py-1 font-mono text-xs"
+              >
+                <div className="px-3 py-1.5 text-[10px] text-slate-400 border-b border-slate-800">
+                  30D Automated Efficacy &amp; Pipeline Metrics
+                </div>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => handleExportPipelineMetrics('json')}
+                  className="w-full px-3 py-2 text-left text-slate-200 hover:bg-slate-900 hover:text-cyan-300 flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <FileJson className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                    <span>Download JSON Payload</span>
+                  </span>
+                  <span className="text-[10px] text-slate-500">.json</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => handleExportPipelineMetrics('csv')}
+                  className="w-full px-3 py-2 text-left text-slate-200 hover:bg-slate-900 hover:text-emerald-300 flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    <span>Download CSV Metrics</span>
+                  </span>
+                  <span className="text-[10px] text-slate-500">.csv</span>
+                </button>
+              </div>
+            )}
+          </div>
+
           <button
             type="button"
             onClick={openFullPlaybookForecast}
@@ -567,6 +658,27 @@ export const AiAgentSoarCenter: React.FC<AiAgentSoarCenterProps> = ({
           );
         })}
       </div>
+
+      {/* Darktrace AI Analyst Integration Card: Threat Model Ingestion & Auto Perimeter Firewall Blocking */}
+      <DarktraceAiAnalystCard
+        firewalls={firewalls}
+        isAutonomousMode={isAutonomousMode}
+        onTriggerPerimeterBlock={(payload) => {
+          if (onBlockPerimeterFirewall) {
+            onBlockPerimeterFirewall({
+              indicator: payload.indicator,
+              severity: payload.severity,
+              reason: `Darktrace AI Analyst [${payload.modelId}] (${payload.breachScore}%): ${payload.modelName}`,
+              sourceSystem:
+                payload.triggerMode === 'AUTO_RESPOND'
+                  ? 'Darktrace AI Analyst RESPOND'
+                  : 'Darktrace AI Analyst (Operator)',
+            });
+          } else {
+            onQuarantineIp?.(payload.indicator);
+          }
+        }}
+      />
 
       {/* SOAR Navigation View Mode Tabs */}
       <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-800 pb-3 text-xs font-mono">
@@ -894,6 +1006,7 @@ export const AiAgentSoarCenter: React.FC<AiAgentSoarCenterProps> = ({
             firewalls={firewalls}
             edrSensors={edrSensors}
             activePlaybookId={activePlaybookId}
+            isAutonomousMode={isAutonomousMode}
             onSelectPlaybook={onSelectPlaybook}
             onOpenWorkflowArchitect={() => setSoarTab('workflow_architect')}
           />

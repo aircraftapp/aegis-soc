@@ -24,6 +24,7 @@ import { ComplianceDigitalTwinArchitecturesLibrary } from './ComplianceDigitalTw
 import { GraphqlSchemaExplorerPlayground } from './GraphqlSchemaExplorerPlayground';
 import { DataLineageGraphPanel } from './DataLineageGraphPanel';
 import { ArtexOperationalTopologyMapD3 } from './ArtexOperationalTopologyMapD3';
+import { SystemArchitectureForceTopologyD3 } from './SystemArchitectureForceTopologyD3';
 import {
   INITIAL_ARCHITECTURE_SNAPSHOTS,
   SystemArchitectureVersionHistoryPanel,
@@ -41,7 +42,7 @@ interface SystemArchitectureViewProps {
   onNavigateToFirewalls?: () => void;
 }
 
-type DiagramScope = 'all' | 'ha_clustering' | 'ztna_gateway' | 'ebpf_offload' | 'sovereign_eu_deploy' | 'compute_profiler' | 'graphql_playground' | 'data_lineage' | 'artex_defense_plane' | 'version_history';
+type DiagramScope = 'all' | 'force_topology' | 'ha_clustering' | 'ztna_gateway' | 'ebpf_offload' | 'sovereign_eu_deploy' | 'compute_profiler' | 'graphql_playground' | 'data_lineage' | 'artex_defense_plane' | 'version_history';
 type FailoverScenario = 'nominal' | 'primary_node_down' | 'control_partition';
 type PacketFlowClass = 'ddos_drop' | 'pqc_tls' | 'wg_oob_psk' | 'edr_lsm_block';
 
@@ -681,7 +682,8 @@ flowchart TB
           <div className="inline-flex flex-wrap p-1 bg-slate-900 border border-slate-800 rounded-lg font-mono text-xs">
             {(
               [
-                { id: 'all', label: 'All Blueprints (9)' },
+                { id: 'all', label: 'All Blueprints (10)' },
+                { id: 'force_topology', label: '00. Live Force Topology (D3)' },
                 { id: 'ha_clustering', label: '01. HA Clustering' },
                 { id: 'ztna_gateway', label: '02. ZTNA Gateway' },
                 { id: 'ebpf_offload', label: '03. eBPF Offload' },
@@ -738,30 +740,54 @@ flowchart TB
       {/* Fleet Architecture Readiness Summary Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 font-mono text-xs">
         <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-1">
-          <div className="text-[10px] text-slate-400">Active Enforcing Gateways</div>
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] text-slate-400">Active Enforcing Gateways</span>
+            <span className="w-2 h-2 rounded-full bg-emerald-400 conn-indicator-nominal shrink-0" title="Live enforcing link state" />
+          </div>
           <div className="text-xl font-bold tabular-nums text-emerald-400">
             {liveStats.enforcingFw}/{liveStats.totalFw}
           </div>
           <div className="text-[10px] text-slate-500">OpenBSD PF · FreeBSD · Linux eBPF · PAN-OS</div>
         </div>
         <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-1">
-          <div className="text-[10px] text-slate-400">HA Failover SLA (CARP / BFD)</div>
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] text-slate-400">HA Failover SLA (CARP / BFD)</span>
+            <span className="w-2 h-2 rounded-full bg-cyan-400 conn-indicator-cyan shrink-0" title="BFD peer quorum nominal" />
+          </div>
           <div className="text-xl font-bold tabular-nums text-cyan-300">&lt; 1.2s / 450ms</div>
           <div className="text-[10px] text-slate-500">Stateful pfsync + Anycast ECMP drain</div>
         </div>
         <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-1">
-          <div className="text-[10px] text-slate-400">XDP Early-Drop Efficiency</div>
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] text-slate-400">XDP Early-Drop Efficiency</span>
+            <span className="w-2 h-2 rounded-full bg-emerald-400 conn-indicator-nominal shrink-0" title="eBPF datapath active" />
+          </div>
           <div className="text-xl font-bold tabular-nums text-emerald-400">84 ns · 0.27 W/Gbps</div>
           <div className="text-[10px] text-slate-500">42 Mpps NIC ring drop · 0 sk_buff alloc</div>
         </div>
         <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-1">
-          <div className="text-[10px] text-slate-400">Protected Kernel EDR Nodes</div>
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] text-slate-400">Protected Kernel EDR Nodes</span>
+            <span
+              className={`w-2 h-2 rounded-full shrink-0 ${
+                liveStats.healthySensors < liveStats.totalSensors
+                  ? 'bg-amber-400 conn-indicator-warning'
+                  : 'bg-emerald-400 conn-indicator-nominal'
+              }`}
+              title="EDR sensor fleet link state"
+            />
+          </div>
           <div className="text-xl font-bold tabular-nums text-slate-100">
             {liveStats.healthySensors}/{liveStats.totalSensors}
           </div>
           <div className="text-[10px] text-slate-500">eBPF LSM · Capsicum · TPM 2.0 attested</div>
         </div>
       </div>
+
+      {/* Interactive D3.js Force-Directed Network Topology Graph (Firewalls <-> DMZ Gateways <-> EDR Nodes) */}
+      {(diagramScope === 'all' || diagramScope === 'force_topology') && (
+        <SystemArchitectureForceTopologyD3 firewalls={firewalls} edrSensors={edrSensors} />
+      )}
 
       {/* GraphQL Schema Explorer & Interactive Query Testing Playground */}
       {(diagramScope === 'all' || diagramScope === 'graphql_playground') && (
@@ -932,7 +958,8 @@ flowchart TB
                   fill="none"
                   stroke={isPrimaryFailed ? '#475569' : '#22d3ee'}
                   strokeWidth={isPrimaryFailed ? 1.3 : 2}
-                  strokeDasharray={isPrimaryFailed ? '5 4' : 'none'}
+                  strokeDasharray={isPrimaryFailed ? '5 4' : undefined}
+                  className={isPrimaryFailed ? '' : 'packet-flow-stream'}
                   markerEnd={isPrimaryFailed ? 'url(#haArrowMuted)' : 'url(#haArrowCyan)'}
                 />
                 <text x="268" y="109" fill={isPrimaryFailed ? '#64748b' : '#cbd5e1'} fontSize="9" fontFamily="ui-monospace, monospace" textAnchor="middle">
@@ -944,6 +971,7 @@ flowchart TB
                   fill="none"
                   stroke={isPrimaryFailed ? '#fbbf24' : '#22d3ee'}
                   strokeWidth={isPrimaryFailed ? 3 : 2}
+                  className={isPrimaryFailed ? 'packet-flow-stream-fast' : 'packet-flow-stream'}
                   markerEnd={isPrimaryFailed ? 'url(#haArrowAmber)' : 'url(#haArrowCyan)'}
                 />
                 <text x="530" y="109" fill={isPrimaryFailed ? '#fbbf24' : '#cbd5e1'} fontSize="9" fontFamily="ui-monospace, monospace" fontWeight={isPrimaryFailed ? '700' : '400'} textAnchor="middle">
@@ -955,6 +983,7 @@ flowchart TB
                   fill="none"
                   stroke="#22d3ee"
                   strokeWidth="2"
+                  className="packet-flow-stream"
                   markerEnd="url(#haArrowCyan)"
                 />
                 <text x="795" y="109" fill="#cbd5e1" fontSize="9" fontFamily="ui-monospace, monospace" textAnchor="middle">
@@ -970,6 +999,7 @@ flowchart TB
                   stroke={isPrimaryFailed ? '#fb7185' : '#34d399'}
                   strokeWidth="2"
                   strokeDasharray="5 3"
+                  className={isPrimaryFailed ? 'packet-flow-stream-degraded' : 'packet-flow-stream'}
                   markerEnd={isPrimaryFailed ? 'url(#haArrowMuted)' : 'url(#haArrowEmerald)'}
                 />
                 <text x="362" y="176" fill={isPrimaryFailed ? '#fb7185' : '#34d399'} fontSize="8.5" fontFamily="ui-monospace, monospace" textAnchor="middle">
@@ -987,6 +1017,7 @@ flowchart TB
                   stroke={isPrimaryFailed ? '#fbbf24' : '#34d399'}
                   strokeWidth={isPrimaryFailed ? 2.6 : 2}
                   strokeDasharray="5 3"
+                  className={isPrimaryFailed ? 'packet-flow-stream-fast' : 'packet-flow-stream'}
                   markerEnd={isPrimaryFailed ? 'url(#haArrowAmber)' : 'url(#haArrowEmerald)'}
                 />
                 <text x="698" y="176" fill={isPrimaryFailed ? '#fbbf24' : '#34d399'} fontSize="8.5" fontFamily="ui-monospace, monospace" textAnchor="middle">
@@ -1434,29 +1465,29 @@ flowchart TB
                   Tagged
                 </text>
 
-                <line x1="824" y1="230" x2="868" y2="230" stroke="#22d3ee" strokeWidth="2.2" markerEnd="url(#ztArrowCyan)" />
+                <line x1="824" y1="230" x2="868" y2="230" stroke="#22d3ee" strokeWidth="2.2" className="packet-flow-stream" markerEnd="url(#ztArrowCyan)" />
                 <text x="846" y="218" fill="#67e8f9" fontSize="8.5" fontFamily="ui-monospace, monospace" textAnchor="middle">
                   mTLS
                 </text>
 
                 {/* Vertical Control <-> Data Links */}
-                <line x1="382" y1="118" x2="382" y2="184" stroke="#22d3ee" strokeWidth="1.8" strokeDasharray="5 3" markerEnd="url(#ztArrowCyan)" />
+                <line x1="382" y1="118" x2="382" y2="184" stroke="#22d3ee" strokeWidth="1.8" strokeDasharray="5 3" className="packet-flow-stream" markerEnd="url(#ztArrowCyan)" />
                 <text x="390" y="143" fill="#67e8f9" fontSize="8.5" fontFamily="ui-monospace, monospace">
                   ML-DSA-65 JWT (3m TTL)
                 </text>
 
-                <line x1="700" y1="118" x2="700" y2="184" stroke="#22d3ee" strokeWidth="1.8" strokeDasharray="5 3" markerEnd="url(#ztArrowCyan)" />
+                <line x1="700" y1="118" x2="700" y2="184" stroke="#22d3ee" strokeWidth="1.8" strokeDasharray="5 3" className="packet-flow-stream" markerEnd="url(#ztArrowCyan)" />
                 <text x="708" y="143" fill="#67e8f9" fontSize="8.5" fontFamily="ui-monospace, monospace">
                   SPIFFE SVIDs + OCSP
                 </text>
 
                 {/* Data -> Management Audit / HSM Links */}
-                <line x1="382" y1="278" x2="382" y2="344" stroke="#fbbf24" strokeWidth="1.8" strokeDasharray="4 3" markerEnd="url(#ztArrowAmber)" />
+                <line x1="382" y1="278" x2="382" y2="344" stroke="#fbbf24" strokeWidth="1.8" strokeDasharray="4 3" className="packet-flow-stream" markerEnd="url(#ztArrowAmber)" />
                 <text x="390" y="308" fill="#fcd34d" fontSize="8.5" fontFamily="ui-monospace, monospace">
                   NATS JetStream Telemetry
                 </text>
 
-                <line x1="700" y1="278" x2="700" y2="344" stroke="#fbbf24" strokeWidth="1.8" strokeDasharray="4 3" markerEnd="url(#ztArrowAmber)" />
+                <line x1="700" y1="278" x2="700" y2="344" stroke="#fbbf24" strokeWidth="1.8" strokeDasharray="4 3" className="packet-flow-stream" markerEnd="url(#ztArrowAmber)" />
                 <text x="708" y="308" fill="#fcd34d" fontSize="8.5" fontFamily="ui-monospace, monospace">
                   PKCS#11 v3.0 HSM Sign
                 </text>
@@ -1806,7 +1837,8 @@ flowchart TB
                   y2="126"
                   stroke={isStageActive('stage-tc-wg') ? activePacketMeta.color : '#334155'}
                   strokeWidth={isStageActive('stage-tc-wg') ? 2.5 : 1.4}
-                  strokeDasharray={isStageActive('stage-tc-wg') ? 'none' : '4 4'}
+                  strokeDasharray={isStageActive('stage-tc-wg') ? undefined : '4 4'}
+                  className={isStageActive('stage-tc-wg') ? 'packet-flow-stream-fast' : ''}
                   markerEnd={isStageActive('stage-tc-wg') ? 'url(#ebpfArrowActive)' : 'url(#ebpfArrowMuted)'}
                 />
                 <text x="520" y="114" fill={isStageActive('stage-tc-wg') ? '#e2e8f0' : '#475569'} fontSize="8.5" fontFamily="ui-monospace, monospace" textAnchor="middle">
@@ -1821,7 +1853,8 @@ flowchart TB
                   y2="222"
                   stroke={isStageActive('stage-lsm') ? activePacketMeta.color : '#334155'}
                   strokeWidth={isStageActive('stage-lsm') ? 2.5 : 1.4}
-                  strokeDasharray={isStageActive('stage-lsm') ? 'none' : '4 4'}
+                  strokeDasharray={isStageActive('stage-lsm') ? undefined : '4 4'}
+                  className={isStageActive('stage-lsm') ? 'packet-flow-stream-fast' : ''}
                   markerEnd={isStageActive('stage-lsm') ? 'url(#ebpfArrowActive)' : 'url(#ebpfArrowMuted)'}
                 />
                 <text x="660" y="208" fill={isStageActive('stage-lsm') ? '#e2e8f0' : '#475569'} fontSize="8.5" fontFamily="ui-monospace, monospace">
@@ -1834,7 +1867,8 @@ flowchart TB
                   fill="none"
                   stroke={isStageActive('stage-pep') ? activePacketMeta.color : '#334155'}
                   strokeWidth={isStageActive('stage-pep') ? 2.5 : 1.4}
-                  strokeDasharray={isStageActive('stage-pep') ? 'none' : '4 4'}
+                  strokeDasharray={isStageActive('stage-pep') ? undefined : '4 4'}
+                  className={isStageActive('stage-pep') ? 'packet-flow-stream-fast' : ''}
                   markerEnd={isStageActive('stage-pep') ? 'url(#ebpfArrowActive)' : 'url(#ebpfArrowMuted)'}
                 />
                 <text x="783" y="256" fill={isStageActive('stage-pep') ? '#e2e8f0' : '#475569'} fontSize="8.5" fontFamily="ui-monospace, monospace" textAnchor="middle">
@@ -1848,6 +1882,7 @@ flowchart TB
                   stroke={packetFlowClass === 'pqc_tls' ? '#34d399' : '#334155'}
                   strokeWidth={packetFlowClass === 'pqc_tls' ? 2.3 : 1.2}
                   strokeDasharray="6 3"
+                  className={packetFlowClass === 'pqc_tls' ? 'packet-flow-stream' : ''}
                   markerEnd={packetFlowClass === 'pqc_tls' ? 'url(#ebpfArrowEmerald)' : 'url(#ebpfArrowMuted)'}
                 />
                 <rect x="260" y="372" width="540" height="26" rx="5" fill="#020617" stroke={packetFlowClass === 'pqc_tls' ? '#065f46' : '#1e293b'} />

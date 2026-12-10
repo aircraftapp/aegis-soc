@@ -2039,7 +2039,14 @@ export const MultiTenantTopologyGraph: React.FC<MultiTenantTopologyGraphProps> =
                         y2={y}
                         stroke={hasTenantAnomalies ? '#ef4444' : isAirGapped ? '#f97316' : '#0e7490'}
                         strokeWidth="2"
-                        strokeDasharray={isAirGapped ? '4 4' : 'none'}
+                        strokeDasharray={isAirGapped ? '4 4' : undefined}
+                        className={
+                          isAirGapped
+                            ? ''
+                            : hasTenantAnomalies
+                              ? 'packet-flow-stream-fast'
+                              : 'packet-flow-stream'
+                        }
                       />
 
                       {/* Traveling Telemetry Particles */}

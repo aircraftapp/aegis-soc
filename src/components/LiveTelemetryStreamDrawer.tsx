@@ -97,6 +97,7 @@ export const LiveTelemetryStreamDrawer: React.FC<LiveTelemetryStreamDrawerProps>
   const [selectedEvent, setSelectedEvent] = useState<TelemetryEvent | null>(null);
   const [gpuOffloadEnabled, setGpuOffloadEnabled] = useState<boolean>(true);
   const [freshAlertIds, setFreshAlertIds] = useState<Set<string>>(() => new Set());
+  const [incomingEventIds, setIncomingEventIds] = useState<Set<string>>(() => new Set());
   const pulseTimersRef = useRef<number[]>([]);
 
   const [densityBuckets, setDensityBuckets] = useState<DensityBucket[]>(() =>
@@ -121,12 +122,14 @@ export const LiveTelemetryStreamDrawer: React.FC<LiveTelemetryStreamDrawerProps>
     let addedTotal = 0;
     let addedCritHigh = 0;
     let addedBlocked = 0;
+    const newlyPushedIds: string[] = [];
     const newlyPushedHighCrit: string[] = [];
 
     for (const evt of events) {
       if (!seenIdsRef.current.has(evt.id)) {
         seenIdsRef.current.add(evt.id);
         addedTotal += 1;
+        newlyPushedIds.push(evt.id);
         if (evt.severity === 'critical' || evt.severity === 'high') {
           addedCritHigh += 1;
           newlyPushedHighCrit.push(evt.id);
@@ -135,6 +138,22 @@ export const LiveTelemetryStreamDrawer: React.FC<LiveTelemetryStreamDrawerProps>
           addedBlocked += 1;
         }
       }
+    }
+
+    if (newlyPushedIds.length > 0) {
+      setIncomingEventIds((prev) => {
+        const next = new Set(prev);
+        newlyPushedIds.forEach((id) => next.add(id));
+        return next;
+      });
+      const slideCleanupTimer = window.setTimeout(() => {
+        setIncomingEventIds((prev) => {
+          const next = new Set(prev);
+          newlyPushedIds.forEach((id) => next.delete(id));
+          return next;
+        });
+      }, 1800);
+      pulseTimersRef.current.push(slideCleanupTimer);
     }
 
     if (newlyPushedHighCrit.length > 0) {
@@ -647,9 +666,11 @@ export const LiveTelemetryStreamDrawer: React.FC<LiveTelemetryStreamDrawerProps>
             {filteredEvents.slice(0, 30).map((evt, idx) => {
               const isCritical = evt.severity === 'critical';
               const isHigh = evt.severity === 'high';
+              const isIncoming = incomingEventIds.has(evt.id);
               const isFreshPulse = freshAlertIds.has(evt.id);
               const shouldPulse =
                 (isCritical || isHigh) && (isFreshPulse || idx < 6);
+              const slideClass = isIncoming ? 'telemetry-event-slide-in' : '';
               const cardClasses = isCritical
                 ? `bg-red-950/30 border-red-800/75 hover:bg-red-950/45 ${
                     shouldPulse ? 'telemetry-card-pulse-critical' : ''
@@ -658,6 +679,8 @@ export const LiveTelemetryStreamDrawer: React.FC<LiveTelemetryStreamDrawerProps>
                 ? `bg-amber-950/25 border-amber-800/65 hover:bg-amber-950/40 ${
                     shouldPulse ? 'telemetry-card-pulse-high' : ''
                   }`
+                : isIncoming
+                ? 'bg-cyan-950/20 border-cyan-700/70 hover:bg-slate-900'
                 : 'bg-slate-900/70 border-slate-800/80 hover:bg-slate-900';
 
               return (
@@ -672,7 +695,7 @@ export const LiveTelemetryStreamDrawer: React.FC<LiveTelemetryStreamDrawerProps>
                       setSelectedEvent(evt);
                     }
                   }}
-                  className={`rounded-lg border px-3 py-2 cursor-pointer transition-colors grid grid-cols-1 lg:grid-cols-12 items-center gap-1.5 lg:gap-2 ${cardClasses}`}
+                  className={`rounded-lg border px-3 py-2 cursor-pointer transition-colors grid grid-cols-1 lg:grid-cols-12 items-center gap-1.5 lg:gap-2 ${slideClass} ${cardClasses}`}
                 >
                   <div className="lg:col-span-3 flex items-center gap-2 min-w-0">
                     <span className="text-slate-400 whitespace-nowrap tabular-nums text-[11px]">

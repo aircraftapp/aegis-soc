@@ -1,0 +1,1009 @@
+import React, { useMemo, useState } from 'react';
+import {
+  ResponsiveContainer,
+  ComposedChart,
+  Bar,
+  Line,
+  Cell,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  PieChart,
+  Pie,
+} from 'recharts';
+import {
+  BarChart3,
+  Filter,
+  Activity,
+  CheckCircle2,
+  RefreshCw,
+  AlertTriangle,
+} from 'lucide-react';
+import { FirewallNode, FirewallType } from '../types/security';
+
+export type RuleSyncStatus = 'synced' | 'syncing' | 'drift';
+
+interface FirewallRuleUsageChartProps {
+  firewalls: FirewallNode[];
+  activeFw: FirewallNode;
+  nodeSyncStates: Record<
+    string,
+    {
+      state: RuleSyncStatus;
+      lastSyncedAt: string;
+      latencyMs: number;
+    }
+  >;
+  onSyncNode: (fwId: string) => void;
+}
+
+type RuleActionCategory = 'BLOCK' | 'ALLOW' | 'RATE_LIMIT' | 'PQC_ENCLAVE';
+type ChartScope = 'active' | 'fleet';
+type ActionFilter = 'ALL' | RuleActionCategory;
+type SortMetric = 'hitCount24h' | 'hitsPerMin';
+
+interface RuleUsageEntry {
+  ruleId: string;
+  shortLabel: string;
+  ruleName: string;
+  nodeId: string;
+  nodeName: string;
+  platform: FirewallType;
+  action: RuleActionCategory;
+  hitCount24h: number;
+  hitsPerMin: number;
+  sharePct: number;
+  lastHitUtc: string;
+  syncStatus: RuleSyncStatus;
+  ruleSnippet: string;
+}
+
+const ACTION_COLORS: Record<RuleActionCategory, string> = {
+  BLOCK: '#f43f5e',
+  ALLOW: '#22d3ee',
+  RATE_LIMIT: '#f59e0b',
+  PQC_ENCLAVE: '#10b981',
+};
+
+const ACTION_LABELS: Record<RuleActionCategory, string> = {
+  BLOCK: 'Block / Drop',
+  ALLOW: 'Allow / Pass',
+  RATE_LIMIT: 'Rate-Limit',
+  PQC_ENCLAVE: 'PQC Enclave',
+};
+
+function deterministicHash(seed: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return Math.abs(h);
+}
+
+interface PlatformRuleTemplate {
+  code: string;
+  name: string;
+  action: RuleActionCategory;
+  weight: number;
+  snippet: string;
+}
+
+function getRuleTemplatesForPlatform(type: FirewallType): PlatformRuleTemplate[] {
+  switch (type) {
+    case 'openbsd_pf':
+      return [
+        {
+          code: 'PF-101',
+          name: 'Drop <bruteforce> Dynamic Table',
+          action: 'BLOCK',
+          weight: 0.34,
+          snippet: 'block in quick on egress from <bruteforce> to any',
+        },
+        {
+          code: 'PF-104',
+          name: 'Drop Threat-Intel C2 Egress',
+          action: 'BLOCK',
+          weight: 0.21,
+          snippet: 'block out quick on egress to <c2_blacklist>',
+        },
+        {
+          code: 'PF-112',
+          name: 'Allow TLS 1.3 Gateway Ingress',
+          action: 'ALLOW',
+          weight: 0.19,
+          snippet: 'pass in quick proto tcp to (egress) port 443 keep state',
+        },
+        {
+          code: 'PF-118',
+          name: 'SYN Flood State Rate-Limit',
+          action: 'RATE_LIMIT',
+          weight: 0.12,
+          snippet: 'pass in proto tcp flags S/SA keep state (max-src-conn-rate 40/10)',
+        },
+        {
+          code: 'PF-124',
+          name: 'WireGuard PQC ML-KEM Tunnel',
+          action: 'PQC_ENCLAVE',
+          weight: 0.09,
+          snippet: 'pass in quick on wg0 proto udp port 51820',
+        },
+        {
+          code: 'PF-130',
+          name: 'Antispoof & Bogon Drop',
+          action: 'BLOCK',
+          weight: 0.05,
+          snippet: 'antispoof quick for { em0 em1 }',
+        },
+      ];
+    case 'freebsd_ipfw':
+      return [
+        {
+          code: 'IPFW-050',
+          name: 'Deny table(1) Perimeter Block',
+          action: 'BLOCK',
+          weight: 0.32,
+          snippet: 'ipfw add 50 deny ip from table(1) to any in',
+        },
+        {
+          code: 'IPFW-100',
+          name: 'Dummynet Pipe 1 Quarantine Throttle',
+          action: 'RATE_LIMIT',
+          weight: 0.22,
+          snippet: 'ipfw add 100 pipe 1 ip from table(2) to any in',
+        },
+        {
+          code: 'IPFW-200',
+          name: 'Allow HTTPS Stateful Ingress',
+          action: 'ALLOW',
+          weight: 0.21,
+          snippet: 'ipfw add 200 allow tcp from any to 10.10.10.0/24 443 setup keep-state',
+        },
+        {
+          code: 'IPFW-240',
+          name: 'Drop Lateral SMB/RDP Probes',
+          action: 'BLOCK',
+          weight: 0.14,
+          snippet: 'ipfw add 240 deny tcp from any to any 445,3389 in',
+        },
+        {
+          code: 'IPFW-310',
+          name: 'PQC Backbone IPSec Tunnel',
+          action: 'PQC_ENCLAVE',
+          weight: 0.11,
+          snippet: 'ipfw add 310 allow esp from 10.0.0.0/8 to 10.0.0.0/8',
+        },
+      ];
+    case 'linux_nftables':
+      return [
+        {
+          code: 'XDP-001',
+          name: 'eBPF XDP @c2_blacklist Drop',
+          action: 'BLOCK',
+          weight: 0.36,
+          snippet: 'ip saddr @c2_blacklist counter drop',
+        },
+        {
+          code: 'NFT-014',
+          name: 'SYN Meter Burst Throttle',
+          action: 'RATE_LIMIT',
+          weight: 0.19,
+          snippet: 'tcp flags syn limit rate over 120/second drop',
+        },
+        {
+          code: 'NFT-022',
+          name: 'Accept Established Flows',
+          action: 'ALLOW',
+          weight: 0.22,
+          snippet: 'ct state established,related counter accept',
+        },
+        {
+          code: 'NFT-038',
+          name: 'Drop Unsigned Container Egress',
+          action: 'BLOCK',
+          weight: 0.13,
+          snippet: 'meta cgroupv2 "untrusted.slice" counter drop',
+        },
+        {
+          code: 'NFT-045',
+          name: 'WireGuard Kyber-1024 Mesh',
+          action: 'PQC_ENCLAVE',
+          weight: 0.10,
+          snippet: 'udp dport 51820 counter accept',
+        },
+      ];
+    case 'vmware_nsxt':
+    case 'vmware_nsx_advanced':
+      return [
+        {
+          code: 'DFW-1001',
+          name: 'Emergency Quarantine Tag Drop',
+          action: 'BLOCK',
+          weight: 0.33,
+          snippet: 'DFW Rule 1001 SRC: AegisCore_Quarantine_Tags ACTION: DROP',
+        },
+        {
+          code: 'WAF-4010',
+          name: 'OWASP CRS 4.0 SQLi / GraphQL Block',
+          action: 'BLOCK',
+          weight: 0.24,
+          snippet: 'Avi WAF Policy OWASP-CRS-4.0-Positive ACTION: DENY',
+        },
+        {
+          code: 'DFW-1042',
+          name: 'App-Tier to Core-DB Microseg Allow',
+          action: 'ALLOW',
+          weight: 0.20,
+          snippet: 'DFW Rule 1042 SRC: App-K8s DST: Core-DB:5432 ACTION: ALLOW',
+        },
+        {
+          code: 'ATP-2090',
+          name: 'East-West Beacon Rate Limiter',
+          action: 'RATE_LIMIT',
+          weight: 0.13,
+          snippet: 'NSX ATP IDS-Profile Rate-Cap 250req/min',
+        },
+        {
+          code: 'NSX-PQC9',
+          name: 'Tier-0 Edge PQC IPSec Transit',
+          action: 'PQC_ENCLAVE',
+          weight: 0.10,
+          snippet: 'Tier-0 GW-Prod-ECMP Profile: ML-KEM-1024-GCM',
+        },
+      ];
+    case 'stormshield_sns':
+    case 'opnsense':
+    case 'cilium_tetragon':
+      return [
+        {
+          code: 'EU-010',
+          name: 'CERT-FR / ANSSI IOC Blacklist Drop',
+          action: 'BLOCK',
+          weight: 0.35,
+          snippet: 'action=block log=all srctarget="Aegis_IOC_Blacklist"',
+        },
+        {
+          code: 'EU-024',
+          name: 'OT Modbus Write Interlock Drop',
+          action: 'BLOCK',
+          weight: 0.18,
+          snippet: 'CONFIG PROTOCOL MODBUS ReadOnly=1 MaxCoilWrite=0',
+        },
+        {
+          code: 'EU-035',
+          name: 'Sovereign API Gateway Pass',
+          action: 'ALLOW',
+          weight: 0.22,
+          snippet: 'action=pass proto=tcp dstport=443 inspection=tls-strict',
+        },
+        {
+          code: 'EU-048',
+          name: 'DDoS Surge Token Bucket Limit',
+          action: 'RATE_LIMIT',
+          weight: 0.14,
+          snippet: 'qos_queue=ratelimit_ingress max_pps=1500',
+        },
+        {
+          code: 'EU-060',
+          name: 'eBPF PQC Sovereign Tunnel',
+          action: 'PQC_ENCLAVE',
+          weight: 0.11,
+          snippet: 'CiliumClusterwideNetworkPolicy wireguard-pqc-enclave',
+        },
+      ];
+    default:
+      return [
+        {
+          code: 'SEC-101',
+          name: 'Block-Malicious-AI-DAG Drop',
+          action: 'BLOCK',
+          weight: 0.35,
+          snippet: 'security-policy "Block-Malicious-AI-DAG" action deny',
+        },
+        {
+          code: 'SEC-114',
+          name: 'Strict Threat-Inspection IPS Block',
+          action: 'BLOCK',
+          weight: 0.20,
+          snippet: 'profile-setting Strict-Threat-Inspection action reset-both',
+        },
+        {
+          code: 'SEC-128',
+          name: 'Enterprise App-ID TLS Allow',
+          action: 'ALLOW',
+          weight: 0.22,
+          snippet: 'application ssl,web-browsing action allow log-end yes',
+        },
+        {
+          code: 'SEC-140',
+          name: 'Zone Protection Flood Rate-Limit',
+          action: 'RATE_LIMIT',
+          weight: 0.13,
+          snippet: 'zone-protection syn-cookie activate-rate 2000',
+        },
+        {
+          code: 'SEC-155',
+          name: 'Kyber-1024 Site-to-Site Enclave',
+          action: 'PQC_ENCLAVE',
+          weight: 0.10,
+          snippet: 'ike-crypto-profile Kyber1024-Strict action allow',
+        },
+      ];
+  }
+}
+
+function buildRulesForNode(
+  fw: FirewallNode,
+  syncStatus: RuleSyncStatus
+): RuleUsageEntry[] {
+  const templates = getRuleTemplatesForPlatform(fw.type);
+  const dynamicEntryBoost = fw.activeDynamicTables.reduce(
+    (sum, t) => sum + t.entryCount,
+    0
+  );
+  const baseVolume = Math.max(
+    4200,
+    Math.round(fw.blockedToday * 1.45 + dynamicEntryBoost * 18)
+  );
+  const seed = deterministicHash(fw.id + fw.name);
+
+  const rawEntries = templates.map((tpl, idx) => {
+    const jitter = 0.88 + (((seed + idx * 37) % 25) / 100);
+    const hits = Math.max(120, Math.round(baseVolume * tpl.weight * jitter));
+    // Usage frequency in hits per minute with slight burst variance
+    const burstFactor = 0.92 + (((seed + idx * 19) % 32) / 100);
+    const hitsPerMin = Number(((hits / 1440) * burstFactor * 1.35).toFixed(1));
+    const secAgo = ((seed + idx * 13) % 52) + 2;
+
+    return {
+      ruleId: `${tpl.code}`,
+      shortLabel: tpl.code,
+      ruleName: tpl.name,
+      nodeId: fw.id,
+      nodeName: fw.name,
+      platform: fw.type,
+      action: tpl.action,
+      hitCount24h: hits,
+      hitsPerMin,
+      sharePct: 0,
+      lastHitUtc: `${secAgo}s ago`,
+      syncStatus,
+      ruleSnippet: tpl.snippet,
+    };
+  });
+
+  const totalHits = rawEntries.reduce((s, r) => s + r.hitCount24h, 0) || 1;
+  return rawEntries.map((r) => ({
+    ...r,
+    sharePct: Number(((r.hitCount24h / totalHits) * 100).toFixed(1)),
+  }));
+}
+
+interface CustomTooltipProps {
+  active?: boolean;
+  payload?: Array<{
+    payload: RuleUsageEntry;
+  }>;
+}
+
+const RuleUsageTooltip: React.FC<CustomTooltipProps> = ({ active, payload }) => {
+  if (!active || !payload || payload.length === 0) return null;
+  const item = payload[0].payload;
+
+  return (
+    <div className="bg-slate-950 border border-slate-700 rounded-lg p-3 shadow-xl text-xs font-mono space-y-1.5 max-w-xs">
+      <div className="flex items-center justify-between gap-3 border-b border-slate-800 pb-1.5">
+        <span className="font-bold text-slate-100">{item.ruleId}</span>
+        <span
+          className="font-semibold"
+          style={{ color: ACTION_COLORS[item.action] }}
+        >
+          {ACTION_LABELS[item.action]}
+        </span>
+      </div>
+      <div className="font-sans text-slate-200 font-medium">{item.ruleName}</div>
+      <div className="text-[11px] text-slate-400">
+        {item.nodeName} · {item.platform.replace(/_/g, ' ')}
+      </div>
+      <div className="grid grid-cols-2 gap-x-4 gap-y-1 pt-1 border-t border-slate-800/80 tabular-nums">
+        <span className="text-slate-400">24h Hit Count</span>
+        <span className="text-right font-bold text-slate-100">
+          {item.hitCount24h.toLocaleString()}
+        </span>
+        <span className="text-slate-400">Usage Freq</span>
+        <span className="text-right font-bold text-sky-300">
+          {item.hitsPerMin.toFixed(1)} hits/min
+        </span>
+        <span className="text-slate-400">Traffic Share</span>
+        <span className="text-right text-slate-200">{item.sharePct}%</span>
+        <span className="text-slate-400">Last Matched</span>
+        <span className="text-right text-emerald-400">{item.lastHitUtc}</span>
+      </div>
+    </div>
+  );
+};
+
+export const FirewallRuleUsageChart: React.FC<FirewallRuleUsageChartProps> = ({
+  firewalls,
+  activeFw,
+  nodeSyncStates,
+  onSyncNode,
+}) => {
+  const [scope, setScope] = useState<ChartScope>('active');
+  const [actionFilter, setActionFilter] = useState<ActionFilter>('ALL');
+  const [sortMetric, setSortMetric] = useState<SortMetric>('hitCount24h');
+  const [selectedRuleKey, setSelectedRuleKey] = useState<string | null>(null);
+
+  const allEntries = useMemo(() => {
+    if (scope === 'active') {
+      const syncState = nodeSyncStates[activeFw.id]?.state ?? 'synced';
+      return buildRulesForNode(activeFw, syncState);
+    }
+
+    // Fleet-wide: gather top rules across all firewalls
+    const combined: RuleUsageEntry[] = [];
+    firewalls.forEach((fw) => {
+      const syncState = nodeSyncStates[fw.id]?.state ?? 'synced';
+      const nodeRules = buildRulesForNode(fw, syncState);
+      // Take top 2 highest-hit rules per node for a clean fleet comparison
+      const topTwo = [...nodeRules]
+        .sort((a, b) => b.hitCount24h - a.hitCount24h)
+        .slice(0, 2);
+      combined.push(...topTwo);
+    });
+
+    const fleetTotal = combined.reduce((s, r) => s + r.hitCount24h, 0) || 1;
+    return combined
+      .map((r) => ({
+        ...r,
+        shortLabel: `${r.ruleId} (${r.nodeName.split('-')[0]})`,
+        sharePct: Number(((r.hitCount24h / fleetTotal) * 100).toFixed(1)),
+      }))
+      .sort((a, b) => b.hitCount24h - a.hitCount24h)
+      .slice(0, 10);
+  }, [scope, activeFw, firewalls, nodeSyncStates]);
+
+  const filteredEntries = useMemo(() => {
+    const base =
+      actionFilter === 'ALL'
+        ? allEntries
+        : allEntries.filter((e) => e.action === actionFilter);
+
+    return [...base].sort((a, b) =>
+      sortMetric === 'hitCount24h'
+        ? b.hitCount24h - a.hitCount24h
+        : b.hitsPerMin - a.hitsPerMin
+    );
+  }, [allEntries, actionFilter, sortMetric]);
+
+  const actionBreakdown = useMemo(() => {
+    const totals: Record<RuleActionCategory, number> = {
+      BLOCK: 0,
+      ALLOW: 0,
+      RATE_LIMIT: 0,
+      PQC_ENCLAVE: 0,
+    };
+    allEntries.forEach((entry) => {
+      totals[entry.action] += entry.hitCount24h;
+    });
+    const grandTotal =
+      Object.values(totals).reduce((sum, v) => sum + v, 0) || 1;
+
+    return (Object.keys(totals) as RuleActionCategory[])
+      .map((action) => ({
+        action,
+        label: ACTION_LABELS[action],
+        hits: totals[action],
+        pct: Number(((totals[action] / grandTotal) * 100).toFixed(1)),
+        color: ACTION_COLORS[action],
+      }))
+      .filter((slice) => slice.hits > 0);
+  }, [allEntries]);
+
+  const summaryStats = useMemo(() => {
+    const totalHits = filteredEntries.reduce((s, r) => s + r.hitCount24h, 0);
+    const blockedHits = filteredEntries
+      .filter((r) => r.action === 'BLOCK')
+      .reduce((s, r) => s + r.hitCount24h, 0);
+    const blockedSharePct =
+      totalHits > 0 ? Number(((blockedHits / totalHits) * 100).toFixed(1)) : 0;
+    const peakFreq = filteredEntries.reduce(
+      (max, r) => Math.max(max, r.hitsPerMin),
+      0
+    );
+    const totalFreq = filteredEntries.reduce((s, r) => s + r.hitsPerMin, 0);
+    const driftRuleCount = filteredEntries.filter(
+      (r) => r.syncStatus === 'drift'
+    ).length;
+
+    return {
+      totalHits,
+      blockedHits,
+      blockedSharePct,
+      peakFreq: Number(peakFreq.toFixed(1)),
+      totalFreq: Number(totalFreq.toFixed(1)),
+      driftRuleCount,
+    };
+  }, [filteredEntries]);
+
+  const inspectedRule = useMemo(() => {
+    if (!selectedRuleKey) return filteredEntries[0] || null;
+    return (
+      filteredEntries.find(
+        (r) => `${r.nodeId}:${r.ruleId}` === selectedRuleKey
+      ) ||
+      filteredEntries[0] ||
+      null
+    );
+  }, [selectedRuleKey, filteredEntries]);
+
+  return (
+    <section
+      aria-label="Firewall Rule Usage Frequency and Hit-Count Breakdown"
+      className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-5"
+    >
+      {/* Header & Interactive Scope / Metric Controls */}
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 pb-4 border-b border-slate-800">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <BarChart3 className="w-4 h-4 text-cyan-400 shrink-0" />
+            <h2 className="text-base font-semibold text-slate-100">
+              Firewall Rule Usage Frequency &amp; Hit-Count Breakdown
+            </h2>
+          </div>
+          <p className="text-xs text-slate-400">
+            Real-time rule hit counters (24h volume) paired with per-minute matching frequency across{' '}
+            <span className="font-mono text-slate-200">
+              {scope === 'active'
+                ? `${activeFw.name} (${activeFw.activeRulesCount} active rules)`
+                : `${firewalls.length} managed perimeter & microsegmentation nodes`}
+            </span>
+            .
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
+          {/* Scope Switcher */}
+          <div
+            className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-slate-950 border border-slate-800"
+            role="group"
+            aria-label="Rule breakdown scope"
+          >
+            <button
+              type="button"
+              onClick={() => setScope('active')}
+              className={`px-2.5 py-1 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                scope === 'active'
+                  ? 'bg-slate-800 text-cyan-300 font-semibold'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              Active Node
+            </button>
+            <button
+              type="button"
+              onClick={() => setScope('fleet')}
+              className={`px-2.5 py-1 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                scope === 'fleet'
+                  ? 'bg-slate-800 text-cyan-300 font-semibold'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              Fleet Top 10
+            </button>
+          </div>
+
+          {/* Sort Metric Selector */}
+          <div
+            className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-slate-950 border border-slate-800"
+            role="group"
+            aria-label="Sort rules by metric"
+          >
+            <button
+              type="button"
+              onClick={() => setSortMetric('hitCount24h')}
+              className={`px-2.5 py-1 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                sortMetric === 'hitCount24h'
+                  ? 'bg-slate-800 text-slate-100 font-semibold'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              By Hit Count
+            </button>
+            <button
+              type="button"
+              onClick={() => setSortMetric('hitsPerMin')}
+              className={`px-2.5 py-1 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                sortMetric === 'hitsPerMin'
+                  ? 'bg-slate-800 text-sky-300 font-semibold'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              By Freq (hits/min)
+            </button>
+          </div>
+
+          {/* Action Category Filter */}
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-slate-300">
+            <Filter className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+            <select
+              aria-label="Filter by rule action"
+              value={actionFilter}
+              onChange={(e) => setActionFilter(e.target.value as ActionFilter)}
+              className="bg-transparent text-xs text-slate-200 focus:outline-none cursor-pointer"
+            >
+              <option value="ALL" className="bg-slate-950">
+                All Actions
+              </option>
+              <option value="BLOCK" className="bg-slate-950">
+                Block / Drop
+              </option>
+              <option value="ALLOW" className="bg-slate-950">
+                Allow / Pass
+              </option>
+              <option value="RATE_LIMIT" className="bg-slate-950">
+                Rate-Limit
+              </option>
+              <option value="PQC_ENCLAVE" className="bg-slate-950">
+                PQC Enclave
+              </option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      {/* Compact Tabular KPI Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 font-mono">
+        <div className="p-3 rounded-lg bg-slate-950 border border-slate-800">
+          <div className="text-[11px] text-slate-400">Rendered 24h Rule Hits</div>
+          <div className="text-lg font-bold text-slate-100 tabular-nums mt-0.5">
+            {summaryStats.totalHits.toLocaleString()}
+          </div>
+          <div className="text-[11px] text-slate-500 tabular-nums">
+            Across {filteredEntries.length} evaluated rules
+          </div>
+        </div>
+
+        <div className="p-3 rounded-lg bg-slate-950 border border-slate-800">
+          <div className="text-[11px] text-slate-400">Block / Drop Enforcement</div>
+          <div className="text-lg font-bold text-rose-400 tabular-nums mt-0.5">
+            {summaryStats.blockedHits.toLocaleString()}
+          </div>
+          <div className="text-[11px] text-slate-500 tabular-nums">
+            {summaryStats.blockedSharePct}% of matched traffic
+          </div>
+        </div>
+
+        <div className="p-3 rounded-lg bg-slate-950 border border-slate-800">
+          <div className="text-[11px] text-slate-400">Peak Rule Frequency</div>
+          <div className="text-lg font-bold text-sky-300 tabular-nums mt-0.5">
+            {summaryStats.peakFreq.toFixed(1)} /min
+          </div>
+          <div className="text-[11px] text-slate-500 tabular-nums">
+            Combined {summaryStats.totalFreq.toFixed(1)} hits/min
+          </div>
+        </div>
+
+        <div className="p-3 rounded-lg bg-slate-950 border border-slate-800">
+          <div className="text-[11px] text-slate-400">Policy Sync Health</div>
+          <div
+            className={`text-lg font-bold tabular-nums mt-0.5 ${
+              summaryStats.driftRuleCount > 0
+                ? 'text-amber-400'
+                : 'text-emerald-400'
+            }`}
+          >
+            {summaryStats.driftRuleCount > 0
+              ? `${summaryStats.driftRuleCount} Drift`
+              : '100% Synced'}
+          </div>
+          <div className="text-[11px] text-slate-500">
+            {summaryStats.driftRuleCount > 0
+              ? 'Re-sync recommended below'
+              : 'Zero rule shadowing detected'}
+          </div>
+        </div>
+      </div>
+
+      {/* Main Recharts Visualization Split: Composed Bar+Line Chart (8 cols) + Action Share Donut (4 cols) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        {/* Left 8 cols: Recharts ComposedChart (24h Hit Count Bars + Usage Frequency Line) */}
+        <div className="lg:col-span-8 rounded-lg bg-slate-950 border border-slate-800 p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+            <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-sm bg-rose-500 inline-block" />
+                Block / Drop
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-sm bg-cyan-400 inline-block" />
+                Allow / Pass
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-sm bg-amber-500 inline-block" />
+                Rate-Limit
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500 inline-block" />
+                PQC Enclave
+              </span>
+            </div>
+            <span className="inline-flex items-center gap-1.5 text-[11px] text-sky-300">
+              <Activity className="w-3.5 h-3.5" />
+              Line Overlay = Usage Frequency (hits/min)
+            </span>
+          </div>
+
+          <div className="h-72 w-full">
+            {filteredEntries.length === 0 ? (
+              <div className="h-full flex items-center justify-center text-xs font-mono text-slate-500">
+                No firewall rules match the selected action filter.
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart
+                  data={filteredEntries}
+                  margin={{ top: 10, right: 16, left: 0, bottom: 8 }}
+                  onClick={(state) => {
+                    const idx =
+                      typeof state?.activeTooltipIndex === 'number'
+                        ? state.activeTooltipIndex
+                        : -1;
+                    if (idx >= 0 && filteredEntries[idx]) {
+                      const entry = filteredEntries[idx];
+                      setSelectedRuleKey(`${entry.nodeId}:${entry.ruleId}`);
+                    }
+                  }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+                  <XAxis
+                    dataKey="shortLabel"
+                    stroke="#64748b"
+                    tick={{ fontSize: 11, fontFamily: 'ui-monospace, monospace' }}
+                    interval={0}
+                    angle={scope === 'fleet' ? -18 : 0}
+                    textAnchor={scope === 'fleet' ? 'end' : 'middle'}
+                    height={scope === 'fleet' ? 46 : 28}
+                  />
+                  <YAxis
+                    yAxisId="hits"
+                    stroke="#64748b"
+                    tick={{ fontSize: 11, fontFamily: 'ui-monospace, monospace' }}
+                    tickFormatter={(v: number) =>
+                      v >= 1000 ? `${(v / 1000).toFixed(0)}k` : String(v)
+                    }
+                  />
+                  <YAxis
+                    yAxisId="freq"
+                    orientation="right"
+                    stroke="#38bdf8"
+                    tick={{ fontSize: 11, fontFamily: 'ui-monospace, monospace' }}
+                    tickFormatter={(v: number) => `${v}/m`}
+                  />
+                  <Tooltip content={<RuleUsageTooltip />} />
+                  <Bar
+                    yAxisId="hits"
+                    dataKey="hitCount24h"
+                    name="24h Hit Count"
+                    radius={[4, 4, 0, 0]}
+                    maxBarSize={42}
+                    cursor="pointer"
+                  >
+                    {filteredEntries.map((entry) => (
+                      <Cell
+                        key={`${entry.nodeId}-${entry.ruleId}`}
+                        fill={ACTION_COLORS[entry.action]}
+                        fillOpacity={
+                          inspectedRule &&
+                          inspectedRule.ruleId === entry.ruleId &&
+                          inspectedRule.nodeId === entry.nodeId
+                            ? 1
+                            : 0.78
+                        }
+                      />
+                    ))}
+                  </Bar>
+                  <Line
+                    yAxisId="freq"
+                    type="monotone"
+                    dataKey="hitsPerMin"
+                    name="Usage Frequency (hits/min)"
+                    stroke="#38bdf8"
+                    strokeWidth={2.2}
+                    dot={{ r: 3.5, fill: '#020617', stroke: '#38bdf8', strokeWidth: 2 }}
+                    activeDot={{ r: 5.5, fill: '#38bdf8' }}
+                  />
+                </ComposedChart>
+              </ResponsiveContainer>
+            )}
+          </div>
+        </div>
+
+        {/* Right 4 cols: Recharts Donut Action Breakdown + Selected Rule Signature */}
+        <div className="lg:col-span-4 rounded-lg bg-slate-950 border border-slate-800 p-4 flex flex-col justify-between gap-4">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-200">
+                Hit-Count Share by Action
+              </span>
+              <span className="text-[11px] font-mono text-slate-500">
+                24h distribution
+              </span>
+            </div>
+
+            <div className="h-44 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={actionBreakdown}
+                    dataKey="hits"
+                    nameKey="label"
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={44}
+                    outerRadius={68}
+                    paddingAngle={3}
+                    stroke="#020617"
+                    strokeWidth={2}
+                  >
+                    {actionBreakdown.map((slice) => (
+                      <Cell key={slice.action} fill={slice.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: '#020617',
+                      borderColor: '#334155',
+                      borderRadius: '8px',
+                      fontSize: '11px',
+                      fontFamily: 'ui-monospace, monospace',
+                    }}
+                    formatter={(value: unknown, name: unknown) => [
+                      `${Number(value).toLocaleString()} hits`,
+                      String(name),
+                    ]}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+
+            <div className="space-y-1.5 font-mono text-xs">
+              {actionBreakdown.map((slice) => (
+                <div
+                  key={slice.action}
+                  className="flex items-center justify-between text-[11px]"
+                >
+                  <span className="inline-flex items-center gap-2 text-slate-300">
+                    <span
+                      className="w-2 h-2 rounded-sm shrink-0"
+                      style={{ backgroundColor: slice.color }}
+                    />
+                    {slice.label}
+                  </span>
+                  <span className="text-slate-400 tabular-nums">
+                    {slice.hits.toLocaleString()}{' '}
+                    <span className="text-slate-200 font-semibold">
+                      ({slice.pct}%)
+                    </span>
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {inspectedRule && (
+            <div className="pt-3 border-t border-slate-800 space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] font-mono">
+                <span className="text-slate-400">Inspected Rule</span>
+                <span className="text-cyan-300 font-semibold">
+                  {inspectedRule.ruleId} · {inspectedRule.nodeName}
+                </span>
+              </div>
+              <pre className="p-2 rounded bg-slate-900 border border-slate-800 text-[11px] font-mono text-cyan-300/90 overflow-x-auto leading-snug">
+                {inspectedRule.ruleSnippet}
+              </pre>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Compact Rule Telemetry Table with Live Sync Badges */}
+      <div className="overflow-x-auto rounded-lg bg-slate-950 border border-slate-800">
+        <table className="w-full text-left text-xs font-mono border-collapse">
+          <thead>
+            <tr className="border-b border-slate-800 text-[11px] text-slate-400">
+              <th className="py-2.5 px-3">Rule ID &amp; Policy</th>
+              <th className="py-2.5 px-3">Firewall Node</th>
+              <th className="py-2.5 px-3">Action</th>
+              <th className="py-2.5 px-3 text-right">24h Hits</th>
+              <th className="py-2.5 px-3 text-right">Freq (hits/min)</th>
+              <th className="py-2.5 px-3 text-right">Share</th>
+              <th className="py-2.5 px-3 text-right">Sync Status</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-800/70">
+            {filteredEntries.map((entry) => {
+              const rowKey = `${entry.nodeId}:${entry.ruleId}`;
+              const isSelected =
+                inspectedRule?.nodeId === entry.nodeId &&
+                inspectedRule?.ruleId === entry.ruleId;
+
+              return (
+                <tr
+                  key={rowKey}
+                  onClick={() => setSelectedRuleKey(rowKey)}
+                  className={`cursor-pointer transition-colors ${
+                    isSelected ? 'bg-slate-900/90' : 'hover:bg-slate-900/50'
+                  }`}
+                >
+                  <td className="py-2.5 px-3">
+                    <div className="font-semibold text-slate-100">
+                      {entry.ruleId}
+                    </div>
+                    <div className="text-[11px] font-sans text-slate-400">
+                      {entry.ruleName}
+                    </div>
+                  </td>
+                  <td className="py-2.5 px-3 text-slate-300 whitespace-nowrap">
+                    {entry.nodeName}
+                  </td>
+                  <td className="py-2.5 px-3 whitespace-nowrap">
+                    <span
+                      className="font-semibold"
+                      style={{ color: ACTION_COLORS[entry.action] }}
+                    >
+                      {ACTION_LABELS[entry.action]}
+                    </span>
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-semibold text-slate-100 tabular-nums">
+                    {entry.hitCount24h.toLocaleString()}
+                  </td>
+                  <td className="py-2.5 px-3 text-right text-sky-300 tabular-nums">
+                    {entry.hitsPerMin.toFixed(1)}/m
+                  </td>
+                  <td className="py-2.5 px-3 text-right text-slate-400 tabular-nums">
+                    {entry.sharePct}%
+                  </td>
+                  <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onSyncNode(entry.nodeId);
+                      }}
+                      title="Click to re-synchronize rules on this node"
+                      className={`fw-sync-badge inline-flex items-center gap-1.5 px-2 py-0.5 rounded border text-[11px] font-semibold cursor-pointer ${
+                        entry.syncStatus === 'syncing'
+                          ? 'fw-sync-badge-syncing bg-cyan-950/70 text-cyan-300 border-cyan-700'
+                          : entry.syncStatus === 'drift'
+                            ? 'fw-sync-badge-drift bg-amber-950/60 text-amber-300 border-amber-700'
+                            : 'fw-sync-badge-synced bg-emerald-950/60 text-emerald-300 border-emerald-800'
+                      }`}
+                      key={`${rowKey}-${entry.syncStatus}`}
+                    >
+                      {entry.syncStatus === 'syncing' ? (
+                        <RefreshCw className="w-3 h-3 animate-spin" />
+                      ) : entry.syncStatus === 'drift' ? (
+                        <AlertTriangle className="w-3 h-3" />
+                      ) : (
+                        <CheckCircle2 className="w-3 h-3" />
+                      )}
+                      <span>
+                        {entry.syncStatus === 'syncing'
+                          ? 'Syncing'
+                          : entry.syncStatus === 'drift'
+                            ? 'Policy Drift'
+                            : 'Synced'}
+                      </span>
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+};

@@ -30,6 +30,20 @@ import {
   AlertCircle
 } from 'lucide-react';
 import { PqcTunnelLifespanDashboard } from './PqcTunnelLifespanDashboard';
+import {
+  NozomiGuardianTelemetryPanel,
+  NozomiScadaAnomaly,
+} from './NozomiGuardianTelemetryPanel';
+
+interface OtItPqcFileGatewayProps {
+  onBlockScadaSourceIp?: (entry: {
+    ip: string;
+    protocol: string;
+    functionCode: string;
+    severity: 'critical' | 'high' | 'medium';
+    reason: string;
+  }) => void;
+}
 
 export type TransferDirection = 'IT_TO_OT' | 'OT_TO_IT';
 
@@ -143,7 +157,9 @@ const INITIAL_TRANSFERS: PqcTransferRecord[] = [
   }
 ];
 
-export const OtItPqcFileGateway: React.FC = () => {
+export const OtItPqcFileGateway: React.FC<OtItPqcFileGatewayProps> = ({
+  onBlockScadaSourceIp,
+}) => {
   const [transfers, setTransfers] = useState<PqcTransferRecord[]>(INITIAL_TRANSFERS);
   const [direction, setDirection] = useState<TransferDirection>('IT_TO_OT');
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
@@ -708,6 +724,43 @@ export const OtItPqcFileGateway: React.FC = () => {
 
       {/* Active ML-KEM-768 Transatlantic & GCF/SCF Tunnel Lifespan & Emergency Re-Keying Dashboard */}
       <PqcTunnelLifespanDashboard />
+
+      {/* Nozomi Networks Guardian Real-Time Industrial SCADA Protocol Anomaly Telemetry Feed */}
+      <NozomiGuardianTelemetryPanel
+        onEnforceDiodeBlock={(anomaly: NozomiScadaAnomaly) => {
+          onBlockScadaSourceIp?.({
+            ip: anomaly.srcIp,
+            protocol: anomaly.protocol,
+            functionCode: anomaly.functionCode,
+            severity: anomaly.severity,
+            reason: `Nozomi Guardian (${anomaly.id}): ${anomaly.protocol} ${anomaly.functionCode} targeting ${anomaly.dstAsset}`,
+          });
+
+          const blockedRecord: PqcTransferRecord = {
+            id: `PQC-NZM-${anomaly.id.replace(/[^0-9]/g, '')}`,
+            timestamp: new Date().toTimeString().split(' ')[0],
+            direction: 'IT_TO_OT',
+            fileName: `${anomaly.protocol.toLowerCase().replace(/[^a-z0-9]/g, '_')}_${anomaly.srcIp}.pcap`,
+            fileSize: '64 KB',
+            payloadType: 'SCADA_RECIPE',
+            fileHash: `sha256:nozomi-${anomaly.id.toLowerCase()}-sealed`,
+            pqcKemAlgorithm: 'ML-KEM-768 (Kyber-768 / FIPS 203)',
+            pqcCiphertextToken: '0xnozomi74df3011...diode01',
+            pqcSignatureAlgorithm: 'ML-DSA-65 (Dilithium-3 / FIPS 204)',
+            pqcSignatureToken: '0x43b2f09a12c8...nzm891',
+            clamAvScanResult: `Nozomi Guardian Alert: ${anomaly.protocol} ${anomaly.functionCode} (${anomaly.mitreIcsId})`,
+            yaraMatchedRules: [`Nozomi_${anomaly.protocol.replace(/[^a-zA-Z0-9]/g, '_')}_${anomaly.mitreIcsId}`],
+            cdrStatus: 'HALTED_ON_QUARANTINE',
+            diodeStatus: 'DIODE_ISOLATED',
+            status: 'QUARANTINED_BLOCKED',
+            quarantineReason: anomaly.summary,
+            threatDetails: anomaly.registerPayload,
+            sourcePurdueLevel: anomaly.purdueTransition.split('->')[0]?.trim() || 'Level 3 (OT DMZ)',
+            targetPurdueLevel: anomaly.purdueTransition.split('->')[1]?.trim() || 'Level 2 (PLC Cell)',
+          };
+          setTransfers((prev) => [blockedRecord, ...prev]);
+        }}
+      />
 
       {/* 4-Stage Air-Lock Quarantine Pipeline Flow Visualizer */}
       <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">

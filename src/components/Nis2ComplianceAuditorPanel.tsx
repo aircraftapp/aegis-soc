@@ -217,6 +217,16 @@ export const Nis2ComplianceAuditorPanel: React.FC<Nis2ComplianceAuditorPanelProp
             <Download className="w-3.5 h-3.5 text-cyan-400" />
             <span>Export Audit (.json)</span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigateTab('nis2_recyf')}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-950/80 hover:bg-emerald-900/80 border border-emerald-700/80 text-emerald-300 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <ClipboardCheck className="w-3.5 h-3.5" />
+            <span>Hub NIS2 · RéCyF &amp; Audit SI</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
         </div>
       </div>
 

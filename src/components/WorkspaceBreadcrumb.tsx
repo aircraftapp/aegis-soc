@@ -21,6 +21,7 @@ const PARENT_DASHBOARD_MAP: Partial<Record<AppNavTab, AppNavTab>> = {
   cti_maps: 'overview',
   infra_status: 'cti_maps',
   threat_intel: 'cti_maps',
+  siem_hub: 'overview',
   dark_web_intel: 'threat_intel',
   zero_day_intel: 'threat_intel',
 
@@ -48,6 +49,7 @@ const PARENT_DASHBOARD_MAP: Partial<Record<AppNavTab, AppNavTab>> = {
 
   // Compliance, ESG & Investors
   dora_compliance: 'overview',
+  nis2_recyf: 'overview',
   legal_vault: 'dora_compliance',
   chain_of_custody: 'legal_vault',
   six_sigma_qc: 'dora_compliance',

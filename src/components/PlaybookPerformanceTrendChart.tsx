@@ -17,6 +17,8 @@ import {
   AlertTriangle,
   SlidersHorizontal,
   ArrowUpRight,
+  FileJson,
+  FileSpreadsheet,
 } from 'lucide-react';
 import {
   EdrSensor,
@@ -24,6 +26,15 @@ import {
   SoarPlaybook,
   TelemetryEvent,
 } from '../types/security';
+import {
+  computeSoarEfficacyDataset,
+  exportSoarEfficacyCsv,
+  exportSoarEfficacyJson,
+  PlaybookSeriesMeta,
+  SOAR_EFFICACY_SLA_TARGET_PCT,
+  TrendWindow,
+  TunedWorkflowEntry,
+} from '../utils/soarEfficacyExport';
 
 interface PlaybookPerformanceTrendChartProps {
   playbooks: SoarPlaybook[];
@@ -31,46 +42,12 @@ interface PlaybookPerformanceTrendChartProps {
   firewalls: FirewallNode[];
   edrSensors: EdrSensor[];
   activePlaybookId: string;
+  isAutonomousMode?: boolean;
   onSelectPlaybook: (playbookId: string) => void;
   onOpenWorkflowArchitect?: () => void;
 }
 
-type TrendWindow = '7D' | '14D' | '30D' | '90D';
-
-interface PlaybookSeriesMeta {
-  playbookId: string;
-  title: string;
-  shortLabel: string;
-  color: string;
-  currentScore: number;
-  startScore: number;
-  deltaPct: number;
-  automatedRatioPct: number;
-  containmentSec: number;
-  status: 'OPTIMAL' | 'WATCH' | 'UNDERPERFORMING';
-  bottleneck: string;
-  tuned: boolean;
-}
-
-const SERIES_COLORS = [
-  '#22d3ee', // cyan-400
-  '#10b981', // emerald-500
-  '#f59e0b', // amber-500
-  '#a78bfa', // violet-400
-  '#fb7185', // rose-400
-  '#38bdf8', // sky-400
-];
-
-const SLA_TARGET_PCT = 85;
-
-function deterministicHash(input: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < input.length; i++) {
-    h ^= input.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return Math.abs(h);
-}
+const SLA_TARGET_PCT = SOAR_EFFICACY_SLA_TARGET_PCT;
 
 export const PlaybookPerformanceTrendChart: React.FC<
   PlaybookPerformanceTrendChartProps
@@ -80,144 +57,49 @@ export const PlaybookPerformanceTrendChart: React.FC<
   firewalls,
   edrSensors,
   activePlaybookId,
+  isAutonomousMode = true,
   onSelectPlaybook,
   onOpenWorkflowArchitect,
 }) => {
   const [windowRange, setWindowRange] = useState<TrendWindow>('30D');
   const [onlyUnderperforming, setOnlyUnderperforming] = useState<boolean>(false);
   const [hiddenIds, setHiddenIds] = useState<Set<string>>(new Set());
-  const [tunedMap, setTunedMap] = useState<
-    Record<string, { boostPct: number; tunedAtUtc: string; note: string }>
-  >({});
+  const [tunedMap, setTunedMap] = useState<Record<string, TunedWorkflowEntry>>({});
+  const [exportNotice, setExportNotice] = useState<string | null>(null);
 
-  const fleetHealthRatio = useMemo(() => {
-    const healthyFw = firewalls.filter((f) => f.status === 'enforcing').length;
-    const healthyEdr = edrSensors.filter((s) => s.status !== 'quarantined').length;
-    const total = Math.max(1, firewalls.length + edrSensors.length);
-    return (healthyFw + healthyEdr) / total;
-  }, [firewalls, edrSensors]);
+  const efficacyDataset = useMemo(
+    () =>
+      computeSoarEfficacyDataset({
+        playbooks,
+        telemetryEvents,
+        firewalls,
+        edrSensors,
+        windowRange,
+        tunedMap,
+      }),
+    [playbooks, telemetryEvents, firewalls, edrSensors, windowRange, tunedMap]
+  );
 
-  const { chartData, seriesMeta, underperformingCount, avgEfficacy } = useMemo(() => {
-    const pointCount =
-      windowRange === '7D' ? 7 : windowRange === '14D' ? 8 : windowRange === '30D' ? 10 : 12;
-    const stepDays =
-      windowRange === '7D' ? 1 : windowRange === '14D' ? 2 : windowRange === '30D' ? 3 : 8;
+  const { chartData, seriesMeta, underperformingCount, avgEfficacy } = efficacyDataset;
 
-    const criticalCount = telemetryEvents.filter((e) => e.severity === 'critical').length;
-
-    // Evaluate each SOAR workflow's baseline & historical efficacy series
-    const evaluated = playbooks.map((pb, idx) => {
-      const totalSteps = Math.max(1, pb.steps.length);
-      const autoSteps = pb.steps.filter((s) => s.executionType === 'Automated').length;
-      const completedSteps = pb.steps.filter((s) => s.status === 'completed').length;
-      const autoRatio = autoSteps / totalSteps;
-      const manualSteps = totalSteps - autoSteps;
-      const containmentSec = pb.estimatedContainmentSeconds || 32;
-
-      const seed = deterministicHash(pb.playbookId + pb.title);
-      // Create realistic differentiation so engineers genuinely see strong vs underperforming workflows
-      const isDegradedCandidate =
-        manualSteps > 0 || containmentSec > 35 || idx % 3 === 2;
-
-      const rawBase =
-        68 +
-        autoRatio * 18 +
-        (completedSteps / totalSteps) * 5 +
-        fleetHealthRatio * 6 +
-        (containmentSec <= 20 ? 5 : containmentSec <= 35 ? 2 : -5) -
-        (isDegradedCandidate ? 11 + (seed % 6) : 0) +
-        Math.min(3, criticalCount * 0.4);
-
-      const tuned = tunedMap[pb.playbookId];
-      const currentScore = Number(
-        Math.min(99.4, Math.max(54, rawBase + (tuned ? tuned.boostPct : 0))).toFixed(1)
-      );
-
-      // Build historical trajectory across pointCount buckets
-      const points: number[] = [];
-      const driftPerBucket = isDegradedCandidate
-        ? -1.1 - ((seed % 7) * 0.15)
-        : 0.45 + ((seed % 5) * 0.12);
-
-      for (let i = 0; i < pointCount; i++) {
-        const distFromEnd = pointCount - 1 - i;
-        const wave = Math.sin((i + (seed % 5)) * 1.15) * 1.6;
-        let val = rawBase - distFromEnd * driftPerBucket + wave;
-        if (i === pointCount - 1 && tuned) {
-          val = currentScore;
-        } else if (i === pointCount - 2 && tuned) {
-          val = Math.min(99, rawBase + tuned.boostPct * 0.45);
-        } else if (i === pointCount - 1) {
-          val = currentScore;
-        }
-        points.push(Number(Math.min(99.5, Math.max(50, val)).toFixed(1)));
-      }
-
-      const startScore = points[0];
-      const deltaPct = Number((currentScore - startScore).toFixed(1));
-      const status: PlaybookSeriesMeta['status'] =
-        currentScore >= 88
-          ? 'OPTIMAL'
-          : currentScore >= SLA_TARGET_PCT
-            ? 'WATCH'
-            : 'UNDERPERFORMING';
-
-      let bottleneck = 'Nominal automation throughput';
-      if (tuned) {
-        bottleneck = tuned.note;
-      } else if (manualSteps > 0) {
-        bottleneck = `${manualSteps} manual approval step(s) delaying containment`;
-      } else if (containmentSec > 35) {
-        bottleneck = `High MTTC (${containmentSec}s) — optimize firewall table batching`;
-      } else if (status === 'UNDERPERFORMING') {
-        bottleneck = 'Telemetry rule drift — threshold calibration required';
-      } else if (status === 'WATCH') {
-        bottleneck = 'Near 85% SLA floor — review pre-check timeout';
-      }
-
-      const meta: PlaybookSeriesMeta = {
-        playbookId: pb.playbookId,
-        title: pb.title,
-        shortLabel: pb.playbookId,
-        color: SERIES_COLORS[idx % SERIES_COLORS.length],
-        currentScore,
-        startScore,
-        deltaPct,
-        automatedRatioPct: Math.round(autoRatio * 100),
-        containmentSec: tuned ? Math.max(6, Math.round(containmentSec * 0.65)) : containmentSec,
-        status,
-        bottleneck,
-        tuned: Boolean(tuned),
-      };
-
-      return { meta, points };
+  const handleExportJson = () => {
+    const { reportId } = exportSoarEfficacyJson(efficacyDataset, {
+      isAutonomousMode,
+      activeFirewalls: firewalls.length,
+      activeEdrSensors: edrSensors.length,
+      tunedCount: Object.keys(tunedMap).length,
     });
+    setExportNotice(`Exported JSON (${reportId})`);
+    setTimeout(() => setExportNotice(null), 3500);
+  };
 
-    const rows: Record<string, string | number>[] = [];
-    for (let i = 0; i < pointCount; i++) {
-      const daysAgo = (pointCount - 1 - i) * stepDays;
-      const label = daysAgo === 0 ? 'Today' : `D-${String(daysAgo).padStart(2, '0')}`;
-      const row: Record<string, string | number> = { period: label };
-      evaluated.forEach(({ meta, points }) => {
-        row[meta.playbookId] = points[i];
-      });
-      rows.push(row);
-    }
-
-    const metas = evaluated.map((e) => e.meta);
-    const underCount = metas.filter((m) => m.status === 'UNDERPERFORMING').length;
-    const mean =
-      metas.length > 0
-        ? Number((metas.reduce((acc, m) => acc + m.currentScore, 0) / metas.length).toFixed(1))
-        : 0;
-
-    return {
-      chartData: rows,
-      seriesMeta: metas,
-      underperformingCount: underCount,
-      avgEfficacy: mean,
-    };
-  }, [playbooks, telemetryEvents, fleetHealthRatio, windowRange, tunedMap]);
+  const handleExportCsv = () => {
+    const { reportId } = exportSoarEfficacyCsv(efficacyDataset, {
+      isAutonomousMode,
+    });
+    setExportNotice(`Exported CSV (${reportId})`);
+    setTimeout(() => setExportNotice(null), 3500);
+  };
 
   const visibleSeries = useMemo(() => {
     return seriesMeta.filter((m) => {
@@ -303,8 +185,37 @@ export const PlaybookPerformanceTrendChart: React.FC<
               Underperforming Only ({underperformingCount})
             </span>
           </button>
+
+          <button
+            type="button"
+            onClick={handleExportJson}
+            disabled={seriesMeta.length === 0}
+            className="px-3 py-1.5 rounded-lg bg-indigo-950/70 hover:bg-indigo-900/80 disabled:opacity-40 border border-indigo-700/80 text-indigo-200 font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
+            title="Download historical automated efficacy scores and pipeline metrics as structured JSON"
+          >
+            <FileJson className="w-3.5 h-3.5 text-indigo-300 shrink-0" />
+            <span>Export JSON ({windowRange})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            disabled={seriesMeta.length === 0}
+            className="px-3 py-1.5 rounded-lg bg-emerald-950/60 hover:bg-emerald-900/70 disabled:opacity-40 border border-emerald-800 text-emerald-300 font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
+            title="Download historical automated efficacy scores and pipeline metrics as CSV"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            <span>Export CSV ({windowRange})</span>
+          </button>
         </div>
       </div>
+
+      {exportNotice && (
+        <div className="px-3 py-2 rounded-lg bg-emerald-950/60 border border-emerald-800 text-emerald-200 text-xs font-mono flex items-center gap-2">
+          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+          <span>{exportNotice}</span>
+        </div>
+      )}
 
       {/* KPI Summary Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 font-mono">

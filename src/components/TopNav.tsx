@@ -48,6 +48,8 @@ import {
   Sun,
   Moon,
   Crosshair,
+  ClipboardCheck,
+  Database,
 } from 'lucide-react';
 import { useI18n, SUPPORTED_LANGUAGES, LanguageCode } from '../i18n/translations';
 import { useFirebase } from '../context/FirebaseContext';
@@ -69,6 +71,7 @@ export type AppNavTab =
   | 'cti_maps'
   | 'infra_status'
   | 'threat_intel'
+  | 'siem_hub'
   | 'dark_web_intel'
   | 'zero_day_intel'
   | 'topology'
@@ -79,6 +82,7 @@ export type AppNavTab =
   | 'ztna'
   | 'discovery'
   | 'dora_compliance'
+  | 'nis2_recyf'
   | 'legal_vault'
   | 'chain_of_custody'
   | 'six_sigma_qc'
@@ -149,6 +153,7 @@ const NAV_GROUPS: NavGroupConfig[] = [
       { id: 'cti_maps', icon: Globe, iconColor: 'text-cyan-400', accent: 'cyan', keywords: 'cti map globe 3d geo radar threat intelligence caribbean gcf scf nap of the americas miami arcos amx sam monet pccs maya brusa' },
       { id: 'infra_status', icon: Satellite, iconColor: 'text-sky-400', accent: 'cyan', keywords: 'satellite leo meo geo subsea fiber cable infrastructure status global caribbean fiber southern caribbean fiber nap of the americas miami guadeloupe arcos-1 amx-1 sam-1 monet pccs maya-1 brusa aero maritime security overlay satcom ais adsb spoofing firmware ml-dsa ecdis flight control' },
       { id: 'threat_intel', icon: Radio, iconColor: 'text-cyan-400', accent: 'cyan', keywords: 'ioc cisa kev feodo threat feed cve cvss 7.0 download export csv json vulnerability risk management zero day darkweb osint leak brand audit open source commercial' },
+      { id: 'siem_hub', icon: Database, iconColor: 'text-emerald-400', accent: 'emerald', keywords: 'siem splunk hec spl ibm qradar leef aql microsoft sentinel kql asim google secops chronicle udm yara-l sekoia exabeam logrhythm cef wazuh elastic elk ecs opensearch sigma graylog gelf clickhouse vector otlp syslog commercial open source log forwarding' },
       { id: 'dark_web_intel', icon: Eye, iconColor: 'text-rose-400', accent: 'purple', keywords: 'dark web threat intelligence google search grounding leaked credentials infostealer stealer logs enterprise infrastructure paste dumps ransomware breach monitoring' },
       { id: 'zero_day_intel', icon: AlertTriangle, iconColor: 'text-rose-400', accent: 'amber', keywords: 'proactive zero-day intelligence cisa kev nvd cve database openbsd freebsd linux alerts panel version cross-reference vulnerability exposure' },
     ],
@@ -188,6 +193,7 @@ const NAV_GROUPS: NavGroupConfig[] = [
     groupKey: 'governanceInvestors',
     items: [
       { id: 'dora_compliance', icon: FileCheck2, iconColor: 'text-emerald-400', accent: 'emerald', keywords: 'dora compliance ciso regulatory reporting eu 2022/2554 system uptime incident response times mttd mttc pqc key rotation audit logs ml-kem-768 pdf export dora risk matrix business functions outage impact rto recovery time objectives security budget allocation rosi' },
+      { id: 'nis2_recyf', icon: ClipboardCheck, iconColor: 'text-cyan-400', accent: 'cyan', keywords: 'nis2 recyf anssi conformite reglementaire sensibilisation formation phishing utilisateurs tableaux de bord indicateurs kpi alertes incidents anomalies audit si interne projets security by design linux windows proxmox docker terraform veeam backup cisco fortinet fortigate' },
       { id: 'legal_vault', icon: Scale, iconColor: 'text-amber-400', accent: 'amber', keywords: 'legal evidence vault witness statement forensic screenshot upload ed25519 sha256 sha3 eidas cpc 202 iso 27037 judicial admissibility pdf export attestation' },
       { id: 'chain_of_custody', icon: Link2, iconColor: 'text-cyan-400', accent: 'cyan', keywords: 'forensic chain of custody sha-256 hash chain incident lifecycle initial detection resolution court evidence digital signature ed25519 pdf tamper audit' },
       { id: 'six_sigma_qc', icon: Award, iconColor: 'text-emerald-400', accent: 'emerald', keywords: 'six sigma quality control black belt cp cpk pp ppk spc control chart i-mr histogram dpmo yield dmaic incident response time firewall throughput' },
