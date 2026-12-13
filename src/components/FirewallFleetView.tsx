@@ -23,12 +23,16 @@ import {
   Filter,
   CheckCircle2,
   AlertOctagon,
-  Network
+  Network,
+  Globe,
 } from 'lucide-react';
 import { FirewallNode, FirewallType, EdrSensor, AdaptiveFirewallRule } from '../types/security';
 import { NsxControlPlanePanel } from './NsxControlPlanePanel';
+import { AsnGeofencingPolicyPanel } from './AsnGeofencingPolicyPanel';
+import { EbpfBsdOpenBgpdReplacementHub } from './EbpfBsdOpenBgpdReplacementHub';
 import { RpkiRouteMapRejectionRequest } from './RpkiHijackAlertCenter';
 import { FirewallRuleUsageChart, RuleSyncStatus } from './FirewallRuleUsageChart';
+import { useI18n } from '../i18n/translations';
 
 interface FirewallFleetViewProps {
   firewalls: FirewallNode[];
@@ -53,8 +57,9 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
   rpkiRouteMapRejections = [],
   onRemoveRpkiRouteMapRejection,
 }) => {
-  // View mode switcher: 'nodes' (Fleet nodes & tables) | 'adaptive' (Adaptive EDR Rule Logic) | 'nsx' (VMware NSX-T & NSX Advanced)
-  const [viewMode, setViewMode] = useState<'nodes' | 'adaptive' | 'nsx'>('nodes');
+  const { t } = useI18n();
+  // View mode switcher: 'nodes' | 'asn_geofencing' | 'oss_ebpf_bsd' | 'adaptive' | 'nsx'
+  const [viewMode, setViewMode] = useState<'nodes' | 'asn_geofencing' | 'oss_ebpf_bsd' | 'adaptive' | 'nsx'>('nodes');
   const [filterType, setFilterType] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [newIpInput, setNewIpInput] = useState('198.51.100.187');
@@ -501,8 +506,32 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
             </button>
             <button
               type="button"
+              onClick={() => setViewMode('asn_geofencing')}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                viewMode === 'asn_geofencing'
+                  ? 'bg-slate-800 text-rose-300 shadow-sm'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Globe className="w-3.5 h-3.5 text-rose-400" />
+              <span>{t.asnGeofencing.tabLabel}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('oss_ebpf_bsd')}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                viewMode === 'oss_ebpf_bsd'
+                  ? 'bg-slate-800 text-emerald-300 shadow-sm'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Cpu className="w-3.5 h-3.5 text-emerald-400" />
+              <span>{t.ebpfBsdHub.tabLabel}</span>
+            </button>
+            <button
+              type="button"
               onClick={() => setViewMode('adaptive')}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
                 viewMode === 'adaptive'
                   ? 'bg-slate-800 text-cyan-400 shadow-sm'
                   : 'text-slate-400 hover:text-slate-200'
@@ -511,7 +540,7 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
               <Zap className="w-3.5 h-3.5 text-amber-400" />
               <span>Adaptive Rule Logic</span>
               {triggeredCount > 0 && (
-                <span className="w-2 h-2 rounded-full bg-red-400 animate-ping" />
+                <span className="text-[10px] font-mono text-rose-400">({triggeredCount})</span>
               )}
             </button>
           </div>
@@ -925,6 +954,16 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
             </div>
           </div>
         </div>
+      ) : viewMode === 'asn_geofencing' ? (
+        /* REGIONAL ASN GEOFENCING (EASTERN EUROPE & SOUTHEAST ASIA HIGH-RISK BLOCKING) */
+        <AsnGeofencingPolicyPanel
+          firewalls={firewalls}
+          onInjectIpToTable={onInjectIpToTable}
+          onSyncFleet={triggerFleetRuleSync}
+        />
+      ) : viewMode === 'oss_ebpf_bsd' ? (
+        /* EBPF/XDP, UBUNTU, DEBIAN, OPENBSD (PF + OPENBGPD) & FREEBSD COMMERCIAL REPLACEMENT HUB */
+        <EbpfBsdOpenBgpdReplacementHub />
       ) : viewMode === 'nsx' ? (
         /* VMWARE NSX-T 4.2 & NSX ADVANCED (ATP + AVI ALB WAF) CONTROL PLANE */
         <NsxControlPlanePanel />

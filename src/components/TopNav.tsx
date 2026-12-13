@@ -50,6 +50,11 @@ import {
   Crosshair,
   ClipboardCheck,
   Database,
+  ShieldCheck,
+  RefreshCw,
+  HardDrive,
+  GitFork,
+  Presentation,
 } from 'lucide-react';
 import { useI18n, SUPPORTED_LANGUAGES, LanguageCode } from '../i18n/translations';
 import { useFirebase } from '../context/FirebaseContext';
@@ -76,7 +81,9 @@ export type AppNavTab =
   | 'dark_web_intel'
   | 'zero_day_intel'
   | 'topology'
+  | 'routing_protocols'
   | 'architecture'
+  | 'full_circle_epc'
   | 'telemetry_matrix'
   | 'file_gateway'
   | 'pqc_readiness'
@@ -84,6 +91,8 @@ export type AppNavTab =
   | 'discovery'
   | 'dora_compliance'
   | 'nis2_recyf'
+  | 'cyber_insurance'
+  | 'anssi_backup'
   | 'legal_vault'
   | 'chain_of_custody'
   | 'six_sigma_qc'
@@ -111,6 +120,7 @@ interface TopNavProps {
   onOpenComplianceArtifacts?: () => void;
   onTriggerThreatSweep: () => void;
   onReturnToLanding?: () => void;
+  onOpenPresentation?: () => void;
   isAnalyzing: boolean;
   firewalls?: FirewallNode[];
   edrSensors?: EdrSensor[];
@@ -154,7 +164,7 @@ const NAV_GROUPS: NavGroupConfig[] = [
       { id: 'cti_maps', icon: Globe, iconColor: 'text-cyan-400', accent: 'cyan', keywords: 'cti map globe 3d geo radar threat intelligence caribbean gcf scf nap of the americas miami arcos amx sam monet pccs maya brusa' },
       { id: 'infra_status', icon: Satellite, iconColor: 'text-sky-400', accent: 'cyan', keywords: 'satellite leo meo geo subsea fiber cable infrastructure status global caribbean fiber southern caribbean fiber nap of the americas miami guadeloupe arcos-1 amx-1 sam-1 monet pccs maya-1 brusa aero maritime security overlay satcom ais adsb spoofing firmware ml-dsa ecdis flight control' },
       { id: 'threat_intel', icon: Radio, iconColor: 'text-cyan-400', accent: 'cyan', keywords: 'ioc cisa kev feodo threat feed cve cvss 7.0 download export csv json vulnerability risk management zero day darkweb osint leak brand audit open source commercial' },
-      { id: 'siem_hub', icon: Database, iconColor: 'text-emerald-400', accent: 'emerald', keywords: 'siem splunk hec spl ibm qradar leef aql microsoft sentinel kql asim google secops chronicle udm yara-l sekoia exabeam logrhythm cef wazuh elastic elk ecs opensearch sigma graylog gelf clickhouse vector otlp syslog commercial open source log forwarding' },
+      { id: 'siem_hub', icon: Database, iconColor: 'text-emerald-400', accent: 'emerald', keywords: 'siem splunk hec spl ibm qradar leef aql tls 1.3 mtls mutual certificate auth rsyslog n8n workflow webhook soar microsoft sentinel kql asim google secops chronicle udm yara-l sekoia exabeam logrhythm cef wazuh elastic elk ecs opensearch sigma graylog gelf clickhouse vector otlp syslog commercial open source log forwarding' },
       { id: 'telecom_carrier', icon: Radio, iconColor: 'text-cyan-400', accent: 'cyan', keywords: 'telecom carrier mno 5g sa sba slicing sepp ss7 diameter gtp-u gtp-c signaling firewall salt typhoon lawful intercept calea etsi paw camara gsma open gateway sim swap ddos flowspec bgp rpki open ran oran wg11 nesas scas tm forum oda subsea das orange deutsche telekom vodafone telefonica bt att verizon tmobile ntt singtel airtel jio etisalat stc' },
       { id: 'dark_web_intel', icon: Eye, iconColor: 'text-rose-400', accent: 'purple', keywords: 'dark web threat intelligence google search grounding leaked credentials infostealer stealer logs enterprise infrastructure paste dumps ransomware breach monitoring' },
       { id: 'zero_day_intel', icon: AlertTriangle, iconColor: 'text-rose-400', accent: 'amber', keywords: 'proactive zero-day intelligence cisa kev nvd cve database openbsd freebsd linux alerts panel version cross-reference vulnerability exposure' },
@@ -163,8 +173,10 @@ const NAV_GROUPS: NavGroupConfig[] = [
   {
     groupKey: 'architectureZtna',
     items: [
-      { id: 'architecture', icon: Layers, iconColor: 'text-cyan-400', accent: 'cyan', keywords: 'system architecture diagram svg ebpf xdp offload ha clustering ztna gateway sovereign eu datacenter zip upload pqc ml-kem deploy secnumcloud' },
+      { id: 'architecture', icon: Layers, iconColor: 'text-cyan-400', accent: 'cyan', keywords: 'system architecture diagram svg ebpf xdp offload ha clustering ztna gateway sovereign eu datacenter zip upload pqc ml-kem deploy secnumcloud hld lld' },
+      { id: 'full_circle_epc', icon: RefreshCw, iconColor: 'text-teal-400', accent: 'emerald', keywords: 'full circle epc engineering procurement construction commissioning fat sat pac fac fidic silver book yellow book turnkey datacenter subsea 5g nuclear smr port circular decommissioning weee nist 800-88 sbom hld lld closed loop lifecycle' },
       { id: 'topology', icon: Network, iconColor: 'text-purple-400', accent: 'purple', keywords: 'topology threat density heatmap microsegmentation purdue ot ics dmz graph europe caribbean nap americas zoom worldwide attack origins ioc arcs vxlan geneve vni evpn tlv multi-tenancy overlay spine leaf vtep' },
+      { id: 'routing_protocols', icon: GitFork, iconColor: 'text-cyan-400', accent: 'cyan', keywords: 'ecmp wcmp ucmp dlb dynamic load balancing flowlet resilient hashing hrw polarization is-is iso 10589 net nsap dis lsp tlv ti-lfa segment routing sr-mpls srv6 ospf ospfv2 ospfv3 lsa lsdb area dr bdr abr asbr bgp mp-bgp evpn flowspec rpki rov bgpsec tcp-ao gtsm eigrp dual rip ripng babel rift openfabric olsrv2 bgp-ls pcep ieee 802.1aq spb trill 802.1q mstp rstp 802.1ax lacp 802.1ae macsec mpls ldp rsvp-te bfd vrrp hsrp carp pim multicast router protocols glossary doi isbn' },
       { id: 'ztna', icon: Lock, iconColor: 'text-cyan-400', accent: 'cyan', keywords: 'zero trust ztna pqc enclave posture identity ml-kem iam pam jit vault four eyes break glass wireguard gnu pgp gnupg openpgp oauth oidc x25519 presharedkey nist nis2 dora pci-dss lpm anssi iso27001 iec62443 soc2' },
       { id: 'file_gateway', icon: ArrowRightLeft, iconColor: 'text-purple-400', accent: 'purple', keywords: 'ot it diode air-gap file gateway quarantine pqc ml-kem-768 tunnel lifespan emergency rekey transatlantic gcf scf nap' },
       { id: 'pqc_readiness', icon: KeyRound, iconColor: 'text-purple-400', accent: 'purple', keywords: 'pqc readiness scorecard nist sp 800-227 fips 203 ml-kem ml-dsa quantum resistance encrypted tunnels migration hndl rsa ecdh anssi hybrid' },
@@ -173,7 +185,7 @@ const NAV_GROUPS: NavGroupConfig[] = [
   {
     groupKey: 'defenseFleet',
     items: [
-      { id: 'firewalls', icon: Shield, iconColor: 'text-sky-400', accent: 'cyan', keywords: 'firewall openbsd pf freebsd ipfw linux nftables palo alto fortinet cisco rules' },
+      { id: 'firewalls', icon: Shield, iconColor: 'text-sky-400', accent: 'cyan', keywords: 'firewall openbsd pf freebsd ipfw linux nftables palo alto fortinet cisco rules asn geofencing eastern europe southeast asia bgp rtbh blocklist n8n' },
       { id: 'edr', icon: Cpu, iconColor: 'text-amber-400', accent: 'amber', keywords: 'edr xdr endpoint sensor process tree forensics memory fim yara' },
       { id: 'telemetry_matrix', icon: Grid, iconColor: 'text-cyan-400', accent: 'cyan', keywords: 'surface health matrix heatmap severity telemetry' },
       { id: 'discovery', icon: Radar, iconColor: 'text-sky-400', accent: 'cyan', keywords: 'network discovery arp snmp iot fingerprint scanner' },
@@ -196,6 +208,8 @@ const NAV_GROUPS: NavGroupConfig[] = [
     items: [
       { id: 'dora_compliance', icon: FileCheck2, iconColor: 'text-emerald-400', accent: 'emerald', keywords: 'dora compliance ciso regulatory reporting eu 2022/2554 system uptime incident response times mttd mttc pqc key rotation audit logs ml-kem-768 pdf export dora risk matrix business functions outage impact rto recovery time objectives security budget allocation rosi' },
       { id: 'nis2_recyf', icon: ClipboardCheck, iconColor: 'text-cyan-400', accent: 'cyan', keywords: 'nis2 recyf anssi conformite reglementaire sensibilisation formation phishing utilisateurs tableaux de bord indicateurs kpi alertes incidents anomalies audit si interne projets security by design linux windows proxmox docker terraform veeam backup cisco fortinet fortigate' },
+      { id: 'cyber_insurance', icon: ShieldCheck, iconColor: 'text-emerald-400', accent: 'emerald', keywords: 'cyber insurance assurance underwriting chubb beazley axa xl coalition active insurance travelers munich re lloyds lma5567 lma5569 war exclusion attestation gap ccm continuous control monitoring nist csf 2.0 iso 27001 soc 2 type ii cyber essentials plus broker binder premium estimator fido2 mfa worm backup pam' },
+      { id: 'anssi_backup', icon: HardDrive, iconColor: 'text-cyan-400', accent: 'emerald', keywords: 'anssi certified backup restore sauvegarde restauration atempo tina miria lina secnumcloud 3.2 cspn eviden trustway proteccio primx outscale cloud temple ovhcloud worm compliance mode 3-2-1-1-0 air gap lto-9 clean room active directory forest recovery pra pca' },
       { id: 'legal_vault', icon: Scale, iconColor: 'text-amber-400', accent: 'amber', keywords: 'legal evidence vault witness statement forensic screenshot upload ed25519 sha256 sha3 eidas cpc 202 iso 27037 judicial admissibility pdf export attestation' },
       { id: 'chain_of_custody', icon: Link2, iconColor: 'text-cyan-400', accent: 'cyan', keywords: 'forensic chain of custody sha-256 hash chain incident lifecycle initial detection resolution court evidence digital signature ed25519 pdf tamper audit' },
       { id: 'six_sigma_qc', icon: Award, iconColor: 'text-emerald-400', accent: 'emerald', keywords: 'six sigma quality control black belt cp cpk pp ppk spc control chart i-mr histogram dpmo yield dmaic incident response time firewall throughput' },
@@ -246,6 +260,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   onOpenComplianceArtifacts,
   onTriggerThreatSweep,
   onReturnToLanding,
+  onOpenPresentation,
   isAnalyzing,
   firewalls = [],
   edrSensors = [],
@@ -956,12 +971,26 @@ export const TopNav: React.FC<TopNavProps> = ({
             </button>
           )}
 
+          {onOpenPresentation && (
+            <button
+              type="button"
+              onClick={onOpenPresentation}
+              title="Executive Presentation Deck"
+              className={`w-full flex items-center rounded-lg border border-cyan-500/35 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-200 hover:text-white transition-colors cursor-pointer ${
+                isSidebarCollapsed ? 'justify-center p-2' : 'gap-2 px-2.5 py-2 text-xs font-medium'
+              }`}
+            >
+              <Presentation className="w-3.5 h-3.5 shrink-0 text-cyan-400" />
+              {!isSidebarCollapsed && <span className="truncate">Presentation Deck</span>}
+            </button>
+          )}
+
           {onReturnToLanding && (
             <button
               type="button"
               onClick={onReturnToLanding}
               title={t.nav.website}
-              className={`w-full flex items-center rounded-lg border border-slate-800 bg-slate-900/60 hover:bg-slate-900 text-slate-300 hover:text-white transition-colors ${
+              className={`w-full flex items-center rounded-lg border border-slate-800 bg-slate-900/60 hover:bg-slate-900 text-slate-300 hover:text-white transition-colors cursor-pointer ${
                 isSidebarCollapsed ? 'justify-center p-2' : 'gap-2 px-2.5 py-2 text-xs font-medium'
               }`}
             >

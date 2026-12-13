@@ -7,7 +7,9 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  FileDown,
   Globe,
+  Loader2,
   Pause,
   Play,
   Radio,
@@ -23,6 +25,15 @@ import {
   RpkiRouteMapRejectionRequest,
   buildRpkiRouteMapRejectionRequest,
 } from './RpkiHijackAlertCenter';
+import {
+  DEFAULT_ADVANCED_ASN_AUTOBLOCK_CONFIG,
+  INITIAL_HIGH_RISK_EE_SEA_ASNS,
+  matchHighRiskRegionalAsn,
+} from '../data/asnGeofencingCatalog';
+import {
+  ExecutiveBriefingTheme,
+  exportTopologyAndRpkiVectorPdf,
+} from '../utils/exportTopologyVectorPdf';
 
 interface ValidBgpAnnouncement {
   id: string;
@@ -102,12 +113,20 @@ const VALID_BGP_BASELINE_ROUTES: ValidBgpAnnouncement[] = [
 interface TopologyRpkiBgpOverlayD3Props {
   activeRpkiRejections: RpkiRouteMapRejectionRequest[];
   onInitiateRpkiRouteMapRejection: (req: RpkiRouteMapRejectionRequest) => void;
+  onAutoBlockGeoAsn?: (req: RpkiRouteMapRejectionRequest) => void;
+  getPrimaryTopologySvg?: () => SVGSVGElement | null;
+  activeTopologyLabel?: string;
+  firewallFleetCount?: number;
   defaultExpanded?: boolean;
 }
 
 export const TopologyRpkiBgpOverlayD3: React.FC<TopologyRpkiBgpOverlayD3Props> = ({
   activeRpkiRejections,
   onInitiateRpkiRouteMapRejection,
+  onAutoBlockGeoAsn,
+  getPrimaryTopologySvg,
+  activeTopologyLabel = 'Global Network Topology & Real-Time Threat Density Heatmap',
+  firewallFleetCount = 8,
   defaultExpanded = true,
 }) => {
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
@@ -115,6 +134,11 @@ export const TopologyRpkiBgpOverlayD3: React.FC<TopologyRpkiBgpOverlayD3Props> =
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'INVALID' | 'VALID'>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [liveBmpEnabled, setLiveBmpEnabled] = useState(true);
+  const [autoBlockEeSeaEnabled, setAutoBlockEeSeaEnabled] = useState(true);
+  const [autoBlockedIds, setAutoBlockedIds] = useState<string[]>([]);
+  const [pdfTheme, setPdfTheme] = useState<ExecutiveBriefingTheme>('executive_dark');
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [pdfExportNotice, setPdfExportNotice] = useState<string | null>(null);
   const [selectedTtlHours, setSelectedTtlHours] = useState<number>(4);
   const [showCliPreview, setShowCliPreview] = useState<boolean>(false);
   const [hoveredNodeInfo, setHoveredNodeInfo] = useState<{
@@ -134,6 +158,7 @@ export const TopologyRpkiBgpOverlayD3: React.FC<TopologyRpkiBgpOverlayD3Props> =
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const autoBlockedProcessedRef = useRef<Set<string>>(new Set());
 
   const rejectedIds = useMemo(
     () => new Set(activeRpkiRejections.map((r) => r.alertId)),
@@ -199,35 +224,159 @@ export const TopologyRpkiBgpOverlayD3: React.FC<TopologyRpkiBgpOverlayD3Props> =
   const handleInjectSimulatedHijack = useCallback(() => {
     setInvalidAnnouncements((prev) => {
       const nextIdx = prev.length + 1;
-      const regions: Array<'EMEA' | 'APAC' | 'AMER'> = ['EMEA', 'APAC', 'AMER'];
-      const region = regions[nextIdx % regions.length];
-      const peers = {
-        EMEA: { ixp: 'NL-ix Rotterdam High-Risk Peer', ixpAsn: 34307, bmp: 'bmp-rtm-edge-04', exp: 3320 },
-        APAC: { ixp: 'HKIX Hong Kong High-Risk Relay', ixpAsn: 4635, bmp: 'bmp-hkg-edge-02', exp: 4775 },
-        AMER: { ixp: 'Any2 California High-Risk Peer', ixpAsn: 12179, bmp: 'bmp-lax-edge-03', exp: 15169 },
-      }[region];
+      const regionalScenarios: Array<{
+        region: 'EMEA' | 'APAC' | 'AMER';
+        prefix: string;
+        ixp: string;
+        ixpAsn: number;
+        originAsn: number;
+        originOrg: string;
+        bmp: string;
+        exp: number;
+        fwId: string;
+      }> = [
+        {
+          region: 'EMEA',
+          prefix: `185.220.${101 + (nextIdx % 20)}.0/24`,
+          ixp: 'MSK-IX / Eastern Europe High-Risk Transit',
+          ixpAsn: 8631,
+          originAsn: 49505,
+          originOrg: 'AS49505 Selectel RU (Eastern Europe High-Risk)',
+          bmp: 'bmp-fra-edge-02',
+          exp: 3320,
+          fwId: 'fw-openbsd-01',
+        },
+        {
+          region: 'APAC',
+          prefix: `103.112.${16 + (nextIdx % 20)}.0/24`,
+          ixp: 'SGIX / Southeast Asia Offshore Relay',
+          ixpAsn: 4635,
+          originAsn: 131445,
+          originOrg: 'AS131445 Mekong Offshore KH (SEA High-Risk)',
+          bmp: 'bmp-sin-edge-01',
+          exp: 4775,
+          fwId: 'fw-linux-ebpf-01',
+        },
+        {
+          region: 'EMEA',
+          prefix: `45.154.${200 + (nextIdx % 50)}.0/24`,
+          ixp: 'DE-CIX / Eastern Europe Bulletproof Corridor',
+          ixpAsn: 34307,
+          originAsn: 44477,
+          originOrg: 'AS44477 Stark Industries MD (Eastern Europe High-Risk)',
+          bmp: 'bmp-rtm-edge-04',
+          exp: 24940,
+          fwId: 'fw-openbsd-01',
+        },
+        {
+          region: 'APAC',
+          prefix: `113.161.${72 + (nextIdx % 30)}.0/24`,
+          ixp: 'VNIX / Southeast Asia Botnet Transit',
+          ixpAsn: 45899,
+          originAsn: 45899,
+          originOrg: 'AS45899 VNPT Broadband VN (SEA High-Risk)',
+          bmp: 'bmp-hkg-edge-02',
+          exp: 4775,
+          fwId: 'fw-linux-ebpf-01',
+        },
+        {
+          region: 'AMER',
+          prefix: `45.142.${110 + (nextIdx * 7) % 120}.0/24`,
+          ixp: 'Any2 California High-Risk Peer',
+          ixpAsn: 12179,
+          originAsn: 204915 + nextIdx,
+          originOrg: `Rogue Origin AS${204915 + nextIdx}`,
+          bmp: 'bmp-lax-edge-03',
+          exp: 15169,
+          fwId: 'fw-freebsd-01',
+        },
+      ];
+      const sc = regionalScenarios[nextIdx % regionalScenarios.length];
       const simulated: RpkiInvalidAnnouncement = {
         id: `rpki-inv-live-${Date.now().toString(36)}-${nextIdx}`,
-        prefix: `45.142.${110 + (nextIdx * 7) % 120}.0/24`,
-        region,
-        peeringPoint: peers.ixp,
-        originAsn: 204915 + nextIdx,
-        expectedRoaAsn: peers.exp,
+        prefix: sc.prefix,
+        region: sc.region,
+        peeringPoint: sc.ixp,
+        originAsn: sc.originAsn,
+        expectedRoaAsn: sc.exp,
         violationReason: nextIdx % 2 === 0 ? 'Invalid Origin ASN' : 'Sub-Prefix Hijack',
-        bgpMonitorNode: peers.bmp,
+        bgpMonitorNode: sc.bmp,
         detectedAtUtc: new Date().toISOString(),
-        targetFirewallId: region === 'APAC' ? 'fw-linux-ebpf-01' : region === 'AMER' ? 'fw-freebsd-01' : 'fw-openbsd-01',
+        targetFirewallId: sc.fwId,
         asnPath: [
           { asn: 64512, org: 'AegisCore Edge' },
           { asn: 1299, org: 'Arelion Transit' },
-          { asn: peers.ixpAsn, org: peers.ixp, highRisk: true },
-          { asn: 204915 + nextIdx, org: `Rogue Origin AS${204915 + nextIdx}`, highRisk: true },
+          { asn: sc.ixpAsn, org: sc.ixp, highRisk: true },
+          { asn: sc.originAsn, org: sc.originOrg, highRisk: true },
         ],
       };
       setSelectedRouteId(simulated.id);
       return [simulated, ...prev].slice(0, 10);
     });
   }, []);
+
+  // Automatically block incoming RPKI-invalid announcements originating from or transiting high-risk EE/SEA ASNs
+  useEffect(() => {
+    if (!autoBlockEeSeaEnabled) return;
+    const newlyMatched = invalidAnnouncements.filter((ann) => {
+      if (rejectedIds.has(ann.id) || autoBlockedProcessedRef.current.has(ann.id)) return false;
+      const pathAsns = [ann.originAsn, ...ann.asnPath.map((h) => h.asn)];
+      return Boolean(matchHighRiskRegionalAsn(pathAsns, 'HIGH_AND_CRITICAL'));
+    });
+
+    if (newlyMatched.length === 0) return;
+
+    newlyMatched.forEach((ann) => {
+      autoBlockedProcessedRef.current.add(ann.id);
+      const req = buildRpkiRouteMapRejectionRequest(ann, 24);
+      if (onAutoBlockGeoAsn) {
+        onAutoBlockGeoAsn(req);
+      }
+    });
+
+    setAutoBlockedIds((prev) => Array.from(new Set([...newlyMatched.map((a) => a.id), ...prev])));
+  }, [autoBlockEeSeaEnabled, invalidAnnouncements, rejectedIds, onAutoBlockGeoAsn]);
+
+  const handleExportVectorPdf = async () => {
+    setIsExportingPdf(true);
+    setPdfExportNotice(null);
+    try {
+      const primaryTopologySvg = getPrimaryTopologySvg ? getPrimaryTopologySvg() : null;
+      const autoBlockedSet = new Set(autoBlockedIds);
+      const result = await exportTopologyAndRpkiVectorPdf({
+        briefingTitle: 'Executive Network Topology, RPKI Trust & Regional ASN Geofencing Briefing',
+        activeTopologyLabel,
+        topologySvgElement: primaryTopologySvg,
+        rpkiSvgElement: svgRef.current,
+        routes: visibleRoutes.map((r) => ({
+          prefix: r.prefix,
+          region: r.region,
+          originAsn: r.originAsn,
+          expectedRoaAsn: r.expectedRoaAsn,
+          peeringPoint: r.peeringPoint,
+          rpkiStatus: r.rpkiStatus,
+          mitigated: rejectedIds.has(r.id),
+          autoBlockedByGeoAsn: autoBlockedSet.has(r.id),
+          violationReason: r.violationReason,
+        })),
+        activeFiltersSummary: `Region: ${regionFilter} · RPKI Filter: ${statusFilter} · EE/SEA Auto-Block: ${autoBlockEeSeaEnabled ? 'ENABLED' : 'PAUSED'}`,
+        firewallFleetCount,
+        autoBlockConfig: {
+          ...DEFAULT_ADVANCED_ASN_AUTOBLOCK_CONFIG,
+          autoBlockEnabled: autoBlockEeSeaEnabled,
+        },
+        blockedAsns: INITIAL_HIGH_RISK_EE_SEA_ASNS.filter((a) => a.enabled),
+        theme: pdfTheme,
+      });
+      setPdfExportNotice(
+        `Exported ${result.filename} (${result.pageCount} vector pages · SHA-256 ${result.digest})`
+      );
+    } catch {
+      setPdfExportNotice('Unable to render vector PDF briefing. Expand the RPKI overlay and retry.');
+    } finally {
+      setIsExportingPdf(false);
+    }
+  };
 
   // Periodic live BGP BMP stream simulation when active
   useEffect(() => {
@@ -671,6 +820,63 @@ export const TopologyRpkiBgpOverlayD3: React.FC<TopologyRpkiBgpOverlayD3Props> =
 
               <button
                 type="button"
+                onClick={() => setAutoBlockEeSeaEnabled((v) => !v)}
+                className={`px-2.5 py-1.5 rounded-md border text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
+                  autoBlockEeSeaEnabled
+                    ? 'bg-emerald-950/70 border-emerald-700 text-emerald-300'
+                    : 'bg-slate-900 border-slate-700 text-slate-400 hover:text-slate-200'
+                }`}
+                title="Automatically block BGP prefixes originating from or transiting high-risk Eastern Europe & Southeast Asia ASNs"
+              >
+                <ShieldCheck className="w-3 h-3" />
+                <span>
+                  {autoBlockEeSeaEnabled
+                    ? `Auto-Block EE/SEA (${autoBlockedIds.length})`
+                    : 'Auto-Block EE/SEA Off'}
+                </span>
+              </button>
+
+              <div className="inline-flex bg-slate-900 border border-slate-800 rounded-md p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setPdfTheme('executive_dark')}
+                  className={`px-2 py-1 rounded text-[11px] transition-colors cursor-pointer whitespace-nowrap ${
+                    pdfTheme === 'executive_dark'
+                      ? 'bg-slate-800 text-cyan-300 font-semibold'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  Dark PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPdfTheme('print_light')}
+                  className={`px-2 py-1 rounded text-[11px] transition-colors cursor-pointer whitespace-nowrap ${
+                    pdfTheme === 'print_light'
+                      ? 'bg-slate-200 text-slate-950 font-semibold'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  Print PDF
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => void handleExportVectorPdf()}
+                disabled={isExportingPdf}
+                className="px-2.5 py-1.5 rounded-md bg-cyan-400 hover:bg-cyan-300 text-slate-950 text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
+              >
+                {isExportingPdf ? (
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                ) : (
+                  <FileDown className="w-3 h-3" />
+                )}
+                <span>{isExportingPdf ? 'Rendering Vector PDF...' : 'Export Vector PDF'}</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setLiveBmpEnabled((v) => !v)}
                 className="px-2.5 py-1.5 rounded-md bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-[11px] flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
               >
@@ -703,6 +909,22 @@ export const TopologyRpkiBgpOverlayD3: React.FC<TopologyRpkiBgpOverlayD3Props> =
           </button>
         </div>
       </div>
+
+      {pdfExportNotice && (
+        <div className="px-4 py-2 bg-slate-950/90 border-b border-cyan-900/60 flex items-center justify-between gap-2 text-[11px] font-mono text-cyan-300">
+          <span className="inline-flex items-center gap-1.5">
+            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            <span>{pdfExportNotice}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setPdfExportNotice(null)}
+            className="text-slate-500 hover:text-slate-200 cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* Overlay Body: D3 Graph + ASN Path Drill-Down */}
       {isExpanded && (
@@ -754,6 +976,7 @@ export const TopologyRpkiBgpOverlayD3: React.FC<TopologyRpkiBgpOverlayD3Props> =
             >
               <svg
                 ref={svgRef}
+                data-rpki-export-svg="true"
                 className="w-full block min-w-[580px]"
                 height={Math.max(320, visibleRoutes.length * 48 + 70)}
                 role="img"

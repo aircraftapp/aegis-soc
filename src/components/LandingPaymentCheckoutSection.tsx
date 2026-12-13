@@ -4,6 +4,7 @@ import {
   Building2,
   Check,
   CheckCircle2,
+  Cloud,
   CreditCard,
   Download,
   ExternalLink,
@@ -11,25 +12,38 @@ import {
   Lock,
   ShieldCheck,
 } from 'lucide-react';
+import {
+  PersistedProcurementOrder,
+  ProcurementSignatoryRole,
+  useFirebase,
+} from '../context/FirebaseContext';
 
-interface LandingPaymentCheckoutSectionProps {
-  onLaunchBillingRoom: () => void;
-}
-
-type PlanId =
+export type PlanId =
   | 'soc_starter'
   | 'sovereign_enterprise'
   | 'critical_infra_mssp'
   | 'airgap_defense_enclave';
 
 type CurrencyCode = 'EUR' | 'USD' | 'CHF' | 'GBP';
-type BillingCycle = 'annual' | 'monthly';
+export type BillingCycle = 'annual' | 'pilot_90d' | 'monthly';
 type PaymentRail =
   | 'CARD_TOKENIZED'
   | 'SEPA_INSTANT'
   | 'SEPA_B2B_DD'
   | 'CHORUS_PRO_MANDAT'
   | 'SWIFT_WIRE';
+
+export interface CheckoutPrefillConfig {
+  planId: PlanId;
+  nodeCount: number;
+  billingCycle: BillingCycle;
+  nonce: number;
+}
+
+interface LandingPaymentCheckoutSectionProps {
+  onLaunchBillingRoom: () => void;
+  prefillConfig?: CheckoutPrefillConfig | null;
+}
 
 interface PlanSpec {
   id: PlanId;
@@ -49,18 +63,29 @@ interface CheckoutInvoice {
   createdAt: string;
   organization: string;
   billingEmail: string;
-  planId: string;
+  planId: PlanId;
   planName: string;
   nodeCount: number;
   billingCycle: BillingCycle;
   paymentMethod: PaymentRail;
-  currency: string;
+  currency: CurrencyCode;
   totalAmount: number;
   status: 'PAID_VERIFIED' | 'INVOICE_ISSUED' | 'SETTLEMENT_PENDING';
   pciMode: string;
   receiptSignature: string;
   stripeSessionId?: string;
+  purchaseOrderRef?: string;
+  vatOrSiret?: string;
+  signatoryRole?: ProcurementSignatoryRole;
 }
+
+const SIGNATORY_ROLES: Array<{ id: ProcurementSignatoryRole; label: string }> = [
+  { id: 'CISO_RSSI', label: 'CISO / RSSI (Security Authority)' },
+  { id: 'CFO_FINANCE', label: 'CFO / Finance & Treasury' },
+  { id: 'CIO_INFRA', label: 'CIO / VP Infrastructure' },
+  { id: 'CEO_BOARD', label: 'CEO / Managing Director' },
+  { id: 'PROCUREMENT_LEGAL', label: 'Procurement & Legal Counsel' },
+];
 
 const PLAN_SPECS: PlanSpec[] = [
   {
@@ -154,7 +179,16 @@ const PAYMENT_RAILS: Array<{
 
 export const LandingPaymentCheckoutSection: React.FC<LandingPaymentCheckoutSectionProps> = ({
   onLaunchBillingRoom,
+  prefillConfig,
 }) => {
+  const {
+    user,
+    isSigningIn,
+    signInWithGoogle,
+    procurementOrders,
+    saveProcurementOrder,
+  } = useFirebase();
+
   const [selectedPlanId, setSelectedPlanId] = useState<PlanId>('sovereign_enterprise');
   const [billingCycle, setBillingCycle] = useState<BillingCycle>('annual');
   const [currency, setCurrency] = useState<CurrencyCode>('EUR');
@@ -162,7 +196,12 @@ export const LandingPaymentCheckoutSection: React.FC<LandingPaymentCheckoutSecti
   const [paymentMethod, setPaymentMethod] = useState<PaymentRail>('CARD_TOKENIZED');
   const [organization, setOrganization] = useState<string>('');
   const [billingEmail, setBillingEmail] = useState<string>('');
+  const [signatoryRole, setSignatoryRole] = useState<ProcurementSignatoryRole>('CISO_RSSI');
+  const [purchaseOrderRef, setPurchaseOrderRef] = useState<string>('');
+  const [vatOrSiret, setVatOrSiret] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [isSyncingOrder, setIsSyncingOrder] = useState<boolean>(false);
+  const [cloudSyncState, setCloudSyncState] = useState<'idle' | 'saved' | 'skipped'>('idle');
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [gatewayStatus, setGatewayStatus] = useState<{
     stripeLive: boolean;
@@ -181,6 +220,29 @@ export const LandingPaymentCheckoutSection: React.FC<LandingPaymentCheckoutSecti
     () => PLAN_SPECS.find((p) => p.id === selectedPlanId) || PLAN_SPECS[1],
     [selectedPlanId]
   );
+
+  // Sync executive pre-fill configuration from the CISO ROI & Business Case section
+  useEffect(() => {
+    if (!prefillConfig) return;
+    const matchedPlan = PLAN_SPECS.find((p) => p.id === prefillConfig.planId) || PLAN_SPECS[1];
+    setSelectedPlanId(matchedPlan.id);
+    const clampedNodes = Math.max(
+      matchedPlan.minNodes,
+      Math.min(matchedPlan.maxNodes, prefillConfig.nodeCount)
+    );
+    setNodeCount(clampedNodes);
+    setBillingCycle(prefillConfig.billingCycle);
+    setCompletedCheckout(null);
+    setCloudSyncState('idle');
+    setCheckoutError(null);
+  }, [prefillConfig?.nonce]);
+
+  // Pre-fill corporate billing email when Google account is authenticated
+  useEffect(() => {
+    if (user?.email && !billingEmail) {
+      setBillingEmail(user.email);
+    }
+  }, [user?.email, billingEmail]);
 
   useEffect(() => {
     let active = true;
@@ -219,17 +281,45 @@ export const LandingPaymentCheckoutSection: React.FC<LandingPaymentCheckoutSecti
   const totalEur =
     billingCycle === 'annual'
       ? Math.round(monthlySubtotalEur * 12 * 0.85)
-      : monthlySubtotalEur;
+      : billingCycle === 'pilot_90d'
+        ? Math.round(monthlySubtotalEur * 3 * 0.9)
+        : monthlySubtotalEur;
   const displayTotal = Math.round(totalEur * currencyInfo.multiplier);
   const effectiveMonthlyDisplay =
-    billingCycle === 'annual' ? Math.round(displayTotal / 12) : displayTotal;
+    billingCycle === 'annual'
+      ? Math.round(displayTotal / 12)
+      : billingCycle === 'pilot_90d'
+        ? Math.round(displayTotal / 3)
+        : displayTotal;
 
   const formatMoney = (amount: number) =>
     `${currencyInfo.symbol}${amount.toLocaleString()}`;
 
+  const persistInvoiceToFirestore = async (invoice: CheckoutInvoice) => {
+    const savedId = await saveProcurementOrder({
+      orderId: invoice.invoiceId,
+      organization: invoice.organization,
+      billingEmail: invoice.billingEmail,
+      signatoryRole: invoice.signatoryRole || signatoryRole,
+      planId: invoice.planId,
+      planName: invoice.planName,
+      nodeCount: invoice.nodeCount,
+      billingCycle: invoice.billingCycle,
+      paymentMethod: invoice.paymentMethod,
+      currency: invoice.currency,
+      totalAmount: invoice.totalAmount,
+      purchaseOrderRef: invoice.purchaseOrderRef || purchaseOrderRef.trim(),
+      vatOrSiret: invoice.vatOrSiret || vatOrSiret.trim(),
+      status: invoice.status,
+      receiptSignature: invoice.receiptSignature,
+    });
+    setCloudSyncState(savedId ? 'saved' : 'skipped');
+  };
+
   const handleCheckoutSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setCheckoutError(null);
+    setCloudSyncState('idle');
 
     const trimmedOrg = organization.trim();
     const trimmedEmail = billingEmail.trim();
@@ -257,6 +347,9 @@ export const LandingPaymentCheckoutSection: React.FC<LandingPaymentCheckoutSecti
           paymentMethod,
           organization: trimmedOrg,
           billingEmail: trimmedEmail,
+          signatoryRole,
+          purchaseOrderRef: purchaseOrderRef.trim() || undefined,
+          vatOrSiret: vatOrSiret.trim() || undefined,
         }),
       });
 
@@ -285,6 +378,12 @@ export const LandingPaymentCheckoutSection: React.FC<LandingPaymentCheckoutSecti
         stripeCheckoutUrl: verifiedStripeUrl,
         gatewayMode: payload.gatewayMode || 'pci_sandbox',
       });
+
+      if (user && user.emailVerified) {
+        await persistInvoiceToFirestore(payload.invoice);
+      } else {
+        setCloudSyncState('skipped');
+      }
     } catch {
       setCheckoutError('Network error while contacting the billing server. Please retry.');
     } finally {
@@ -292,19 +391,49 @@ export const LandingPaymentCheckoutSection: React.FC<LandingPaymentCheckoutSecti
     }
   };
 
-  const handleDownloadReceiptJson = () => {
+  const handleSignInAndSyncCompletedOrder = async () => {
     if (!completedCheckout) return;
-    const blob = new Blob([JSON.stringify(completedCheckout.invoice, null, 2)], {
+    setIsSyncingOrder(true);
+    try {
+      const signedInUser = user || (await signInWithGoogle());
+      if (signedInUser && signedInUser.emailVerified) {
+        await persistInvoiceToFirestore(completedCheckout.invoice);
+      }
+    } finally {
+      setIsSyncingOrder(false);
+    }
+  };
+
+  const triggerJsonDownload = (filename: string, data: unknown) => {
+    const blob = new Blob([JSON.stringify(data, null, 2)], {
       type: 'application/json;charset=utf-8',
     });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = `${completedCheckout.invoice.invoiceId.toLowerCase()}_receipt.json`;
+    anchor.download = filename;
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
     URL.revokeObjectURL(url);
+  };
+
+  const handleDownloadReceiptJson = () => {
+    if (!completedCheckout) return;
+    triggerJsonDownload(
+      `${completedCheckout.invoice.invoiceId.toLowerCase()}_receipt.json`,
+      completedCheckout.invoice
+    );
+  };
+
+  const handleDownloadPersistedOrderJson = (order: PersistedProcurementOrder) => {
+    triggerJsonDownload(`${order.orderId.toLowerCase()}_cloud_receipt.json`, order);
+  };
+
+  const billingCycleLabel = (cycle: BillingCycle) => {
+    if (cycle === 'annual') return 'Annual (-15%)';
+    if (cycle === 'pilot_90d') return '90-Day Pilot (100% Credit)';
+    return 'Monthly';
   };
 
   return (
@@ -321,7 +450,7 @@ export const LandingPaymentCheckoutSection: React.FC<LandingPaymentCheckoutSecti
         </div>
 
         <div className="flex flex-wrap items-center gap-3 shrink-0">
-          {/* Monthly / Annual Segmented Control */}
+          {/* Annual / 90-Day Pilot / Monthly Segmented Control */}
           <div
             role="group"
             aria-label="Billing cycle"
@@ -330,18 +459,29 @@ export const LandingPaymentCheckoutSection: React.FC<LandingPaymentCheckoutSecti
             <button
               type="button"
               onClick={() => setBillingCycle('annual')}
-              className={`px-3 py-1.5 rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+              className={`px-3 py-1.5 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 billingCycle === 'annual'
                   ? 'bg-cyan-400 text-slate-950 font-semibold'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              Annual (Save 15%)
+              Annual (-15%)
+            </button>
+            <button
+              type="button"
+              onClick={() => setBillingCycle('pilot_90d')}
+              className={`px-3 py-1.5 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                billingCycle === 'pilot_90d'
+                  ? 'bg-emerald-400 text-slate-950 font-semibold'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              90-Day Pilot
             </button>
             <button
               type="button"
               onClick={() => setBillingCycle('monthly')}
-              className={`px-3 py-1.5 rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+              className={`px-3 py-1.5 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 billingCycle === 'monthly'
                   ? 'bg-cyan-400 text-slate-950 font-semibold'
                   : 'text-slate-400 hover:text-slate-200'
@@ -484,7 +624,7 @@ export const LandingPaymentCheckoutSection: React.FC<LandingPaymentCheckoutSecti
             {/* Numeric Breakdown */}
             <div className="space-y-2.5 pt-4 border-t border-slate-800 text-xs font-mono tabular-nums">
               <div className="flex items-center justify-between text-slate-400">
-                <span>Platform Base ({billingCycle})</span>
+                <span>Platform Base ({billingCycleLabel(billingCycle)})</span>
                 <span className="text-slate-200">
                   {formatMoney(Math.round(selectedPlan.baseMonthlyEur * currencyInfo.multiplier))}/mo
                 </span>
@@ -504,15 +644,25 @@ export const LandingPaymentCheckoutSection: React.FC<LandingPaymentCheckoutSecti
                   <span>-15% applied</span>
                 </div>
               )}
+              {billingCycle === 'pilot_90d' && (
+                <div className="flex items-center justify-between text-emerald-400">
+                  <span>Executive 90-Day Pilot Credit</span>
+                  <span>-10% · 100% credited to Year 1</span>
+                </div>
+              )}
               <div className="flex items-baseline justify-between pt-3 border-t border-slate-800">
                 <span className="text-slate-200 font-semibold">
-                  {billingCycle === 'annual' ? 'Annual Total Due' : 'Monthly Total Due'}
+                  {billingCycle === 'annual'
+                    ? 'Annual Total Due'
+                    : billingCycle === 'pilot_90d'
+                      ? '90-Day Pilot Total Due'
+                      : 'Monthly Total Due'}
                 </span>
                 <div className="text-right">
                   <div className="text-xl font-bold text-cyan-300">
                     {formatMoney(displayTotal)}
                   </div>
-                  {billingCycle === 'annual' && (
+                  {(billingCycle === 'annual' || billingCycle === 'pilot_90d') && (
                     <div className="text-[11px] text-slate-400">
                       {formatMoney(effectiveMonthlyDisplay)} / month equivalent
                     </div>
@@ -542,7 +692,38 @@ export const LandingPaymentCheckoutSection: React.FC<LandingPaymentCheckoutSecti
           </div>
 
           {/* Right: Checkout Form or Confirmed Receipt */}
-          <div className="lg:col-span-7">
+          <div className="lg:col-span-7 space-y-4">
+            {/* Google Sign-In & Cloud Procurement Sync Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-lg border border-slate-800 bg-slate-950/80 text-xs">
+              <div className="flex items-center gap-2 text-slate-300 min-w-0">
+                <Cloud
+                  className={`w-4 h-4 shrink-0 ${
+                    user ? 'text-emerald-400' : 'text-slate-500'
+                  }`}
+                />
+                {user ? (
+                  <span className="truncate font-mono text-[11px]">
+                    Firestore Cloud Ledger active ·{' '}
+                    <span className="text-emerald-300">{user.email}</span>
+                  </span>
+                ) : (
+                  <span className="text-slate-400">
+                    Sign in with Google to persist signed PO orders &amp; receipts to your Cloud Ledger.
+                  </span>
+                )}
+              </div>
+              {!user && (
+                <button
+                  type="button"
+                  onClick={() => void signInWithGoogle()}
+                  disabled={isSigningIn}
+                  className="px-3 py-1.5 rounded-md bg-slate-900 hover:bg-slate-800 border border-slate-700 text-cyan-300 font-mono text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {isSigningIn ? 'Authenticating...' : 'Sign in with Google'}
+                </button>
+              )}
+            </div>
+
             {completedCheckout ? (
               <div className="rounded-xl border border-emerald-800/80 bg-emerald-950/20 p-6 space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-emerald-900/60">
@@ -567,9 +748,12 @@ export const LandingPaymentCheckoutSection: React.FC<LandingPaymentCheckoutSecti
                     </div>
                   </div>
                   <div>
-                    <div className="text-slate-500">Billing Contact</div>
+                    <div className="text-slate-500">Billing Contact &amp; Signatory</div>
                     <div className="text-slate-200 mt-0.5">
                       {completedCheckout.invoice.billingEmail}
+                      {completedCheckout.invoice.signatoryRole
+                        ? ` · ${completedCheckout.invoice.signatoryRole}`
+                        : ''}
                     </div>
                   </div>
                   <div>
@@ -577,7 +761,7 @@ export const LandingPaymentCheckoutSection: React.FC<LandingPaymentCheckoutSecti
                     <div className="text-slate-200 mt-0.5">
                       {completedCheckout.invoice.planName} ·{' '}
                       {completedCheckout.invoice.nodeCount.toLocaleString()} nodes (
-                      {completedCheckout.invoice.billingCycle})
+                      {billingCycleLabel(completedCheckout.invoice.billingCycle)})
                     </div>
                   </div>
                   <div>
@@ -588,12 +772,33 @@ export const LandingPaymentCheckoutSection: React.FC<LandingPaymentCheckoutSecti
                       {completedCheckout.invoice.status}
                     </div>
                   </div>
+                  {(completedCheckout.invoice.purchaseOrderRef ||
+                    completedCheckout.invoice.vatOrSiret) && (
+                    <div className="sm:col-span-2 flex flex-wrap gap-x-6 gap-y-1 pt-2 border-t border-emerald-900/50 text-[11px] text-slate-300">
+                      {completedCheckout.invoice.purchaseOrderRef && (
+                        <span>PO Ref: {completedCheckout.invoice.purchaseOrderRef}</span>
+                      )}
+                      {completedCheckout.invoice.vatOrSiret && (
+                        <span>VAT / SIRET: {completedCheckout.invoice.vatOrSiret}</span>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div className="rounded-lg bg-slate-950/80 border border-slate-800 p-3 text-[11px] font-mono text-slate-400 space-y-1">
-                  <div className="text-slate-300">{completedCheckout.invoice.pciMode}</div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-slate-300">
+                    <span>{completedCheckout.invoice.pciMode}</span>
+                    {cloudSyncState === 'saved' && (
+                      <span className="text-emerald-400 font-semibold">
+                        Synced to Firestore Ledger
+                      </span>
+                    )}
+                  </div>
                   <div className="truncate">
-                    Receipt Seal: <span className="text-emerald-300">{completedCheckout.invoice.receiptSignature}</span>
+                    Receipt Seal:{' '}
+                    <span className="text-emerald-300">
+                      {completedCheckout.invoice.receiptSignature}
+                    </span>
                   </div>
                 </div>
 
@@ -617,9 +822,29 @@ export const LandingPaymentCheckoutSection: React.FC<LandingPaymentCheckoutSecti
                     <Download className="w-3.5 h-3.5 text-cyan-400" />
                     <span>Download Signed Receipt (.json)</span>
                   </button>
+                  {cloudSyncState !== 'saved' && (
+                    <button
+                      type="button"
+                      onClick={() => void handleSignInAndSyncCompletedOrder()}
+                      disabled={isSyncingOrder || isSigningIn}
+                      className="px-4 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-emerald-700/70 text-emerald-300 text-xs font-mono font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      <Cloud className="w-3.5 h-3.5" />
+                      <span>
+                        {isSyncingOrder
+                          ? 'Syncing...'
+                          : user
+                            ? 'Save Order to Firestore'
+                            : 'Sign in with Google to Save'}
+                      </span>
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={() => setCompletedCheckout(null)}
+                    onClick={() => {
+                      setCompletedCheckout(null);
+                      setCloudSyncState('idle');
+                    }}
                     className="px-3 py-2 text-xs font-medium text-slate-400 hover:text-slate-200 whitespace-nowrap cursor-pointer"
                   >
                     Configure Another Order
@@ -704,6 +929,64 @@ export const LandingPaymentCheckoutSection: React.FC<LandingPaymentCheckoutSecti
                   </div>
                 </div>
 
+                {/* Executive Signatory Role, PO Number & EU VAT / SIRET */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="checkout-signatory"
+                      className="text-xs font-medium text-slate-300 block"
+                    >
+                      Authorizing Role
+                    </label>
+                    <select
+                      id="checkout-signatory"
+                      value={signatoryRole}
+                      onChange={(e) =>
+                        setSignatoryRole(e.target.value as ProcurementSignatoryRole)
+                      }
+                      className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2.5 text-xs text-slate-100 focus:outline-none focus:border-cyan-500"
+                    >
+                      {SIGNATORY_ROLES.map((role) => (
+                        <option key={role.id} value={role.id}>
+                          {role.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="checkout-po"
+                      className="text-xs font-medium text-slate-300 block"
+                    >
+                      PO Number (Optional)
+                    </label>
+                    <input
+                      id="checkout-po"
+                      type="text"
+                      value={purchaseOrderRef}
+                      onChange={(e) => setPurchaseOrderRef(e.target.value)}
+                      placeholder="PO-2026-SEC-401"
+                      className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2.5 text-xs font-mono text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="checkout-vat"
+                      className="text-xs font-medium text-slate-300 block"
+                    >
+                      EU VAT / SIRET / Chorus
+                    </label>
+                    <input
+                      id="checkout-vat"
+                      type="text"
+                      value={vatOrSiret}
+                      onChange={(e) => setVatOrSiret(e.target.value)}
+                      placeholder="FR42 891023456"
+                      className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2.5 text-xs font-mono text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500"
+                    />
+                  </div>
+                </div>
+
                 {checkoutError && (
                   <div role="alert" className="text-xs text-rose-400 font-medium">
                     {checkoutError}
@@ -735,6 +1018,74 @@ export const LandingPaymentCheckoutSection: React.FC<LandingPaymentCheckoutSecti
           </div>
         </div>
       </div>
+
+      {/* Synced Firestore Procurement Orders & Signed Receipts Ledger */}
+      {user && procurementOrders.length > 0 && (
+        <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-800">
+            <div className="flex items-center gap-2">
+              <Cloud className="w-4 h-4 text-emerald-400 shrink-0" />
+              <h4 className="text-sm font-bold text-slate-100">
+                Your Saved Cloud Procurement Orders &amp; Receipts
+              </h4>
+            </div>
+            <span className="text-xs font-mono text-slate-400 tabular-nums">
+              {procurementOrders.length} synced in Firestore ({user.email})
+            </span>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs font-mono">
+              <thead>
+                <tr className="border-b border-slate-800 text-[11px] text-slate-400">
+                  <th className="py-2 pr-4 font-semibold">Order ID</th>
+                  <th className="py-2 pr-4 font-semibold">Organization</th>
+                  <th className="py-2 pr-4 font-semibold">Tier &amp; Term</th>
+                  <th className="py-2 pr-4 font-semibold">Rail / PO</th>
+                  <th className="py-2 pr-4 font-semibold text-right">Total</th>
+                  <th className="py-2 text-right font-semibold">Receipt</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/70 tabular-nums">
+                {procurementOrders.slice(0, 6).map((order) => (
+                  <tr key={order.id} className="hover:bg-slate-800/30">
+                    <td className="py-2.5 pr-4 text-cyan-300 font-semibold whitespace-nowrap">
+                      {order.orderId}
+                    </td>
+                    <td className="py-2.5 pr-4 text-slate-200">
+                      <div>{order.organization}</div>
+                      <div className="text-[10px] text-slate-500">
+                        {order.signatoryRole} · {order.createdAtLabel}
+                      </div>
+                    </td>
+                    <td className="py-2.5 pr-4 text-slate-300 whitespace-nowrap">
+                      {order.planName.split(' ')[0]} · {order.nodeCount.toLocaleString()} nodes (
+                      {order.billingCycle})
+                    </td>
+                    <td className="py-2.5 pr-4 text-slate-400 whitespace-nowrap">
+                      {order.paymentMethod}
+                      {order.purchaseOrderRef ? ` · ${order.purchaseOrderRef}` : ''}
+                    </td>
+                    <td className="py-2.5 pr-4 text-right text-emerald-300 font-semibold whitespace-nowrap">
+                      {order.currency} {order.totalAmount.toLocaleString()}
+                    </td>
+                    <td className="py-2.5 text-right whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadPersistedOrderJson(order)}
+                        className="inline-flex items-center gap-1 text-cyan-400 hover:text-cyan-300 underline cursor-pointer"
+                      >
+                        <Download className="w-3 h-3" />
+                        <span>JSON</span>
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

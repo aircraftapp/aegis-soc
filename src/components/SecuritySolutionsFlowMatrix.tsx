@@ -37,6 +37,7 @@ import {
   KeySquare,
   Check,
 } from 'lucide-react';
+import { MatrixOfFlowsComplianceVerifier } from './MatrixOfFlowsComplianceVerifier';
 
 export type FlowDirection = 'NORTH_SOUTH' | 'EAST_WEST' | 'CONTROL_PLANE' | 'QUANTUM_OPTICAL';
 export type SolutionLicenseModel = 'COMMERCIAL' | 'OPEN_SOURCE' | 'HYBRID';
@@ -1339,6 +1340,9 @@ export const SecuritySolutionsFlowMatrix: React.FC = () => {
           <span>Export Matrix CSV</span>
         </button>
       </div>
+
+      {/* Automated Regulatory Compliance Verification Engine for Matrix of Flows */}
+      <MatrixOfFlowsComplianceVerifier rows={SECURITY_SOLUTION_FLOWS} />
 
       {/* QKD QUANTUM LINK STATUS WIDGET (ID Quantique & Toshiba Backbone Heartbeat + Key Rotation Latency) */}
       <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-4">

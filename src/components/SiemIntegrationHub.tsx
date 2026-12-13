@@ -20,7 +20,9 @@ import {
 import { EdrSensor, FirewallNode, TelemetryEvent } from '../types/security';
 import { QRadarLeefConfigPanel } from './QRadarLeefConfigPanel';
 import { SplunkHecConfigCard } from './SplunkHecConfigCard';
+import { N8nWorkflowAutomationPanel } from './N8nWorkflowAutomationPanel';
 import { AnssiNis2LpmSoftwareHub } from './AnssiNis2LpmSoftwareHub';
+import { useI18n } from '../i18n/translations';
 
 interface SiemIntegrationHubProps {
   telemetryEvents: TelemetryEvent[];
@@ -41,7 +43,8 @@ type SiemWireFormat =
   | 'WAZUH_JSON'
   | 'OPENSEARCH_NDJSON'
   | 'GELF_1_1'
-  | 'OTLP_JSON';
+  | 'OTLP_JSON'
+  | 'N8N_WEBHOOK_JSON';
 
 interface SiemConnectorDefinition {
   id: string;
@@ -378,6 +381,31 @@ inputs = ["aegiscore_otlp"]
 table = "otel_logs"`,
     defaultEnabled: false,
   },
+  {
+    id: 'n8n',
+    name: 'n8n SOAR & SIEM Workflow Orchestrator',
+    vendor: 'n8n GmbH (Fair-Code / Self-Hosted)',
+    category: 'open_source',
+    license: 'Sustainable Use License · Self-Hosted',
+    format: 'N8N_WEBHOOK_JSON',
+    formatLabel: 'n8n Signed Webhook JSON (mTLS)',
+    fileExtension: 'json',
+    defaultTransport: 'HTTPS / TLS 1.3',
+    endpointPattern: 'https://n8n.soc.example.com/webhook/aegiscore-siem-mtls',
+    envVarName: 'N8N_WEBHOOK_SECRET',
+    queryLanguage: 'n8n Expression & JS Filter Nodes',
+    description:
+      'Triggers automated n8n workflows over TLS 1.3 mTLS with HMAC-SHA-256 verification to enrich threat alerts, fan out to Splunk HEC and QRadar, and push ASN geofencing rules.',
+    huntingQuery: `// n8n Code / IF Node Filter Expression
+return items.filter((item) =>
+  ['critical', 'high'].includes(item.json.severity) ||
+  item.json.triggerMode === 'ASN_GEOFENCE_BLOCK'
+);`,
+    pipelineConfig: `# n8n Webhook Trigger Headers:
+# X-AegisCore-Signature-256: sha256=<HMAC-SHA-256($N8N_WEBHOOK_SECRET)>
+# TLS: TLS 1.3 + Mutual Certificate Auth (CN=aegiscore-n8n-webhook.soc.internal)`,
+    defaultEnabled: true,
+  },
 ];
 
 const SEVERITY_RANK: Record<string, number> = {
@@ -591,6 +619,28 @@ const formatTelemetryForSiem = (
         null,
         2
       );
+
+    case 'N8N_WEBHOOK_JSON':
+      return JSON.stringify(
+        {
+          source: 'aegiscore-xdr',
+          workflowTrigger: 'SIEM_FANOUT',
+          tlsPolicy: 'TLS_1_3_MTLS',
+          dispatchedAtUtc: nowIso,
+          events: sample.map((ev) => ({
+            id: ev.id,
+            platform: ev.platform,
+            severity: ev.severity,
+            action: ev.action,
+            srcIp: ev.srcIp,
+            dstIp: ev.dstIp,
+            proto: ev.proto,
+            message: ev.message,
+          })),
+        },
+        null,
+        2
+      );
   }
 };
 
@@ -600,6 +650,7 @@ export const SiemIntegrationHub: React.FC<SiemIntegrationHubProps> = ({
   edrSensors,
   onNavigateTab,
 }) => {
+  const { t } = useI18n();
   const [categoryFilter, setCategoryFilter] = useState<SiemCategory>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedId, setSelectedId] = useState<string>('splunk');
@@ -616,6 +667,7 @@ export const SiemIntegrationHub: React.FC<SiemIntegrationHubProps> = ({
   const [dispatchReceipts, setDispatchReceipts] = useState<DispatchReceipt[]>([]);
   const [isDispatching, setIsDispatching] = useState(false);
   const [dispatchFeedback, setDispatchFeedback] = useState<string | null>(null);
+  const [exportLogNotice, setExportLogNotice] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [activeCodeTab, setActiveCodeTab] = useState<'payload' | 'query' | 'pipeline'>('payload');
 
@@ -764,6 +816,126 @@ export const SiemIntegrationHub: React.FC<SiemIntegrationHubProps> = ({
     URL.revokeObjectURL(url);
   };
 
+  const escapeCefHeader = (val: string) =>
+    val.replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/[\r\n]+/g, ' ').trim();
+
+  const escapeCefExt = (val: string) =>
+    val.replace(/\\/g, '\\\\').replace(/=/g, '\\=').replace(/[\r\n]+/g, ' ').trim();
+
+  const severityToCefScore = (sev: TelemetryEvent['severity']): number => {
+    switch (sev) {
+      case 'critical':
+        return 10;
+      case 'high':
+        return 8;
+      case 'medium':
+        return 5;
+      case 'low':
+        return 3;
+      default:
+        return 1;
+    }
+  };
+
+  const handleExportStructuredJsonLogs = () => {
+    const exportedAtUtc = new Date().toISOString();
+    const eventsToExport = telemetryEvents.length > 0 ? telemetryEvents : matchingEvents;
+    const payload = {
+      schema_version: 'aegiscore.siem.ingestion.v2',
+      exported_at_utc: exportedAtUtc,
+      active_connector: {
+        id: activeConnector.id,
+        name: activeConnector.name,
+        wire_format: activeConnector.format,
+        transport: activeTransport,
+      },
+      fleet_summary: {
+        firewalls: firewalls.length,
+        edr_sensors: edrSensors.length,
+        total_events: eventsToExport.length,
+      },
+      events: eventsToExport.map((ev) => ({
+        event_id: ev.id,
+        timestamp: ev.timestamp,
+        exported_utc: exportedAtUtc,
+        platform: ev.platform,
+        device_host: ev.device,
+        severity: ev.severity,
+        severity_score: severityToCefScore(ev.severity),
+        action: ev.action,
+        protocol: ev.proto,
+        source_ip: ev.srcIp,
+        source_port: ev.srcPort,
+        destination_ip: ev.dstIp,
+        destination_port: ev.dstPort,
+        anomaly_delta: ev.anomalyDelta ?? 0,
+        mitre_tactic: ev.mitreTactic || null,
+        mitre_technique: ev.mitreTechnique || null,
+        message: ev.message,
+      })),
+    };
+
+    const jsonText = JSON.stringify(payload, null, 2);
+    const filename = `aegiscore_siem_logs_${exportedAtUtc.slice(0, 19).replace(/[:T]/g, '-')}.json`;
+    const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+
+    setExportLogNotice(
+      `Downloaded ${filename} (${eventsToExport.length} structured JSON events · ${(blob.size / 1024).toFixed(1)} KB)`
+    );
+  };
+
+  const handleExportCefLogs = () => {
+    const exportedAtUtc = new Date().toISOString();
+    const epochMs = Date.now();
+    const eventsToExport = telemetryEvents.length > 0 ? telemetryEvents : matchingEvents;
+
+    const cefLines = eventsToExport.map((ev, idx) => {
+      const sigId = escapeCefHeader(ev.id || `AEGIS-${idx + 1}`);
+      const name = escapeCefHeader(`${ev.platform} ${ev.action} ${ev.proto}`);
+      const sev = severityToCefScore(ev.severity);
+      const extParts = [
+        `rt=${epochMs - idx * 250}`,
+        `dvchost=${escapeCefExt(ev.device)}`,
+        `dvc=${escapeCefExt(ev.platform)}`,
+        `act=${escapeCefExt(ev.action)}`,
+        `proto=${escapeCefExt(ev.proto)}`,
+        `src=${escapeCefExt(ev.srcIp)}`,
+        `spt=${ev.srcPort}`,
+        `dst=${escapeCefExt(ev.dstIp)}`,
+        `dpt=${ev.dstPort}`,
+        ev.mitreTactic ? `cs1=${escapeCefExt(ev.mitreTactic)} cs1Label=MitreTactic` : null,
+        ev.mitreTechnique ? `cs2=${escapeCefExt(ev.mitreTechnique)} cs2Label=MitreTechnique` : null,
+        `msg=${escapeCefExt(ev.message)}`,
+      ].filter(Boolean);
+
+      return `CEF:0|AegisCore|XDR-Command|4.2|${sigId}|${name}|${sev}|${extParts.join(' ')}`;
+    });
+
+    const cefText = cefLines.join('\n') + '\n';
+    const filename = `aegiscore_siem_logs_${exportedAtUtc.slice(0, 19).replace(/[:T]/g, '-')}.cef`;
+    const blob = new Blob([cefText], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+
+    setExportLogNotice(
+      `Downloaded ${filename} (${eventsToExport.length} ArcSight CEF v0.1 records · ${(blob.size / 1024).toFixed(1)} KB)`
+    );
+  };
+
   const handleDispatchTestBatch = async () => {
     setIsDispatching(true);
     setDispatchFeedback(null);
@@ -802,41 +974,75 @@ export const SiemIntegrationHub: React.FC<SiemIntegrationHubProps> = ({
         <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 pb-5 border-b border-slate-800">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-slate-400">
-              <span className="text-cyan-400 font-semibold">Unified SIEM Connectors &amp; Log Forwarding</span>
+              <span className="text-cyan-400 font-semibold">{t.siemForwarding.hubKicker}</span>
               <span aria-hidden="true">·</span>
-              <span>6 Commercial &amp; 5 Open-Source SIEM Platforms</span>
+              <span>6 Commercial &amp; 6 Open-Source / SOAR Connectors</span>
               <span aria-hidden="true">·</span>
-              <span>HEC · LEEF 2.0 · CEF · ECS · UDM · ASIM · GELF · OTLP</span>
+              <span>TLS 1.3 mTLS · HEC · LEEF 2.0 · n8n · ECS · UDM</span>
             </div>
             <h1 className="text-xl sm:text-2xl font-bold text-slate-100 tracking-tight">
-              Splunk, IBM QRadar, Sentinel, Wazuh &amp; Open-Source SIEM Hub
+              {t.siemForwarding.hubTitle}
             </h1>
             <p className="text-sm text-slate-400 max-w-3xl leading-relaxed">
-              Normalize live multi-OS firewall, EDR, and threat intelligence telemetry into native commercial or open-source SIEM formats, validate payloads on the server, copy hunting queries, and export ready-to-ingest compliance batches.
+              {t.siemForwarding.hubSubtitle}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleExportStructuredJsonLogs}
+              className="px-3.5 py-2 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-slate-950 text-xs font-mono font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
+              title="Download live normalized telemetry logs as structured JSON for SIEM ingestion"
+            >
+              <FileJson className="w-3.5 h-3.5 shrink-0" />
+              <span>Export SIEM Logs (.json)</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleExportCefLogs}
+              className="px-3.5 py-2 rounded-lg bg-emerald-950/70 hover:bg-emerald-900/70 border border-emerald-700 text-emerald-200 text-xs font-mono font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
+              title="Download live telemetry logs in ArcSight Common Event Format (CEF v0.1) for SIEM collectors"
+            >
+              <Download className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              <span>Export CEF Logs (.cef)</span>
+            </button>
             <button
               type="button"
               onClick={handleExportAllEnabledManifest}
-              className="px-3.5 py-2 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-mono font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
+              className="px-3 py-2 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-mono font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
             >
-              <FileJson className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-              <span>Export SIEM Manifest (.json)</span>
+              <FileCode2 className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+              <span>Export Manifest</span>
             </button>
             {onNavigateTab && (
               <button
                 type="button"
                 onClick={() => onNavigateTab('threat_intel')}
-                className="px-3.5 py-2 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-slate-950 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
+                className="px-3 py-2 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-cyan-300 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
               >
                 <Radio className="w-3.5 h-3.5 shrink-0" />
-                <span>Threat Intel IOC Exports</span>
+                <span>Threat Intel IOCs</span>
               </button>
             )}
           </div>
         </div>
+
+        {exportLogNotice && (
+          <div className="rounded-lg bg-slate-950 border border-emerald-800/80 px-4 py-2.5 text-xs font-mono text-emerald-300 flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+              <span>{exportLogNotice}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setExportLogNotice(null)}
+              className="text-slate-500 hover:text-slate-200 cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
 
         {/* 4-Column Tabular KPI Strip */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 font-mono tabular-nums">
@@ -882,7 +1088,7 @@ export const SiemIntegrationHub: React.FC<SiemIntegrationHubProps> = ({
         </div>
       </div>
 
-      {/* Dedicated Enterprise Collector Cards: Splunk HEC & IBM QRadar LEEF/Syslog */}
+      {/* Dedicated Enterprise Collector Cards: Splunk HEC & IBM QRadar LEEF/Syslog (TLS 1.3 + mTLS) */}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-stretch">
         <SplunkHecConfigCard
           telemetryEvents={telemetryEvents}
@@ -899,6 +1105,15 @@ export const SiemIntegrationHub: React.FC<SiemIntegrationHubProps> = ({
           }
         />
       </div>
+
+      {/* n8n Real-Time SOAR & SIEM Fan-Out Orchestration Panel */}
+      <N8nWorkflowAutomationPanel
+        telemetryEvents={telemetryEvents}
+        secretConfigured={Boolean(serverSecrets.n8n)}
+        onReceiptCreated={(receipt) =>
+          setDispatchReceipts((prev) => [receipt, ...prev].slice(0, 15))
+        }
+      />
 
       {/* Filter & Search Toolbar */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-slate-900 border border-slate-800 rounded-xl p-4">

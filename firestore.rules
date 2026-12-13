@@ -463,6 +463,85 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidProcurementOrder(data) {
+      return data.keys().hasAll([
+          'ownerId', 'orderId', 'organization', 'billingEmail', 'signatoryRole',
+          'planId', 'planName', 'nodeCount', 'billingCycle', 'paymentMethod',
+          'currency', 'totalAmount', 'purchaseOrderRef', 'vatOrSiret',
+          'status', 'receiptSignature', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'orderId', 'organization', 'billingEmail', 'signatoryRole',
+          'planId', 'planName', 'nodeCount', 'billingCycle', 'paymentMethod',
+          'currency', 'totalAmount', 'purchaseOrderRef', 'vatOrSiret',
+          'status', 'receiptSignature', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.orderId is string && data.orderId.size() >= 3 && data.orderId.size() <= 64 && data.orderId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.organization is string && data.organization.size() >= 2 && data.organization.size() <= 160
+        && data.billingEmail is string && data.billingEmail.size() >= 5 && data.billingEmail.size() <= 160
+        && data.signatoryRole in ['CISO_RSSI', 'CFO_FINANCE', 'CIO_INFRA', 'CEO_BOARD', 'PROCUREMENT_LEGAL']
+        && data.planId in ['soc_starter', 'sovereign_enterprise', 'critical_infra_mssp', 'airgap_defense_enclave']
+        && data.planName is string && data.planName.size() >= 2 && data.planName.size() <= 120
+        && data.nodeCount is int && data.nodeCount >= 10 && data.nodeCount <= 500000
+        && data.billingCycle in ['annual', 'pilot_90d', 'monthly']
+        && data.paymentMethod in ['CARD_TOKENIZED', 'SEPA_INSTANT', 'SEPA_B2B_DD', 'CHORUS_PRO_MANDAT', 'SWIFT_WIRE']
+        && data.currency in ['EUR', 'USD', 'CHF', 'GBP']
+        && data.totalAmount is int && data.totalAmount >= 0 && data.totalAmount <= 500000000
+        && data.purchaseOrderRef is string && data.purchaseOrderRef.size() <= 80
+        && data.vatOrSiret is string && data.vatOrSiret.size() <= 64
+        && data.status in ['PAID_VERIFIED', 'INVOICE_ISSUED', 'SETTLEMENT_PENDING']
+        && data.receiptSignature is string && data.receiptSignature.size() >= 8 && data.receiptSignature.size() <= 160
+        && data.createdAt is timestamp;
+    }
+
+    function isValidThreatIntelExport(data) {
+      return data.keys().hasAll([
+          'ownerId', 'exportId', 'siemSchema', 'iocCount', 'theaterFilter',
+          'severityFilter', 'countriesFilter', 'sha256Digest', 'filename', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'exportId', 'siemSchema', 'iocCount', 'theaterFilter',
+          'severityFilter', 'countriesFilter', 'sha256Digest', 'filename', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.exportId is string && data.exportId.size() >= 3 && data.exportId.size() <= 64 && data.exportId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.siemSchema in ['ELASTIC_ECS', 'SPLUNK_HEC', 'SENTINEL_ASIM', 'QRADAR_JSON']
+        && data.iocCount is int && data.iocCount >= 0 && data.iocCount <= 10000
+        && data.theaterFilter is string && data.theaterFilter.size() >= 1 && data.theaterFilter.size() <= 64
+        && data.severityFilter is string && data.severityFilter.size() >= 1 && data.severityFilter.size() <= 64
+        && data.countriesFilter is string && data.countriesFilter.size() >= 1 && data.countriesFilter.size() <= 240
+        && data.sha256Digest is string && data.sha256Digest.size() >= 8 && data.sha256Digest.size() <= 128
+        && data.filename is string && data.filename.size() >= 4 && data.filename.size() <= 180
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAsnBgpLookup(data) {
+      return data.keys().hasAll([
+          'ownerId', 'lookupId', 'query', 'asn', 'holder', 'rir', 'countryCode',
+          'announcedPrefix', 'rpkiStatus', 'bgpVisibilityPct', 'upstreamCount',
+          'sourceMode', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'lookupId', 'query', 'asn', 'holder', 'rir', 'countryCode',
+          'announcedPrefix', 'rpkiStatus', 'bgpVisibilityPct', 'upstreamCount',
+          'sourceMode', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.lookupId is string && data.lookupId.size() >= 3 && data.lookupId.size() <= 64 && data.lookupId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.query is string && data.query.size() >= 2 && data.query.size() <= 120
+        && data.asn is string && data.asn.size() >= 2 && data.asn.size() <= 32
+        && data.holder is string && data.holder.size() >= 2 && data.holder.size() <= 160
+        && data.rir is string && data.rir.size() >= 2 && data.rir.size() <= 40
+        && data.countryCode is string && data.countryCode.size() >= 2 && data.countryCode.size() <= 12
+        && data.announcedPrefix is string && data.announcedPrefix.size() >= 2 && data.announcedPrefix.size() <= 64
+        && data.rpkiStatus in ['VALID', 'NOT_FOUND', 'INVALID']
+        && data.bgpVisibilityPct is number && data.bgpVisibilityPct >= 0 && data.bgpVisibilityPct <= 100
+        && data.upstreamCount is int && data.upstreamCount >= 0 && data.upstreamCount <= 64
+        && data.sourceMode in ['live_ripestat', 'authoritative_bgp_snapshot']
+        && data.createdAt is timestamp;
+    }
+
     // ------------------------------------------------------------------------
     // Collection Rules
     // ------------------------------------------------------------------------
@@ -806,6 +885,45 @@ service cloud.firestore {
         && incoming().createdAt == request.time;
       allow update: if false;
       allow delete: if isAdmin() && isValidId(operationId);
+    }
+
+    // 14. CISO & C-Suite Procurement Checkout Orders (Append-only, PII & financial records owner/admin isolated)
+    match /procurementOrders/{orderId} {
+      allow get: if isVerifiedUser() && isValidId(orderId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isBootstrapAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(orderId)
+        && isValidProcurementOrder(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    // 15. Threat Intelligence SIEM JSON Compliance Export Audit Receipts (Append-only per operator)
+    match /threatIntelExports/{exportId} {
+      allow get: if isVerifiedUser() && isValidId(exportId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isBootstrapAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(exportId)
+        && isValidThreatIntelExport(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(exportId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // 16. Automated ASN & BGP Routing Origin Telemetry Lookups (Append-only per operator)
+    match /asnBgpLookups/{lookupId} {
+      allow get: if isVerifiedUser() && isValidId(lookupId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isBootstrapAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(lookupId)
+        && isValidAsnBgpLookup(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(lookupId) && (existing().ownerId == request.auth.uid || isAdmin());
     }
   }
 }

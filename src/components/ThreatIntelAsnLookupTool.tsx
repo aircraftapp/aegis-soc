@@ -4,17 +4,22 @@ import {
   Check,
   Copy,
   Download,
+  FileJson,
   Globe,
   History,
+  Layers,
   Network,
   Radio,
+  RefreshCw,
   Search,
   ShieldAlert,
   ShieldCheck,
   Terminal,
+  Zap,
 } from 'lucide-react';
 import { ThreatIntelIoc } from '../types/security';
 import { useTheme } from '../context/ThemeContext';
+import { useFirebase } from '../context/FirebaseContext';
 
 export interface AsnBgpLookupResult {
   query: string;
@@ -36,31 +41,186 @@ export interface AsnBgpLookupResult {
   }[];
 }
 
+export type OverlayFabricProfile =
+  | 'EVPN_VXLAN'
+  | 'GENEVE_TLV'
+  | 'SRV6_USID'
+  | 'EBPF_NATIVE'
+  | 'VXLAN_GPE_NSH';
+
+export interface OverlayFabricSpec {
+  id: OverlayFabricProfile;
+  shortLabel: string;
+  title: string;
+  rfcs: string;
+  controlPlane: string;
+  encapPortOrProto: string;
+  overheadBytes: number;
+  warrantySuitability: string;
+  containmentAction: string;
+  recommendationTag: string;
+  betterWhen: string;
+}
+
+export const OVERLAY_FABRIC_PROFILES: OverlayFabricSpec[] = [
+  {
+    id: 'EVPN_VXLAN',
+    shortLabel: 'EVPN + VXLAN',
+    title: 'BGP EVPN + VXLAN (Hardware VTEP Standard)',
+    rfcs: 'RFC 7348 · RFC 7432 · RFC 8365 · RFC 9136',
+    controlPlane: 'MP-BGP EVPN (Type-2 MAC/IP + Type-5 IP Prefix)',
+    encapPortOrProto: 'UDP/4789 (24-bit VNI, fixed 8B shim)',
+    overheadBytes: 50,
+    warrantySuitability: 'OEM Hardware VTEP Safe (Nexus, Arista, QFX)',
+    containmentAction: 'EVPN Route-Type 5 Prefix Drop + L3 VNI 10440 Quarantine',
+    recommendationTag: 'Brownfield & OEM Hardware',
+    betterWhen:
+      'Best for multi-vendor spine-leaf hardware under OEM warranty; eliminates BUM flooding via EVPN control plane.',
+  },
+  {
+    id: 'GENEVE_TLV',
+    shortLabel: 'GENEVE + TLV',
+    title: 'GENEVE + Variable Option-TLV (NSX-T / OVN)',
+    rfcs: 'RFC 8926 · RFC 8927 · RFC 9136 EVPN',
+    controlPlane: 'NSX-T Policy / OVN / MP-BGP EVPN',
+    encapPortOrProto: 'UDP/6081 (24-bit VNI + variable Option-TLVs)',
+    overheadBytes: 58,
+    warrantySuitability: 'VMware NSX-T / Open vSwitch / Cilium Native',
+    containmentAction: 'GENEVE Critical TLV (Class 0x0108, C=1) Drop + NSGroup Block',
+    recommendationTag: 'Hypervisor & Security Telemetry',
+    betterWhen:
+      'Superior to VXLAN when carrying inline security tags, tenant metadata, and fail-closed Critical (C=1) TLVs.',
+  },
+  {
+    id: 'SRV6_USID',
+    shortLabel: 'SRv6 uSID (Next-Gen)',
+    title: 'SRv6 Micro-SID (RFC 8986) + BGP EVPN',
+    rfcs: 'RFC 8986 · RFC 8754 · RFC 9252 · RFC 9352',
+    controlPlane: 'MP-BGP EVPN over Native IPv6 Underlay (Zero UDP Tunnel)',
+    encapPortOrProto: 'IPv6 Segment Routing Header (16/32-bit uSIDs)',
+    overheadBytes: 40,
+    warrantySuitability: 'Modern Merchant Silicon (Jericho2/3, Silicon One)',
+    containmentAction: 'SRv6 End.DT4 Drop-SID & BGP EVPN RT-5 Steer to Scrubbing VRF',
+    recommendationTag: 'Better Alternative · WAN + DC',
+    betterWhen:
+      'Replaces VXLAN + MPLS with one native IPv6 fabric unifying data center, multi-region DCI, and inline service chaining.',
+  },
+  {
+    id: 'EBPF_NATIVE',
+    shortLabel: 'eBPF Native + PQC',
+    title: 'Cilium eBPF Native Routing + WireGuard ML-KEM',
+    rfcs: 'BGP RFC 4271 · WireGuard + FIPS 203 ML-KEM-768',
+    controlPlane: 'Cilium BGP Control Plane + SPIFFE/SPIRE Identity',
+    encapPortOrProto: 'Zero Overlay Encap (Native L3 + Optional WG/51820)',
+    overheadBytes: 0,
+    warrantySuitability: 'Cloud-Native Linux Kernels (5.15+ / 6.x)',
+    containmentAction: 'XDP Line-Rate BPF Prefix Drop Map + L7 Identity Deny',
+    recommendationTag: 'Better Alternative · Zero Overhead',
+    betterWhen:
+      'Eliminates VXLAN/GENEVE MTU tax completely for Kubernetes & Linux fleets with wire-speed XDP mitigation.',
+  },
+  {
+    id: 'VXLAN_GPE_NSH',
+    shortLabel: 'VXLAN-GPE + NSH',
+    title: 'VXLAN-GPE + Network Service Header (SFC)',
+    rfcs: 'RFC 8300 (NSH) · draft-ietf-nvo3-vxlan-gpe',
+    controlPlane: 'BGP EVPN + SFC Classifier Policy Plane',
+    encapPortOrProto: 'UDP/4790 (Next-Protocol + NSH Service Path ID)',
+    overheadBytes: 66,
+    warrantySuitability: 'Inline IDS/IPS & WAF Service-Function Chaining',
+    containmentAction: 'NSH SPI/SI Redirect to Out-of-Band DPI / Quarantine Scrubbing',
+    recommendationTag: 'Better Alternative · Inline SFC',
+    betterWhen:
+      'Upgrades legacy VXLAN fabrics to carry multi-protocol traffic (IPv6/NSH) through ordered security appliances.',
+  },
+];
+
 interface ThreatIntelAsnLookupToolProps {
   iocs: ThreatIntelIoc[];
   externalQuery?: string | null;
+  selectedOverlayProfile?: OverlayFabricProfile;
+  onSelectOverlayProfile?: (profile: OverlayFabricProfile) => void;
   onFilterByAsn?: (asnToken: string) => void;
   onQuarantineIndicator?: (indicator: string) => void;
+  onBatchEnriched?: (records: AsnBgpLookupResult[]) => void;
+  onResultResolved?: (record: AsnBgpLookupResult) => void;
 }
 
 export const ThreatIntelAsnLookupTool: React.FC<ThreatIntelAsnLookupToolProps> = ({
   iocs,
   externalQuery,
+  selectedOverlayProfile,
+  onSelectOverlayProfile,
   onFilterByAsn,
   onQuarantineIndicator,
+  onBatchEnriched,
+  onResultResolved,
 }) => {
   const { isSocLight } = useTheme();
+  const { user, signInWithGoogle, asnBgpLookups, saveAsnBgpLookup } = useFirebase();
   const [queryInput, setQueryInput] = useState<string>('198.51.100.187');
+  const [lastSyncedLookupId, setLastSyncedLookupId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [isAutoSweeping, setIsAutoSweeping] = useState<boolean>(false);
+  const [autoEnrichEnabled, setAutoEnrichEnabled] = useState<boolean>(true);
+  const [batchResults, setBatchResults] = useState<AsnBgpLookupResult[]>([]);
+  const [batchSweepAtUtc, setBatchSweepAtUtc] = useState<string | null>(null);
+  const [batchJsonNotice, setBatchJsonNotice] = useState<boolean>(false);
+  const [newlyIngestedAsnQueries, setNewlyIngestedAsnQueries] = useState<Set<string>>(
+    () => new Set()
+  );
+  const [asnIngestWave, setAsnIngestWave] = useState<number>(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [result, setResult] = useState<AsnBgpLookupResult | null>(null);
   const [selectedUpstreamAsn, setSelectedUpstreamAsn] = useState<string | null>(null);
   const [lookupHistory, setLookupHistory] = useState<string[]>([]);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [svgSavedNotice, setSvgSavedNotice] = useState<boolean>(false);
-  const [policyTab, setPolicyTab] = useState<'bgpctl' | 'openbgpd' | 'frr'>('bgpctl');
+  const [internalOverlayProfile, setInternalOverlayProfile] =
+    useState<OverlayFabricProfile>('EVPN_VXLAN');
+  const [policyTab, setPolicyTab] = useState<
+    'bgpctl' | 'openbgpd' | 'frr_evpn' | 'vxlan_geneve' | 'srv6_ebpf'
+  >('frr_evpn');
+
+  const activeOverlayProfile = selectedOverlayProfile ?? internalOverlayProfile;
+  const handleSelectOverlay = (profile: OverlayFabricProfile) => {
+    setInternalOverlayProfile(profile);
+    onSelectOverlayProfile?.(profile);
+    if (profile === 'EVPN_VXLAN') setPolicyTab('frr_evpn');
+    else if (profile === 'GENEVE_TLV' || profile === 'VXLAN_GPE_NSH') setPolicyTab('vxlan_geneve');
+    else if (profile === 'SRV6_USID' || profile === 'EBPF_NATIVE') setPolicyTab('srv6_ebpf');
+  };
+
+  const activeOverlaySpec = useMemo(
+    () =>
+      OVERLAY_FABRIC_PROFILES.find((item) => item.id === activeOverlayProfile) ||
+      OVERLAY_FABRIC_PROFILES[0],
+    [activeOverlayProfile]
+  );
 
   const bgpSvgRef = useRef<SVGSVGElement | null>(null);
+  const lastSweepSignatureRef = useRef<string>('');
+  const asnPulseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const triggerAsnIngestPulse = useCallback((queries: string[]) => {
+    if (queries.length === 0) return;
+    setNewlyIngestedAsnQueries(new Set(queries));
+    setAsnIngestWave((w) => w + 1);
+    if (asnPulseTimerRef.current) {
+      clearTimeout(asnPulseTimerRef.current);
+    }
+    asnPulseTimerRef.current = setTimeout(() => {
+      setNewlyIngestedAsnQueries(new Set());
+    }, 3200);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (asnPulseTimerRef.current) {
+        clearTimeout(asnPulseTimerRef.current);
+      }
+    };
+  }, []);
 
   const quickLookupPresets = useMemo(() => {
     const presets: { label: string; query: string }[] = [];
@@ -84,49 +244,168 @@ export const ThreatIntelAsnLookupTool: React.FC<ThreatIntelAsnLookupToolProps> =
     return presets;
   }, [iocs]);
 
-  const executeLookup = useCallback(async (targetQuery: string) => {
-    const trimmed = targetQuery.trim();
-    if (!trimmed) {
-      setErrorMsg(
-        'Enter an IPv4 address, CIDR prefix, or ASN (e.g., AS24940 or 198.51.100.187).'
-      );
-      return;
-    }
-    setIsLoading(true);
-    setErrorMsg(null);
-    try {
-      const response = await fetch(
-        `/api/live-security/asn-bgp?query=${encodeURIComponent(trimmed)}`
-      );
-      const data = await response.json();
-      if (!response.ok) {
-        setErrorMsg(data?.error || 'Unable to resolve BGP origin for query.');
+  const executeLookup = useCallback(
+    async (targetQuery: string, persistToCloud = false) => {
+      const trimmed = targetQuery.trim();
+      if (!trimmed) {
+        setErrorMsg(
+          'Enter an IPv4 address, CIDR prefix, or ASN (e.g., AS24940 or 198.51.100.187).'
+        );
         return;
       }
-      const typed = data as AsnBgpLookupResult;
-      setResult(typed);
-      setSelectedUpstreamAsn(typed.upstreams[0]?.asn || null);
-      setLookupHistory((prev) => {
-        const next = [trimmed, ...prev.filter((item) => item !== trimmed)];
-        return next.slice(0, 5);
-      });
-    } catch {
-      setErrorMsg('BGP lookup service is temporarily unreachable.');
-    } finally {
-      setIsLoading(false);
+      setIsLoading(true);
+      setErrorMsg(null);
+      try {
+        const response = await fetch(
+          `/api/live-security/asn-bgp?query=${encodeURIComponent(trimmed)}`
+        );
+        const data = await response.json();
+        if (!response.ok) {
+          setErrorMsg(data?.error || 'Unable to resolve BGP origin for query.');
+          return;
+        }
+        const typed = data as AsnBgpLookupResult;
+        setResult(typed);
+        setSelectedUpstreamAsn(typed.upstreams[0]?.asn || null);
+        triggerAsnIngestPulse([typed.query]);
+        onResultResolved?.(typed);
+        setLookupHistory((prev) => {
+          const next = [trimmed, ...prev.filter((item) => item !== trimmed)];
+          return next.slice(0, 5);
+        });
+        if (persistToCloud && user && user.emailVerified) {
+          void saveAsnBgpLookup({
+            query: typed.query,
+            asn: typed.asn,
+            holder: typed.holder,
+            rir: typed.rir,
+            countryCode: typed.countryCode,
+            announcedPrefix: typed.announcedPrefix,
+            rpkiStatus: typed.rpkiStatus,
+            bgpVisibilityPct: typed.bgpVisibilityPct,
+            upstreamCount: typed.upstreams.length,
+            sourceMode: typed.sourceMode,
+          })
+            .then((id) => {
+              if (id) setLastSyncedLookupId(id);
+            })
+            .catch(() => {
+              // Non-blocking UI fallback
+            });
+        }
+      } catch {
+        setErrorMsg('BGP lookup service is temporarily unreachable.');
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [user, saveAsnBgpLookup, triggerAsnIngestPulse, onResultResolved]
+  );
+
+  const sweepCandidates = useMemo(() => {
+    const unique: string[] = [];
+    const seen = new Set<string>();
+    for (const ioc of iocs) {
+      if (unique.length >= 6) break;
+      if (ioc.type === 'IPv4' || ioc.type === 'CIDR') {
+        const val = ioc.indicatorValue.trim();
+        if (val && !seen.has(val)) {
+          seen.add(val);
+          unique.push(val);
+        }
+      }
     }
-  }, []);
+    return unique;
+  }, [iocs]);
+
+  const runAutomatedBgpSweep = useCallback(
+    async (targets: string[]) => {
+      if (targets.length === 0) {
+        setBatchResults([]);
+        onBatchEnriched?.([]);
+        return;
+      }
+      setIsAutoSweeping(true);
+      try {
+        const settled = await Promise.allSettled(
+          targets.map(async (target) => {
+            const resp = await fetch(
+              `/api/live-security/asn-bgp?query=${encodeURIComponent(target)}`
+            );
+            if (!resp.ok) return null;
+            return (await resp.json()) as AsnBgpLookupResult;
+          })
+        );
+        const resolved = settled
+          .filter(
+            (item): item is PromiseFulfilledResult<AsnBgpLookupResult | null> =>
+              item.status === 'fulfilled'
+          )
+          .map((item) => item.value)
+          .filter((val): val is AsnBgpLookupResult => val !== null);
+
+        setBatchResults(resolved);
+        setBatchSweepAtUtc(new Date().toISOString());
+        triggerAsnIngestPulse(resolved.map((r) => r.query));
+        onBatchEnriched?.(resolved);
+        if (resolved.length > 0 && !result) {
+          setResult(resolved[0]);
+          setSelectedUpstreamAsn(resolved[0].upstreams[0]?.asn || null);
+          setQueryInput(resolved[0].query);
+          onResultResolved?.(resolved[0]);
+        }
+      } catch {
+        // Keep existing single-lookup view functional even if batch sweep fails
+      } finally {
+        setIsAutoSweeping(false);
+      }
+    },
+    [onBatchEnriched, onResultResolved, result, triggerAsnIngestPulse]
+  );
 
   useEffect(() => {
-    void executeLookup('198.51.100.187');
+    if (!autoEnrichEnabled || sweepCandidates.length === 0) return;
+    const signature = sweepCandidates.join('|');
+    if (lastSweepSignatureRef.current === signature) return;
+    lastSweepSignatureRef.current = signature;
+    void runAutomatedBgpSweep(sweepCandidates);
+  }, [autoEnrichEnabled, sweepCandidates, runAutomatedBgpSweep]);
+
+  useEffect(() => {
+    void executeLookup('198.51.100.187', false);
   }, [executeLookup]);
 
   useEffect(() => {
     if (externalQuery && externalQuery.trim()) {
       setQueryInput(externalQuery.trim());
-      void executeLookup(externalQuery.trim());
+      void executeLookup(externalQuery.trim(), true);
     }
   }, [externalQuery, executeLookup]);
+
+  const handleExportBatchBgpJson = () => {
+    if (batchResults.length === 0) return;
+    const payload = {
+      schema_version: 'aegiscore.asn_bgp_telemetry.v2',
+      exported_at_utc: new Date().toISOString(),
+      sweep_mode: 'AUTOMATED_READONLY_BGP_CARRIER_TELEMETRY',
+      warranty_impact: 'ZERO_APPLIANCE_MODIFICATION_PASSIVE_API',
+      resolved_count: batchResults.length,
+      records: batchResults,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: 'application/json;charset=utf-8;',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `aegiscore_automated_bgp_carrier_telemetry_${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    setBatchJsonNotice(true);
+    setTimeout(() => setBatchJsonNotice(false), 2600);
+  };
 
   const correlatedIocsOnAsn = useMemo(() => {
     if (!result) return [];
@@ -152,8 +431,14 @@ export const ThreatIntelAsnLookupTool: React.FC<ThreatIntelAsnLookupToolProps> =
     if (policyTab === 'openbgpd') {
       return `deny from any prefix ${result.announcedPrefix} # RPKI:${result.rpkiStatus} origin AS${originNum} via AS${upstreamNum}`;
     }
-    if (policyTab === 'frr') {
-      return `ip prefix-list BLOCK_CTI seq 10 deny ${result.announcedPrefix} && bgp as-path access-list BLOCK_AS deny _${originNum}$`;
+    if (policyTab === 'frr_evpn') {
+      return `ip prefix-list EVPN_RT5_DENY seq 10 deny ${result.announcedPrefix} && router bgp 65100 vrf VRF_TENANT_SEC -> address-family l2vpn evpn -> advertise ipv4 unicast route-map EVPN_RT5_DENY # AS${originNum} VNI 10440 (RFC 9136)`;
+    }
+    if (policyTab === 'vxlan_geneve') {
+      return `ovs-ofctl add-flow br-int "priority=500,ip,nw_src=${result.announcedPrefix},tun_id=0x28c8,tun_metadata0=0x01088101,actions=drop" # VXLAN VNI 10440 / GENEVE TLV Class 0x0108 C=1 (RFC 7348/8926)`;
+    }
+    if (policyTab === 'srv6_ebpf') {
+      return `ip -6 route replace ${result.announcedPrefix} encap seg6local action End.DT4 vrftable 999 dev sr0 && bpftool map update name xdp_cti_deny key ${result.announcedPrefix} value 1 # SRv6 uSID (RFC 8986) + XDP Drop`;
     }
     return `bgpctl show rib ${result.announcedPrefix} && rpki-client -v && whois -h whois.radb.net ${result.asn}`;
   }, [result, activeUpstream, policyTab]);
@@ -274,7 +559,7 @@ export const ThreatIntelAsnLookupTool: React.FC<ThreatIntelAsnLookupToolProps> =
           <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
             <span className="text-cyan-400 font-bold flex items-center gap-1.5">
               <Network className="w-4 h-4 shrink-0" />
-              <span>Instant ASN &amp; BGP Routing Origin Lookup</span>
+              <span>Automated ASN &amp; BGP Routing Origin Lookup</span>
             </span>
             {result && (
               <>
@@ -288,21 +573,32 @@ export const ThreatIntelAsnLookupTool: React.FC<ThreatIntelAsnLookupToolProps> =
                 </span>
               </>
             )}
+            {batchResults.length > 0 && (
+              <>
+                <span className="text-slate-600" aria-hidden="true">
+                  ·
+                </span>
+                <span className="text-[11px] text-emerald-400 tabular-nums">
+                  {batchResults.length} Active IOCs Enriched for SIEM
+                </span>
+              </>
+            )}
           </div>
           <p className="text-xs text-slate-400">
-            Inspect BGP routing origin prefixes, RPKI ROA validity, global DFZ reachability, and
-            upstream Tier-1 transit carrier paths for any active IOC IPv4, CIDR, or ASN.
+            Automatically resolves BGP routing origin prefixes, RPKI ROA validity, global DFZ
+            reachability, and upstream Tier-1 transit carrier paths across active IOCs and embeds
+            carrier telemetry into SIEM compliance JSON exports.
           </p>
         </div>
 
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            void executeLookup(queryInput);
+            void executeLookup(queryInput, true);
           }}
           className="flex flex-wrap items-center gap-2"
         >
-          <div className="relative min-w-[235px] flex-1 sm:flex-initial">
+          <div className="relative min-w-[215px] flex-1 sm:flex-initial">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
@@ -321,6 +617,31 @@ export const ThreatIntelAsnLookupTool: React.FC<ThreatIntelAsnLookupToolProps> =
             <Radio className={`w-3.5 h-3.5 shrink-0 ${isLoading ? 'animate-spin' : ''}`} />
             <span>{isLoading ? 'Querying BGP...' : 'Lookup Origin'}</span>
           </button>
+          <button
+            type="button"
+            disabled={isAutoSweeping || sweepCandidates.length === 0}
+            onClick={() => void runAutomatedBgpSweep(sweepCandidates)}
+            className="px-3 py-1.5 rounded-lg bg-emerald-950/70 hover:bg-emerald-900/70 disabled:opacity-50 border border-emerald-700/80 text-emerald-200 text-xs font-mono font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer tabular-nums"
+            title="Automatically query BGP routing origin, RPKI ROA, and upstream Tier-1 carriers for all visible IPv4/CIDR indicators"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 text-emerald-400 shrink-0 ${isAutoSweeping ? 'animate-spin' : ''}`} />
+            <span>
+              {isAutoSweeping
+                ? 'Sweeping BGP...'
+                : `Auto-Sweep IOCs (${sweepCandidates.length})`}
+            </span>
+          </button>
+          {batchResults.length > 0 && (
+            <button
+              type="button"
+              onClick={handleExportBatchBgpJson}
+              className="px-2.5 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-mono inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              title="Download automated BGP routing origin and upstream carrier telemetry as JSON"
+            >
+              <FileJson className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+              <span>{batchJsonNotice ? 'BGP JSON Saved' : 'Export BGP JSON'}</span>
+            </button>
+          )}
           {result && (
             <button
               type="button"
@@ -346,7 +667,7 @@ export const ThreatIntelAsnLookupTool: React.FC<ThreatIntelAsnLookupToolProps> =
                 type="button"
                 onClick={() => {
                   setQueryInput(preset.query);
-                  void executeLookup(preset.query);
+                  void executeLookup(preset.query, true);
                 }}
                 className={`px-2 py-0.5 rounded border transition-colors cursor-pointer whitespace-nowrap ${
                   result?.query === preset.query
@@ -360,25 +681,52 @@ export const ThreatIntelAsnLookupTool: React.FC<ThreatIntelAsnLookupToolProps> =
           </div>
         )}
 
-        {lookupHistory.length > 1 && (
-          <div className="flex items-center gap-1.5 shrink-0">
-            <History className="w-3 h-3 text-slate-500 shrink-0" />
-            <span className="text-slate-500 whitespace-nowrap">Recent:</span>
-            {lookupHistory.slice(0, 3).map((item) => (
-              <button
-                key={item}
-                type="button"
-                onClick={() => {
-                  setQueryInput(item);
-                  void executeLookup(item);
-                }}
-                className="text-slate-400 hover:text-cyan-300 underline decoration-slate-700 hover:decoration-cyan-500 cursor-pointer whitespace-nowrap"
-              >
-                {item}
-              </button>
-            ))}
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {(asnBgpLookups.length > 0 || lookupHistory.length > 1) && (
+            <div className="flex items-center gap-1.5">
+              <History className="w-3 h-3 text-slate-500 shrink-0" />
+              <span className="text-slate-500 whitespace-nowrap">
+                {asnBgpLookups.length > 0 ? 'Cloud History:' : 'Recent:'}
+              </span>
+              {Array.from(
+                new Set([
+                  ...asnBgpLookups.map((item) => item.query),
+                  ...lookupHistory,
+                ])
+              )
+                .slice(0, 4)
+                .map((item) => (
+                  <button
+                    key={item}
+                    type="button"
+                    onClick={() => {
+                      setQueryInput(item);
+                      void executeLookup(item, false);
+                    }}
+                    className="text-slate-400 hover:text-cyan-300 underline decoration-slate-700 hover:decoration-cyan-500 cursor-pointer whitespace-nowrap"
+                  >
+                    {item}
+                  </button>
+                ))}
+            </div>
+          )}
+
+          {user ? (
+            <span className="text-emerald-400 whitespace-nowrap">
+              {lastSyncedLookupId
+                ? `Firestore Synced (${asnBgpLookups.length})`
+                : `Cloud Sync On (${asnBgpLookups.length})`}
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={() => void signInWithGoogle()}
+              className="text-cyan-400 hover:text-cyan-300 underline cursor-pointer whitespace-nowrap"
+            >
+              Sign in with Google to save BGP history
+            </button>
+          )}
+        </div>
       </div>
 
       {errorMsg && (
@@ -387,10 +735,156 @@ export const ThreatIntelAsnLookupTool: React.FC<ThreatIntelAsnLookupToolProps> =
         </div>
       )}
 
+      {/* Automated BGP Routing Origin & Upstream Carrier Telemetry Matrix */}
+      {batchResults.length > 0 && (
+        <div className="rounded-xl border border-slate-800 bg-slate-950/80 overflow-hidden">
+          <div className="px-3.5 py-2.5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+            <div className="flex flex-wrap items-center gap-2">
+              <Zap className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              <span className="text-slate-100 font-semibold">
+                Automated BGP Origin &amp; Upstream Carrier Telemetry Sweep
+              </span>
+              <span className="text-slate-500">·</span>
+              <span className="text-slate-400 tabular-nums">
+                {batchResults.length} Active Feed IOCs Resolved
+              </span>
+              {batchSweepAtUtc && (
+                <>
+                  <span className="text-slate-500 hidden sm:inline">·</span>
+                  <span className="text-slate-500 hidden sm:inline tabular-nums">
+                    UTC {batchSweepAtUtc.slice(11, 19)}
+                  </span>
+                </>
+              )}
+            </div>
+            <label className="inline-flex items-center gap-1.5 text-slate-400 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={autoEnrichEnabled}
+                onChange={(e) => setAutoEnrichEnabled(e.target.checked)}
+                className="accent-cyan-400 rounded cursor-pointer"
+              />
+              <span>Auto-Enrich on Filter Change</span>
+            </label>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-[11px] font-mono">
+              <thead>
+                <tr className="border-b border-slate-800/80 text-slate-400 bg-slate-900/50">
+                  <th className="py-2 px-3 font-medium">Indicator</th>
+                  <th className="py-2 px-3 font-medium">Origin ASN &amp; Holder</th>
+                  <th className="py-2 px-3 font-medium">Announced Prefix</th>
+                  <th className="py-2 px-3 font-medium">RPKI ROA</th>
+                  <th className="py-2 px-3 font-medium text-right">DFZ Vis.</th>
+                  <th className="py-2 px-3 font-medium">Primary Upstream Carrier</th>
+                  <th className="py-2 px-3 font-medium text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/70">
+                {batchResults.map((row, rowIdx) => {
+                  const isActiveRow = result?.query === row.query;
+                  const isNewlyIngestedAsn = newlyIngestedAsnQueries.has(row.query);
+                  const topCarrier = row.upstreams[0];
+                  const rpkiTextClass =
+                    row.rpkiStatus === 'VALID'
+                      ? 'text-emerald-400'
+                      : row.rpkiStatus === 'INVALID'
+                        ? 'text-rose-400'
+                        : 'text-amber-400';
+                  return (
+                    <tr
+                      key={`${row.query}-${isNewlyIngestedAsn ? asnIngestWave : 0}`}
+                      className={`transition-colors ${
+                        isActiveRow ? 'bg-cyan-950/30' : 'hover:bg-slate-900/60'
+                      } ${isNewlyIngestedAsn ? 'threat-feed-item-fade-in' : ''}`}
+                      style={
+                        isNewlyIngestedAsn
+                          ? { animationDelay: `${Math.min(rowIdx * 45, 240)}ms` }
+                          : undefined
+                      }
+                    >
+                      <td className="py-2 px-3 text-slate-100 font-semibold whitespace-nowrap tabular-nums">
+                        <span>{row.query}</span>
+                        {isNewlyIngestedAsn && (
+                          <span className="ml-2 text-[10px] text-cyan-400 font-normal">
+                            · Ingested
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-2 px-3 text-slate-300">
+                        <span className="text-cyan-300 font-semibold">{row.asn}</span>{' '}
+                        <span className="text-slate-400">
+                          {row.holder.length > 26 ? `${row.holder.slice(0, 26)}…` : row.holder}
+                        </span>
+                      </td>
+                      <td className="py-2 px-3 text-slate-300 whitespace-nowrap tabular-nums">
+                        {row.announcedPrefix}{' '}
+                        <span className="text-slate-500">({row.countryCode})</span>
+                      </td>
+                      <td className={`py-2 px-3 font-semibold whitespace-nowrap ${rpkiTextClass}`}>
+                        {row.rpkiStatus}
+                      </td>
+                      <td className="py-2 px-3 text-right text-slate-200 whitespace-nowrap tabular-nums">
+                        {row.bgpVisibilityPct}%
+                      </td>
+                      <td className="py-2 px-3 text-slate-300 whitespace-nowrap">
+                        {topCarrier ? (
+                          <>
+                            <span className="text-indigo-300">{topCarrier.asn}</span>{' '}
+                            <span>{topCarrier.carrierName}</span>
+                            {row.upstreams.length > 1 && (
+                              <span className="text-slate-500">
+                                {' '}
+                                (+{row.upstreams.length - 1})
+                              </span>
+                            )}
+                          </>
+                        ) : (
+                          <span className="text-slate-500">Direct Peer</span>
+                        )}
+                      </td>
+                      <td className="py-2 px-3 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setResult(row);
+                              setSelectedUpstreamAsn(row.upstreams[0]?.asn || null);
+                              setQueryInput(row.query);
+                            }}
+                            className="text-cyan-400 hover:text-cyan-300 underline cursor-pointer"
+                          >
+                            Inspect Path
+                          </button>
+                          {onQuarantineIndicator && (
+                            <button
+                              type="button"
+                              onClick={() => onQuarantineIndicator(row.query)}
+                              className="text-rose-400 hover:text-rose-300 underline cursor-pointer"
+                            >
+                              Block
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {/* Enhanced Interactive SVG BGP AS-Path & Upstream Carrier Routing Graph */}
       {result && (
         <div className="space-y-4">
-          <div className="rounded-xl border border-slate-800 bg-slate-950 overflow-hidden">
+          <div
+            key={`bgp-graph-${result.query}-${asnIngestWave}`}
+            className={`rounded-xl border border-slate-800 bg-slate-950 overflow-hidden ${
+              newlyIngestedAsnQueries.has(result.query) ? 'asn-lookup-ingest-pulse' : ''
+            }`}
+          >
             <svg
               ref={bgpSvgRef}
               data-theme-aware="true"
@@ -997,15 +1491,17 @@ export const ThreatIntelAsnLookupTool: React.FC<ThreatIntelAsnLookupToolProps> =
                   </div>
                   <div className="flex items-center gap-1.5">
                     <div
-                      className="inline-flex p-0.5 rounded-md bg-slate-900 border border-slate-800 text-[10.5px] font-mono"
+                      className="inline-flex flex-wrap p-0.5 rounded-md bg-slate-900 border border-slate-800 text-[10.5px] font-mono"
                       role="tablist"
-                      aria-label="Select BGP verification or mitigation syntax"
+                      aria-label="Select BGP, EVPN, VXLAN, GENEVE, or SRv6 mitigation syntax"
                     >
                       {(
                         [
                           { id: 'bgpctl', label: 'Verify CLI' },
                           { id: 'openbgpd', label: 'OpenBGPD' },
-                          { id: 'frr', label: 'FRRouting' },
+                          { id: 'frr_evpn', label: 'EVPN RT-5' },
+                          { id: 'vxlan_geneve', label: 'VXLAN / GENEVE' },
+                          { id: 'srv6_ebpf', label: 'SRv6 / eBPF' },
                         ] as const
                       ).map((tab) => (
                         <button
@@ -1087,7 +1583,7 @@ export const ThreatIntelAsnLookupTool: React.FC<ThreatIntelAsnLookupToolProps> =
                   type="button"
                   onClick={() => handleCopy(activeCliCommand, 'cli')}
                   className="text-slate-400 hover:text-slate-100 shrink-0 cursor-pointer"
-                  title="Copy BGP verification or mitigation command"
+                  title="Copy BGP, EVPN, VXLAN/GENEVE, or SRv6 containment command"
                 >
                   {copiedKey === 'cli' ? (
                     <Check className="w-3.5 h-3.5 text-emerald-400" />
@@ -1096,6 +1592,136 @@ export const ThreatIntelAsnLookupTool: React.FC<ThreatIntelAsnLookupToolProps> =
                   )}
                 </button>
               </div>
+            </div>
+          </div>
+
+          {/* Overlay Fabric Containment & Next-Gen Alternatives (VXLAN · GENEVE · BGP EVPN · SRv6 · eBPF) */}
+          <div className="rounded-xl border border-slate-800 bg-slate-950/80 p-4 space-y-3.5">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pb-2.5 border-b border-slate-800">
+              <div className="space-y-0.5">
+                <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
+                  <span className="text-cyan-400 font-bold inline-flex items-center gap-1.5">
+                    <Layers className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                      Overlay Fabric Containment &amp; Next-Gen Alternatives (VXLAN · GENEVE · BGP EVPN · SRv6 · eBPF)
+                    </span>
+                  </span>
+                  <span className="text-slate-600" aria-hidden="true">
+                    ·
+                  </span>
+                  <span className="text-[11px] text-emerald-400">
+                    Active SIEM Profile: {activeOverlaySpec.shortLabel}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-400">
+                  Select your active multi-tenant overlay fabric to embed VXLAN VNI, GENEVE Option-TLV,
+                  BGP EVPN Type-5, SRv6 uSID, or zero-overhead eBPF XDP quarantine directives directly
+                  into exported SIEM JSON compliance payloads.
+                </p>
+              </div>
+
+              <div
+                className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-slate-900 border border-slate-800 text-[11px] font-mono shrink-0"
+                role="tablist"
+                aria-label="Select overlay fabric profile for SIEM compliance export"
+              >
+                {OVERLAY_FABRIC_PROFILES.map((spec) => (
+                  <button
+                    key={spec.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={activeOverlayProfile === spec.id}
+                    onClick={() => handleSelectOverlay(spec.id)}
+                    className={`px-2.5 py-1 rounded transition-colors whitespace-nowrap cursor-pointer ${
+                      activeOverlayProfile === spec.id
+                        ? 'bg-cyan-950 text-cyan-200 font-semibold border border-cyan-800'
+                        : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    {spec.shortLabel}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Active Fabric Summary Strip */}
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-[11px] font-mono">
+              <div className="bg-slate-900/70 border border-slate-800 rounded-lg p-3">
+                <div className="text-slate-400">Control Plane &amp; Standards</div>
+                <div className="text-slate-100 font-semibold mt-1">{activeOverlaySpec.controlPlane}</div>
+                <div className="text-cyan-400 mt-0.5">{activeOverlaySpec.rfcs}</div>
+              </div>
+              <div className="bg-slate-900/70 border border-slate-800 rounded-lg p-3">
+                <div className="text-slate-400">Encapsulation &amp; Wire Overhead</div>
+                <div className="text-slate-100 font-semibold mt-1">
+                  {activeOverlaySpec.encapPortOrProto}
+                </div>
+                <div className="text-slate-300 mt-0.5 tabular-nums">
+                  Overhead: {activeOverlaySpec.overheadBytes} bytes/packet
+                </div>
+              </div>
+              <div className="bg-slate-900/70 border border-slate-800 rounded-lg p-3">
+                <div className="text-slate-400">Automated SIEM Containment Action</div>
+                <div className="text-emerald-300 font-semibold mt-1">
+                  {activeOverlaySpec.containmentAction}
+                </div>
+                <div className="text-slate-400 mt-0.5">
+                  Target: {result.announcedPrefix} ({result.asn})
+                </div>
+              </div>
+              <div className="bg-slate-900/70 border border-slate-800 rounded-lg p-3">
+                <div className="text-slate-400">Architectural Recommendation</div>
+                <div className="text-amber-300 font-semibold mt-1">
+                  {activeOverlaySpec.recommendationTag}
+                </div>
+                <div className="text-slate-300 font-sans mt-0.5 leading-snug">
+                  {activeOverlaySpec.betterWhen}
+                </div>
+              </div>
+            </div>
+
+            {/* Compact Comparison Table of Legacy Overlays vs Better Next-Gen Suggestions */}
+            <div className="overflow-x-auto border border-slate-800/90 rounded-lg">
+              <table className="w-full text-left border-collapse text-[11px] font-mono">
+                <thead>
+                  <tr className="bg-slate-900/80 border-b border-slate-800 text-slate-400">
+                    <th className="py-2 px-3 font-medium">Fabric Architecture</th>
+                    <th className="py-2 px-3 font-medium">RFC / Control Plane</th>
+                    <th className="py-2 px-3 font-medium text-right">Overhead</th>
+                    <th className="py-2 px-3 font-medium">OEM Warranty / Deployment Fit</th>
+                    <th className="py-2 px-3 font-medium">Guidance</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800/70">
+                  {OVERLAY_FABRIC_PROFILES.map((spec) => {
+                    const isSelected = spec.id === activeOverlayProfile;
+                    return (
+                      <tr
+                        key={spec.id}
+                        onClick={() => handleSelectOverlay(spec.id)}
+                        className={`cursor-pointer transition-colors ${
+                          isSelected ? 'bg-cyan-950/30' : 'hover:bg-slate-900/60'
+                        }`}
+                      >
+                        <td className="py-2 px-3 whitespace-nowrap">
+                          <span className="text-slate-100 font-semibold">{spec.shortLabel}</span>
+                          {isSelected && (
+                            <span className="text-emerald-400 ml-2">Active</span>
+                          )}
+                        </td>
+                        <td className="py-2 px-3 text-slate-300">{spec.rfcs}</td>
+                        <td className="py-2 px-3 text-right text-slate-200 whitespace-nowrap tabular-nums">
+                          {spec.overheadBytes} B
+                        </td>
+                        <td className="py-2 px-3 text-slate-300">{spec.warrantySuitability}</td>
+                        <td className="py-2 px-3 text-cyan-300 whitespace-nowrap">
+                          {spec.recommendationTag}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           </div>
         </div>

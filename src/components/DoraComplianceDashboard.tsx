@@ -418,11 +418,11 @@ export const DoraComplianceDashboard: React.FC<DoraComplianceDashboardProps> = (
       {
         controlId: 'DORA-CH2-A11',
         doraArticle: 'Ch. II · Art. 11–12',
-        domain: 'Response, Recovery, Immutable Backup & RTO/RPO',
-        mappedFrameworks: 'ISO 27001 A.8.13 · HDS Activité 6 · HIPAA §164.308(a)(7) · ISO 27005 Cl.9',
+        domain: 'Response, Recovery, ANSSI Immutable Backup & RTO/RPO',
+        mappedFrameworks: 'ANSSI Guide Sauvegardes · SecNumCloud 3.2 · ISO 27001 A.8.13 · HDS Activité 6',
         owner: 'Resilience & Backup Engineering',
         liveMetric: `${riskMatrixSummary ? riskMatrixSummary.rtoGapCount : 0} Active RTO Gaps · ${auditorSnapshots.length} Vault Snapshots`,
-        evidence: 'Air-gapped WORM Veeam/Ceph snapshots, PITR failover drills & EEA sovereign hosting',
+        evidence: 'ANSSI 3-2-1-1-0 non-AD Atempo (Tina/Miria/Lina) + SecNumCloud 3.2 Compliance-Mode WORM, Eviden/Prim’X CSPN & Clean-Room AD Forest Drills',
         status: (riskMatrixSummary?.rtoGapCount ?? 0) === 0 ? 'COMPLIANT' : 'REVIEW',
       },
       {

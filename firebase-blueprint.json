@@ -1094,6 +1094,255 @@
         "status",
         "createdAt"
       ]
+    },
+    "ProcurementOrderRecord": {
+      "title": "ProcurementOrderRecord",
+      "description": "Append-only CISO / C-Suite licensing checkout order and signed settlement receipt scoped by ownerId.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orderId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "organization": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "billingEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "signatoryRole": {
+          "type": "string",
+          "enum": ["CISO_RSSI", "CFO_FINANCE", "CIO_INFRA", "CEO_BOARD", "PROCUREMENT_LEGAL"]
+        },
+        "planId": {
+          "type": "string",
+          "enum": ["soc_starter", "sovereign_enterprise", "critical_infra_mssp", "airgap_defense_enclave"]
+        },
+        "planName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "nodeCount": {
+          "type": "integer"
+        },
+        "billingCycle": {
+          "type": "string",
+          "enum": ["annual", "pilot_90d", "monthly"]
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["CARD_TOKENIZED", "SEPA_INSTANT", "SEPA_B2B_DD", "CHORUS_PRO_MANDAT", "SWIFT_WIRE"]
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["EUR", "USD", "CHF", "GBP"]
+        },
+        "totalAmount": {
+          "type": "integer"
+        },
+        "purchaseOrderRef": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "vatOrSiret": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PAID_VERIFIED", "INVOICE_ISSUED", "SETTLEMENT_PENDING"]
+        },
+        "receiptSignature": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "orderId",
+        "organization",
+        "billingEmail",
+        "signatoryRole",
+        "planId",
+        "planName",
+        "nodeCount",
+        "billingCycle",
+        "paymentMethod",
+        "currency",
+        "totalAmount",
+        "purchaseOrderRef",
+        "vatOrSiret",
+        "status",
+        "receiptSignature",
+        "createdAt"
+      ]
+    },
+    "ThreatIntelExportRecord": {
+      "title": "ThreatIntelExportRecord",
+      "description": "Append-only SIEM JSON compliance payload export audit record scoped by ownerId.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "exportId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "siemSchema": {
+          "type": "string",
+          "enum": ["ELASTIC_ECS", "SPLUNK_HEC", "SENTINEL_ASIM", "QRADAR_JSON"]
+        },
+        "iocCount": {
+          "type": "integer"
+        },
+        "theaterFilter": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "severityFilter": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "countriesFilter": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "sha256Digest": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128
+        },
+        "filename": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 180
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "exportId",
+        "siemSchema",
+        "iocCount",
+        "theaterFilter",
+        "severityFilter",
+        "countriesFilter",
+        "sha256Digest",
+        "filename",
+        "createdAt"
+      ]
+    },
+    "AsnBgpLookupRecord": {
+      "title": "AsnBgpLookupRecord",
+      "description": "Persisted automated ASN and BGP routing origin lookup record synced per SOC operator.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "lookupId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "query": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "asn": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32
+        },
+        "holder": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "rir": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "countryCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 12
+        },
+        "announcedPrefix": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "rpkiStatus": {
+          "type": "string",
+          "enum": ["VALID", "NOT_FOUND", "INVALID"]
+        },
+        "bgpVisibilityPct": {
+          "type": "number"
+        },
+        "upstreamCount": {
+          "type": "integer"
+        },
+        "sourceMode": {
+          "type": "string",
+          "enum": ["live_ripestat", "authoritative_bgp_snapshot"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "lookupId",
+        "query",
+        "asn",
+        "holder",
+        "rir",
+        "countryCode",
+        "announcedPrefix",
+        "rpkiStatus",
+        "bgpVisibilityPct",
+        "upstreamCount",
+        "sourceMode",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -1148,6 +1397,18 @@
     "/redTeamOperations/{operationId}": {
       "schema": { "$ref": "#/entities/RedTeamOperationRecord" },
       "description": "Append-only Red Team & DORA TLPT adversarial simulation runs scoped by ownerId."
+    },
+    "/procurementOrders/{orderId}": {
+      "schema": { "$ref": "#/entities/ProcurementOrderRecord" },
+      "description": "Append-only CISO and C-Suite checkout orders, pro-forma invoices, and signed payment receipts scoped by ownerId."
+    },
+    "/threatIntelExports/{exportId}": {
+      "schema": { "$ref": "#/entities/ThreatIntelExportRecord" },
+      "description": "Append-only SIEM JSON compliance payload export audit receipts scoped by ownerId."
+    },
+    "/asnBgpLookups/{lookupId}": {
+      "schema": { "$ref": "#/entities/AsnBgpLookupRecord" },
+      "description": "Synced automated ASN and BGP routing origin telemetry lookups scoped by ownerId."
     }
   }
 }

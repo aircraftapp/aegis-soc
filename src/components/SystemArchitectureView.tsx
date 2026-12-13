@@ -25,6 +25,7 @@ import { GraphqlSchemaExplorerPlayground } from './GraphqlSchemaExplorerPlaygrou
 import { DataLineageGraphPanel } from './DataLineageGraphPanel';
 import { ArtexOperationalTopologyMapD3 } from './ArtexOperationalTopologyMapD3';
 import { SystemArchitectureForceTopologyD3 } from './SystemArchitectureForceTopologyD3';
+import { ArchitectureHldLldBlueprintPanel } from './ArchitectureHldLldBlueprintPanel';
 import {
   INITIAL_ARCHITECTURE_SNAPSHOTS,
   SystemArchitectureVersionHistoryPanel,
@@ -42,7 +43,7 @@ interface SystemArchitectureViewProps {
   onNavigateToFirewalls?: () => void;
 }
 
-type DiagramScope = 'all' | 'force_topology' | 'ha_clustering' | 'ztna_gateway' | 'ebpf_offload' | 'sovereign_eu_deploy' | 'compute_profiler' | 'graphql_playground' | 'data_lineage' | 'artex_defense_plane' | 'version_history';
+type DiagramScope = 'all' | 'hld_lld' | 'force_topology' | 'ha_clustering' | 'ztna_gateway' | 'ebpf_offload' | 'sovereign_eu_deploy' | 'compute_profiler' | 'graphql_playground' | 'data_lineage' | 'artex_defense_plane' | 'version_history';
 type FailoverScenario = 'nominal' | 'primary_node_down' | 'control_partition';
 type PacketFlowClass = 'ddos_drop' | 'pqc_tls' | 'wg_oob_psk' | 'edr_lsm_block';
 
@@ -682,7 +683,8 @@ flowchart TB
           <div className="inline-flex flex-wrap p-1 bg-slate-900 border border-slate-800 rounded-lg font-mono text-xs">
             {(
               [
-                { id: 'all', label: 'All Blueprints (10)' },
+                { id: 'all', label: 'All Blueprints (11)' },
+                { id: 'hld_lld', label: 'HLD & LLD Blueprints' },
                 { id: 'force_topology', label: '00. Live Force Topology (D3)' },
                 { id: 'ha_clustering', label: '01. HA Clustering' },
                 { id: 'ztna_gateway', label: '02. ZTNA Gateway' },
@@ -699,7 +701,7 @@ flowchart TB
                 key={opt.id}
                 type="button"
                 onClick={() => setDiagramScope(opt.id)}
-                className={`px-3 py-1.5 rounded-md transition-colors whitespace-nowrap ${
+                className={`px-3 py-1.5 rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                   diagramScope === opt.id
                     ? 'bg-cyan-950 text-cyan-300 font-bold border border-cyan-800'
                     : 'text-slate-400 hover:text-slate-200'
@@ -783,6 +785,11 @@ flowchart TB
           <div className="text-[10px] text-slate-500">eBPF LSM · Capsicum · TPM 2.0 attested</div>
         </div>
       </div>
+
+      {/* High-Level Design (HLD) & Low-Level Design (LLD) Enterprise Architecture Workbench */}
+      {(diagramScope === 'all' || diagramScope === 'hld_lld') && (
+        <ArchitectureHldLldBlueprintPanel firewalls={firewalls} edrSensors={edrSensors} />
+      )}
 
       {/* Interactive D3.js Force-Directed Network Topology Graph (Firewalls <-> DMZ Gateways <-> EDR Nodes) */}
       {(diagramScope === 'all' || diagramScope === 'force_topology') && (

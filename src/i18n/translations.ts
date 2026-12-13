@@ -54,7 +54,9 @@ export interface TranslationDictionary {
       dark_web_intel: string;
       zero_day_intel: string;
       architecture: string;
+      full_circle_epc: string;
       topology: string;
+      routing_protocols: string;
       ztna: string;
       file_gateway: string;
       pqc_readiness: string;
@@ -71,6 +73,8 @@ export interface TranslationDictionary {
       training: string;
       dora_compliance: string;
       nis2_recyf: string;
+      cyber_insurance: string;
+      anssi_backup: string;
       siem_hub: string;
       telecom_carrier: string;
       legal_vault: string;
@@ -280,6 +284,147 @@ export interface TranslationDictionary {
     correlatedEventsLabel: string;
     noCellEvents: string;
   };
+  siemForwarding: {
+    hubKicker: string;
+    hubTitle: string;
+    hubSubtitle: string;
+    tlsMtlsSectionTitle: string;
+    tlsVersionLabel: string;
+    cipherSuiteLabel: string;
+    clientCertCnLabel: string;
+    caFingerprintLabel: string;
+    mtlsEnforcedLabel: string;
+    ocspStaplingLabel: string;
+    syslogMirrorLabel: string;
+    startRealTime: string;
+    streamingActive: string;
+    forwardBatch: string;
+    forwarding: string;
+    testDestination: string;
+    testing: string;
+    exportRsyslogMtls: string;
+    n8nKicker: string;
+    n8nTitle: string;
+    n8nSubtitle: string;
+    n8nWebhookUrlLabel: string;
+    n8nTriggerModeLabel: string;
+    n8nHmacSigningLabel: string;
+    n8nMtlsClientAuthLabel: string;
+    n8nDispatchNow: string;
+    n8nDispatching: string;
+    n8nExportWorkflow: string;
+    n8nAutoTrigger: string;
+    n8nAutoActive: string;
+    n8nPipelineTitle: string;
+    n8nFanoutTargets: string;
+  };
+  asnGeofencing: {
+    tabLabel: string;
+    kicker: string;
+    title: string;
+    subtitle: string;
+    pushToFleet: string;
+    pushing: string;
+    triggerN8nAlert: string;
+    addRuleButton: string;
+    regionEasternEurope: string;
+    regionSoutheastAsia: string;
+    regionAllBlocked: string;
+    statusEnforcing: string;
+    statusPaused: string;
+    activeRulesMetric: string;
+    blockedAsnsMetric: string;
+    coveredPrefixesMetric: string;
+    enforcementTargetMetric: string;
+    multiOsSynthesisTitle: string;
+    ruleNamePlaceholder: string;
+    asnInputPlaceholder: string;
+    saveRule: string;
+    cancel: string;
+    autoBlockEngineTitle: string;
+    runAutoBlockProbe: string;
+    exportBriefingPdf: string;
+  };
+  ebpfBsdHub: {
+    tabLabel: string;
+    kicker: string;
+    title: string;
+    subtitle: string;
+    subTabEbpf: string;
+    subTabOsMatrix: string;
+    subTabReplacement: string;
+    subTabConfigLab: string;
+    kpiEbpfDrop: string;
+    kpiOpenBgpd: string;
+    kpiHaFailover: string;
+    kpiTcoSavings: string;
+    pipelineTitle: string;
+    pipelineSubtitle: string;
+    stage1Name: string;
+    stage1Desc: string;
+    stage2Name: string;
+    stage2Desc: string;
+    stage3Name: string;
+    stage3Desc: string;
+    stage4Name: string;
+    stage4Desc: string;
+    benchmarkTitle: string;
+    benchmarkSubtitle: string;
+    benchSynFlood: string;
+    benchSynSummary: string;
+    benchUdpAmp: string;
+    benchUdpSummary: string;
+    benchMalformed: string;
+    benchMalformedSummary: string;
+    benchL7Syscall: string;
+    benchL7Summary: string;
+    osUbuntuRole: string;
+    osUbuntuS1: string;
+    osUbuntuS2: string;
+    osUbuntuS3: string;
+    osDebianRole: string;
+    osDebianS1: string;
+    osDebianS2: string;
+    osDebianS3: string;
+    osOpenBsdRole: string;
+    osOpenBsdS1: string;
+    osOpenBsdS2: string;
+    osOpenBsdS3: string;
+    osFreeBsdRole: string;
+    osFreeBsdS1: string;
+    osFreeBsdS2: string;
+    osFreeBsdS3: string;
+    replacesLabel: string;
+    fieldDataplane: string;
+    fieldRouting: string;
+    fieldHa: string;
+    fieldSecurity: string;
+    keyStrengthsTitle: string;
+    replacementMatrixTitle: string;
+    colCommercial: string;
+    colCategory: string;
+    colReplacement: string;
+    colAdvantages: string;
+    colSavings: string;
+    catEdgeRouter: string;
+    catCarrierFw: string;
+    catNgfw: string;
+    catPerimeterHa: string;
+    catDdosScrubber: string;
+    catIxpRs: string;
+    repCiscoWhy: string;
+    repJuniperWhy: string;
+    repPaloAltoWhy: string;
+    repFortinetWhy: string;
+    repDdosWhy: string;
+    repIxpWhy: string;
+    tcoCalculatorTitle: string;
+    tcoCommercialTotal: string;
+    tcoOssTotal: string;
+    tcoNetSavings: string;
+    configLabTitle: string;
+    referencesTitle: string;
+  };
 }
 
 export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
@@ -321,7 +466,9 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         dark_web_intel: 'Dark Web Threat Intel',
         zero_day_intel: 'Zero-Day Intel (KEV/CVE)',
         architecture: 'System Architecture',
+        full_circle_epc: 'Full-Circle EPC (360°)',
         topology: 'Network Topology',
+        routing_protocols: 'ECMP, IS-IS & Routing',
         ztna: 'Zero Trust (ZTNA)',
         file_gateway: 'OT/IT PQC Gateway',
         pqc_readiness: 'PQC Readiness (SP 800-227)',
@@ -338,6 +485,8 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         training: 'Model Training',
         dora_compliance: 'DORA CISO Dashboard',
         nis2_recyf: 'NIS2 & RéCyF SI Hub',
+        cyber_insurance: 'Cyber Insurance & Assurance',
+        anssi_backup: 'ANSSI Backup & Restore (Atempo)',
         siem_hub: 'SIEM Hub (Splunk · QRadar · OSS)',
         telecom_carrier: 'Telecom Carrier SOC (5G · LI)',
         legal_vault: 'Legal Evidence Vault',
@@ -549,6 +698,147 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
       correlatedEventsLabel: 'Events',
       noCellEvents: 'No direct telemetry events mapped to this region and kill-chain phase under the active filter.',
     },
+    siemForwarding: {
+      hubKicker: 'Unified SIEM Connectors, TLS/mTLS Syslog & n8n SOAR',
+      hubTitle: 'Splunk HEC, IBM QRadar mTLS Syslog, n8n & Open-Source SIEM Hub',
+      hubSubtitle: 'Forward real-time multi-OS firewall, EDR, and ASN geofencing telemetry over TLS 1.3 with mutual certificate authentication (mTLS) to Splunk HEC, IBM QRadar, and automated n8n workflows.',
+      tlsMtlsSectionTitle: 'TLS 1.3 Encryption & Mutual Certificate Authentication (mTLS)',
+      tlsVersionLabel: 'TLS Protocol',
+      cipherSuiteLabel: 'Cipher Suite',
+      clientCertCnLabel: 'Client Cert CN',
+      caFingerprintLabel: 'Root CA SHA-256 Pin',
+      mtlsEnforcedLabel: 'Mutual TLS (mTLS Client Cert)',
+      ocspStaplingLabel: 'OCSP / CRL Pinning',
+      syslogMirrorLabel: 'RFC 5425 TLS 6514 Mirror',
+      startRealTime: 'Start Real-Time',
+      streamingActive: 'Streaming',
+      forwardBatch: 'Forward Batch',
+      forwarding: 'Forwarding...',
+      testDestination: 'Test mTLS & Push',
+      testing: 'Verifying...',
+      exportRsyslogMtls: 'rsyslog-mtls.conf',
+      n8nKicker: 'n8n SOAR Automation · TLS 1.3 + mTLS + HMAC-SHA-256',
+      n8nTitle: 'n8n Real-Time SIEM Fan-Out & Firewall Orchestration',
+      n8nSubtitle: 'Route high-severity SIEM alerts and ASN geofencing blocks through an importable n8n workflow to enrich IOCs, fan out to Splunk HEC and QRadar, and trigger instant containment.',
+      n8nWebhookUrlLabel: 'n8n HTTPS Webhook URL',
+      n8nTriggerModeLabel: 'Workflow Trigger Mode',
+      n8nHmacSigningLabel: 'HMAC-SHA-256 Header Signing',
+      n8nMtlsClientAuthLabel: 'mTLS Client Certificate',
+      n8nDispatchNow: 'Dispatch to n8n',
+      n8nDispatching: 'Dispatching...',
+      n8nExportWorkflow: 'Export n8n Workflow (.json)',
+      n8nAutoTrigger: 'Auto-Trigger',
+      n8nAutoActive: 'Live Trigger (15s)',
+      n8nPipelineTitle: 'Live n8n Execution Graph',
+      n8nFanoutTargets: 'Active Fan-Out Nodes',
+    },
+    asnGeofencing: {
+      tabLabel: 'ASN Geofencing',
+      kicker: 'Autonomous System Perimeter Defense · BGP RTBH & Multi-OS Enforcement',
+      title: 'Regional ASN Geofencing & High-Risk Autonomous System Blocking',
+      subtitle: 'Enforce deterministic ingress and egress blocks against high-risk autonomous systems originating from Eastern Europe and Southeast Asia across OpenBSD PF, Linux nftables/eBPF, BGP route-maps, and n8n/SIEM pipelines.',
+      pushToFleet: 'Push Policy to Firewall Fleet',
+      pushing: 'Syncing Fleet...',
+      triggerN8nAlert: 'Trigger n8n + SIEM Alert',
+      addRuleButton: 'Add ASN Geofence Rule',
+      regionEasternEurope: 'Eastern Europe',
+      regionSoutheastAsia: 'Southeast Asia',
+      regionAllBlocked: 'All Regions',
+      statusEnforcing: 'Enforcing',
+      statusPaused: 'Paused',
+      activeRulesMetric: 'Active Geofence Rules',
+      blockedAsnsMetric: 'Blocked High-Risk ASNs',
+      coveredPrefixesMetric: 'Enforced CIDR Prefixes',
+      enforcementTargetMetric: 'Multi-OS Fleet Targets',
+      multiOsSynthesisTitle: 'Synthesized Multi-OS & BGP Enforcement Policy',
+      ruleNamePlaceholder: 'Rule name (e.g. Block Offshore Proxy ASNs)',
+      asnInputPlaceholder: 'ASNs comma-separated (e.g. AS49505, AS131445)',
+      saveRule: 'Activate Rule',
+      cancel: 'Cancel',
+      autoBlockEngineTitle: 'Advanced Automated Blocking Engine (GEO-ASN-EE-SEA-AUTO-01)',
+      runAutoBlockProbe: 'Run Auto-Block Traffic Probe',
+      exportBriefingPdf: 'Export Vector PDF',
+    },
+    ebpfBsdHub: {
+      tabLabel: 'eBPF · BSD · OpenBGPd',
+      kicker: 'Open-Source Sovereign Firewall & Router Architecture · Zero Vendor Lock-In',
+      title: 'eBPF/XDP, Linux (Ubuntu & Debian), OpenBSD (PF & OpenBGPd) & FreeBSD Replacement Hub',
+      subtitle: 'Replace proprietary commercial firewalls and carrier routers (Cisco, Juniper, Palo Alto, Fortinet, Check Point) with line-rate Linux eBPF/XDP, OpenBSD PF + OpenBGPd + rpki-client + CARP, and FreeBSD netmap + IPFW/BIRD2.',
+      subTabEbpf: 'eBPF / XDP Defense',
+      subTabOsMatrix: 'OS Architecture Matrix',
+      subTabReplacement: 'Commercial Replacements & TCO',
+      subTabConfigLab: 'Production Config Lab',
+      kpiEbpfDrop: 'eBPF / XDP Drop Rate / Core',
+      kpiOpenBgpd: 'OpenBGPd Native RPKI ROV',
+      kpiHaFailover: 'Stateful HA Failover',
+      kpiTcoSavings: '5-Year TCO Reduction',
+      pipelineTitle: '4-Layer Linux eBPF / XDP Security & DDoS Pipeline',
+      pipelineSubtitle: 'Executes verifier-checked bytecode inside the NIC driver before kernel sk_buff allocation.',
+      stage1Name: 'Line-Rate NIC Driver Drop (Native / Offloaded XDP)',
+      stage1Desc: 'Drops volumetric SYN/UDP floods, spoofed bogons, and high-risk regional ASN CIDRs via O(1) BPF LPM Trie maps directly in the NIC RX ring before any kernel memory allocation.',
+      stage2Name: 'Stateful Inspection & NAT (eBPF TC + nftables)',
+      stage2Desc: 'Clean traffic passing XDP enters atomic nftables sets and eBPF Traffic Control hooks for stateful TCP/UDP inspection, CGNAT, and dynamic rate limiting.',
+      stage3Name: 'Workload Zero-Trust & Kernel LSM (Cilium + Tetragon)',
+      stage3Desc: 'Replaces kube-proxy and iptables with identity-based L3–L7 eBPF microsegmentation and real-time kernel syscall enforcement without userspace context-switching.',
+      stage4Name: 'Zero-Copy IDS/IPS & FlowSpec (AF_XDP + Suricata)',
+      stage4Desc: 'Streams suspicious flows zero-copy via AF_XDP into Suricata while vetted elephant flows bypass CPU inspection via eBPF flow tables and trigger BGP FlowSpec/RTBH.',
+      benchmarkTitle: 'DDoS & Packet-Rate Survival Benchmarks',
+      benchmarkSubtitle: 'Throughput retained under active flood across Native eBPF/XDP vs. nftables vs. legacy iptables.',
+      benchSynFlood: 'TCP SYN Flood',
+      benchSynSummary: 'Under heavy SYN floods, nftables stateful tracking drops ~33% legitimate throughput due to sk_buff & conntrack pressure, while native eBPF/XDP retains ~95% throughput.',
+      benchUdpAmp: 'UDP Amplification',
+      benchUdpSummary: 'XDP_DROP inside the NIC driver discards 26–40 Mpps per core before SoftIRQ or memory allocation, preventing CPU starvation on Ubuntu/Debian edge nodes.',
+      benchMalformed: 'Geo-ASN / Bogon Flood',
+      benchMalformedSummary: 'BPF_MAP_TYPE_LPM_TRIE performs O(1) CIDR prefix lookups for blocked Eastern Europe & Southeast Asia ASNs at line rate with sub-5% CPU overhead.',
+      benchL7Syscall: 'L7 Container / Syscall',
+      benchL7Summary: 'Traditional L3/L4 firewalls have zero visibility into process execve or privilege escalation; Cilium + Tetragon eBPF LSM blocks exploits directly inside the kernel.',
+      osUbuntuRole: 'Hyperscale Cloud-Native Edge, Kubernetes Zero-Trust & 100GbE eBPF/XDP DDoS Scrubbing',
+      osUbuntuS1: 'Latest HWE Linux 6.8+ kernels with mature Native/Offloaded XDP driver support (Intel ice/ixgbe, Mellanox mlx5).',
+      osUbuntuS2: 'First-class Cilium, Tetragon, FRRouting, BIRD 2, and Suricata AF_XDP packaging with 10-year ESM security patching.',
+      osUbuntuS3: 'Ideal replacement for Palo Alto PAN-OS, Cisco Firepower, and hardware DDoS scrubbers on white-box x86_64/ARM64.',
+      osDebianRole: 'Minimal Hardened Carrier WAN Router, Sovereign Appliance & VyOS Foundation',
+      osDebianS1: 'Reproducible builds, minimal attack surface, rock-solid ABI stability, and zero commercial telemetry bloat.',
+      osDebianS2: 'Powers VyOS and carrier FRRouting/BIRD2 routers with atomic nftables sets, xdp-tools, and sub-50ms BFD failover.',
+      osDebianS3: 'Ideal replacement for Cisco ASR/IOS-XE WAN edge routers and proprietary branch SD-WAN appliances.',
+      osOpenBsdRole: 'Ultra-Hardened Sovereign Internet Border Router, Stateful HA Firewall & IXP Route Server',
+      osOpenBsdS1: 'Base-integrated PF, OpenBGPd, rpki-client, OpenOSPFD, CARP, pfsync, relayd, and iked audited as one cohesive system.',
+      osOpenBsdS2: 'Privilege-separated daemons constrained by pledge(2) and unveil(2) drastically shrink remote exploit blast radius.',
+      osOpenBsdS3: 'Clean plain-text /etc/pf.conf & /etc/bgpd.conf replace Cisco/Fortinet/Check Point with GitOps auditability.',
+      osFreeBsdRole: '100GbE Multi-Core Carrier Router, High-Throughput CGNAT & Virtualized VNET Firewall',
+      osFreeBsdS1: 'SMP-scaled PF & IPFW/dummynet plus netmap zero-copy I/O (14.88+ Mpps) deliver extreme multi-core forwarding throughput.',
+      osFreeBsdS2: 'VNET jails isolate multi-tenant routing tables with ZFS boot environments for instant atomic upgrades & rollbacks.',
+      osFreeBsdS3: 'Foundation of BSDRP and OPNsense; replaces Juniper MX/SRX carrier routers and licensed 40–100GbE UTM appliances.',
+      replacesLabel: 'Replaces',
+      fieldDataplane: 'Kernel Dataplane & Firewall',
+      fieldRouting: 'Routing & RPKI Stack',
+      fieldHa: 'High Availability & Failover',
+      fieldSecurity: 'Hardening & Isolation',
+      keyStrengthsTitle: 'Why Engineering Teams Choose This Platform',
+      replacementMatrixTitle: 'Commercial Firewall & Router Replacement Blueprints',
+      colCommercial: 'Commercial Appliance',
+      colCategory: 'Role',
+      colReplacement: 'Open-Source Replacement Stack',
+      colAdvantages: 'Architectural & Security Advantage',
+      colSavings: '5-Yr Savings',
+      catEdgeRouter: 'BGP Edge Router',
+      catCarrierFw: 'Carrier Border / CGNAT',
+      catNgfw: 'Enterprise NGFW / IPS',
+      catPerimeterHa: 'Stateful Perimeter HA',
+      catDdosScrubber: 'DDoS Scrubbing Appliance',
+      catIxpRs: 'IXP Route Server',
+      repCiscoWhy: 'Eliminates per-port/throughput licenses; native rpki-client ROV + privilege-separated OpenBGPd or FRR ECMP/IS-IS.',
+      repJuniperWhy: 'FreeBSD netmap + SMP PF/IPFW + BIRD2 achieves 40–100GbE forwarding on commodity Xeon/EPYC servers with ZFS rollback.',
+      repPaloAltoWhy: 'Native eBPF/XDP + nftables + Suricata AF_XDP + Cilium Tetragon delivers line-rate L3–L7 & kernel syscall defense without subscription lock-in.',
+      repFortinetWhy: 'Audited OpenBSD PF + CARP/pfsync eliminates closed-source SSL-VPN CVEs while delivering sub-15ms stateful failover.',
+      repDdosWhy: 'XDP_DROP in Intel E810 / ConnectX-6 NIC rings discards 26–40 Mpps/core with automated BGP FlowSpec (RFC 8955) signaling.',
+      repIxpWhy: 'OpenBGPd + rpki-client + bgplgd (or BIRD 2) powers major European IXPs with millisecond RPKI invalid filtering.',
+      tcoCalculatorTitle: '5-Year Commercial vs. Open-Source Hardware + Ops TCO Calculator',
+      tcoCommercialTotal: 'Commercial 5-Yr Total (CapEx + Licenses)',
+      tcoOssTotal: 'Open-Source 5-Yr Total (White-Box + Ops)',
+      tcoNetSavings: 'Net 5-Year Capital Preserved',
+      configLabTitle: 'Copy-Ready Production Configuration Lab',
+      referencesTitle: 'RFC Standards, Academic DOIs & Books',
+    },
   },
   fr: {
     nav: {
@@ -588,7 +878,9 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         dark_web_intel: 'Veille Dark Web',
         zero_day_intel: 'Veille Zero-Day (KEV/CVE)',
         architecture: 'Architecture Système',
+        full_circle_epc: 'EPC Cycle Complet (360°)',
         topology: 'Topologie Réseau',
+        routing_protocols: 'ECMP, IS-IS & Routage',
         ztna: 'Zero Trust (ZTNA)',
         file_gateway: 'Passerelle PQC OT/IT',
         pqc_readiness: 'Maturité PQC (SP 800-227)',
@@ -605,6 +897,8 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         training: 'Entraînement IA',
         dora_compliance: 'Tableau CISO DORA',
         nis2_recyf: 'NIS2, RéCyF & Audit SI',
+        cyber_insurance: 'Cyber-Assurance & Souscription',
+        anssi_backup: 'Sauvegarde ANSSI & Atempo',
         siem_hub: 'Hub SIEM (Splunk · QRadar · OSS)',
         telecom_carrier: 'SOC Opérateur Télécom (5G · LI)',
         legal_vault: 'Coffre Preuves Légales',
@@ -816,6 +1110,147 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
       correlatedEventsLabel: 'Événements',
       noCellEvents: 'Aucun événement de télémétrie mappé sur cette région et phase selon le filtre actif.',
     },
+    siemForwarding: {
+      hubKicker: 'Connecteurs SIEM Unifiés, Syslog TLS/mTLS & SOAR n8n',
+      hubTitle: 'Hub SIEM Splunk HEC, IBM QRadar Syslog mTLS, n8n & Open Source',
+      hubSubtitle: 'Transférez en temps réel la télémétrie pare-feu multi-OS, EDR et géorepérage ASN via TLS 1.3 avec authentification mutuelle par certificat (mTLS) vers Splunk HEC, IBM QRadar et les workflows n8n.',
+      tlsMtlsSectionTitle: 'Chiffrement TLS 1.3 & Authentification Mutuelle par Certificat (mTLS)',
+      tlsVersionLabel: 'Protocole TLS',
+      cipherSuiteLabel: 'Suite Cryptographique',
+      clientCertCnLabel: 'CN Certificat Client',
+      caFingerprintLabel: 'Empreinte CA SHA-256',
+      mtlsEnforcedLabel: 'TLS Mutuel (Certificat Client mTLS)',
+      ocspStaplingLabel: 'Épinglage OCSP / CRL',
+      syslogMirrorLabel: 'Miroir Syslog RFC 5425 TLS 6514',
+      startRealTime: 'Démarrer Temps Réel',
+      streamingActive: 'Flux Actif',
+      forwardBatch: 'Envoyer le Lot',
+      forwarding: 'Envoi en cours...',
+      testDestination: 'Tester mTLS & Envoyer',
+      testing: 'Vérification...',
+      exportRsyslogMtls: 'rsyslog-mtls.conf',
+      n8nKicker: 'Automatisation SOAR n8n · TLS 1.3 + mTLS + HMAC-SHA-256',
+      n8nTitle: 'Orchestration Temps Réel n8n, Fan-Out SIEM & Pare-feu',
+      n8nSubtitle: 'Acheminez les alertes SIEM critiques et les blocages ASN via un workflow n8n importable pour enrichir les IOC, diffuser vers Splunk HEC et QRadar, et déclencher le confinement.',
+      n8nWebhookUrlLabel: 'URL Webhook HTTPS n8n',
+      n8nTriggerModeLabel: 'Mode de Déclenchement',
+      n8nHmacSigningLabel: 'Signature En-tête HMAC-SHA-256',
+      n8nMtlsClientAuthLabel: 'Certificat Client mTLS',
+      n8nDispatchNow: 'Déclencher n8n',
+      n8nDispatching: 'Exécution...',
+      n8nExportWorkflow: 'Exporter Workflow n8n (.json)',
+      n8nAutoTrigger: 'Auto-Déclencheur',
+      n8nAutoActive: 'Déclencheur Actif (15s)',
+      n8nPipelineTitle: 'Graphe d’Exécution n8n en Direct',
+      n8nFanoutTargets: 'Nœuds de Diffusion Actifs',
+    },
+    asnGeofencing: {
+      tabLabel: 'Géorepérage ASN',
+      kicker: 'Défense Périmétrique par Système Autonome · BGP RTBH & Multi-OS',
+      title: 'Géorepérage ASN Régional & Blocage des Systèmes Autonomes à Haut Risque',
+      subtitle: 'Appliquez des blocages déterministes entrants et sortants contre les systèmes autonomes à haut risque d’Europe de l’Est et d’Asie du Sud-Est sur OpenBSD PF, Linux nftables/eBPF, BGP et n8n/SIEM.',
+      pushToFleet: 'Déployer sur la Flotte Pare-feu',
+      pushing: 'Synchronisation...',
+      triggerN8nAlert: 'Déclencher Alerte n8n + SIEM',
+      addRuleButton: 'Ajouter Règle ASN',
+      regionEasternEurope: 'Europe de l’Est',
+      regionSoutheastAsia: 'Asie du Sud-Est',
+      regionAllBlocked: 'Toutes Régions',
+      statusEnforcing: 'Actif',
+      statusPaused: 'En Pause',
+      activeRulesMetric: 'Règles de Géorepérage Actives',
+      blockedAsnsMetric: 'ASN à Haut Risque Bloqués',
+      coveredPrefixesMetric: 'Préfixes CIDR Appliqués',
+      enforcementTargetMetric: 'Pare-feu Multi-OS Ciblés',
+      multiOsSynthesisTitle: 'Politique Multi-OS & BGP Synthétisée',
+      ruleNamePlaceholder: 'Nom de la règle (ex. Blocage ASN Proxy)',
+      asnInputPlaceholder: 'ASN séparés par virgule (ex. AS49505, AS131445)',
+      saveRule: 'Activer la Règle',
+      cancel: 'Annuler',
+      autoBlockEngineTitle: 'Moteur de Blocage Automatisé Avancé (GEO-ASN-EE-SEA-AUTO-01)',
+      runAutoBlockProbe: 'Tester le Blocage Automatique',
+      exportBriefingPdf: 'Exporter PDF Vectoriel',
+    },
+    ebpfBsdHub: {
+      tabLabel: 'eBPF · BSD · OpenBGPd',
+      kicker: 'Architecture Pare-feu & Routeur Souverain Open-Source · Zéro Verrouillage',
+      title: 'eBPF/XDP, Linux (Ubuntu & Debian), OpenBSD (PF & OpenBGPd) et FreeBSD — Remplacement Commercial',
+      subtitle: 'Remplacez les pare-feu et routeurs commerciaux (Cisco, Juniper, Palo Alto, Fortinet, Check Point) par Linux eBPF/XDP à vitesse ligne, OpenBSD PF + OpenBGPd + rpki-client + CARP et FreeBSD netmap + IPFW/BIRD2.',
+      subTabEbpf: 'Défense eBPF / XDP',
+      subTabOsMatrix: 'Matrice OS (Linux/BSD)',
+      subTabReplacement: 'Remplacement & TCO',
+      subTabConfigLab: 'Labo Configurations',
+      kpiEbpfDrop: 'Débit Rejet eBPF/XDP / Cœur',
+      kpiOpenBgpd: 'OpenBGPd RPKI ROV Natif',
+      kpiHaFailover: 'Bascule HA avec État',
+      kpiTcoSavings: 'Réduction TCO sur 5 Ans',
+      pipelineTitle: 'Pipeline Défense 4 Couches Linux eBPF / XDP & DDoS',
+      pipelineSubtitle: 'Exécute du bytecode vérifié directement dans le pilote NIC avant l’allocation sk_buff.',
+      stage1Name: 'Rejet Ligne Pilote NIC (XDP Natif / Offload)',
+      stage1Desc: 'Élimine les floods SYN/UDP, bogons usurpés et préfixes ASN à haut risque via cartes BPF LPM Trie O(1) directement dans la file RX avant toute allocation noyau.',
+      stage2Name: 'Inspection avec État & NAT (eBPF TC + nftables)',
+      stage2Desc: 'Le trafic légitime passe dans des ensembles atomiques nftables et hooks eBPF TC pour le suivi d’état TCP/UDP, CGNAT et limitation de débit dynamique.',
+      stage3Name: 'Zero-Trust Conteneurs & LSM Noyau (Cilium + Tetragon)',
+      stage3Desc: 'Remplace kube-proxy et iptables par une microsegmentation L3–L7 par identité et un blocage d’appels système directement dans le noyau Linux.',
+      stage4Name: 'IDS/IPS Zéro-Copie & FlowSpec (AF_XDP + Suricata)',
+      stage4Desc: 'Transfère les flux suspects sans copie via AF_XDP vers Suricata tout en court-circuitant les flux légitimes validés et en signalant BGP FlowSpec/RTBH.',
+      benchmarkTitle: 'Benchmarks de Survie DDoS & Paquets/Seconde',
+      benchmarkSubtitle: 'Débit utile conservé sous attaque entre eBPF/XDP natif, nftables et iptables.',
+      benchSynFlood: 'Flood TCP SYN',
+      benchSynSummary: 'Sous flood SYN intense, nftables perd ~33 % de débit utile à cause de sk_buff et conntrack, tandis qu’eBPF/XDP natif conserve ~95 % du débit.',
+      benchUdpAmp: 'Amplification UDP',
+      benchUdpSummary: 'XDP_DROP dans le pilote NIC rejette 26 à 40 Mpps par cœur avant SoftIRQ, évitant toute saturation CPU sur Ubuntu et Debian.',
+      benchMalformed: 'Flood Géo-ASN / Bogon',
+      benchMalformedSummary: 'BPF_MAP_TYPE_LPM_TRIE effectue des recherches CIDR O(1) pour bloquer les ASN à haut risque d’Europe de l’Est et d’Asie du Sud-Est avec < 5 % de CPU.',
+      benchL7Syscall: 'Conteneur L7 / Syscall',
+      benchL7Summary: 'Les pare-feu L3/L4 ignorent les appels execve ; Cilium + Tetragon eBPF LSM bloquent l’exploitation directement dans le noyau.',
+      osUbuntuRole: 'Bordure Cloud-Native, Zero-Trust Kubernetes & Scrubbing DDoS 100GbE eBPF/XDP',
+      osUbuntuS1: 'Noyaux HWE Linux 6.8+ offrant un support XDP natif et déchargé SmartNIC (Intel ice/ixgbe, Mellanox mlx5).',
+      osUbuntuS2: 'Intégration native Cilium, Tetragon, FRRouting, BIRD 2 et Suricata AF_XDP avec correctifs ESM 10 ans.',
+      osUbuntuS3: 'Remplace Palo Alto PAN-OS, Cisco Firepower et les boîtiers anti-DDoS propriétaires sur serveurs standards.',
+      osDebianRole: 'Routeur WAN Opérateur Durci, Appliance Souveraine & Socle VyOS',
+      osDebianS1: 'Compilations reproductibles, surface d’attaque minimale, stabilité ABI exemplaire et zéro télémétrie.',
+      osDebianS2: 'Socle de VyOS et routeurs FRRouting/BIRD2 avec ensembles nftables atomiques, xdp-tools et bascule BFD < 50 ms.',
+      osDebianS3: 'Remplace les routeurs Cisco ASR/IOS-XE et boîtiers SD-WAN propriétaires en bordure opérateur.',
+      osOpenBsdRole: 'Routeur de Bordure BGP Souverain Ultra-Durci, Pare-feu HA & Serveur de Routes IXP',
+      osOpenBsdS1: 'PF, OpenBGPd, rpki-client, OpenOSPFD, CARP, pfsync, relayd et iked intégrés et audités dans le système de base.',
+      osOpenBsdS2: 'Séparation de privilèges stricte avec pledge(2) et unveil(2) réduisant drastiquement l’impact d’une faille.',
+      osOpenBsdS3: 'Fichiers texte /etc/pf.conf et /etc/bgpd.conf versionnés sous Git remplaçant Cisco, Fortinet et Check Point.',
+      osFreeBsdRole: 'Routeur Opérateur 100GbE Multi-Cœurs, CGNAT Haute Performance & Pare-feu VNET',
+      osFreeBsdS1: 'PF SMP, IPFW/dummynet et netmap zéro-copie (14,88+ Mpps) offrent un routage multi-cœurs très haut débit.',
+      osFreeBsdS2: 'Jails VNET pour l’isolation multi-locataires et environnements ZFS avec retour arrière atomique instantané.',
+      osFreeBsdS3: 'Socle de BSDRP et OPNsense ; remplace les routeurs Juniper MX/SRX et pare-feu UTM 40–100GbE sous licence.',
+      replacesLabel: 'Remplace',
+      fieldDataplane: 'Plan de Données Noyau & Pare-feu',
+      fieldRouting: 'Routage & Validation RPKI',
+      fieldHa: 'Haute Disponibilité & Bascule',
+      fieldSecurity: 'Durcissement & Isolation',
+      keyStrengthsTitle: 'Atouts Clés en Production',
+      replacementMatrixTitle: 'Plans de Remplacement de Pare-feu & Routeurs Commerciaux',
+      colCommercial: 'Équipement Commercial',
+      colCategory: 'Rôle',
+      colReplacement: 'Pile Open-Source de Remplacement',
+      colAdvantages: 'Avantage Architectural & Sécurité',
+      colSavings: 'Économie 5 Ans',
+      catEdgeRouter: 'Routeur Bordure BGP',
+      catCarrierFw: 'Bordure Opérateur / CGNAT',
+      catNgfw: 'NGFW / IPS Entreprise',
+      catPerimeterHa: 'Périmètre HA avec État',
+      catDdosScrubber: 'Boîtier Anti-DDoS',
+      catIxpRs: 'Serveur de Routes IXP',
+      repCiscoWhy: 'Supprime les licences de débit ; rpki-client natif + OpenBGPd isolé ou FRR ECMP/IS-IS.',
+      repJuniperWhy: 'FreeBSD netmap + PF/IPFW SMP + BIRD2 atteint 40–100GbE sur matériel standard avec snapshots ZFS.',
+      repPaloAltoWhy: 'eBPF/XDP + nftables + Suricata AF_XDP + Cilium Tetragon assure la défense L3–L7 et noyau sans abonnement captif.',
+      repFortinetWhy: 'OpenBSD PF + CARP/pfsync élimine les CVE VPN SSL propriétaires avec bascule d’état sous 15 ms.',
+      repDdosWhy: 'XDP_DROP sur NIC Intel E810 / ConnectX-6 rejette 26–40 Mpps/cœur avec BGP FlowSpec (RFC 8955).',
+      repIxpWhy: 'OpenBGPd + rpki-client + bgplgd (ou BIRD 2) opère les grands IXP européens avec filtrage RPKI instantané.',
+      tcoCalculatorTitle: 'Calculateur TCO 5 Ans : Commercial vs Open-Source',
+      tcoCommercialTotal: 'Total Commercial 5 Ans (Matériel + Licences)',
+      tcoOssTotal: 'Total Open-Source 5 Ans (Serveurs + Ops)',
+      tcoNetSavings: 'Économie Nette sur 5 Ans',
+      configLabTitle: 'Laboratoire de Configurations de Production',
+      referencesTitle: 'Normes RFC, DOI Académiques & Ouvrages',
+    },
   },
   de: {
     nav: {
@@ -855,7 +1290,9 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         dark_web_intel: 'Dark-Web-Threat-Intel',
         zero_day_intel: 'Zero-Day-Intel (KEV/CVE)',
         architecture: 'Systemarchitektur',
+        full_circle_epc: 'Full-Circle EPC (360°)',
         topology: 'Netzwerktopologie',
+        routing_protocols: 'ECMP, IS-IS & Routing',
         ztna: 'Zero Trust (ZTNA)',
         file_gateway: 'OT/IT-PQC-Gateway',
         pqc_readiness: 'PQC-Reifegrad (SP 800-227)',
@@ -872,6 +1309,8 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         training: 'Modelltraining',
         dora_compliance: 'DORA CISO-Dashboard',
         nis2_recyf: 'NIS2 & RéCyF SI-Hub',
+        cyber_insurance: 'Cyber-Versicherung & Assurance',
+        anssi_backup: 'ANSSI Backup & Restore (Atempo)',
         siem_hub: 'SIEM-Hub (Splunk · QRadar · OSS)',
         telecom_carrier: 'Telekom Carrier-SOC (5G · LI)',
         legal_vault: 'Rechtsbeweis-Tresor',
@@ -1083,6 +1522,147 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
       correlatedEventsLabel: 'Ereignisse',
       noCellEvents: 'Keine Telemetrieereignisse für diese Region und Phase unter dem aktuellen Filter.',
     },
+    siemForwarding: {
+      hubKicker: 'Vereinheitlichte SIEM-Konnektoren, TLS/mTLS-Syslog & n8n SOAR',
+      hubTitle: 'Splunk HEC, IBM QRadar mTLS-Syslog, n8n & Open-Source-SIEM-Hub',
+      hubSubtitle: 'Leiten Sie Multi-OS-Firewall-, EDR- und ASN-Geofencing-Telemetrie in Echtzeit über TLS 1.3 mit gegenseitiger Zertifikatsauthentifizierung (mTLS) an Splunk HEC, IBM QRadar und n8n-Workflows weiter.',
+      tlsMtlsSectionTitle: 'TLS 1.3-Verschlüsselung & Gegenseitige Zertifikatsauthentifizierung (mTLS)',
+      tlsVersionLabel: 'TLS-Protokoll',
+      cipherSuiteLabel: 'Cipher Suite',
+      clientCertCnLabel: 'Client-Zertifikat CN',
+      caFingerprintLabel: 'Root-CA SHA-256-Pin',
+      mtlsEnforcedLabel: 'Gegenseitiges TLS (mTLS-Client-Zertifikat)',
+      ocspStaplingLabel: 'OCSP / CRL-Pinning',
+      syslogMirrorLabel: 'RFC 5425 TLS 6514 Spiegelung',
+      startRealTime: 'Echtzeit Starten',
+      streamingActive: 'Stream Aktiv',
+      forwardBatch: 'Batch Senden',
+      forwarding: 'Wird gesendet...',
+      testDestination: 'mTLS Prüfen & Senden',
+      testing: 'Prüfung...',
+      exportRsyslogMtls: 'rsyslog-mtls.conf',
+      n8nKicker: 'n8n SOAR-Automatisierung · TLS 1.3 + mTLS + HMAC-SHA-256',
+      n8nTitle: 'n8n Echtzeit-SIEM-Fan-Out & Firewall-Orchestrierung',
+      n8nSubtitle: 'Leiten Sie kritische SIEM-Warnungen und ASN-Geofencing-Sperren über einen importierbaren n8n-Workflow weiter, um IOCs anzureichern und Splunk HEC, QRadar sowie Firewalls zu steuern.',
+      n8nWebhookUrlLabel: 'n8n HTTPS-Webhook-URL',
+      n8nTriggerModeLabel: 'Workflow-Auslösemodus',
+      n8nHmacSigningLabel: 'HMAC-SHA-256-Signatur',
+      n8nMtlsClientAuthLabel: 'mTLS-Client-Zertifikat',
+      n8nDispatchNow: 'An n8n Senden',
+      n8nDispatching: 'Wird ausgelöst...',
+      n8nExportWorkflow: 'n8n-Workflow Exportieren (.json)',
+      n8nAutoTrigger: 'Auto-Trigger',
+      n8nAutoActive: 'Live-Trigger (15s)',
+      n8nPipelineTitle: 'Live n8n-Ausführungsgraph',
+      n8nFanoutTargets: 'Aktive Fan-Out-Knoten',
+    },
+    asnGeofencing: {
+      tabLabel: 'ASN-Geofencing',
+      kicker: 'Autonome-Systeme-Perimeterabwehr · BGP RTBH & Multi-OS',
+      title: 'Regionales ASN-Geofencing & Sperrung Hochriskanter Autonomer Systeme',
+      subtitle: 'Setzen Sie deterministische Ein- und Ausgangssperren gegen hochriskante autonome Systeme aus Osteuropa und Südostasien auf OpenBSD PF, Linux nftables/eBPF, BGP-Route-Maps und n8n/SIEM durch.',
+      pushToFleet: 'Auf Firewall-Flotte Ausrollen',
+      pushing: 'Synchronisiere...',
+      triggerN8nAlert: 'n8n + SIEM-Alarm Auslösen',
+      addRuleButton: 'ASN-Geofence-Regel Hinzufügen',
+      regionEasternEurope: 'Osteuropa',
+      regionSoutheastAsia: 'Südostasien',
+      regionAllBlocked: 'Alle Regionen',
+      statusEnforcing: 'Aktiv',
+      statusPaused: 'Pausiert',
+      activeRulesMetric: 'Aktive Geofence-Regeln',
+      blockedAsnsMetric: 'Gesperrte Risiko-ASNs',
+      coveredPrefixesMetric: 'Durchgesetzte CIDR-Präfixe',
+      enforcementTargetMetric: 'Multi-OS-Firewall-Ziele',
+      multiOsSynthesisTitle: 'Synthetisierte Multi-OS- & BGP-Richtlinie',
+      ruleNamePlaceholder: 'Regelname (z. B. Offshore-Proxy-ASNs sperren)',
+      asnInputPlaceholder: 'ASNs kommagetrennt (z. B. AS49505, AS131445)',
+      saveRule: 'Regel Aktivieren',
+      cancel: 'Abbrechen',
+      autoBlockEngineTitle: 'Automatisierte Sperr-Engine (GEO-ASN-EE-SEA-AUTO-01)',
+      runAutoBlockProbe: 'Auto-Block-Traffic-Test Starten',
+      exportBriefingPdf: 'Vektor-PDF Exportieren',
+    },
+    ebpfBsdHub: {
+      tabLabel: 'eBPF · BSD · OpenBGPd',
+      kicker: 'Souveräne Open-Source-Firewall- & Router-Architektur · Kein Vendor-Lock-In',
+      title: 'eBPF/XDP, Linux (Ubuntu & Debian), OpenBSD (PF & OpenBGPd) & FreeBSD — Ersatz-Hub',
+      subtitle: 'Ersetzen Sie proprietäre Firewalls und Carrier-Router (Cisco, Juniper, Palo Alto, Fortinet, Check Point) durch Line-Rate Linux eBPF/XDP, OpenBSD PF + OpenBGPd + rpki-client + CARP sowie FreeBSD netmap + IPFW/BIRD2.',
+      subTabEbpf: 'eBPF / XDP Abwehr',
+      subTabOsMatrix: 'OS-Architekturmatrix',
+      subTabReplacement: 'Hersteller-Ersatz & TCO',
+      subTabConfigLab: 'Konfigurations-Labor',
+      kpiEbpfDrop: 'eBPF/XDP Drop-Rate / Kern',
+      kpiOpenBgpd: 'OpenBGPd Natives RPKI ROV',
+      kpiHaFailover: 'Stateful HA-Failover',
+      kpiTcoSavings: '5-Jahres-TCO-Ersparnis',
+      pipelineTitle: '4-Stufen Linux eBPF / XDP Sicherheits- & DDoS-Pipeline',
+      pipelineSubtitle: 'Führt verifizierten Bytecode direkt im NIC-Treiber vor der sk_buff-Allokation aus.',
+      stage1Name: 'Line-Rate NIC-Drop (Native / Offloaded XDP)',
+      stage1Desc: 'Verwirft SYN/UDP-Floods, Bogons und Risiko-ASN-Präfixe per O(1) BPF-LPM-Trie direkt im RX-Ring ohne Kernel-Speicherbelegung.',
+      stage2Name: 'Stateful Inspection & NAT (eBPF TC + nftables)',
+      stage2Desc: 'Bereinigter Verkehr durchläuft atomare nftables-Sets und eBPF-TC-Hooks für Zustandsprüfung, CGNAT und Ratenbegrenzung.',
+      stage3Name: 'Workload Zero-Trust & Kernel-LSM (Cilium + Tetragon)',
+      stage3Desc: 'Ersetzt kube-proxy und iptables durch identitätsbasierte L3–L7-Mikrosegmentierung und Syscall-Durchsetzung im Kernel.',
+      stage4Name: 'Zero-Copy IDS/IPS & FlowSpec (AF_XDP + Suricata)',
+      stage4Desc: 'Leitet verdächtige Ströme per AF_XDP kopierfrei an Suricata, während geprüfte Flows via eBPF umgangen und BGP FlowSpec ausgelöst werden.',
+      benchmarkTitle: 'DDoS- & Paketraten-Benchmarks',
+      benchmarkSubtitle: 'Erhaltener Nutzdurchsatz unter Last: Native eBPF/XDP vs. nftables vs. iptables.',
+      benchSynFlood: 'TCP SYN-Flood',
+      benchSynSummary: 'Unter starkem SYN-Flood verliert nftables ca. 33 % Durchsatz durch sk_buff/Conntrack; natives eBPF/XDP hält ca. 95 % aufrecht.',
+      benchUdpAmp: 'UDP-Amplifikation',
+      benchUdpSummary: 'XDP_DROP im NIC-Treiber verwirft 26–40 Mpps pro Kern vor SoftIRQ und verhindert CPU-Überlastung auf Ubuntu/Debian.',
+      benchMalformed: 'Geo-ASN / Bogon-Flood',
+      benchMalformedSummary: 'BPF_MAP_TYPE_LPM_TRIE prüft gesperrte Osteuropa- und Südostasien-ASNs in O(1) bei unter 5 % CPU-Last.',
+      benchL7Syscall: 'L7 Container / Syscall',
+      benchL7Summary: 'Klassische L3/L4-Firewalls sehen keine Syscalls; Cilium + Tetragon eBPF-LSM blockieren Exploits direkt im Kernel.',
+      osUbuntuRole: 'Cloud-Native Edge, Kubernetes Zero-Trust & 100GbE eBPF/XDP DDoS-Scrubbing',
+      osUbuntuS1: 'Aktuelle HWE Linux-6.8+-Kernel mit ausgereiftem Native/Offloaded-XDP-Treibersupport (Intel ice/ixgbe, Mellanox mlx5).',
+      osUbuntuS2: 'Erstklassige Pakete für Cilium, Tetragon, FRRouting, BIRD 2 und Suricata AF_XDP inkl. 10 Jahre ESM-Sicherheit.',
+      osUbuntuS3: 'Ersetzt Palo Alto PAN-OS, Cisco Firepower und Hardware-DDoS-Scrubber auf Standard-x86_64/ARM64-Servern.',
+      osDebianRole: 'Minimal gehärteter Carrier-WAN-Router, souveräne Appliance & VyOS-Basis',
+      osDebianS1: 'Reproduzierbare Builds, minimale Angriffsfläche, hohe ABI-Stabilität und null proprietäre Telemetrie.',
+      osDebianS2: 'Basis für VyOS und Carrier-FRR/BIRD2-Router mit atomaren nftables-Sets, xdp-tools und BFD-Failover unter 50 ms.',
+      osDebianS3: 'Ersetzt Cisco ASR/IOS-XE WAN-Router und proprietäre SD-WAN-Appliances.',
+      osOpenBsdRole: 'Hochgehärteter BGP-Edge-Router, Stateful-HA-Firewall & IXP-Route-Server',
+      osOpenBsdS1: 'PF, OpenBGPd, rpki-client, OpenOSPFD, CARP, pfsync, relayd und iked als auditiertes Gesamtsystem im Basissystem.',
+      osOpenBsdS2: 'Privilegientrennung mit pledge(2) und unveil(2) minimiert die Auswirkungen potenzieller Schwachstellen.',
+      osOpenBsdS3: 'Klartext-Dateien /etc/pf.conf & /etc/bgpd.conf ermöglichen GitOps-Audit statt Cisco/Fortinet/Check-Point-Lock-in.',
+      osFreeBsdRole: '100GbE Multi-Core Carrier-Router, Hochleistungs-CGNAT & VNET-Firewall',
+      osFreeBsdS1: 'SMP-skaliertes PF, IPFW/dummynet und netmap Zero-Copy-I/O (14,88+ Mpps) für extremen Multi-Core-Durchsatz.',
+      osFreeBsdS2: 'VNET-Jails trennen Mandanten-Routingtabellen sauber; ZFS Boot Environments erlauben sofortiges Rollback.',
+      osFreeBsdS3: 'Basis von BSDRP und OPNsense; ersetzt Juniper MX/SRX Carrier-Router und lizenzierte 40–100GbE-UTMs.',
+      replacesLabel: 'Ersetzt',
+      fieldDataplane: 'Kernel-Dataplane & Firewall',
+      fieldRouting: 'Routing & RPKI-Stack',
+      fieldHa: 'Hochverfügbarkeit & Failover',
+      fieldSecurity: 'Härtung & Isolation',
+      keyStrengthsTitle: 'Kernstärken im Produktivbetrieb',
+      replacementMatrixTitle: 'Blaupausen für den Ersatz Kommerzieller Firewalls & Router',
+      colCommercial: 'Kommerzielle Appliance',
+      colCategory: 'Rolle',
+      colReplacement: 'Open-Source-Ersatz-Stack',
+      colAdvantages: 'Architektur- & Sicherheitsvorteil',
+      colSavings: '5-J.-Ersparnis',
+      catEdgeRouter: 'BGP-Edge-Router',
+      catCarrierFw: 'Carrier-Border / CGNAT',
+      catNgfw: 'Enterprise NGFW / IPS',
+      catPerimeterHa: 'Stateful Perimeter-HA',
+      catDdosScrubber: 'DDoS-Scrubber',
+      catIxpRs: 'IXP-Route-Server',
+      repCiscoWhy: 'Keine Durchsatzlizenzen; natives rpki-client ROV + isoliertes OpenBGPd oder FRR ECMP/IS-IS.',
+      repJuniperWhy: 'FreeBSD netmap + SMP PF/IPFW + BIRD2 liefert 40–100GbE auf Standard-Servern inkl. ZFS-Rollback.',
+      repPaloAltoWhy: 'eBPF/XDP + nftables + Suricata AF_XDP + Cilium Tetragon bietet L3–L7- und Syscall-Schutz ohne Abo-Zwang.',
+      repFortinetWhy: 'Auditiertes OpenBSD PF + CARP/pfsync vermeidet proprietäre SSL-VPN-CVEs mit <15 ms Failover.',
+      repDdosWhy: 'XDP_DROP in Intel-E810-/ConnectX-6-Ringen verwirft 26–40 Mpps/Kern inkl. BGP FlowSpec (RFC 8955).',
+      repIxpWhy: 'OpenBGPd + rpki-client + bgplgd (oder BIRD 2) betreibt große europäische IXPs mit sofortiger RPKI-Prüfung.',
+      tcoCalculatorTitle: '5-Jahres-TCO-Rechner: Kommerziell vs. Open-Source',
+      tcoCommercialTotal: 'Kommerziell 5 Jahre (Hardware + Lizenzen)',
+      tcoOssTotal: 'Open-Source 5 Jahre (White-Box + Betrieb)',
+      tcoNetSavings: 'Netto-Ersparnis über 5 Jahre',
+      configLabTitle: 'Produktionsfertiges Konfigurations-Labor',
+      referencesTitle: 'RFC-Standards, Akademische DOIs & Fachbücher',
+    },
   },
   es: {
     nav: {
@@ -1122,7 +1702,9 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         dark_web_intel: 'Inteligencia Dark Web',
         zero_day_intel: 'Inteligencia Zero-Day (KEV/CVE)',
         architecture: 'Arquitectura del Sistema',
+        full_circle_epc: 'EPC Ciclo Completo (360°)',
         topology: 'Topología de Red',
+        routing_protocols: 'ECMP, IS-IS y Enrutamiento',
         ztna: 'Zero Trust (ZTNA)',
         file_gateway: 'Pasarela PQC OT/IT',
         pqc_readiness: 'Preparación PQC (SP 800-227)',
@@ -1139,6 +1721,8 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         training: 'Entrenamiento IA',
         dora_compliance: 'Panel CISO DORA',
         nis2_recyf: 'Gobernanza NIS2 y RéCyF',
+        cyber_insurance: 'Ciberseguro y Aseguramiento',
+        anssi_backup: 'Respaldo ANSSI y Atempo',
         siem_hub: 'Hub SIEM (Splunk · QRadar · OSS)',
         telecom_carrier: 'SOC Operador Telecom (5G · LI)',
         legal_vault: 'Bóveda de Pruebas Legales',
@@ -1350,6 +1934,147 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
       correlatedEventsLabel: 'Eventos',
       noCellEvents: 'No hay eventos de telemetría asignados a esta región y fase con el filtro activo.',
     },
+    siemForwarding: {
+      hubKicker: 'Conectores SIEM Unificados, Syslog TLS/mTLS y SOAR n8n',
+      hubTitle: 'Centro SIEM Splunk HEC, IBM QRadar Syslog mTLS, n8n y Código Abierto',
+      hubSubtitle: 'Reenvíe en tiempo real telemetría de firewalls multi-SO, EDR y geocercado ASN sobre TLS 1.3 con autenticación mutua por certificado (mTLS) hacia Splunk HEC, IBM QRadar y flujos de trabajo n8n.',
+      tlsMtlsSectionTitle: 'Cifrado TLS 1.3 y Autenticación Mutua por Certificado (mTLS)',
+      tlsVersionLabel: 'Protocolo TLS',
+      cipherSuiteLabel: 'Conjunto de Cifrado',
+      clientCertCnLabel: 'CN Certificado Cliente',
+      caFingerprintLabel: 'Huella CA SHA-256',
+      mtlsEnforcedLabel: 'TLS Mutuo (Certificado Cliente mTLS)',
+      ocspStaplingLabel: 'Anclaje OCSP / CRL',
+      syslogMirrorLabel: 'Espejo Syslog RFC 5425 TLS 6514',
+      startRealTime: 'Iniciar Tiempo Real',
+      streamingActive: 'Transmitiendo',
+      forwardBatch: 'Enviar Lote',
+      forwarding: 'Enviando...',
+      testDestination: 'Probar mTLS y Enviar',
+      testing: 'Verificando...',
+      exportRsyslogMtls: 'rsyslog-mtls.conf',
+      n8nKicker: 'Automatización SOAR n8n · TLS 1.3 + mTLS + HMAC-SHA-256',
+      n8nTitle: 'Orquestación en Tiempo Real n8n, Distribución SIEM y Firewalls',
+      n8nSubtitle: 'Enrute alertas SIEM críticas y bloqueos ASN mediante un flujo n8n importable para enriquecer IOCs, distribuir a Splunk HEC y QRadar, y ejecutar contención inmediata.',
+      n8nWebhookUrlLabel: 'URL Webhook HTTPS de n8n',
+      n8nTriggerModeLabel: 'Modo de Disparo',
+      n8nHmacSigningLabel: 'Firma HMAC-SHA-256',
+      n8nMtlsClientAuthLabel: 'Certificado Cliente mTLS',
+      n8nDispatchNow: 'Enviar a n8n',
+      n8nDispatching: 'Enviando...',
+      n8nExportWorkflow: 'Exportar Flujo n8n (.json)',
+      n8nAutoTrigger: 'Auto-Disparo',
+      n8nAutoActive: 'Disparo Activo (15s)',
+      n8nPipelineTitle: 'Grafo de Ejecución n8n en Vivo',
+      n8nFanoutTargets: 'Nodos de Salida Activos',
+    },
+    asnGeofencing: {
+      tabLabel: 'Geocercado ASN',
+      kicker: 'Defensa Perimetral por Sistema Autónomo · BGP RTBH y Multi-SO',
+      title: 'Geocercado ASN Regional y Bloqueo de Sistemas Autónomos de Alto Riesgo',
+      subtitle: 'Aplique bloqueos deterministas de entrada y salida contra sistemas autónomos de alto riesgo originados en Europa del Este y el Sudeste Asiático en OpenBSD PF, Linux nftables/eBPF, BGP y n8n/SIEM.',
+      pushToFleet: 'Desplegar en Flota Firewall',
+      pushing: 'Sincronizando...',
+      triggerN8nAlert: 'Disparar Alerta n8n + SIEM',
+      addRuleButton: 'Añadir Regla ASN',
+      regionEasternEurope: 'Europa del Este',
+      regionSoutheastAsia: 'Sudeste Asiático',
+      regionAllBlocked: 'Todas las Regiones',
+      statusEnforcing: 'Aplicando',
+      statusPaused: 'Pausada',
+      activeRulesMetric: 'Reglas de Geocercado Activas',
+      blockedAsnsMetric: 'ASNs de Alto Riesgo Bloqueados',
+      coveredPrefixesMetric: 'Prefijos CIDR Bloqueados',
+      enforcementTargetMetric: 'Firewalls Multi-SO Destino',
+      multiOsSynthesisTitle: 'Política Multi-SO y BGP Sintetizada',
+      ruleNamePlaceholder: 'Nombre de regla (ej. Bloquear ASNs Proxy)',
+      asnInputPlaceholder: 'ASNs separados por coma (ej. AS49505, AS131445)',
+      saveRule: 'Activar Regla',
+      cancel: 'Cancelar',
+      autoBlockEngineTitle: 'Motor Avanzado de Bloqueo Automático (GEO-ASN-EE-SEA-AUTO-01)',
+      runAutoBlockProbe: 'Probar Bloqueo Automático',
+      exportBriefingPdf: 'Exportar PDF Vectorial',
+    },
+    ebpfBsdHub: {
+      tabLabel: 'eBPF · BSD · OpenBGPd',
+      kicker: 'Arquitectura Soberana Open-Source de Firewall y Router · Sin Dependencia',
+      title: 'eBPF/XDP, Linux (Ubuntu y Debian), OpenBSD (PF y OpenBGPd) y FreeBSD — Centro de Reemplazo',
+      subtitle: 'Reemplace firewalls y routers comerciales (Cisco, Juniper, Palo Alto, Fortinet, Check Point) con Linux eBPF/XDP a velocidad de línea, OpenBSD PF + OpenBGPd + rpki-client + CARP y FreeBSD netmap + IPFW/BIRD2.',
+      subTabEbpf: 'Defensa eBPF / XDP',
+      subTabOsMatrix: 'Matriz SO (Linux/BSD)',
+      subTabReplacement: 'Reemplazos y TCO',
+      subTabConfigLab: 'Lab de Configuración',
+      kpiEbpfDrop: 'Tasa Descarte eBPF/XDP',
+      kpiOpenBgpd: 'OpenBGPd RPKI ROV Nativo',
+      kpiHaFailover: 'Conmutación HA con Estado',
+      kpiTcoSavings: 'Ahorro TCO a 5 Años',
+      pipelineTitle: 'Pipeline de Defensa en 4 Capas Linux eBPF / XDP y DDoS',
+      pipelineSubtitle: 'Ejecuta bytecode verificado en el controlador NIC antes de asignar memoria sk_buff.',
+      stage1Name: 'Descarte en Driver NIC (XDP Nativo / Offload)',
+      stage1Desc: 'Descarta inundaciones SYN/UDP, bogons y prefijos ASN de alto riesgo mediante mapas BPF LPM Trie O(1) antes de cualquier asignación del kernel.',
+      stage2Name: 'Inspección con Estado y NAT (eBPF TC + nftables)',
+      stage2Desc: 'El tráfico limpio atraviesa conjuntos atómicos nftables y hooks eBPF TC para seguimiento TCP/UDP, CGNAT y limitación dinámica.',
+      stage3Name: 'Zero-Trust Contenedores y LSM (Cilium + Tetragon)',
+      stage3Desc: 'Sustituye kube-proxy e iptables por microsegmentación L3–L7 por identidad y control de syscalls directamente en el kernel.',
+      stage4Name: 'IDS/IPS Zero-Copy y FlowSpec (AF_XDP + Suricata)',
+      stage4Desc: 'Envía flujos sospechosos sin copia vía AF_XDP a Suricata mientras flujos legítimos evitan CPU y disparan BGP FlowSpec/RTBH.',
+      benchmarkTitle: 'Benchmarks de Supervivencia DDoS y PPS',
+      benchmarkSubtitle: 'Rendimiento útil retenido bajo ataque: eBPF/XDP nativo vs. nftables vs. iptables.',
+      benchSynFlood: 'Inundación TCP SYN',
+      benchSynSummary: 'Bajo SYN flood intenso, nftables pierde ~33 % de rendimiento por presión en sk_buff/conntrack, mientras eBPF/XDP nativo retiene ~95 %.',
+      benchUdpAmp: 'Amplificación UDP',
+      benchUdpSummary: 'XDP_DROP en el driver NIC descarta 26–40 Mpps por núcleo antes de SoftIRQ, evitando saturación de CPU en Ubuntu y Debian.',
+      benchMalformed: 'Flood Geo-ASN / Bogon',
+      benchMalformedSummary: 'BPF_MAP_TYPE_LPM_TRIE realiza búsquedas CIDR O(1) para bloquear ASNs de Europa del Este y Sudeste Asiático con < 5 % de CPU.',
+      benchL7Syscall: 'Contenedor L7 / Syscall',
+      benchL7Summary: 'Los firewalls L3/L4 no ven llamadas execve; Cilium + Tetragon eBPF LSM bloquean exploits dentro del kernel.',
+      osUbuntuRole: 'Borde Cloud-Native, Zero-Trust Kubernetes y Mitigación DDoS 100GbE eBPF/XDP',
+      osUbuntuS1: 'Kernels HWE Linux 6.8+ con soporte maduro XDP nativo/descargado (Intel ice/ixgbe, Mellanox mlx5).',
+      osUbuntuS2: 'Paquetes de primer nivel para Cilium, Tetragon, FRRouting, BIRD 2 y Suricata AF_XDP con 10 años ESM.',
+      osUbuntuS3: 'Reemplaza Palo Alto PAN-OS, Cisco Firepower y mitigadores DDoS propietarios en hardware estándar.',
+      osDebianRole: 'Router WAN Operador Endurecido, Appliance Soberano y Base VyOS',
+      osDebianS1: 'Compilaciones reproducibles, superficie mínima, estabilidad ABI y cero telemetría comercial.',
+      osDebianS2: 'Impulsa VyOS y routers FRRouting/BIRD2 con conjuntos nftables atómicos, xdp-tools y BFD < 50 ms.',
+      osDebianS3: 'Reemplaza routers Cisco ASR/IOS-XE de borde WAN y appliances SD-WAN propietarios.',
+      osOpenBsdRole: 'Router BGP Soberano Ultra-Endurecido, Firewall HA y Route Server IXP',
+      osOpenBsdS1: 'PF, OpenBGPd, rpki-client, OpenOSPFD, CARP, pfsync, relayd e iked auditados dentro del sistema base.',
+      osOpenBsdS2: 'Separación estricta de privilegios con pledge(2) y unveil(2) que minimiza el impacto de vulnerabilidades.',
+      osOpenBsdS3: 'Configuraciones planas /etc/pf.conf y /etc/bgpd.conf bajo GitOps sustituyen Cisco, Fortinet y Check Point.',
+      osFreeBsdRole: 'Router Operador 100GbE Multi-Núcleo, CGNAT de Alto Rendimiento y Firewall VNET',
+      osFreeBsdS1: 'PF SMP, IPFW/dummynet y netmap zero-copy (14,88+ Mpps) ofrecen reenvío multi-núcleo masivo.',
+      osFreeBsdS2: 'Jails VNET aíslan tablas multi-inquilino y entornos ZFS permiten reversión atómica instantánea.',
+      osFreeBsdS3: 'Base de BSDRP y OPNsense; reemplaza Juniper MX/SRX y appliances UTM 40–100GbE con licencia.',
+      replacesLabel: 'Reemplaza',
+      fieldDataplane: 'Plano de Datos Kernel y Firewall',
+      fieldRouting: 'Enrutamiento y RPKI',
+      fieldHa: 'Alta Disponibilidad y Conmutación',
+      fieldSecurity: 'Endurecimiento y Aislamiento',
+      keyStrengthsTitle: 'Ventajas Clave en Producción',
+      replacementMatrixTitle: 'Planos de Reemplazo de Firewalls y Routers Comerciales',
+      colCommercial: 'Appliance Comercial',
+      colCategory: 'Rol',
+      colReplacement: 'Stack Open-Source de Reemplazo',
+      colAdvantages: 'Ventaja Arquitectónica y de Seguridad',
+      colSavings: 'Ahorro 5 Años',
+      catEdgeRouter: 'Router Borde BGP',
+      catCarrierFw: 'Borde Operador / CGNAT',
+      catNgfw: 'NGFW / IPS Empresarial',
+      catPerimeterHa: 'Perímetro HA con Estado',
+      catDdosScrubber: 'Mitigador DDoS',
+      catIxpRs: 'Route Server IXP',
+      repCiscoWhy: 'Elimina licencias por ancho de banda; rpki-client nativo + OpenBGPd aislado o FRR ECMP/IS-IS.',
+      repJuniperWhy: 'FreeBSD netmap + PF/IPFW SMP + BIRD2 logra 40–100GbE en servidores estándar con rollback ZFS.',
+      repPaloAltoWhy: 'eBPF/XDP + nftables + Suricata AF_XDP + Cilium Tetragon brinda defensa L3–L7 y kernel sin suscripción cautiva.',
+      repFortinetWhy: 'OpenBSD PF + CARP/pfsync auditado elimina CVEs de VPN SSL propietario con failover < 15 ms.',
+      repDdosWhy: 'XDP_DROP en Intel E810 / ConnectX-6 descarta 26–40 Mpps/núcleo con BGP FlowSpec (RFC 8955).',
+      repIxpWhy: 'OpenBGPd + rpki-client + bgplgd (o BIRD 2) opera grandes IXPs europeos con filtrado RPKI inmediato.',
+      tcoCalculatorTitle: 'Calculadora TCO a 5 Años: Comercial vs. Open-Source',
+      tcoCommercialTotal: 'Total Comercial 5 Años (CapEx + Licencias)',
+      tcoOssTotal: 'Total Open-Source 5 Años (Hardware + Ops)',
+      tcoNetSavings: 'Ahorro Neto en 5 Años',
+      configLabTitle: 'Laboratorio de Configuraciones Listas para Producción',
+      referencesTitle: 'Estándares RFC, DOIs Académicos y Libros',
+    },
   },
   ja: {
     nav: {
@@ -1389,7 +2114,9 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         dark_web_intel: 'ダークウェブ脅威情報',
         zero_day_intel: 'ゼロデイ脅威インテル (KEV/CVE)',
         architecture: 'システム構成',
+        full_circle_epc: 'フルサークルEPC (360°)',
         topology: 'トポロジー',
+        routing_protocols: 'ECMP・IS-IS・ルーティング',
         ztna: 'ゼロトラスト (ZTNA)',
         file_gateway: 'OT/IT PQCゲートウェイ',
         pqc_readiness: 'PQC対応度 (SP 800-227)',
@@ -1406,6 +2133,8 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         training: 'モデル学習',
         dora_compliance: 'DORA CISOダッシュボード',
         nis2_recyf: 'NIS2・RéCyFガバナンス',
+        cyber_insurance: 'サイバー保険・アシュアランス',
+        anssi_backup: 'ANSSI認証バックアップ (Atempo)',
         siem_hub: 'SIEM連携ハブ (Splunk・QRadar・OSS)',
         telecom_carrier: '通信キャリアSOC (5G・LI)',
         legal_vault: '法的証拠保管庫',
@@ -1616,6 +2345,147 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
       intensityLabel: 'ヒート指数',
       correlatedEventsLabel: 'イベント数',
       noCellEvents: '現在のフィルター条件では、この地域とキルチェーン段階に該当するイベントはありません。',
+    },
+    siemForwarding: {
+      hubKicker: '統合SIEMコネクタ・TLS/mTLS Syslog・n8n SOAR',
+      hubTitle: 'Splunk HEC・IBM QRadar mTLS Syslog・n8n & OSS SIEMハブ',
+      hubSubtitle: 'マルチOSファイアウォール、EDR、ASNジオフェンシングのテレメトリをTLS 1.3および相互証明書認証（mTLS）でSplunk HEC、IBM QRadar、n8nワークフローへリアルタイム転送します。',
+      tlsMtlsSectionTitle: 'TLS 1.3暗号化および相互証明書認証（mTLS）',
+      tlsVersionLabel: 'TLSプロトコル',
+      cipherSuiteLabel: '暗号スイート',
+      clientCertCnLabel: 'クライアント証明書CN',
+      caFingerprintLabel: 'ルートCA SHA-256ピン',
+      mtlsEnforcedLabel: '相互TLS（mTLSクライアント証明書）',
+      ocspStaplingLabel: 'OCSP / CRLピン留め',
+      syslogMirrorLabel: 'RFC 5425 TLS 6514ミラー',
+      startRealTime: 'リアルタイム開始',
+      streamingActive: '配信中',
+      forwardBatch: 'バッチ転送',
+      forwarding: '転送中...',
+      testDestination: 'mTLS検証・転送',
+      testing: '検証中...',
+      exportRsyslogMtls: 'rsyslog-mtls.conf',
+      n8nKicker: 'n8n SOAR自動化 · TLS 1.3 + mTLS + HMAC-SHA-256',
+      n8nTitle: 'n8nリアルタイムSIEMファンアウト＆ファイアウォール連携',
+      n8nSubtitle: '高重大度SIEMアラートやASNジオフェンス遮断をインポート可能なn8nワークフローへ連携し、IOC拡充・Splunk HEC/QRadar配信・即時封じ込めを自動化します。',
+      n8nWebhookUrlLabel: 'n8n HTTPS Webhook URL',
+      n8nTriggerModeLabel: 'ワークフロートリガー',
+      n8nHmacSigningLabel: 'HMAC-SHA-256署名ヘッダー',
+      n8nMtlsClientAuthLabel: 'mTLSクライアント証明書',
+      n8nDispatchNow: 'n8nへ送信',
+      n8nDispatching: '送信中...',
+      n8nExportWorkflow: 'n8nワークフロー出力 (.json)',
+      n8nAutoTrigger: '自動トリガー',
+      n8nAutoActive: '自動連携中 (15秒)',
+      n8nPipelineTitle: 'リアルタイムn8n実行グラフ',
+      n8nFanoutTargets: 'アクティブ配信ノード',
+    },
+    asnGeofencing: {
+      tabLabel: 'ASNジオフェンシング',
+      kicker: '自律システム境界防御 · BGP RTBH & マルチOS適用',
+      title: '地域別ASNジオフェンシング＆高リスク自律システム遮断',
+      subtitle: '東欧および東南アジアの高リスク自律システム（ASN）からの送受信トラフィックをOpenBSD PF、Linux nftables/eBPF、BGPルートマップ、n8n/SIEMパイプラインで決定的に遮断します。',
+      pushToFleet: 'ファイアウォール群へ即時適用',
+      pushing: '同期中...',
+      triggerN8nAlert: 'n8n + SIEMアラート発報',
+      addRuleButton: 'ASNジオフェンス規則を追加',
+      regionEasternEurope: '東欧',
+      regionSoutheastAsia: '東南アジア',
+      regionAllBlocked: '全対象地域',
+      statusEnforcing: '適用中',
+      statusPaused: '一時停止',
+      activeRulesMetric: '有効ジオフェンス規則',
+      blockedAsnsMetric: '遮断対象高リスクASN',
+      coveredPrefixesMetric: '適用済みCIDRプレフィックス',
+      enforcementTargetMetric: '対象マルチOSファイアウォール',
+      multiOsSynthesisTitle: '生成済みマルチOS・BGP遮断ポリシー',
+      ruleNamePlaceholder: '規則名（例：高リスクプロキシASN遮断）',
+      asnInputPlaceholder: 'カンマ区切りASN（例：AS49505, AS131445）',
+      saveRule: '規則を有効化',
+      cancel: 'キャンセル',
+      autoBlockEngineTitle: '高度自動遮断エンジン（GEO-ASN-EE-SEA-AUTO-01）',
+      runAutoBlockProbe: '自動遮断トラフィック検証を実行',
+      exportBriefingPdf: 'ベクターPDF出力',
+    },
+    ebpfBsdHub: {
+      tabLabel: 'eBPF・BSD・OpenBGPd',
+      kicker: 'オープンソース主権ファイアウォール＆ルータ設計 · ベンダーロックイン脱却',
+      title: 'eBPF/XDP・Ubuntu・Debian・OpenBSD（PF/OpenBGPd）・FreeBSD 商用置換ハブ',
+      subtitle: 'Linux eBPF/XDP、OpenBSD PF + OpenBGPd + rpki-client + CARP、FreeBSD netmap + IPFW/BIRD2により、Cisco・Juniper・Palo Alto・Fortinet・Check Point等の商用ルータ/ファイアウォールをラインレートで置換します。',
+      subTabEbpf: 'eBPF / XDP防御',
+      subTabOsMatrix: 'OS比較マトリクス',
+      subTabReplacement: '商用置換とTCO試算',
+      subTabConfigLab: '本番設定ラボ',
+      kpiEbpfDrop: 'eBPF/XDP破棄性能/コア',
+      kpiOpenBgpd: 'OpenBGPd標準RPKI ROV',
+      kpiHaFailover: 'ステートフルHA切替',
+      kpiTcoSavings: '5年間TCO削減率',
+      pipelineTitle: 'Linux eBPF / XDP 4層防御・DDoS緩和パイプライン',
+      pipelineSubtitle: 'カーネルのsk_buff確保前にNICドライバ内で検証済みバイトコードを実行。',
+      stage1Name: 'L1 NICドライバ即時破棄（Native / Offloaded XDP）',
+      stage1Desc: 'SYN/UDPフラッドや高リスク地域ASNプレフィックスをO(1) BPF LPM TrieマップでRXリング上で即破棄し、カーネルメモリ枯渇を防ぎます。',
+      stage2Name: 'L2 ステートフル検査＆NAT（eBPF TC + nftables）',
+      stage2Desc: 'XDPを通過した正常通信に対し、アトミックなnftablesセットとeBPF TCフックでTCP/UDP状態追跡・CGNAT・帯域制御を適用。',
+      stage3Name: 'L3 ワークロードZero-Trust＆LSM（Cilium + Tetragon）',
+      stage3Desc: 'kube-proxyとiptablesを置換し、IDベースのL3〜L7マイクロセグメンテーションとカーネルLSMによるsyscall強制遮断を実現。',
+      stage4Name: 'L4 ゼロコピーIDS/IPS＆FlowSpec（AF_XDP + Suricata）',
+      stage4Desc: '不審フローをAF_XDPゼロコピーでSuricataへ渡し、検証済み大容量フローはeBPFバイパス＋BGP FlowSpec/RTBHへ連携します。',
+      benchmarkTitle: 'DDoS耐性・パケット処理ベンチマーク比較',
+      benchmarkSubtitle: '攻撃下の正常スループット維持率（Native eBPF/XDP vs nftables vs iptables）。',
+      benchSynFlood: 'TCP SYNフラッド',
+      benchSynSummary: '高負荷SYNフラッド時、nftablesはsk_buff/conntrack負荷で約33%低下するのに対し、Native eBPF/XDPは約95%のスループットを維持します。',
+      benchUdpAmp: 'UDP増幅攻撃',
+      benchUdpSummary: 'NICドライバ内のXDP_DROPがSoftIRQ前にコアあたり26〜40 Mppsを破棄し、Ubuntu/DebianエッジのCPU枯渇を防止。',
+      benchMalformed: '高リスクASN/Bogon攻撃',
+      benchMalformedSummary: 'BPF_MAP_TYPE_LPM_TRIEにより東欧・東南アジア高リスクASNのCIDR照合をO(1)・CPU負荷5%未満で実行。',
+      benchL7Syscall: 'L7コンテナ/Syscall防御',
+      benchL7Summary: '従来L3/L4ファイアウォールでは不可視のexecve悪用を、Cilium + Tetragon eBPF LSMがカーネル内で即時遮断。',
+      osUbuntuRole: 'クラウドネイティブ境界・Kubernetes Zero-Trust・100GbE eBPF/XDP DDoSスクラビング',
+      osUbuntuS1: '最新HWE Linux 6.8+カーネルでIntel ice/ixgbe・Mellanox mlx5のNative/Offloaded XDPを完全サポート。',
+      osUbuntuS2: 'Cilium・Tetragon・FRRouting・BIRD 2・Suricata AF_XDPと10年間ESMセキュリティ更新を提供。',
+      osUbuntuS3: '汎用x86_64/ARM64サーバ上でPalo Alto PAN-OS、Cisco Firepower、商用DDoS専用機を置換。',
+      osDebianRole: '最小構成ハードニング済みWANルータ・主権アプライアンス・VyOS基盤',
+      osDebianS1: '再現可能ビルド、極小攻撃面、高いABI安定性、商用テレメトリゼロの透明性。',
+      osDebianS2: 'VyOSや通信事業者向けFRR/BIRD2ルータの基盤として、アトミックnftablesと50ms未満BFD切替を提供。',
+      osDebianS3: 'Cisco ASR/IOS-XE WANエッジルータや商用SD-WANアプライアンスの置換に最適。',
+      osOpenBsdRole: '超高堅牢BGPエッジルータ・ステートフルHAファイアウォール・IXPルートサーバ',
+      osOpenBsdS1: 'PF・OpenBGPd・rpki-client・OpenOSPFD・CARP・pfsync・relayd・ikedをベースOSで統合監査。',
+      osOpenBsdS2: 'pledge(2)とunveil(2)による厳格な権限分離がリモート脆弱性の影響範囲を極小化。',
+      osOpenBsdS3: '平文/etc/pf.confと/etc/bgpd.confのGitOps管理でCisco・Fortinet・Check Pointを置換。',
+      osFreeBsdRole: '100GbEマルチコアキャリア・ルータ・高速CGNAT・仮想VNETファイアウォール',
+      osFreeBsdS1: 'SMP最適化PF・IPFW/dummynetとnetmapゼロコピーI/O（14.88+ Mpps）が超高スループットを実現。',
+      osFreeBsdS2: 'VNET Jailによるマルチテナント経路分離とZFSブート環境による即時ロールバックを提供。',
+      osFreeBsdS3: 'BSDRP・OPNsenseの基盤としてJuniper MX/SRXや高額40〜100GbE UTMライセンス機を置換。',
+      replacesLabel: '置換対象',
+      fieldDataplane: 'カーネルデータプレーン＆FW',
+      fieldRouting: 'ルーティング＆RPKI検証',
+      fieldHa: '高可用性＆フェイルオーバー',
+      fieldSecurity: '堅牢化＆分離機構',
+      keyStrengthsTitle: '本番導入における主要メリット',
+      replacementMatrixTitle: '商用ファイアウォール＆ルータ置換ブループリント',
+      colCommercial: '商用アプライアンス',
+      colCategory: '用途',
+      colReplacement: 'オープンソース置換スタック',
+      colAdvantages: 'アーキテクチャ＆セキュリティ優位性',
+      colSavings: '5年削減率',
+      catEdgeRouter: 'BGPエッジルータ',
+      catCarrierFw: 'キャリア境界/CGNAT',
+      catNgfw: 'エンタープライズNGFW',
+      catPerimeterHa: 'ステートフルHA境界',
+      catDdosScrubber: 'DDoS専用緩和機',
+      catIxpRs: 'IXPルートサーバ',
+      repCiscoWhy: '帯域課金ライセンスを撤廃。標準rpki-client ROV＋権限分離OpenBGPdまたはFRR ECMP/IS-ISを実現。',
+      repJuniperWhy: 'FreeBSD netmap + SMP PF/IPFW + BIRD2により汎用サーバで40〜100GbE転送とZFSロールバックを実現。',
+      repPaloAltoWhy: 'eBPF/XDP + nftables + Suricata AF_XDP + Cilium Tetragonが契約縛りなしでL3〜L7とカーネルを防御。',
+      repFortinetWhy: '監査済みOpenBSD PF + CARP/pfsyncが商用SSL-VPN脆弱性を回避しつつ15ms未満のHA切替を実現。',
+      repDdosWhy: 'Intel E810 / ConnectX-6のXDP_DROPが26〜40 Mpps/コア破棄＋BGP FlowSpec（RFC 8955）自動通知。',
+      repIxpWhy: 'OpenBGPd + rpki-client + bgplgd（またはBIRD 2）が欧州主要IXPでミリ秒単位のRPKI不正遮断を実行。',
+      tcoCalculatorTitle: '5年間TCO比較シミュレータ（商用機 vs オープンソース）',
+      tcoCommercialTotal: '商用機5年総額（初期＋保守ライセンス）',
+      tcoOssTotal: 'OSS 5年総額（汎用サーバ＋運用）',
+      tcoNetSavings: '5年間純削減コスト',
+      configLabTitle: '本番投入向け設定コードラボ',
+      referencesTitle: 'RFC標準・学術DOI・技術専門書',
     },
   },
 };

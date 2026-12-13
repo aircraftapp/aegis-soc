@@ -14,6 +14,7 @@ import {
   collection,
   query,
   where,
+  limit,
   onSnapshot,
   serverTimestamp,
 } from 'firebase/firestore';
@@ -175,6 +176,65 @@ export interface PersistedLegalVaultExhibit {
   previewDataUrl?: string;
 }
 
+export type ProcurementSignatoryRole =
+  | 'CISO_RSSI'
+  | 'CFO_FINANCE'
+  | 'CIO_INFRA'
+  | 'CEO_BOARD'
+  | 'PROCUREMENT_LEGAL';
+
+export interface PersistedProcurementOrder {
+  id: string;
+  ownerId: string;
+  orderId: string;
+  organization: string;
+  billingEmail: string;
+  signatoryRole: ProcurementSignatoryRole;
+  planId: 'soc_starter' | 'sovereign_enterprise' | 'critical_infra_mssp' | 'airgap_defense_enclave';
+  planName: string;
+  nodeCount: number;
+  billingCycle: 'annual' | 'pilot_90d' | 'monthly';
+  paymentMethod: 'CARD_TOKENIZED' | 'SEPA_INSTANT' | 'SEPA_B2B_DD' | 'CHORUS_PRO_MANDAT' | 'SWIFT_WIRE';
+  currency: 'EUR' | 'USD' | 'CHF' | 'GBP';
+  totalAmount: number;
+  purchaseOrderRef: string;
+  vatOrSiret: string;
+  status: 'PAID_VERIFIED' | 'INVOICE_ISSUED' | 'SETTLEMENT_PENDING';
+  receiptSignature: string;
+  createdAtLabel: string;
+}
+
+export interface PersistedThreatIntelExport {
+  id: string;
+  ownerId: string;
+  exportId: string;
+  siemSchema: 'ELASTIC_ECS' | 'SPLUNK_HEC' | 'SENTINEL_ASIM' | 'QRADAR_JSON';
+  iocCount: number;
+  theaterFilter: string;
+  severityFilter: string;
+  countriesFilter: string;
+  sha256Digest: string;
+  filename: string;
+  createdAtLabel: string;
+}
+
+export interface PersistedAsnBgpLookup {
+  id: string;
+  ownerId: string;
+  lookupId: string;
+  query: string;
+  asn: string;
+  holder: string;
+  rir: string;
+  countryCode: string;
+  announcedPrefix: string;
+  rpkiStatus: 'VALID' | 'NOT_FOUND' | 'INVALID';
+  bgpVisibilityPct: number;
+  upstreamCount: number;
+  sourceMode: 'live_ripestat' | 'authoritative_bgp_snapshot';
+  createdAtLabel: string;
+}
+
 interface FirebaseContextValue {
   user: User | null;
   authReady: boolean;
@@ -266,6 +326,48 @@ interface FirebaseContextValue {
     exhibit: Omit<PersistedLegalVaultExhibit, 'id' | 'ownerId' | 'createdAtLabel' | 'persistedInFirestore'>
   ) => Promise<{ id: string; persistedInFirestore: boolean }>;
   toggleLegalVaultExhibitExport: (evidenceId: string, includeInExports: boolean) => Promise<void>;
+  procurementOrders: PersistedProcurementOrder[];
+  saveProcurementOrder: (input: {
+    orderId: string;
+    organization: string;
+    billingEmail: string;
+    signatoryRole: ProcurementSignatoryRole;
+    planId: 'soc_starter' | 'sovereign_enterprise' | 'critical_infra_mssp' | 'airgap_defense_enclave';
+    planName: string;
+    nodeCount: number;
+    billingCycle: 'annual' | 'pilot_90d' | 'monthly';
+    paymentMethod: 'CARD_TOKENIZED' | 'SEPA_INSTANT' | 'SEPA_B2B_DD' | 'CHORUS_PRO_MANDAT' | 'SWIFT_WIRE';
+    currency: 'EUR' | 'USD' | 'CHF' | 'GBP';
+    totalAmount: number;
+    purchaseOrderRef?: string;
+    vatOrSiret?: string;
+    status: 'PAID_VERIFIED' | 'INVOICE_ISSUED' | 'SETTLEMENT_PENDING';
+    receiptSignature: string;
+  }) => Promise<string | null>;
+  threatIntelExports: PersistedThreatIntelExport[];
+  saveThreatIntelExport: (input: {
+    exportId: string;
+    siemSchema: 'ELASTIC_ECS' | 'SPLUNK_HEC' | 'SENTINEL_ASIM' | 'QRADAR_JSON';
+    iocCount: number;
+    theaterFilter: string;
+    severityFilter: string;
+    countriesFilter: string;
+    sha256Digest: string;
+    filename: string;
+  }) => Promise<string | null>;
+  asnBgpLookups: PersistedAsnBgpLookup[];
+  saveAsnBgpLookup: (input: {
+    query: string;
+    asn: string;
+    holder: string;
+    rir: string;
+    countryCode: string;
+    announcedPrefix: string;
+    rpkiStatus: 'VALID' | 'NOT_FOUND' | 'INVALID';
+    bgpVisibilityPct: number;
+    upstreamCount: number;
+    sourceMode: 'live_ripestat' | 'authoritative_bgp_snapshot';
+  }) => Promise<string | null>;
 }
 
 const ADMIN_EMAIL = 'umoorjani.msv@gmail.com';
@@ -297,6 +399,12 @@ const FirebaseContext = createContext<FirebaseContextValue>({
   legalVaultExhibits: [],
   saveLegalVaultExhibit: async () => ({ id: '', persistedInFirestore: false }),
   toggleLegalVaultExhibitExport: async () => {},
+  procurementOrders: [],
+  saveProcurementOrder: async () => null,
+  threatIntelExports: [],
+  saveThreatIntelExport: async () => null,
+  asnBgpLookups: [],
+  saveAsnBgpLookup: async () => null,
 });
 
 export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -313,6 +421,9 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [firestoreVaultExhibits, setFirestoreVaultExhibits] = useState<PersistedLegalVaultExhibit[]>([]);
   const [localVaultExhibits, setLocalVaultExhibits] = useState<PersistedLegalVaultExhibit[]>([]);
   const [vaultPreviewCache, setVaultPreviewCache] = useState<Record<string, string>>({});
+  const [procurementOrders, setProcurementOrders] = useState<PersistedProcurementOrder[]>([]);
+  const [threatIntelExports, setThreatIntelExports] = useState<PersistedThreatIntelExport[]>([]);
+  const [asnBgpLookups, setAsnBgpLookups] = useState<PersistedAsnBgpLookup[]>([]);
   // Strictly in-memory OAuth access token for Google Sheets API (never stored in localStorage/sessionStorage)
   const [googleSheetsAccessToken, setGoogleSheetsAccessToken] = useState<string | null>(null);
 
@@ -374,6 +485,9 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         setSupportTickets([]);
         setPrivilegedSessions([]);
         setFirestoreVaultExhibits([]);
+        setProcurementOrders([]);
+        setThreatIntelExports([]);
+        setAsnBgpLookups([]);
       }
     });
     return () => unsubscribe();
@@ -669,6 +783,121 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
     );
 
+    // Listen to CISO / C-Suite Procurement Checkout Orders (bounded to 25 most recent)
+    const ordersPath = 'procurementOrders';
+    const ordersQuery =
+      user.email === ADMIN_EMAIL
+        ? query(collection(db, ordersPath), limit(25))
+        : query(collection(db, ordersPath), where('ownerId', '==', user.uid), limit(25));
+
+    const unsubOrders = onSnapshot(
+      ordersQuery,
+      (snapshot) => {
+        const list: PersistedProcurementOrder[] = snapshot.docs.map((d) => {
+          const data = d.data();
+          const ts = data.createdAt?.toDate ? data.createdAt.toDate().toISOString() : '';
+          return {
+            id: d.id,
+            ownerId: String(data.ownerId || ''),
+            orderId: String(data.orderId || d.id),
+            organization: String(data.organization || ''),
+            billingEmail: String(data.billingEmail || ''),
+            signatoryRole: (data.signatoryRole as ProcurementSignatoryRole) || 'CISO_RSSI',
+            planId: (data.planId as PersistedProcurementOrder['planId']) || 'sovereign_enterprise',
+            planName: String(data.planName || ''),
+            nodeCount: Number(data.nodeCount) || 0,
+            billingCycle: (data.billingCycle as PersistedProcurementOrder['billingCycle']) || 'annual',
+            paymentMethod: (data.paymentMethod as PersistedProcurementOrder['paymentMethod']) || 'CARD_TOKENIZED',
+            currency: (data.currency as PersistedProcurementOrder['currency']) || 'EUR',
+            totalAmount: Number(data.totalAmount) || 0,
+            purchaseOrderRef: String(data.purchaseOrderRef || ''),
+            vatOrSiret: String(data.vatOrSiret || ''),
+            status: (data.status as PersistedProcurementOrder['status']) || 'PAID_VERIFIED',
+            receiptSignature: String(data.receiptSignature || ''),
+            createdAtLabel: ts ? ts.replace('T', ' ').slice(0, 19) + ' UTC' : 'Just now',
+          };
+        });
+        list.sort((a, b) => b.createdAtLabel.localeCompare(a.createdAtLabel));
+        setProcurementOrders(list);
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, ordersPath);
+      }
+    );
+
+    // Listen to Threat Intelligence SIEM JSON Compliance Exports (bounded to 25)
+    const exportsPath = 'threatIntelExports';
+    const exportsQuery =
+      user.email === ADMIN_EMAIL
+        ? query(collection(db, exportsPath), limit(25))
+        : query(collection(db, exportsPath), where('ownerId', '==', user.uid), limit(25));
+
+    const unsubExports = onSnapshot(
+      exportsQuery,
+      (snapshot) => {
+        const list: PersistedThreatIntelExport[] = snapshot.docs.map((d) => {
+          const data = d.data();
+          const ts = data.createdAt?.toDate ? data.createdAt.toDate().toISOString() : '';
+          return {
+            id: d.id,
+            ownerId: String(data.ownerId || ''),
+            exportId: String(data.exportId || d.id),
+            siemSchema: (data.siemSchema as PersistedThreatIntelExport['siemSchema']) || 'ELASTIC_ECS',
+            iocCount: Number(data.iocCount) || 0,
+            theaterFilter: String(data.theaterFilter || 'ALL_THEATERS'),
+            severityFilter: String(data.severityFilter || 'ALL_SEVERITIES'),
+            countriesFilter: String(data.countriesFilter || 'ALL_COUNTRIES'),
+            sha256Digest: String(data.sha256Digest || ''),
+            filename: String(data.filename || ''),
+            createdAtLabel: ts ? ts.replace('T', ' ').slice(0, 19) + ' UTC' : 'Just now',
+          };
+        });
+        list.sort((a, b) => b.createdAtLabel.localeCompare(a.createdAtLabel));
+        setThreatIntelExports(list);
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, exportsPath);
+      }
+    );
+
+    // Listen to Automated ASN / BGP Origin Lookups (bounded to 25)
+    const asnPath = 'asnBgpLookups';
+    const asnQuery =
+      user.email === ADMIN_EMAIL
+        ? query(collection(db, asnPath), limit(25))
+        : query(collection(db, asnPath), where('ownerId', '==', user.uid), limit(25));
+
+    const unsubAsn = onSnapshot(
+      asnQuery,
+      (snapshot) => {
+        const list: PersistedAsnBgpLookup[] = snapshot.docs.map((d) => {
+          const data = d.data();
+          const ts = data.createdAt?.toDate ? data.createdAt.toDate().toISOString() : '';
+          return {
+            id: d.id,
+            ownerId: String(data.ownerId || ''),
+            lookupId: String(data.lookupId || d.id),
+            query: String(data.query || ''),
+            asn: String(data.asn || ''),
+            holder: String(data.holder || ''),
+            rir: String(data.rir || ''),
+            countryCode: String(data.countryCode || ''),
+            announcedPrefix: String(data.announcedPrefix || ''),
+            rpkiStatus: (data.rpkiStatus as PersistedAsnBgpLookup['rpkiStatus']) || 'NOT_FOUND',
+            bgpVisibilityPct: Number(data.bgpVisibilityPct) || 0,
+            upstreamCount: Number(data.upstreamCount) || 0,
+            sourceMode: (data.sourceMode as PersistedAsnBgpLookup['sourceMode']) || 'authoritative_bgp_snapshot',
+            createdAtLabel: ts ? ts.replace('T', ' ').slice(0, 19) + ' UTC' : 'Just now',
+          };
+        });
+        list.sort((a, b) => b.createdAtLabel.localeCompare(a.createdAtLabel));
+        setAsnBgpLookups(list);
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, asnPath);
+      }
+    );
+
     return () => {
       unsubCfg();
       unsubInq();
@@ -677,6 +906,9 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       unsubTickets();
       unsubPam();
       unsubVault();
+      unsubOrders();
+      unsubExports();
+      unsubAsn();
     };
   }, [authReady, user]);
 
@@ -1192,6 +1424,136 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     );
   }, [firestoreVaultExhibits, localVaultExhibits, vaultPreviewCache]);
 
+  const saveProcurementOrder = useCallback(
+    async (input: {
+      orderId: string;
+      organization: string;
+      billingEmail: string;
+      signatoryRole: ProcurementSignatoryRole;
+      planId: 'soc_starter' | 'sovereign_enterprise' | 'critical_infra_mssp' | 'airgap_defense_enclave';
+      planName: string;
+      nodeCount: number;
+      billingCycle: 'annual' | 'pilot_90d' | 'monthly';
+      paymentMethod: 'CARD_TOKENIZED' | 'SEPA_INSTANT' | 'SEPA_B2B_DD' | 'CHORUS_PRO_MANDAT' | 'SWIFT_WIRE';
+      currency: 'EUR' | 'USD' | 'CHF' | 'GBP';
+      totalAmount: number;
+      purchaseOrderRef?: string;
+      vatOrSiret?: string;
+      status: 'PAID_VERIFIED' | 'INVOICE_ISSUED' | 'SETTLEMENT_PENDING';
+      receiptSignature: string;
+    }): Promise<string | null> => {
+      if (!user || !user.emailVerified) return null;
+      const safeOrderId = sanitizeFirestoreId(input.orderId, 'ORD');
+      const path = `procurementOrders/${safeOrderId}`;
+      const payload = {
+        ownerId: user.uid,
+        orderId: safeOrderId,
+        organization: truncateString(input.organization, 160, 'Enterprise Organization'),
+        billingEmail: truncateString(input.billingEmail, 160, user.email || 'finance@organization.eu'),
+        signatoryRole: input.signatoryRole,
+        planId: input.planId,
+        planName: truncateString(input.planName, 120, 'Sovereign Enterprise SOC'),
+        nodeCount: Math.max(10, Math.min(500000, Math.round(Number(input.nodeCount) || 50))),
+        billingCycle: input.billingCycle,
+        paymentMethod: input.paymentMethod,
+        currency: input.currency,
+        totalAmount: Math.max(0, Math.min(500000000, Math.round(Number(input.totalAmount) || 0))),
+        purchaseOrderRef: (input.purchaseOrderRef || '').trim().slice(0, 80),
+        vatOrSiret: (input.vatOrSiret || '').trim().slice(0, 64),
+        status: input.status,
+        receiptSignature: truncateString(input.receiptSignature, 160, 'ML-DSA-65:VERIFIED'),
+        createdAt: serverTimestamp(),
+      };
+      try {
+        await setDoc(doc(db, 'procurementOrders', safeOrderId), payload);
+        return safeOrderId;
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, path);
+      }
+    },
+    [user]
+  );
+
+  const saveThreatIntelExport = useCallback(
+    async (input: {
+      exportId: string;
+      siemSchema: 'ELASTIC_ECS' | 'SPLUNK_HEC' | 'SENTINEL_ASIM' | 'QRADAR_JSON';
+      iocCount: number;
+      theaterFilter: string;
+      severityFilter: string;
+      countriesFilter: string;
+      sha256Digest: string;
+      filename: string;
+    }): Promise<string | null> => {
+      if (!user || !user.emailVerified) return null;
+      const safeExportId = sanitizeFirestoreId(input.exportId, 'SIEM');
+      const path = `threatIntelExports/${safeExportId}`;
+      const payload = {
+        ownerId: user.uid,
+        exportId: safeExportId,
+        siemSchema: input.siemSchema,
+        iocCount: Math.max(0, Math.min(10000, Math.round(Number(input.iocCount) || 0))),
+        theaterFilter: truncateString(input.theaterFilter, 64, 'ALL_THEATERS'),
+        severityFilter: truncateString(input.severityFilter, 64, 'ALL_SEVERITIES'),
+        countriesFilter: truncateString(input.countriesFilter, 240, 'ALL_COUNTRIES'),
+        sha256Digest: truncateString(input.sha256Digest, 128, 'SHA256-VERIFIED'),
+        filename: truncateString(input.filename, 180, 'siem_export.json'),
+        createdAt: serverTimestamp(),
+      };
+      try {
+        await setDoc(doc(db, 'threatIntelExports', safeExportId), payload);
+        return safeExportId;
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, path);
+      }
+    },
+    [user]
+  );
+
+  const saveAsnBgpLookup = useCallback(
+    async (input: {
+      query: string;
+      asn: string;
+      holder: string;
+      rir: string;
+      countryCode: string;
+      announcedPrefix: string;
+      rpkiStatus: 'VALID' | 'NOT_FOUND' | 'INVALID';
+      bgpVisibilityPct: number;
+      upstreamCount: number;
+      sourceMode: 'live_ripestat' | 'authoritative_bgp_snapshot';
+    }): Promise<string | null> => {
+      if (!user || !user.emailVerified) return null;
+      const lookupId = sanitizeFirestoreId(
+        `BGP-${Date.now()}-${Math.floor(Math.random() * 9000 + 1000)}`,
+        'BGP'
+      );
+      const path = `asnBgpLookups/${lookupId}`;
+      const payload = {
+        ownerId: user.uid,
+        lookupId,
+        query: truncateString(input.query, 120, 'AS24940'),
+        asn: truncateString(input.asn, 32, 'AS0'),
+        holder: truncateString(input.holder, 160, 'Autonomous System'),
+        rir: truncateString(input.rir, 40, 'RIPE NCC'),
+        countryCode: truncateString(input.countryCode, 12, 'EU'),
+        announcedPrefix: truncateString(input.announcedPrefix, 64, '0.0.0.0/0'),
+        rpkiStatus: input.rpkiStatus,
+        bgpVisibilityPct: Math.max(0, Math.min(100, Number(input.bgpVisibilityPct) || 0)),
+        upstreamCount: Math.max(0, Math.min(64, Math.round(Number(input.upstreamCount) || 0))),
+        sourceMode: input.sourceMode,
+        createdAt: serverTimestamp(),
+      };
+      try {
+        await setDoc(doc(db, 'asnBgpLookups', lookupId), payload);
+        return lookupId;
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, path);
+      }
+    },
+    [user]
+  );
+
   return (
     <FirebaseContext.Provider
       value={{
@@ -1221,6 +1583,12 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         legalVaultExhibits,
         saveLegalVaultExhibit,
         toggleLegalVaultExhibitExport,
+        procurementOrders,
+        saveProcurementOrder,
+        threatIntelExports,
+        saveThreatIntelExport,
+        asnBgpLookups,
+        saveAsnBgpLookup,
       }}
     >
       {children}

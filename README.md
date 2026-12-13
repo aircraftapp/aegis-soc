@@ -31,7 +31,17 @@ Enterprise autonomous SOC orchestration platform uniting **OpenBSD PF**, **FreeB
 - **GENEVE RFC 8926 §3.5 Option-TLV Negotiation Inspector (`GeneveTlvNegotiationInspector`)**: Live egress NVE peer capability negotiation (VMware NSX-T 4.2, Cilium eBPF/OVN, AWS GWLB, Legacy ASIC), fail-closed Critical (`C=1`) TLV drop evaluation, custom TLV composer, 32-bit wire hex dump, and JSON manifest export.
 - **IETF RFC & IEEE 802/1588 Normative Standards Matrix (`OverlayRfcIeeeStandardsMatrix`)**: Filterable 26-specification matrix covering **17 IETF RFCs** (RFC 7348, 8926, 8927, 7637, 8300, 8986, 6935/6936, 8200/8201, 7432, 8365, 9135/9136, 5880/8971, 6811/8205/5082, 7938, 4303/7296, 9370, 8446) and **9 IEEE standards** (802.1Q, 802.1ad, 802.1AE MACsec, 802.1X/MKA, 802.1AX, 802.1Qbb/Qaz, 802.1AB, 802.3bs/ck/df, 1588v2 PTP) with SOC enforcement controls and CSV export.
 
-For full defensive control mapping and Coverage Delta architecture details, see [`docs/ARTEX_ARCHITECTURE_GUIDE.md`](docs/ARTEX_ARCHITECTURE_GUIDE.md). For VXLAN/GENEVE bit-level wire layouts, TLV negotiation rules, and the complete IETF RFC & IEEE standards matrix, see [`docs/OVERLAY_RFC_IEEE_STANDARDS_GUIDE.md`](docs/OVERLAY_RFC_IEEE_STANDARDS_GUIDE.md).
+### Threat Intelligence, Automated ASN/BGP Carrier Telemetry & Warranty-Safe SIEM Ingestion
+- **Automated ASN & BGP Routing Origin Lookup (`ThreatIntelAsnLookupTool`)**: Automatically sweeps active ThreatIntelFeed IPv4/CIDR indicators to resolve origin ASNs, RPKI ROA validity, DFZ visibility, and upstream Tier-1 transit carriers, with interactive AS-Path SVG graphing, batch JSON export, and Firestore history sync.
+- **Warranty-Safe Structured SIEM JSON Compliance Export (`ThreatIntelFeed`)**: Dedicated SIEM JSON compliance exporter supporting **Elastic ECS 8.11**, **Splunk HEC JSON**, **Microsoft Sentinel ASIM**, and **IBM QRadar LEEF-JSON**—embedding SHA-256 payload digests, automated BGP carrier telemetry, and a `ZERO_VOID_COMPLIANT` OEM warranty ingestion envelope.
+- **Legacy (Under Active OEM Warranty) & Next-Gen Integration Guide (`LegacyNextGenWarrantyIntegrationGuide`)**: Interactive Knowledge Hub runbook and Markdown engineering guide detailing zero-void integration rules for OEM-warranted legacy platforms (Cisco, Fortinet, Juniper, Check Point, IBM z/OS, legacy Windows/AD, OT/SCADA PLCs, Thales HSM) alongside next-gen eBPF, NSX-T, PQC ZTNA, and SIEM pipelines.
+- **Cyber Assurance & Cyber Insurance Underwriting Hub (`CyberInsuranceAssuranceHub`)**: Live Continuous Control Monitoring (CCM) readiness auditor across the 7 mandatory underwriting controls, comparative carrier dossier for **Chubb, Beazley, AXA XL, Coalition, Travelers, and Munich Re**, 6-framework assurance convergence (**NIST CSF 2.0, ISO 27001, SOC 2 Type II, Cyber Essentials Plus, DORA, NIS2**), **Lloyd’s LMA5567/LMA5569** cyber-war exclusion defense, interactive premium estimator, and SHA-256 sealed broker binder export.
+- **Full-Circle EPC (360°) Turnkey Delivery Hub (`FullCircleEpcHub`)**: Interactive 8-phase closed-loop circular SVG lifecycle wheel (Feasibility → HLD/LLD Engineering → SBOM Procurement → Construction/FAT → Commissioning/SAT/TLPT → 24/7 O&M/XDR → Continuous Assurance/Insurance → NIST SP 800-88 Circular Refresh back to Phase 1), 32 interactive stage gates, 4 turnkey critical-infrastructure program blueprints, FIDIC payment/cyber-covenant schedule, and SHA-256 sealed EPC dossier exports.
+- **ANSSI Certified & Atempo Sovereign Backup & Clean-Room Restore (`AnssiBackupRestorePanel`)**: Interactive ANSSI 3-2-1-1-0 non-AD-joined topology SVG, **Atempo suite (Tina · Miria · Lina)** telemetry connectors, automated 5-point recovery point validation sweeps, **SecNumCloud 3.2** (3DS OUTSCALE, Cloud Temple, OVHcloud) Compliance-Mode WORM vaults, **Eviden Trustway Proteccio / Thales HSM 7 & Prim’X CSPN** encryption, isolated Clean-Room AD Tier-0 Forest Recovery drill simulator, and tamper-evident SHA-256 hash-chained verification ledger export.
+- **ECMP, IS-IS, OSPF & 26 Router Protocols Engineering Hub (`RoutingProtocolsEcmpHub`)**: Interactive catalog of **26 standardized routing and IEEE 802 fabric protocols** (IS-IS, OSPFv2/v3, OpenFabric, EIGRP, RIFT, Babel, RIPv2/ng, OLSRv2, BGP-4, MP-BGP/EVPN, FlowSpec, LISP, SR-MPLS, SRv6, LDP, RSVP-TE, BFD, VRRPv3/CARP, PIM-SM/SSM, BGP-LS, PCEP, IEEE 802.1aq SPB, TRILL, 802.1Q/MSTP, 802.1AX LACP, 802.1AE MACsec), 5-tuple ECMP/HRW/DLB hash & polarization simulator, IS-IS NSAP/NET Builder, SR-MPLS TI-LFA (<50ms) SVG failover diagram, OSPF Reference Bandwidth Cost Calculator (`100M`–`1Tbps`), OSPF 7-State Machine & LSA 1–11 matrix, MANRS/RFC 7454 security audit, and a **25-term Technical Glossary** with verified **IEEE DOIs, IETF RFC DOIs, and textbook ISBN-13s**.
+- **Executive Marketing Showcase & 10-Slide Boardroom Presentation Deck (`ExecutivePresentationDeck`)**: Fullscreen widescreen 10-slide presentation suite launched from the landing page or TopNav with keyboard controls, speaker notes, slide overview grid, projector light/dark mode, live module jump links, and offline 16:9 PDF export.
+
+For full defensive control mapping and Coverage Delta architecture details, see [`docs/ARTEX_ARCHITECTURE_GUIDE.md`](docs/ARTEX_ARCHITECTURE_GUIDE.md). For VXLAN/GENEVE bit-level wire layouts, TLV negotiation rules, and the complete IETF RFC & IEEE standards matrix, see [`docs/OVERLAY_RFC_IEEE_STANDARDS_GUIDE.md`](docs/OVERLAY_RFC_IEEE_STANDARDS_GUIDE.md). For integrating legacy systems under active OEM warranty with next-generation technologies and SIEM ingestion pipelines, see [`docs/LEGACY_AND_NEXTGEN_WARRANTY_INTEGRATION_GUIDE.md`](docs/LEGACY_AND_NEXTGEN_WARRANTY_INTEGRATION_GUIDE.md). For the full 5-tier High-Level Design (HLD), Low-Level Design (LLD) VLAN/VNI/port/crypto tables, and traceability matrix, see [`docs/HLD_AND_LLD_ARCHITECTURE_SPEC.md`](docs/HLD_AND_LLD_ARCHITECTURE_SPEC.md). For cyber insurance carrier research, underwriting control requirements, and CCM assurance framework mapping, see [`docs/CYBER_ASSURANCE_AND_INSURANCE_GUIDE.md`](docs/CYBER_ASSURANCE_AND_INSURANCE_GUIDE.md). For the 8-phase closed-loop turnkey EPC delivery specification and FIDIC cyber-covenant schedule, see [`docs/FULL_CIRCLE_EPC_DELIVERY_SPEC.md`](docs/FULL_CIRCLE_EPC_DELIVERY_SPEC.md). For ANSSI 3-2-1-1-0, Atempo (Tina/Miria/Lina), SecNumCloud 3.2, CSPN, and Clean-Room AD Forest Recovery architecture, see [`docs/ANSSI_CERTIFIED_BACKUP_AND_RESTORE_GUIDE.md`](docs/ANSSI_CERTIFIED_BACKUP_AND_RESTORE_GUIDE.md). For the complete 26-protocol ECMP/WCMP/DLB, IS-IS, OSPF, and IEEE/DOI/ISBN technical glossary research guide, see [`docs/ROUTING_PROTOCOLS_ECMP_ISIS_RESEARCH.md`](docs/ROUTING_PROTOCOLS_ECMP_ISIS_RESEARCH.md).
 
 ---
 
@@ -109,12 +119,26 @@ make dev
 
 ```text
 .
+├── .github/
+│   ├── PULL_REQUEST_TEMPLATE.md              # PR verification, security & zero-void OEM warranty checklist
+│   └── ISSUE_TEMPLATE/                       # Bug report, feature/compliance request & security hardening templates
+├── ARCHITECTURE.md                           # GitHub system topology (Mermaid), planes & /docs master index
+├── CHANGELOG.md                              # Keep a Changelog versioned release history
+├── CODE_OF_CONDUCT.md                        # Contributor Covenant v2.1 community standards
+├── CONTRIBUTING.md                           # Local setup, defensive scope & PR submission guidelines
 ├── Makefile                                  # Developer, PostgreSQL & Firestore automation targets
 ├── README.md                                 # Platform, ARTEX, HSM, SBOM, GraphQL & OSS DB documentation
+├── SECURITY.md                               # ISO 29147 coordinated vulnerability disclosure & security guarantees
 ├── docs/
-│   ├── ARTEX_ARCHITECTURE_GUIDE.md           # ARTEX defensive primitives, Coverage Delta & topology guide
-│   ├── OVERLAY_RFC_IEEE_STANDARDS_GUIDE.md   # VXLAN RFC 7348, GENEVE RFC 8926 TLV & 26 IETF/IEEE specs
-│   └── POSTGRESQL_SETUP.md                   # PostgreSQL 16 + Drizzle ORM setup documentation
+│   ├── ANSSI_CERTIFIED_BACKUP_AND_RESTORE_GUIDE.md       # ANSSI 3-2-1-1-0, Atempo (Tina/Miria/Lina), SecNumCloud 3.2 & Clean-Room
+│   ├── ARTEX_ARCHITECTURE_GUIDE.md                       # ARTEX defensive primitives, Coverage Delta & topology guide
+│   ├── CYBER_ASSURANCE_AND_INSURANCE_GUIDE.md            # Top cyber insurers, 7 underwriting controls, CCM & LMA5567 guide
+│   ├── FULL_CIRCLE_EPC_DELIVERY_SPEC.md                  # 8-phase 360° closed-loop EPC, FIDIC milestones & NIST 800-88 circularity
+│   ├── HLD_AND_LLD_ARCHITECTURE_SPEC.md                  # 5-tier High-Level Design (HLD), LLD VLAN/VNI/port/crypto & traceability
+│   ├── LEGACY_AND_NEXTGEN_WARRANTY_INTEGRATION_GUIDE.md  # Zero-void OEM warranty legacy & next-gen SIEM integration guide
+│   ├── OVERLAY_RFC_IEEE_STANDARDS_GUIDE.md               # VXLAN RFC 7348, GENEVE RFC 8926 TLV & 26 IETF/IEEE specs
+│   ├── POSTGRESQL_SETUP.md                               # PostgreSQL 16 + Drizzle ORM setup documentation
+│   └── ROUTING_PROTOCOLS_ECMP_ISIS_RESEARCH.md           # 26-protocol ECMP/IS-IS/OSPF research, 25-term glossary & IEEE/DOI/ISBNs
 ├── firebase-blueprint.json                   # Authoritative Firestore JSON schema
 ├── firestore.rules                           # Eight-Pillar hardened Firestore Security Rules
 ├── security_spec.md                          # Firestore Payload-First security invariants
@@ -123,6 +147,10 @@ make dev
 │   ├── schema.sql                            # Version-controlled PostgreSQL 16 DDL mirror
 │   └── scaleway_sovereign_setup.sql
 └── src/
+    ├── data/
+    │   ├── anssiAtempoTelemetryData.ts       # Atempo Tina/Miria/Lina connectors, validation checks & SHA-256 log data
+    │   ├── routingProtocolsData.ts           # 26 standardized routing & IEEE 802 protocols, ECMP/WCMP/DLB & MANRS controls
+    │   └── routingGlossaryAndStandards.ts    # 25-term glossary, verified IEEE/RFC DOIs, textbook ISBN-13s & OSPF tables
     ├── db/                                   # Drizzle ORM schema, pg.Pool client & repository
     ├── utils/
     │   ├── artexDefenseFramework.ts          # ARTEX defensive control correlation & fleet alignment engine
@@ -141,8 +169,16 @@ make dev
         ├── VxlanGeneveRfcDiagrams.tsx        # 32-bit RFC 7348/8926 SVG headers, MTU & BUM replication breakdown
         ├── GeneveTlvNegotiationInspector.tsx # Interactive RFC 8926 §3.5 Option-TLV peer negotiation inspector
         ├── OverlayRfcIeeeStandardsMatrix.tsx # Filterable 26-spec IETF RFC & IEEE 802/1588 standards catalog
-        ├── SystemArchitectureView.tsx        # Multi-plane HA, PQC-ZTNA, eBPF & ARTEX blueprints
-        └── TogafSocArchitectureMapPanel.tsx  # TOGAF / SABSA enterprise architecture governance map
+        ├── ArchitectureHldLldBlueprintPanel.tsx # Interactive 5-tier HLD SVG, LLD network/daemon/crypto specs & traceability
+        ├── AnssiBackupRestorePanel.tsx         # ANSSI 3-2-1-1-0, Atempo telemetry connectors, validation & SHA-256 log
+        ├── RoutingProtocolsEcmpHub.tsx         # 26-protocol ECMP/WCMP/DLB, IS-IS, OSPF & IEEE/DOI/ISBN Glossary Hub
+        ├── ExecutivePresentationDeck.tsx       # Fullscreen 10-slide boardroom presentation deck & widescreen PDF export
+        ├── CyberInsuranceAssuranceHub.tsx      # Live CCM underwriting readiness, top 6 insurers, LMA5567 & broker binder
+        ├── FullCircleEpcHub.tsx                # Interactive 360° Full-Circle EPC wheel, stage gates, FIDIC & circular exports
+        ├── LegacyNextGenWarrantyIntegrationGuide.tsx # Interactive Legacy (Under Warranty) & Next-Gen SIEM integration hub
+        ├── ThreatIntelAsnLookupTool.tsx        # Automated ASN/BGP routing origin & upstream carrier telemetry sweep
+        ├── SystemArchitectureView.tsx          # Multi-plane HLD/LLD, HA, PQC-ZTNA, eBPF & ARTEX blueprints
+        └── TogafSocArchitectureMapPanel.tsx    # TOGAF / SABSA enterprise architecture governance map
 ```
 
 ---
@@ -152,3 +188,15 @@ make dev
 - AegisCore strictly implements **defensive** ARTEX threat-control correlation, behavioral burst/signature detection, and automated containment playbooks—never offensive execution agents.
 - Review and harden `firestore.rules` before broad production deployment (`make lint-rules` must pass with 0 errors).
 - Keep all database credentials, OAuth secrets, and `GEMINI_API_KEY` strictly server-side; never prefix server secrets with `VITE_`.
+
+---
+
+## GitHub Governance & Community Documentation
+
+- [System Architecture & Diagrams](ARCHITECTURE.md)
+- [Contributing Guide](CONTRIBUTING.md)
+- [Security Policy & Vulnerability Disclosure](SECURITY.md)
+- [Code of Conduct](CODE_OF_CONDUCT.md)
+- [Release Changelog](CHANGELOG.md)
+- [Pull Request Template](.github/PULL_REQUEST_TEMPLATE.md)
+

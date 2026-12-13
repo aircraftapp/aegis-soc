@@ -32,6 +32,7 @@ import {
 } from '../types/security';
 import { MultiFrameworkCompliancePanel } from './MultiFrameworkCompliancePanel';
 import { AnssiNis2LpmSoftwareHub } from './AnssiNis2LpmSoftwareHub';
+import { AnssiBackupRestorePanel } from './AnssiBackupRestorePanel';
 
 interface Nis2RecyfGovernanceHubProps {
   firewalls: FirewallNode[];
@@ -46,6 +47,7 @@ type HubSection =
   | 'nis2_recyf'
   | 'multi_frameworks'
   | 'anssi_lpm_integrations'
+  | 'anssi_backup_restore'
   | 'awareness_training'
   | 'alerts_incidents'
   | 'internal_audit_projects';
@@ -959,7 +961,8 @@ export const Nis2RecyfGovernanceHub: React.FC<Nis2RecyfGovernanceHubProps> = ({
             ['perimeter_tools', 'Périmètre Technique & Outils (9)', Server],
             ['nis2_recyf', 'Conformité NIS2 & RéCyF', ShieldCheck],
             ['multi_frameworks', 'ISO 27001 · EBIOS-RM · 27005 · HDS · HIPAA · LPM', Layers],
-            ['anssi_lpm_integrations', 'Intégrations ANSSI · NIS2 · LPM (14)', Shield],
+            ['anssi_lpm_integrations', 'Intégrations ANSSI · NIS2 · LPM (17)', Shield],
+            ['anssi_backup_restore', 'Sauvegarde ANSSI · Atempo · SecNumCloud', HardDrive],
             ['awareness_training', 'Sensibilisation & Formation', GraduationCap],
             ['alerts_incidents', `Alertes, Incidents & Anomalies (${kpis.openAlerts})`, ShieldAlert],
             ['internal_audit_projects', 'Audit SI Interne & Projets', FolderKanban],
@@ -1232,6 +1235,15 @@ export const Nis2RecyfGovernanceHub: React.FC<Nis2RecyfGovernanceHubProps> = ({
             </div>
           </div>
         </section>
+      )}
+
+      {/* TAB: SAUVEGARDE & RESTAURATION CERTIFIEE ANSSI · ATEMPO · SECNUMCLOUD */}
+      {activeSection === 'anssi_backup_restore' && (
+        <AnssiBackupRestorePanel
+          firewalls={firewalls}
+          edrSensors={edrSensors}
+          onNavigateTab={onNavigateTab}
+        />
       )}
 
       {/* TAB 3: SENSIBILISATION & FORMATION UTILISATEURS */}

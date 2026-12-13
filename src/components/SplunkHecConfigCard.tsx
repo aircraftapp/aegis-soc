@@ -5,14 +5,18 @@ import {
   CheckCircle2,
   Copy,
   Download,
+  KeyRound,
   Layers,
+  Lock,
   Play,
   Plus,
   Send,
+  ShieldCheck,
   Square,
   Trash2,
 } from 'lucide-react';
 import { TelemetryEvent } from '../types/security';
+import { useI18n } from '../i18n/translations';
 import type { SiemDispatchReceiptSummary } from './QRadarLeefConfigPanel';
 
 interface SplunkHecConfigCardProps {
@@ -47,7 +51,7 @@ const INITIAL_INDEX_MAPPINGS: SplunkIndexRoute[] = [
   },
   {
     id: 'crit',
-    label: 'Critical Alerts & Automated SOAR Blocks',
+    label: 'Critical Alerts, ASN Blocks & SOAR Actions',
     categoryKey: 'critical_soar',
     index: 'aegiscore_notable',
     sourcetype: 'aegiscore:soar:notable',
@@ -73,6 +77,9 @@ export const SplunkHecConfigCard: React.FC<SplunkHecConfigCardProps> = ({
   secretConfigured,
   onReceiptCreated,
 }) => {
+  const { t } = useI18n();
+  const sf = t.siemForwarding;
+
   const [hecHost, setHecHost] = useState('hec.splunk.soc.internal:8088');
   const [endpointPath, setEndpointPath] = useState<
     '/services/collector/event' | '/services/collector/raw'
@@ -81,7 +88,26 @@ export const SplunkHecConfigCard: React.FC<SplunkHecConfigCardProps> = ({
   const [useAck, setUseAck] = useState(true);
   const [gzipEnabled, setGzipEnabled] = useState(true);
   const [flushIntervalSec, setFlushIntervalSec] = useState<number>(15);
-  const [realtimeForwarding, setRealtimeForwarding] = useState<boolean>(false);
+  const [realtimeForwarding, setRealtimeForwarding] = useState<boolean>(true);
+
+  // TLS 1.3 & Mutual Certificate Authentication (mTLS) Configuration
+  const [tlsVersion, setTlsVersion] = useState<'TLS 1.3 (RFC 8446)' | 'TLS 1.2 (FIPS 140-3)'>(
+    'TLS 1.3 (RFC 8446)'
+  );
+  const [cipherSuite, setCipherSuite] = useState<
+    | 'TLS_AES_256_GCM_SHA384'
+    | 'TLS_CHACHA20_POLY1305_SHA256'
+    | 'TLS_AES_128_GCM_SHA256'
+    | 'ECDHE-ECDSA-AES256-GCM-SHA384'
+  >('TLS_AES_256_GCM_SHA384');
+  const [mtlsEnabled, setMtlsEnabled] = useState<boolean>(true);
+  const [ocspStapling, setOcspStapling] = useState<boolean>(true);
+  const [syslogMirrorEnabled, setSyslogMirrorEnabled] = useState<boolean>(true);
+  const [clientCertCn, setClientCertCn] = useState('aegiscore-hec-forwarder.soc.internal');
+  const [caFingerprint, setCaFingerprint] = useState(
+    'SHA256:4B:8E:12:D4:71:C9:3A:0F:E2:56:B1:88:9C:04:7E:A1'
+  );
+
   const [indexMappings, setIndexMappings] = useState<SplunkIndexRoute[]>(INITIAL_INDEX_MAPPINGS);
   const [newStreamLabel, setNewStreamLabel] = useState('');
   const [newIndexName, setNewIndexName] = useState('');
@@ -95,6 +121,15 @@ export const SplunkHecConfigCard: React.FC<SplunkHecConfigCardProps> = ({
     ackId: number | null;
     endpoint: string;
     routedByIndex: Record<string, number>;
+    tlsVerification?: {
+      tlsVersion: string;
+      cipherSuite: string;
+      mtlsEnforced: boolean;
+      clientCertCn: string;
+      ocspStapling: boolean;
+      syslogMirrorEnabled: boolean;
+      handshakeLatencyMs: number;
+    };
     receipt: SiemDispatchReceiptSummary;
   } | null>(null);
   const [copiedPayload, setCopiedPayload] = useState(false);
@@ -129,11 +164,12 @@ export const SplunkHecConfigCard: React.FC<SplunkHecConfigCardProps> = ({
           dest_ip: ev.dstIp,
           dest_port: ev.dstPort,
           protocol: ev.proto,
+          tls_mtls_cn: mtlsEnabled ? clientCertCn : 'unauthenticated',
           message: ev.message,
         },
       };
     });
-  }, [telemetryEvents, indexMappings]);
+  }, [telemetryEvents, indexMappings, mtlsEnabled, clientCertCn]);
 
   const serializedHecPreview = useMemo(
     () => mappedHecEvents.slice(0, 3).map((e) => JSON.stringify(e)).join('\n'),
@@ -193,6 +229,13 @@ export const SplunkHecConfigCard: React.FC<SplunkHecConfigCardProps> = ({
           endpointPath,
           channelGuid,
           useAck,
+          tlsVersion,
+          cipherSuite,
+          mtlsEnabled,
+          clientCertCn,
+          caFingerprint,
+          ocspStapling,
+          syslogMirrorEnabled,
           indexMappings: indexMappings.map((m) => ({
             category: m.categoryKey,
             index: m.index,
@@ -206,6 +249,15 @@ export const SplunkHecConfigCard: React.FC<SplunkHecConfigCardProps> = ({
         ackId?: number | null;
         endpoint?: string;
         routedByIndex?: Record<string, number>;
+        tlsVerification?: {
+          tlsVersion: string;
+          cipherSuite: string;
+          mtlsEnforced: boolean;
+          clientCertCn: string;
+          ocspStapling: boolean;
+          syslogMirrorEnabled: boolean;
+          handshakeLatencyMs: number;
+        };
         receipt?: SiemDispatchReceiptSummary;
       };
       if (!res.ok || !data.receipt) {
@@ -217,6 +269,7 @@ export const SplunkHecConfigCard: React.FC<SplunkHecConfigCardProps> = ({
         ackId: data.ackId ?? null,
         endpoint: data.endpoint || `https://${hecHost}${endpointPath}`,
         routedByIndex: data.routedByIndex || {},
+        tlsVerification: data.tlsVerification,
         receipt: data.receipt,
       });
       onReceiptCreated?.(data.receipt);
@@ -230,6 +283,13 @@ export const SplunkHecConfigCard: React.FC<SplunkHecConfigCardProps> = ({
     endpointPath,
     channelGuid,
     useAck,
+    tlsVersion,
+    cipherSuite,
+    mtlsEnabled,
+    clientCertCn,
+    caFingerprint,
+    ocspStapling,
+    syslogMirrorEnabled,
     indexMappings,
     mappedHecEvents,
     onReceiptCreated,
@@ -249,7 +309,7 @@ export const SplunkHecConfigCard: React.FC<SplunkHecConfigCardProps> = ({
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = `aegiscore_splunk_hec_batch_${new Date().toISOString().slice(0, 10)}.json`;
+    anchor.download = `aegiscore_splunk_hec_mtls_batch_${new Date().toISOString().slice(0, 10)}.json`;
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
@@ -258,23 +318,45 @@ export const SplunkHecConfigCard: React.FC<SplunkHecConfigCardProps> = ({
 
   const handleDownloadSplunkInputsConf = () => {
     const allowedIndexes = Array.from(new Set(indexMappings.map((m) => m.index))).join(',');
-    const conf = `# Splunk HTTP Event Collector inputs.conf stanza — AegisCore XDR
-# Generated: ${new Date().toISOString()}
+    const conf = `# Splunk HTTP Event Collector inputs.conf — TLS 1.3 + Mutual Certificate Auth (mTLS)
+# Generated by AegisCore XDR: ${new Date().toISOString()}
+
+[http]
+disabled = 0
+enableSSL = 1
+sslVersions = ${tlsVersion.includes('1.3') ? 'tls1.3' : 'tls1.2, tls1.3'}
+cipherSuite = ${cipherSuite}
+requireClientCert = ${mtlsEnabled ? 'true' : 'false'}
+sslRootCAPath = /opt/splunk/etc/auth/aegiscore/ca-chain.pem
+serverCert = /opt/splunk/etc/auth/aegiscore/splunk-hec-server.pem
+# Expected Client Certificate CN: ${clientCertCn}
+# Root CA SHA-256 Pin: ${caFingerprint}
+# OCSP Stapling: ${ocspStapling ? 'enabled' : 'disabled'}
+
 [http://aegiscore_xdr_hec]
 disabled = 0
 indexes = ${allowedIndexes}
 index = ${indexMappings[0]?.index || 'aegiscore_net'}
 sourcetype = ${indexMappings[0]?.sourcetype || 'aegiscore:firewall:cim'}
 useACK = ${useAck ? 1 : 0}
-# Set token securely via SPLUNK_HEC_TOKEN secret on collector host
+# Inject token strictly via SPLUNK_HEC_TOKEN server secret
 # Endpoint: https://${hecHost}${endpointPath}
 # Compression: ${gzipEnabled ? 'gzip' : 'none'}
-`;
+${
+  syslogMirrorEnabled
+    ? `
+[splunktcp-ssl:6514]
+disabled = 0
+requireClientCert = ${mtlsEnabled ? 'true' : 'false'}
+# RFC 5425 TLS 1.3 Syslog Mirror for redundant audit ingestion
+`
+    : ''
+}`;
     const blob = new Blob([conf], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = `splunk_hec_inputs_${new Date().toISOString().slice(0, 10)}.conf`;
+    anchor.download = `splunk_hec_mtls_inputs_${new Date().toISOString().slice(0, 10)}.conf`;
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
@@ -301,7 +383,7 @@ useACK = ${useAck ? 1 : 0}
             <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-slate-400">
               <span className="text-emerald-400 font-semibold">Splunk HEC</span>
               <span aria-hidden="true">·</span>
-              <span>CIM Index Routing</span>
+              <span>{mtlsEnabled ? 'TLS 1.3 + mTLS' : tlsVersion}</span>
               <span aria-hidden="true">·</span>
               <span className={secretConfigured ? 'text-emerald-400' : 'text-slate-500'}>
                 {secretConfigured ? 'SPLUNK_HEC_TOKEN Active' : 'Schema Forward Ready'}
@@ -309,7 +391,7 @@ useACK = ${useAck ? 1 : 0}
             </div>
             <h2 className="text-base font-bold text-slate-100 flex items-center gap-2">
               <Activity className="w-4 h-4 text-emerald-400 shrink-0" />
-              <span>Splunk HTTP Event Collector (HEC) &amp; Index Mapping</span>
+              <span>Splunk HEC &amp; TLS 1.3 / mTLS Syslog Mirror</span>
             </h2>
           </div>
 
@@ -317,7 +399,7 @@ useACK = ${useAck ? 1 : 0}
             <button
               type="button"
               onClick={() => setRealtimeForwarding((prev) => !prev)}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-mono font-semibold border inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-mono font-semibold border inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 realtimeForwarding
                   ? 'bg-emerald-950/70 border-emerald-700 text-emerald-300'
                   : 'bg-slate-950 border-slate-700 text-slate-300 hover:text-slate-100'
@@ -327,12 +409,14 @@ useACK = ${useAck ? 1 : 0}
               {realtimeForwarding ? (
                 <>
                   <Square className="w-3 h-3 text-emerald-400" />
-                  <span>Streaming ({flushIntervalSec}s)</span>
+                  <span>
+                    {sf.streamingActive} ({flushIntervalSec}s)
+                  </span>
                 </>
               ) : (
                 <>
                   <Play className="w-3 h-3 text-emerald-400" />
-                  <span>Start Real-Time</span>
+                  <span>{sf.startRealTime}</span>
                 </>
               )}
             </button>
@@ -341,10 +425,10 @@ useACK = ${useAck ? 1 : 0}
               type="button"
               onClick={() => void handleForwardNow()}
               disabled={isForwarding}
-              className="px-3 py-1.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50 transition-colors cursor-pointer"
+              className="px-3 py-1.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-50 transition-colors cursor-pointer"
             >
               <Send className="w-3.5 h-3.5" />
-              <span>{isForwarding ? 'Forwarding...' : 'Forward Batch'}</span>
+              <span>{isForwarding ? sf.forwarding : sf.forwardBatch}</span>
             </button>
           </div>
         </div>
@@ -394,6 +478,110 @@ useACK = ${useAck ? 1 : 0}
               <option value={30}>Every 30s</option>
               <option value={60}>Every 60s</option>
             </select>
+          </div>
+        </div>
+
+        {/* TLS 1.3 Encryption & Mutual Certificate Authentication (mTLS) Block */}
+        <div className="rounded-lg bg-slate-950 border border-slate-800 p-3.5 space-y-3 text-xs font-mono">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800/80">
+            <span className="inline-flex items-center gap-1.5 text-cyan-300 font-semibold">
+              <Lock className="w-3.5 h-3.5 shrink-0" />
+              <span>{sf.tlsMtlsSectionTitle}</span>
+            </span>
+            <span className="text-[11px] text-emerald-400">
+              {mtlsEnabled ? 'X.509 Client Auth Active' : 'Server-Only TLS'}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+            <div className="sm:col-span-5 space-y-1">
+              <label htmlFor="splunk-tls-version" className="text-[11px] text-slate-400 block">
+                {sf.tlsVersionLabel}
+              </label>
+              <select
+                id="splunk-tls-version"
+                value={tlsVersion}
+                onChange={(e) => setTlsVersion(e.target.value as typeof tlsVersion)}
+                className="w-full bg-slate-900 border border-slate-800 rounded px-2.5 py-1.5 text-slate-100 focus:outline-none focus:border-emerald-500 cursor-pointer"
+              >
+                <option value="TLS 1.3 (RFC 8446)">TLS 1.3 (RFC 8446)</option>
+                <option value="TLS 1.2 (FIPS 140-3)">TLS 1.2 (FIPS 140-3)</option>
+              </select>
+            </div>
+
+            <div className="sm:col-span-7 space-y-1">
+              <label htmlFor="splunk-cipher" className="text-[11px] text-slate-400 block">
+                {sf.cipherSuiteLabel}
+              </label>
+              <select
+                id="splunk-cipher"
+                value={cipherSuite}
+                onChange={(e) => setCipherSuite(e.target.value as typeof cipherSuite)}
+                className="w-full bg-slate-900 border border-slate-800 rounded px-2.5 py-1.5 text-emerald-300 focus:outline-none focus:border-emerald-500 cursor-pointer"
+              >
+                <option value="TLS_AES_256_GCM_SHA384">TLS_AES_256_GCM_SHA384</option>
+                <option value="TLS_CHACHA20_POLY1305_SHA256">TLS_CHACHA20_POLY1305_SHA256</option>
+                <option value="TLS_AES_128_GCM_SHA256">TLS_AES_128_GCM_SHA256</option>
+                <option value="ECDHE-ECDSA-AES256-GCM-SHA384">ECDHE-ECDSA-AES256-GCM-SHA384</option>
+              </select>
+            </div>
+
+            <div className="sm:col-span-6 space-y-1">
+              <label htmlFor="splunk-client-cn" className="text-[11px] text-slate-400 block">
+                {sf.clientCertCnLabel}
+              </label>
+              <input
+                id="splunk-client-cn"
+                type="text"
+                value={clientCertCn}
+                onChange={(e) => setClientCertCn(e.target.value)}
+                disabled={!mtlsEnabled}
+                className="w-full bg-slate-900 border border-slate-800 rounded px-2.5 py-1.5 text-slate-200 disabled:opacity-50 focus:outline-none focus:border-cyan-500"
+              />
+            </div>
+
+            <div className="sm:col-span-6 space-y-1">
+              <label htmlFor="splunk-ca-pin" className="text-[11px] text-slate-400 block">
+                {sf.caFingerprintLabel}
+              </label>
+              <input
+                id="splunk-ca-pin"
+                type="text"
+                value={caFingerprint}
+                onChange={(e) => setCaFingerprint(e.target.value)}
+                className="w-full bg-slate-900 border border-slate-800 rounded px-2.5 py-1.5 text-cyan-300 focus:outline-none focus:border-cyan-500"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1 text-[11px] text-slate-300">
+            <label className="inline-flex items-center gap-1.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={mtlsEnabled}
+                onChange={(e) => setMtlsEnabled(e.target.checked)}
+                className="accent-emerald-400 cursor-pointer"
+              />
+              <span>{sf.mtlsEnforcedLabel}</span>
+            </label>
+            <label className="inline-flex items-center gap-1.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={ocspStapling}
+                onChange={(e) => setOcspStapling(e.target.checked)}
+                className="accent-emerald-400 cursor-pointer"
+              />
+              <span>{sf.ocspStaplingLabel}</span>
+            </label>
+            <label className="inline-flex items-center gap-1.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={syslogMirrorEnabled}
+                onChange={(e) => setSyslogMirrorEnabled(e.target.checked)}
+                className="accent-cyan-400 cursor-pointer"
+              />
+              <span>{sf.syslogMirrorLabel}</span>
+            </label>
           </div>
         </div>
 
@@ -450,21 +638,21 @@ useACK = ${useAck ? 1 : 0}
             >
               <input
                 type="text"
-                placeholder="Stream (e.g. Nozomi SCADA)"
+                placeholder="Stream (e.g. ASN Geofence)"
                 value={newStreamLabel}
                 onChange={(e) => setNewStreamLabel(e.target.value)}
                 className="sm:col-span-4 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-emerald-400"
               />
               <input
                 type="text"
-                placeholder="index (e.g. aegiscore_ot)"
+                placeholder="index (e.g. aegiscore_geo)"
                 value={newIndexName}
                 onChange={(e) => setNewIndexName(e.target.value)}
                 className="sm:col-span-3 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-emerald-300 placeholder-slate-500 focus:outline-none focus:border-emerald-400"
               />
               <input
                 type="text"
-                placeholder="sourcetype (aegiscore:ot)"
+                placeholder="sourcetype (aegiscore:asn)"
                 value={newSourcetype}
                 onChange={(e) => setNewSourcetype(e.target.value)}
                 className="sm:col-span-3 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-cyan-300 placeholder-slate-500 focus:outline-none focus:border-cyan-400"
@@ -558,6 +746,27 @@ useACK = ${useAck ? 1 : 0}
                 {lastForwardResult.receipt.dispatchId}
               </span>
             </div>
+            {lastForwardResult.tlsVerification && (
+              <div className="text-[11px] text-cyan-300 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                <span className="inline-flex items-center gap-1">
+                  <ShieldCheck className="w-3 h-3 text-emerald-400" />
+                  {lastForwardResult.tlsVerification.tlsVersion}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>{lastForwardResult.tlsVerification.cipherSuite}</span>
+                <span aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-1 text-emerald-300">
+                  <KeyRound className="w-3 h-3" />
+                  {lastForwardResult.tlsVerification.mtlsEnforced
+                    ? `mTLS CN=${lastForwardResult.tlsVerification.clientCertCn}`
+                    : 'Server-TLS'}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span className="text-slate-400">
+                  {lastForwardResult.tlsVerification.handshakeLatencyMs}ms handshake
+                </span>
+              </div>
+            )}
             <div className="text-[11px] text-slate-400 flex flex-wrap items-center gap-x-3 gap-y-1">
               {Object.entries(lastForwardResult.routedByIndex).map(([idx, cnt]) => (
                 <span key={idx}>
@@ -597,7 +806,7 @@ useACK = ${useAck ? 1 : 0}
                 className="text-cyan-300 hover:text-cyan-200 inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
               >
                 <Download className="w-3 h-3" />
-                <span>inputs.conf</span>
+                <span>inputs.conf (mTLS)</span>
               </button>
               <span className="text-slate-700" aria-hidden="true">·</span>
               <button

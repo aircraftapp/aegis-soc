@@ -1,61 +1,71 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback, Suspense, lazy } from 'react';
+import { FileDown, Loader2 } from 'lucide-react';
 import { TopNav, AppNavTab } from './components/TopNav';
+import { DEFAULT_ADVANCED_ASN_AUTOBLOCK_CONFIG, INITIAL_HIGH_RISK_EE_SEA_ASNS } from './data/asnGeofencingCatalog';
 import { WorkspaceBreadcrumb } from './components/WorkspaceBreadcrumb';
-import { SocOverview } from './components/SocOverview';
-import { SystemHealthDashboard } from './components/SystemHealthDashboard';
-import { FirewallFleetView } from './components/FirewallFleetView';
-import { RpkiRouteMapRejectionRequest } from './components/RpkiHijackAlertCenter';
-import { EdrXdrTelemetryView } from './components/EdrXdrTelemetryView';
-import { PredictiveBehavioralView } from './components/PredictiveBehavioralView';
-import { UnsupervisedModelTrainer } from './components/UnsupervisedModelTrainer';
-import { AiAgentSoarCenter } from './components/AiAgentSoarCenter';
 import { LiveTelemetryStreamDrawer } from './components/LiveTelemetryStreamDrawer';
-import { RuleConverterModal } from './components/RuleConverterModal';
-import { ExportComplianceReportModal } from './components/ExportComplianceReportModal';
-import { ComplianceArtifactsDrawer } from './components/ComplianceArtifactsDrawer';
-import { VirtualSandboxModule } from './components/VirtualSandboxModule';
-import { RedTeamOperationsCenter } from './components/RedTeamOperationsCenter';
-import { AssetLifecycleDashboard } from './components/AssetLifecycleDashboard';
-import { PhysicalHardwareAuditView } from './components/PhysicalHardwareAuditView';
+import type { RpkiRouteMapRejectionRequest } from './components/RpkiHijackAlertCenter';
+import type { InfoconLevel } from './components/MilitaryDefenseCommandView';
 import {
   buildIsolationPlaybookSteps,
   QuarantineAssetRequest,
 } from './utils/firmwareIntegrity';
-import { NetworkDiscoveryTool } from './components/NetworkDiscoveryTool';
-import { MultiTenantTopologyGraph } from './components/MultiTenantTopologyGraph';
-import { VxlanGeneveMultiTenancyGuide } from './components/VxlanGeneveMultiTenancyGuide';
-import { DarkFiberResiliencyTopology } from './components/DarkFiberResiliencyTopology';
-import { GlobalFiberConnectivityAudit } from './components/GlobalFiberConnectivityAudit';
-import { BgpEcmpIsisPeeringPanel } from './components/BgpEcmpIsisPeeringPanel';
-import { ThreatDensityHeatmap } from './components/ThreatDensityHeatmap';
-import { GlobalThreatGeoHeatmap } from './components/GlobalThreatGeoHeatmap';
-import { GlobalCtiIntelligenceMap } from './components/GlobalCtiIntelligenceMap';
-import { TelemetrySurfaceMatrix } from './components/TelemetrySurfaceMatrix';
-import { SecuritySolutionsFlowMatrix } from './components/SecuritySolutionsFlowMatrix';
-import { OtItPqcFileGateway } from './components/OtItPqcFileGateway';
-import { ZtnaManagementConsole } from './components/ZtnaManagementConsole';
-import { ThreatIntelFeed } from './components/ThreatIntelFeed';
-import { DarkWebThreatIntel } from './components/DarkWebThreatIntel';
-import { ProactiveZeroDayIntelligence } from './components/ProactiveZeroDayIntelligence';
-import { DoraComplianceDashboard } from './components/DoraComplianceDashboard';
-import { Nis2RecyfGovernanceHub } from './components/Nis2RecyfGovernanceHub';
-import { SiemIntegrationHub } from './components/SiemIntegrationHub';
-import { TelecomCarrierSecurityHub } from './components/TelecomCarrierSecurityHub';
-import { LegalEvidenceVault } from './components/LegalEvidenceVault';
-import { ForensicChainOfCustodyDashboard } from './components/ForensicChainOfCustodyDashboard';
-import { PqcReadinessScorecard } from './components/PqcReadinessScorecard';
-import { SixSigmaQualityControlDashboard } from './components/SixSigmaQualityControlDashboard';
-import { CriticalSectorCrisisHub } from './components/CriticalSectorCrisisHub';
-import { GlobalInfrastructureStatus } from './components/GlobalInfrastructureStatus';
-import { GreenDataCenterDashboard } from './components/GreenDataCenterDashboard';
-import { KnowledgeHubView } from './components/KnowledgeHubView';
-import { PermissiveOssSbomCatalogView } from './components/PermissiveOssSbomCatalogView';
-import { HardwareInventoryLifecycleTracker } from './components/HardwareInventoryLifecycleTracker';
-import { EnterpriseBillingAndInvestors } from './components/EnterpriseBillingAndInvestors';
-import { SystemArchitectureView } from './components/SystemArchitectureView';
-import { TopologyRpkiBgpOverlayD3 } from './components/TopologyRpkiBgpOverlayD3';
-import { MilitaryDefenseCommandView, InfoconLevel } from './components/MilitaryDefenseCommandView';
-import { LandingPage } from './components/LandingPage';
+
+// Route-level code splitting so the browser only parses the active workspace instead of a monolithic 18 MB bundle
+const LandingPage = lazy(() => import('./components/LandingPage').then((m) => ({ default: m.LandingPage })));
+const SocOverview = lazy(() => import('./components/SocOverview').then((m) => ({ default: m.SocOverview })));
+const SystemHealthDashboard = lazy(() => import('./components/SystemHealthDashboard').then((m) => ({ default: m.SystemHealthDashboard })));
+const FirewallFleetView = lazy(() => import('./components/FirewallFleetView').then((m) => ({ default: m.FirewallFleetView })));
+const EdrXdrTelemetryView = lazy(() => import('./components/EdrXdrTelemetryView').then((m) => ({ default: m.EdrXdrTelemetryView })));
+const PredictiveBehavioralView = lazy(() => import('./components/PredictiveBehavioralView').then((m) => ({ default: m.PredictiveBehavioralView })));
+const UnsupervisedModelTrainer = lazy(() => import('./components/UnsupervisedModelTrainer').then((m) => ({ default: m.UnsupervisedModelTrainer })));
+const AiAgentSoarCenter = lazy(() => import('./components/AiAgentSoarCenter').then((m) => ({ default: m.AiAgentSoarCenter })));
+const RuleConverterModal = lazy(() => import('./components/RuleConverterModal').then((m) => ({ default: m.RuleConverterModal })));
+const ExportComplianceReportModal = lazy(() => import('./components/ExportComplianceReportModal').then((m) => ({ default: m.ExportComplianceReportModal })));
+const ComplianceArtifactsDrawer = lazy(() => import('./components/ComplianceArtifactsDrawer').then((m) => ({ default: m.ComplianceArtifactsDrawer })));
+const VirtualSandboxModule = lazy(() => import('./components/VirtualSandboxModule').then((m) => ({ default: m.VirtualSandboxModule })));
+const RedTeamOperationsCenter = lazy(() => import('./components/RedTeamOperationsCenter').then((m) => ({ default: m.RedTeamOperationsCenter })));
+const AssetLifecycleDashboard = lazy(() => import('./components/AssetLifecycleDashboard').then((m) => ({ default: m.AssetLifecycleDashboard })));
+const PhysicalHardwareAuditView = lazy(() => import('./components/PhysicalHardwareAuditView').then((m) => ({ default: m.PhysicalHardwareAuditView })));
+const NetworkDiscoveryTool = lazy(() => import('./components/NetworkDiscoveryTool').then((m) => ({ default: m.NetworkDiscoveryTool })));
+const MultiTenantTopologyGraph = lazy(() => import('./components/MultiTenantTopologyGraph').then((m) => ({ default: m.MultiTenantTopologyGraph })));
+const VxlanGeneveMultiTenancyGuide = lazy(() => import('./components/VxlanGeneveMultiTenancyGuide').then((m) => ({ default: m.VxlanGeneveMultiTenancyGuide })));
+const DarkFiberResiliencyTopology = lazy(() => import('./components/DarkFiberResiliencyTopology').then((m) => ({ default: m.DarkFiberResiliencyTopology })));
+const GlobalFiberConnectivityAudit = lazy(() => import('./components/GlobalFiberConnectivityAudit').then((m) => ({ default: m.GlobalFiberConnectivityAudit })));
+const BgpEcmpIsisPeeringPanel = lazy(() => import('./components/BgpEcmpIsisPeeringPanel').then((m) => ({ default: m.BgpEcmpIsisPeeringPanel })));
+const ThreatDensityHeatmap = lazy(() => import('./components/ThreatDensityHeatmap').then((m) => ({ default: m.ThreatDensityHeatmap })));
+const GlobalThreatGeoHeatmap = lazy(() => import('./components/GlobalThreatGeoHeatmap').then((m) => ({ default: m.GlobalThreatGeoHeatmap })));
+const GlobalCtiIntelligenceMap = lazy(() => import('./components/GlobalCtiIntelligenceMap').then((m) => ({ default: m.GlobalCtiIntelligenceMap })));
+const TelemetrySurfaceMatrix = lazy(() => import('./components/TelemetrySurfaceMatrix').then((m) => ({ default: m.TelemetrySurfaceMatrix })));
+const SecuritySolutionsFlowMatrix = lazy(() => import('./components/SecuritySolutionsFlowMatrix').then((m) => ({ default: m.SecuritySolutionsFlowMatrix })));
+const OtItPqcFileGateway = lazy(() => import('./components/OtItPqcFileGateway').then((m) => ({ default: m.OtItPqcFileGateway })));
+const ZtnaManagementConsole = lazy(() => import('./components/ZtnaManagementConsole').then((m) => ({ default: m.ZtnaManagementConsole })));
+const ThreatIntelFeed = lazy(() => import('./components/ThreatIntelFeed').then((m) => ({ default: m.ThreatIntelFeed })));
+const DarkWebThreatIntel = lazy(() => import('./components/DarkWebThreatIntel').then((m) => ({ default: m.DarkWebThreatIntel })));
+const ProactiveZeroDayIntelligence = lazy(() => import('./components/ProactiveZeroDayIntelligence').then((m) => ({ default: m.ProactiveZeroDayIntelligence })));
+const DoraComplianceDashboard = lazy(() => import('./components/DoraComplianceDashboard').then((m) => ({ default: m.DoraComplianceDashboard })));
+const Nis2RecyfGovernanceHub = lazy(() => import('./components/Nis2RecyfGovernanceHub').then((m) => ({ default: m.Nis2RecyfGovernanceHub })));
+const CyberInsuranceAssuranceHub = lazy(() => import('./components/CyberInsuranceAssuranceHub').then((m) => ({ default: m.CyberInsuranceAssuranceHub })));
+const AnssiBackupRestorePanel = lazy(() => import('./components/AnssiBackupRestorePanel').then((m) => ({ default: m.AnssiBackupRestorePanel })));
+const FullCircleEpcHub = lazy(() => import('./components/FullCircleEpcHub').then((m) => ({ default: m.FullCircleEpcHub })));
+const RoutingProtocolsEcmpHub = lazy(() => import('./components/RoutingProtocolsEcmpHub').then((m) => ({ default: m.RoutingProtocolsEcmpHub })));
+const ExecutivePresentationDeck = lazy(() => import('./components/ExecutivePresentationDeck').then((m) => ({ default: m.ExecutivePresentationDeck })));
+const SiemIntegrationHub = lazy(() => import('./components/SiemIntegrationHub').then((m) => ({ default: m.SiemIntegrationHub })));
+const TelecomCarrierSecurityHub = lazy(() => import('./components/TelecomCarrierSecurityHub').then((m) => ({ default: m.TelecomCarrierSecurityHub })));
+const LegalEvidenceVault = lazy(() => import('./components/LegalEvidenceVault').then((m) => ({ default: m.LegalEvidenceVault })));
+const ForensicChainOfCustodyDashboard = lazy(() => import('./components/ForensicChainOfCustodyDashboard').then((m) => ({ default: m.ForensicChainOfCustodyDashboard })));
+const PqcReadinessScorecard = lazy(() => import('./components/PqcReadinessScorecard').then((m) => ({ default: m.PqcReadinessScorecard })));
+const SixSigmaQualityControlDashboard = lazy(() => import('./components/SixSigmaQualityControlDashboard').then((m) => ({ default: m.SixSigmaQualityControlDashboard })));
+const CriticalSectorCrisisHub = lazy(() => import('./components/CriticalSectorCrisisHub').then((m) => ({ default: m.CriticalSectorCrisisHub })));
+const GlobalInfrastructureStatus = lazy(() => import('./components/GlobalInfrastructureStatus').then((m) => ({ default: m.GlobalInfrastructureStatus })));
+const GreenDataCenterDashboard = lazy(() => import('./components/GreenDataCenterDashboard').then((m) => ({ default: m.GreenDataCenterDashboard })));
+const KnowledgeHubView = lazy(() => import('./components/KnowledgeHubView').then((m) => ({ default: m.KnowledgeHubView })));
+const PermissiveOssSbomCatalogView = lazy(() => import('./components/PermissiveOssSbomCatalogView').then((m) => ({ default: m.PermissiveOssSbomCatalogView })));
+const HardwareInventoryLifecycleTracker = lazy(() => import('./components/HardwareInventoryLifecycleTracker').then((m) => ({ default: m.HardwareInventoryLifecycleTracker })));
+const EnterpriseBillingAndInvestors = lazy(() => import('./components/EnterpriseBillingAndInvestors').then((m) => ({ default: m.EnterpriseBillingAndInvestors })));
+const SystemArchitectureView = lazy(() => import('./components/SystemArchitectureView').then((m) => ({ default: m.SystemArchitectureView })));
+const TopologyRpkiBgpOverlayD3 = lazy(() => import('./components/TopologyRpkiBgpOverlayD3').then((m) => ({ default: m.TopologyRpkiBgpOverlayD3 })));
+const MilitaryDefenseCommandView = lazy(() => import('./components/MilitaryDefenseCommandView').then((m) => ({ default: m.MilitaryDefenseCommandView })));
 import { I18nProvider, useI18n, LanguageCode } from './i18n/translations';
 import { FirebaseProvider, useFirebase } from './context/FirebaseContext';
 import { ThemeProvider } from './context/ThemeContext';
@@ -104,7 +114,9 @@ const VALID_TABS: AppNavTab[] = [
   'dark_web_intel',
   'zero_day_intel',
   'topology',
+  'routing_protocols',
   'architecture',
+  'full_circle_epc',
   'telemetry_matrix',
   'file_gateway',
   'pqc_readiness',
@@ -112,6 +124,8 @@ const VALID_TABS: AppNavTab[] = [
   'discovery',
   'dora_compliance',
   'nis2_recyf',
+  'cyber_insurance',
+  'anssi_backup',
   'legal_vault',
   'chain_of_custody',
   'six_sigma_qc',
@@ -175,6 +189,10 @@ function AppContent() {
   const [viewMode, setViewMode] = useState<'landing' | 'app'>(initialRoute.viewMode);
   const [activeTab, setActiveTab] = useState<AppNavTab>(initialRoute.tab);
   const [previousTab, setPreviousTab] = useState<AppNavTab | null>(null);
+  const [isPresentationOpen, setIsPresentationOpen] = useState<boolean>(
+    () => typeof window !== 'undefined' && window.location.hash.startsWith('#/presentation')
+  );
+  const [presentationSlideIdx, setPresentationSlideIdx] = useState<number>(0);
   const [firewalls, setFirewalls] = useState<FirewallNode[]>(INITIAL_FIREWALL_NODES);
   const [edrSensors, setEdrSensors] = useState<EdrSensor[]>(INITIAL_EDR_SENSORS);
   const [telemetryEvents, setTelemetryEvents] = useState<TelemetryEvent[]>(INITIAL_TELEMETRY_STREAM);
@@ -240,6 +258,69 @@ function AppContent() {
   const [isPinging, setIsPinging] = useState<boolean>(false);
   const [isDeploying, setIsDeploying] = useState<boolean>(false);
   const [rpkiRouteMapRejections, setRpkiRouteMapRejections] = useState<RpkiRouteMapRejectionRequest[]>([]);
+  const topologyCanvasRef = useRef<HTMLDivElement | null>(null);
+  const [isExportingTopologyPdf, setIsExportingTopologyPdf] = useState<boolean>(false);
+  const [topologyPdfNotice, setTopologyPdfNotice] = useState<string | null>(null);
+
+  const getPrimaryTopologySvg = useCallback((): SVGSVGElement | null => {
+    const root = topologyCanvasRef.current;
+    if (!root) return null;
+    const svgs = Array.from(root.querySelectorAll('svg'));
+    let best: SVGSVGElement | null = null;
+    let bestArea = 0;
+    for (const svg of svgs) {
+      const rect = svg.getBoundingClientRect();
+      if (rect.width >= 280 && rect.height >= 140) {
+        const area = rect.width * rect.height;
+        if (area > bestArea) {
+          bestArea = area;
+          best = svg;
+        }
+      }
+    }
+    return best;
+  }, []);
+
+  const activeTopologyTitle =
+    topologySubView === 'threat_heatmap'
+      ? 'Global Network Topology & Real-Time Threat Density Heatmap'
+      : topologySubView === 'microsegmentation'
+      ? '4-Domain Microsegmentation Topology: IT, Datacenters, DMZ & OT/ICS'
+      : topologySubView === 'dark_fiber_resiliency'
+      ? 'Dark Fiber Resiliency Topology — DWDM, VXLAN & EVPN-BGP (D3.js)'
+      : topologySubView === 'global_fiber_audit'
+      ? 'Global Fiber Connectivity Audit — Subsea & Terrestrial Routes'
+      : topologySubView === 'bgp_ecmp_isis'
+      ? 'BGP (eBGP / EVPN), ECMP Multipath & IS-IS Underlay Peering'
+      : 'VXLAN & GENEVE Multi-Tenancy Overlay Reference Topologies';
+
+  const handleExportCombinedTopologyVectorPdf = async () => {
+    setIsExportingTopologyPdf(true);
+    setTopologyPdfNotice(null);
+    try {
+      const rpkiSvg = document.querySelector<SVGSVGElement>('svg[data-rpki-export-svg="true"]');
+      const topologySvg = getPrimaryTopologySvg();
+      const { exportTopologyAndRpkiVectorPdf } = await import('./utils/exportTopologyVectorPdf');
+      const result = await exportTopologyAndRpkiVectorPdf({
+        briefingTitle: 'AegisCore Executive Network Topology & RPKI Briefing',
+        activeTopologyLabel: activeTopologyTitle,
+        topologySvgElement: topologySvg,
+        rpkiSvgElement: rpkiSvg,
+        activeFiltersSummary: `Active View: ${topologySubView} · Multi-OS Firewalls: ${firewalls.length} · RPKI Rejections: ${rpkiRouteMapRejections.length}`,
+        firewallFleetCount: firewalls.length,
+        autoBlockConfig: DEFAULT_ADVANCED_ASN_AUTOBLOCK_CONFIG,
+        blockedAsns: INITIAL_HIGH_RISK_EE_SEA_ASNS.filter((a) => a.enabled),
+        theme: 'executive_dark',
+      });
+      setTopologyPdfNotice(
+        `Executive Vector PDF ready: ${result.filename} (${result.pageCount} lossless vector pages · SHA-256 ${result.digest})`
+      );
+    } catch {
+      setTopologyPdfNotice('Unable to generate Executive Vector PDF. Ensure a topology map is rendered.');
+    } finally {
+      setIsExportingTopologyPdf(false);
+    }
+  };
   const [globalDenyList, setGlobalDenyList] = useState<GlobalDenyListEntry[]>(
     INITIAL_GLOBAL_DENY_LIST
   );
@@ -555,6 +636,18 @@ function AppContent() {
     if (typeof window !== 'undefined') {
       window.location.hash = `#/app/${targetTab}`;
       window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const handleOpenPresentation = (slideIndex = 0) => {
+    setPresentationSlideIdx(slideIndex);
+    setIsPresentationOpen(true);
+  };
+
+  const handleClosePresentation = () => {
+    setIsPresentationOpen(false);
+    if (typeof window !== 'undefined' && window.location.hash.startsWith('#/presentation')) {
+      window.location.hash = viewMode === 'app' ? `#/app/${activeTab}` : '#/';
     }
   };
 
@@ -1585,7 +1678,33 @@ function AppContent() {
   };
 
   if (viewMode === 'landing') {
-    return <LandingPage onLaunchApp={handleLaunchApp} />;
+    return (
+      <Suspense
+        fallback={
+          <div className="min-h-screen bg-slate-950 text-slate-200 flex items-center justify-center">
+            <div className="flex items-center gap-3 px-4 py-2.5 rounded-lg border border-slate-800 bg-slate-900/90 text-xs font-mono">
+              <Loader2 className="w-4 h-4 text-cyan-400 animate-spin" />
+              <span>Initializing AegisCore Command Platform...</span>
+            </div>
+          </div>
+        }
+      >
+        <LandingPage
+          onLaunchApp={handleLaunchApp}
+          onOpenPresentation={handleOpenPresentation}
+        />
+        {isPresentationOpen && (
+          <ExecutivePresentationDeck
+            initialSlideIndex={presentationSlideIdx}
+            onClose={handleClosePresentation}
+            onJumpToModule={(tab) => {
+              handleClosePresentation();
+              handleLaunchApp(tab);
+            }}
+          />
+        )}
+      </Suspense>
+    );
   }
 
   const contextEntityLabel =
@@ -1601,6 +1720,18 @@ function AppContent() {
 
   return (
     <>
+      {isPresentationOpen && (
+        <Suspense fallback={null}>
+          <ExecutivePresentationDeck
+            initialSlideIndex={presentationSlideIdx}
+            onClose={handleClosePresentation}
+            onJumpToModule={(tab) => {
+              handleClosePresentation();
+              handleSetActiveTab(tab);
+            }}
+          />
+        </Suspense>
+      )}
       <TopNav
         activeTab={activeTab}
         setActiveTab={handleSetActiveTab}
@@ -1609,6 +1740,7 @@ function AppContent() {
         onOpenComplianceArtifacts={() => setIsComplianceArtifactsOpen(true)}
         onTriggerThreatSweep={handleTriggerThreatSweep}
         onReturnToLanding={handleReturnToLanding}
+        onOpenPresentation={() => handleOpenPresentation(0)}
         isAnalyzing={isAnalyzing}
         firewalls={firewalls}
         edrSensors={edrSensors}
@@ -1638,6 +1770,16 @@ function AppContent() {
             onNavigateTab={handleSetActiveTab}
             contextEntityLabel={contextEntityLabel}
           />
+          <Suspense
+            fallback={
+              <div className="min-h-[360px] rounded-xl border border-slate-800 bg-slate-900/60 flex items-center justify-center">
+                <div className="flex items-center gap-3 text-xs font-mono text-slate-300">
+                  <Loader2 className="w-4 h-4 text-cyan-400 animate-spin" />
+                  <span>Loading security workspace module...</span>
+                </div>
+              </div>
+            }
+          >
         {activeTab === 'overview' && (
           <SocOverview
             firewalls={firewalls}
@@ -1809,7 +1951,41 @@ function AppContent() {
                     : 'Interactive reader guide and 4 complexity-tiered sample network topology maps comparing VXLAN (RFC 7348) and GENEVE (RFC 8926) multi-tenant overlays, packet encapsulation, and PQC underlay hardening.'}
                 </p>
               </div>
-              <div className="inline-flex flex-wrap p-1 bg-slate-900 border border-slate-800 rounded-lg font-mono text-xs shrink-0 self-start gap-1">
+              <div className="flex flex-wrap items-center gap-2 self-start shrink-0">
+                <button
+                  type="button"
+                  onClick={() => void handleExportCombinedTopologyVectorPdf()}
+                  disabled={isExportingTopologyPdf}
+                  className="px-3.5 py-2 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-semibold text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-60"
+                >
+                  {isExportingTopologyPdf ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <FileDown className="w-3.5 h-3.5" />
+                  )}
+                  <span>
+                    {isExportingTopologyPdf
+                      ? 'Generating Vector PDF...'
+                      : 'Export Executive Vector PDF'}
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            {topologyPdfNotice && (
+              <div className="px-4 py-2.5 rounded-lg bg-slate-900 border border-cyan-800/80 text-xs font-mono text-cyan-300 flex items-center justify-between gap-2">
+                <span>{topologyPdfNotice}</span>
+                <button
+                  type="button"
+                  onClick={() => setTopologyPdfNotice(null)}
+                  className="text-slate-500 hover:text-slate-200 cursor-pointer"
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
+
+            <div className="inline-flex flex-wrap p-1 bg-slate-900 border border-slate-800 rounded-lg font-mono text-xs shrink-0 self-start gap-1">
                 <button
                   type="button"
                   onClick={() => setTopologySubView('threat_heatmap')}
@@ -1876,11 +2052,35 @@ function AppContent() {
                 >
                   BGP / ECMP / IS-IS Peering
                 </button>
-              </div>
             </div>
 
             <TopologyRpkiBgpOverlayD3
               activeRpkiRejections={rpkiRouteMapRejections}
+              getPrimaryTopologySvg={getPrimaryTopologySvg}
+              activeTopologyLabel={activeTopologyTitle}
+              firewallFleetCount={firewalls.length}
+              onAutoBlockGeoAsn={(req) => {
+                setRpkiRouteMapRejections((prev) => [
+                  req,
+                  ...prev.filter((r) => r.alertId !== req.alertId),
+                ]);
+                const targetFw =
+                  firewalls.find((f) => f.id === req.targetFirewallId) || firewalls[0];
+                if (targetFw) {
+                  const tableName =
+                    targetFw.activeDynamicTables[0]?.tableName || '<bruteforce>';
+                  handleInjectIpToTable(targetFw.id, tableName, req.prefix);
+                }
+                appendComplianceAuditEntry({
+                  actionType: 'FIREWALL_RULE_CHANGE',
+                  actorType: 'AI_AGENT',
+                  actorId: 'GEO-ASN-EE-SEA-AUTO-01',
+                  actorName: 'Automated Regional ASN Geofencing Engine',
+                  targetAsset: `${req.prefix} (AS${req.originAsn})`,
+                  summary: `Automatically blocked high-risk EE/SEA ASN prefix ${req.prefix} via BGP RTBH & dynamic firewall table.`,
+                  complianceRef: 'RFC 7999 / GEO-ASN-EE-SEA-AUTO-01',
+                });
+              }}
               onInitiateRpkiRouteMapRejection={(req) => {
                 setRpkiRouteMapRejections((prev) => [
                   req,
@@ -1898,34 +2098,43 @@ function AppContent() {
               }}
             />
 
-            {topologySubView === 'threat_heatmap' ? (
-              <ThreatDensityHeatmap
-                telemetryEvents={telemetryEvents}
-                firewalls={firewalls}
-                edrSensors={edrSensors}
-                onQuarantineIp={(ip) =>
-                  handleInjectIpToTable('fw-openbsd-01', '<bruteforce>', ip)
-                }
-                onInspectFirewalls={() => handleSetActiveTab('firewalls')}
-                onInspectEdr={() => handleSetActiveTab('edr')}
-                onSimulateEuropeSurge={handleSimulateEuropeSurge}
-              />
-            ) : topologySubView === 'microsegmentation' ? (
-              <MultiTenantTopologyGraph
-                telemetryEvents={telemetryEvents}
-                latestAnalysis={latestAnalysis}
-                edrSensors={edrSensors}
-              />
-            ) : topologySubView === 'dark_fiber_resiliency' ? (
-              <DarkFiberResiliencyTopology />
-            ) : topologySubView === 'global_fiber_audit' ? (
-              <GlobalFiberConnectivityAudit />
-            ) : topologySubView === 'bgp_ecmp_isis' ? (
-              <BgpEcmpIsisPeeringPanel />
-            ) : (
-              <VxlanGeneveMultiTenancyGuide />
-            )}
+            <div ref={topologyCanvasRef}>
+              {topologySubView === 'threat_heatmap' ? (
+                <ThreatDensityHeatmap
+                  telemetryEvents={telemetryEvents}
+                  firewalls={firewalls}
+                  edrSensors={edrSensors}
+                  onQuarantineIp={(ip) =>
+                    handleInjectIpToTable('fw-openbsd-01', '<bruteforce>', ip)
+                  }
+                  onInspectFirewalls={() => handleSetActiveTab('firewalls')}
+                  onInspectEdr={() => handleSetActiveTab('edr')}
+                  onSimulateEuropeSurge={handleSimulateEuropeSurge}
+                />
+              ) : topologySubView === 'microsegmentation' ? (
+                <MultiTenantTopologyGraph
+                  telemetryEvents={telemetryEvents}
+                  latestAnalysis={latestAnalysis}
+                  edrSensors={edrSensors}
+                />
+              ) : topologySubView === 'dark_fiber_resiliency' ? (
+                <DarkFiberResiliencyTopology />
+              ) : topologySubView === 'global_fiber_audit' ? (
+                <GlobalFiberConnectivityAudit />
+              ) : topologySubView === 'bgp_ecmp_isis' ? (
+                <BgpEcmpIsisPeeringPanel />
+              ) : (
+                <VxlanGeneveMultiTenancyGuide />
+              )}
+            </div>
           </div>
+        )}
+
+        {activeTab === 'routing_protocols' && (
+          <RoutingProtocolsEcmpHub
+            firewalls={firewalls}
+            onNavigateTab={handleSetActiveTab}
+          />
         )}
 
         {activeTab === 'architecture' && (
@@ -1963,6 +2172,31 @@ function AppContent() {
             edrSensors={edrSensors}
             telemetryEvents={telemetryEvents}
             playbooks={playbooks}
+            onNavigateTab={handleSetActiveTab}
+          />
+        )}
+
+        {activeTab === 'cyber_insurance' && (
+          <CyberInsuranceAssuranceHub
+            firewalls={firewalls}
+            edrSensors={edrSensors}
+            onNavigateTab={handleSetActiveTab}
+          />
+        )}
+
+        {activeTab === 'anssi_backup' && (
+          <AnssiBackupRestorePanel
+            firewalls={firewalls}
+            edrSensors={edrSensors}
+            onNavigateTab={handleSetActiveTab}
+          />
+        )}
+
+        {activeTab === 'full_circle_epc' && (
+          <FullCircleEpcHub
+            firewalls={firewalls}
+            edrSensors={edrSensors}
+            lifecycleAssets={lifecycleAssets}
             onNavigateTab={handleSetActiveTab}
           />
         )}
@@ -2364,6 +2598,7 @@ function AppContent() {
             }}
           />
         )}
+          </Suspense>
         </main>
       </TopNav>
 
@@ -2377,32 +2612,38 @@ function AppContent() {
         onChangeSpeed={setStreamSpeed}
       />
 
-      {/* Natural Language Multi-OS Rule Synthesizer Modal */}
-      <RuleConverterModal
-        isOpen={isRuleConverterOpen}
-        onClose={() => setIsRuleConverterOpen(false)}
-        onConvertRule={handleConvertRule}
-      />
+      {/* On-demand Modals & Drawers (loaded only when opened) */}
+      <Suspense fallback={null}>
+        {isRuleConverterOpen && (
+          <RuleConverterModal
+            isOpen={isRuleConverterOpen}
+            onClose={() => setIsRuleConverterOpen(false)}
+            onConvertRule={handleConvertRule}
+          />
+        )}
 
-      {/* Formatted Offline Compliance Report & Telemetry Export Modal */}
-      <ExportComplianceReportModal
-        isOpen={isExportReportOpen}
-        onClose={() => setIsExportReportOpen(false)}
-        latestAnalysis={latestAnalysis}
-        telemetryEvents={telemetryEvents}
-        firewalls={firewalls}
-        edrSensors={edrSensors}
-      />
+        {isExportReportOpen && (
+          <ExportComplianceReportModal
+            isOpen={isExportReportOpen}
+            onClose={() => setIsExportReportOpen(false)}
+            latestAnalysis={latestAnalysis}
+            telemetryEvents={telemetryEvents}
+            firewalls={firewalls}
+            edrSensors={edrSensors}
+          />
+        )}
 
-      {/* Encrypted SecNumCloud Compliance Artifacts Archival Drawer */}
-      <ComplianceArtifactsDrawer
-        isOpen={isComplianceArtifactsOpen}
-        onClose={() => setIsComplianceArtifactsOpen(false)}
-        lifecycleAssets={lifecycleAssets}
-        telemetryEvents={telemetryEvents}
-        latestAnalysis={latestAnalysis}
-        auditLogEntries={complianceAuditLog}
-      />
+        {isComplianceArtifactsOpen && (
+          <ComplianceArtifactsDrawer
+            isOpen={isComplianceArtifactsOpen}
+            onClose={() => setIsComplianceArtifactsOpen(false)}
+            lifecycleAssets={lifecycleAssets}
+            telemetryEvents={telemetryEvents}
+            latestAnalysis={latestAnalysis}
+            auditLogEntries={complianceAuditLog}
+          />
+        )}
+      </Suspense>
     </>
   );
 }

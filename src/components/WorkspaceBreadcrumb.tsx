@@ -28,7 +28,9 @@ const PARENT_DASHBOARD_MAP: Partial<Record<AppNavTab, AppNavTab>> = {
 
   // Architecture & Zero Trust
   architecture: 'overview',
+  full_circle_epc: 'architecture',
   topology: 'architecture',
+  routing_protocols: 'topology',
   ztna: 'architecture',
   file_gateway: 'ztna',
   pqc_readiness: 'ztna',
@@ -51,6 +53,8 @@ const PARENT_DASHBOARD_MAP: Partial<Record<AppNavTab, AppNavTab>> = {
   // Compliance, ESG & Investors
   dora_compliance: 'overview',
   nis2_recyf: 'overview',
+  cyber_insurance: 'overview',
+  anssi_backup: 'nis2_recyf',
   legal_vault: 'dora_compliance',
   chain_of_custody: 'legal_vault',
   six_sigma_qc: 'dora_compliance',

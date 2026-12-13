@@ -2,6 +2,10 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
   body {
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   }
@@ -9,6 +13,74 @@
   code, pre, .font-mono {
     font-family: 'JetBrains Mono', monospace;
     font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Marketing & Executive Presentation Surfaces */
+.marketing-hero-grid {
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.06) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+html.soc-light .marketing-hero-grid {
+  background-image:
+    linear-gradient(to right, rgba(15, 23, 42, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.05) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+.marketing-showcase-card {
+  transition:
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+.marketing-showcase-card:hover {
+  transform: translate3d(0, -2px, 0);
+  border-color: rgba(34, 211, 238, 0.45);
+}
+
+@keyframes presentationSlideEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(14px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.presentation-slide-enter {
+  animation: presentationSlideEnter 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: opacity, transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .presentation-slide-enter {
+    animation: none;
+  }
+  .marketing-showcase-card:hover {
+    transform: none;
+  }
+}
+
+@media print {
+  @page {
+    size: landscape;
+    margin: 0.4in;
+  }
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 }
 
@@ -352,7 +424,7 @@ html.soc-light .fw-fleet-card:focus-visible {
   animation: svgNodePulseRing 2.5s cubic-bezier(0.16, 1, 0.3, 1) infinite;
 }
 
-/* Subtle fade-in transition animation for newly ingested ThreatIntelFeed items */
+/* Smooth pulsing transition animation for newly ingested ThreatIntelFeed items & ASN lookups */
 @keyframes threatFeedFadeIn {
   0% {
     opacity: 0;
@@ -364,35 +436,126 @@ html.soc-light .fw-fleet-card:focus-visible {
   }
 }
 
-@keyframes threatFeedIngestHighlight {
+@keyframes threatFeedIngestPulse {
   0% {
-    background-color: rgba(34, 211, 238, 0.14);
+    background-color: rgba(34, 211, 238, 0.22);
+    box-shadow: inset 0 0 0 1px rgba(34, 211, 238, 0.55);
+  }
+  25% {
+    background-color: rgba(34, 211, 238, 0.08);
+    box-shadow: inset 0 0 0 1px rgba(34, 211, 238, 0.22);
+  }
+  50% {
+    background-color: rgba(34, 211, 238, 0.2);
+    box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.48);
+  }
+  75% {
+    background-color: rgba(34, 211, 238, 0.06);
+    box-shadow: inset 0 0 0 1px rgba(34, 211, 238, 0.16);
   }
   100% {
     background-color: transparent;
+    box-shadow: inset 0 0 0 1px transparent;
   }
 }
 
-@keyframes threatFeedIngestHighlightLight {
+@keyframes threatFeedIngestPulseLight {
   0% {
-    background-color: rgba(2, 132, 199, 0.12);
+    background-color: rgba(2, 132, 199, 0.18);
+    box-shadow: inset 0 0 0 1px rgba(2, 132, 199, 0.48);
+  }
+  30% {
+    background-color: rgba(2, 132, 199, 0.06);
+    box-shadow: inset 0 0 0 1px rgba(2, 132, 199, 0.18);
+  }
+  55% {
+    background-color: rgba(2, 132, 199, 0.15);
+    box-shadow: inset 0 0 0 1px rgba(2, 132, 199, 0.36);
   }
   100% {
     background-color: transparent;
+    box-shadow: inset 0 0 0 1px transparent;
+  }
+}
+
+@keyframes asnLookupIngestPulse {
+  0% {
+    opacity: 0.72;
+    transform: translate3d(0, -3px, 0);
+    box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.48);
+    border-color: rgba(56, 189, 248, 0.9);
+  }
+  35% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    box-shadow: 0 0 0 6px rgba(56, 189, 248, 0);
+    border-color: rgba(34, 211, 238, 0.55);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.36);
+    border-color: rgba(16, 185, 129, 0.72);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    box-shadow: 0 0 0 6px rgba(16, 185, 129, 0);
+  }
+}
+
+@keyframes worldMapIngestRipple {
+  0% {
+    opacity: 0.88;
+    transform: scale(0.75);
+  }
+  65% {
+    opacity: 0.25;
+    transform: scale(2.15);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.65);
+  }
+}
+
+@keyframes asnPeerArcFlow {
+  0% {
+    stroke-dashoffset: 32;
+  }
+  100% {
+    stroke-dashoffset: 0;
   }
 }
 
 .threat-feed-item-fade-in {
   animation:
-    threatFeedFadeIn 420ms cubic-bezier(0.16, 1, 0.3, 1) both,
-    threatFeedIngestHighlight 1.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+    threatFeedFadeIn 380ms cubic-bezier(0.16, 1, 0.3, 1) both,
+    threatFeedIngestPulse 2.4s cubic-bezier(0.4, 0, 0.2, 1) both;
   will-change: opacity, transform;
 }
 
 html.soc-light .threat-feed-item-fade-in {
   animation:
-    threatFeedFadeIn 420ms cubic-bezier(0.16, 1, 0.3, 1) both,
-    threatFeedIngestHighlightLight 1.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+    threatFeedFadeIn 380ms cubic-bezier(0.16, 1, 0.3, 1) both,
+    threatFeedIngestPulseLight 2.4s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+.asn-lookup-ingest-pulse {
+  animation: asnLookupIngestPulse 1.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity, box-shadow;
+}
+
+.world-map-ingest-ripple {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: worldMapIngestRipple 2.2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.asn-peer-arc-flow {
+  stroke-dasharray: 6 4;
+  animation: asnPeerArcFlow 1.6s linear infinite;
 }
 
 /* Subtle staggered fade-in transition for ThreatIntelFeed table rows when filters update */
@@ -503,6 +666,214 @@ html.soc-light .risk-score-badge-critical-ingested svg {
   color: #ffffff !important;
 }
 
+/* ============================================================================
+   BLACKOPS TACTICAL CTI MAP: PULSE WAVES, GLOWING PARTICLES & RADAR SWEEP
+   Compositor-only transform/opacity/filter animations for real-time threat nodes
+   ============================================================================ */
+@keyframes ctiSonarPulseRing {
+  0% {
+    opacity: 0.92;
+    transform: scale(0.92);
+  }
+  55% {
+    opacity: 0.34;
+    transform: scale(2.15);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.95);
+  }
+}
+
+@keyframes ctiCoreGlowBreath {
+  0%, 100% {
+    opacity: 0.88;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.09);
+  }
+}
+
+@keyframes ctiParticleOrbitCw {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ctiParticleOrbitCcw {
+  0% {
+    transform: rotate(360deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes ctiParticleSparkTwinkle {
+  0%, 100% {
+    opacity: 0.32;
+    transform: scale(0.72);
+  }
+  45% {
+    opacity: 1;
+    transform: scale(1.38);
+  }
+  75% {
+    opacity: 0.65;
+    transform: scale(1.05);
+  }
+}
+
+@keyframes ctiArcEnergyStream {
+  0% {
+    stroke-dashoffset: 48;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes ctiRadarSweepRotate {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ctiTargetLockSpin {
+  0% {
+    transform: rotate(0deg) scale(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: rotate(180deg) scale(1.08);
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(360deg) scale(1);
+    opacity: 0.9;
+  }
+}
+
+.cti-node-pulse-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ctiSonarPulseRing 2.1s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.cti-node-pulse-ring-critical {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ctiSonarPulseRing 1.55s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.cti-node-pulse-ring-delay {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ctiSonarPulseRing 2.1s cubic-bezier(0.16, 1, 0.3, 1) 0.95s infinite;
+  will-change: transform, opacity;
+}
+
+.cti-node-pulse-ring-critical-delay {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ctiSonarPulseRing 1.55s cubic-bezier(0.16, 1, 0.3, 1) 0.72s infinite;
+  will-change: transform, opacity;
+}
+
+.cti-node-core-glow {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ctiCoreGlowBreath 2.2s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.cti-particle-orbit-cw {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ctiParticleOrbitCw 7.5s linear infinite;
+  will-change: transform;
+}
+
+.cti-particle-orbit-ccw {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ctiParticleOrbitCcw 10.5s linear infinite;
+  will-change: transform;
+}
+
+.cti-particle-spark {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ctiParticleSparkTwinkle 1.65s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.cti-arc-energy-stream {
+  stroke-dasharray: 7 5;
+  animation: ctiArcEnergyStream 1.15s linear infinite;
+}
+
+.cti-arc-energy-stream-focused {
+  stroke-dasharray: 10 4;
+  animation: ctiArcEnergyStream 0.72s linear infinite;
+}
+
+.cti-hub-shield-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ctiTargetLockSpin 9s linear infinite;
+  will-change: transform, opacity;
+}
+
+.cti-target-lock-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ctiTargetLockSpin 6.5s linear infinite;
+  will-change: transform, opacity;
+}
+
+.cti-blackops-radar-sweep {
+  position: absolute;
+  inset: -45%;
+  pointer-events: none;
+  background: conic-gradient(
+    from 0deg at 50% 50%,
+    rgba(34, 211, 238, 0.14) 0deg,
+    rgba(34, 211, 238, 0.04) 26deg,
+    transparent 62deg,
+    transparent 360deg
+  );
+  animation: ctiRadarSweepRotate 9.5s linear infinite;
+  will-change: transform;
+}
+
+html.soc-light .cti-blackops-radar-sweep {
+  background: conic-gradient(
+    from 0deg at 50% 50%,
+    rgba(2, 132, 199, 0.1) 0deg,
+    rgba(2, 132, 199, 0.03) 26deg,
+    transparent 62deg,
+    transparent 360deg
+  );
+}
+
+.cti-blackops-scan-grid {
+  background-image:
+    linear-gradient(to right, rgba(34, 211, 238, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(34, 211, 238, 0.045) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .telemetry-event-slide-in,
   .telemetry-card-pulse-critical,
@@ -524,7 +895,23 @@ html.soc-light .risk-score-badge-critical-ingested svg {
   .svg-node-pulse-ring,
   .threat-feed-item-fade-in,
   .threat-feed-row-stagger,
-  .risk-score-badge-critical-ingested {
+  .asn-lookup-ingest-pulse,
+  .world-map-ingest-ripple,
+  .asn-peer-arc-flow,
+  .risk-score-badge-critical-ingested,
+  .cti-node-pulse-ring,
+  .cti-node-pulse-ring-critical,
+  .cti-node-pulse-ring-delay,
+  .cti-node-pulse-ring-critical-delay,
+  .cti-node-core-glow,
+  .cti-particle-orbit-cw,
+  .cti-particle-orbit-ccw,
+  .cti-particle-spark,
+  .cti-arc-energy-stream,
+  .cti-arc-energy-stream-focused,
+  .cti-hub-shield-ring,
+  .cti-target-lock-ring,
+  .cti-blackops-radar-sweep {
     animation: none;
   }
 

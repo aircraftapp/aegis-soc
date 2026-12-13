@@ -15,6 +15,7 @@ import {
   Lock,
   CheckCircle2,
   Ticket,
+  Radar,
 } from 'lucide-react';
 import { TelemetryEvent } from '../types/security';
 import { factualWorldLand, factualCountryBorders } from '../utils/geoCartography';
@@ -529,6 +530,7 @@ export const GlobalCtiIntelligenceMap: React.FC<GlobalCtiIntelligenceMapProps> =
     },
   ]);
   const [ticketNotice, setTicketNotice] = useState<string | null>(null);
+  const [showTelemetryFx, setShowTelemetryFx] = useState<boolean>(true);
 
   // Live telemetry amplification from the SOC stream
   const liveBlockedBoost = useMemo(
@@ -741,7 +743,7 @@ export const GlobalCtiIntelligenceMap: React.FC<GlobalCtiIntelligenceMapProps> =
           selectionRing: '#f8fafc',
         };
 
-    // 1. Base geography layer
+    // 1. Base geography layer (BlackOps tactical dark cartography)
     const geoLayer = rootG.select<SVGGElement>('.layer-geo');
     geoLayer.selectAll('*').remove();
 
@@ -751,7 +753,7 @@ export const GlobalCtiIntelligenceMap: React.FC<GlobalCtiIntelligenceMapProps> =
       .attr('y', -120)
       .attr('width', SVG_WIDTH + 240)
       .attr('height', SVG_HEIGHT + 240)
-      .attr('fill', palette.ocean);
+      .attr('fill', isSocLight ? palette.ocean : 'url(#cti-ocean-vignette)');
 
     geoLayer
       .append('path')
@@ -759,16 +761,17 @@ export const GlobalCtiIntelligenceMap: React.FC<GlobalCtiIntelligenceMapProps> =
       .attr('d', geoPath as unknown as string)
       .attr('fill', 'none')
       .attr('stroke', palette.graticule)
-      .attr('stroke-width', 0.5 / Math.sqrt(zoomK))
-      .attr('stroke-opacity', isSocLight ? 0.9 : 0.65);
+      .attr('stroke-width', 0.45 / Math.sqrt(zoomK))
+      .attr('stroke-opacity', isSocLight ? 0.85 : 0.48)
+      .attr('stroke-dasharray', '2 3');
 
     geoLayer
       .append('path')
       .datum(factualWorldLand)
       .attr('d', geoPath as unknown as string)
-      .attr('fill', palette.landFill)
-      .attr('stroke', palette.landStroke)
-      .attr('stroke-width', 0.85 / Math.sqrt(zoomK));
+      .attr('fill', isSocLight ? palette.landFill : '#0b1324')
+      .attr('stroke', isSocLight ? palette.landStroke : '#1e3a5f')
+      .attr('stroke-width', 0.9 / Math.sqrt(zoomK));
 
     geoLayer
       .append('path')
@@ -777,9 +780,9 @@ export const GlobalCtiIntelligenceMap: React.FC<GlobalCtiIntelligenceMapProps> =
       .attr('fill', 'none')
       .attr('stroke', palette.borderStroke)
       .attr('stroke-width', 0.45 / Math.sqrt(zoomK))
-      .attr('stroke-opacity', 0.8);
+      .attr('stroke-opacity', isSocLight ? 0.8 : 0.6);
 
-    // 2. Geodesic Attribution Arcs Layer
+    // 2. Geodesic Attribution Arcs + Glowing Telemetry Photon Streams Layer
     const arcLayer = rootG.select<SVGGElement>('.layer-arcs');
     arcLayer.selectAll('*').remove();
 
@@ -788,6 +791,7 @@ export const GlobalCtiIntelligenceMap: React.FC<GlobalCtiIntelligenceMapProps> =
         .line<[number, number]>()
         .curve(d3.curveCatmullRom.alpha(0.5));
 
+      let arcIndex = 0;
       clusters.forEach((cluster) => {
         const actor = THREAT_ACTORS.find((a) => a.id === cluster.dominantActorId);
         const strokeColor = actor
@@ -805,31 +809,80 @@ export const GlobalCtiIntelligenceMap: React.FC<GlobalCtiIntelligenceMapProps> =
 
           const interp = d3.geoInterpolate(cluster.lngLat, hub.coords);
           const pts: [number, number][] = [];
-          const steps = 22;
+          const steps = 24;
           for (let i = 0; i <= steps; i++) {
             const p = projection(interp(i / steps));
             if (p) pts.push(p);
           }
 
           if (pts.length >= 2) {
+            const pathD = lineGen(pts) || '';
+            const arcId = `cti-arc-${arcIndex++}`;
+
+            // Ambient glowing trajectory under-halo
+            if (showTelemetryFx && !isSocLight) {
+              arcLayer
+                .append('path')
+                .attr('d', pathD)
+                .attr('fill', 'none')
+                .attr('stroke', strokeColor)
+                .attr('stroke-width', (isFocused ? 4.4 : 2.6) / Math.sqrt(zoomK))
+                .attr('stroke-opacity', isFocused ? 0.34 : 0.16)
+                .attr('filter', 'url(#cti-particle-glow)');
+            }
+
+            // Primary animated strike vector line
             arcLayer
               .append('path')
-              .attr('d', lineGen(pts) || '')
+              .attr('id', arcId)
+              .attr('d', pathD)
               .attr('fill', 'none')
               .attr('stroke', strokeColor)
-              .attr('stroke-width', (isFocused ? 2.2 : 1.15) / Math.sqrt(zoomK))
-              .attr('stroke-opacity', isFocused ? 0.92 : isSocLight ? 0.55 : 0.42)
-              .attr('stroke-dasharray', isFocused ? 'none' : '4 3');
+              .attr('stroke-width', (isFocused ? 2.1 : 1.15) / Math.sqrt(zoomK))
+              .attr('stroke-opacity', isFocused ? 0.96 : isSocLight ? 0.62 : 0.54)
+              .attr(
+                'class',
+                showTelemetryFx
+                  ? isFocused
+                    ? 'cti-arc-energy-stream-focused'
+                    : 'cti-arc-energy-stream'
+                  : ''
+              );
+
+            // Glowing telemetry particle packets streaking along geodesic strike arc
+            if (showTelemetryFx) {
+              const packetCount = isFocused || cluster.severity === 'critical' ? 2 : 1;
+              const baseDuration =
+                cluster.severity === 'critical' ? 2.2 : cluster.severity === 'high' ? 2.9 : 3.6;
+
+              for (let pIdx = 0; pIdx < packetCount; pIdx++) {
+                const particle = arcLayer
+                  .append('circle')
+                  .attr('r', (isFocused ? 3.2 : 2.35) / Math.sqrt(zoomK))
+                  .attr('fill', '#ffffff')
+                  .attr('stroke', strokeColor)
+                  .attr('stroke-width', 1.4 / Math.sqrt(zoomK))
+                  .attr('filter', isSocLight ? null : 'url(#cti-particle-glow)')
+                  .attr('pointer-events', 'none');
+
+                particle
+                  .append('animateMotion')
+                  .attr('dur', `${(baseDuration + (arcIndex % 3) * 0.35).toFixed(2)}s`)
+                  .attr('begin', `${(pIdx * (baseDuration / packetCount) + (arcIndex % 5) * 0.25).toFixed(2)}s`)
+                  .attr('repeatCount', 'indefinite')
+                  .attr('path', pathD);
+              }
+            }
           }
         });
       });
     }
 
-    // 3. Monitored AegisCore Infrastructure Hubs Layer
+    // 3. Monitored AegisCore Sovereign Hubs Layer (with tactical defense halo)
     const hubLayer = rootG.select<SVGGElement>('.layer-hubs');
     hubLayer.selectAll('*').remove();
 
-    MONITORED_INFRA_HUBS.forEach((hub) => {
+    MONITORED_INFRA_HUBS.forEach((hub, hubIdx) => {
       const pt = projection(hub.coords);
       if (!pt) return;
 
@@ -837,16 +890,31 @@ export const GlobalCtiIntelligenceMap: React.FC<GlobalCtiIntelligenceMapProps> =
         .append('g')
         .attr('transform', `translate(${pt[0]}, ${pt[1]})`);
 
-      const size = 5.5 / Math.sqrt(zoomK);
+      const size = 5.6 / Math.sqrt(zoomK);
+
+      // Rotating dashed tactical defense shield ring
+      if (showTelemetryFx) {
+        g.append('circle')
+          .attr('r', size * 2.05)
+          .attr('fill', 'none')
+          .attr('stroke', palette.hubFill)
+          .attr('stroke-width', 0.9 / Math.sqrt(zoomK))
+          .attr('stroke-opacity', isSocLight ? 0.55 : 0.62)
+          .attr('stroke-dasharray', `${3 / Math.sqrt(zoomK)} ${2.4 / Math.sqrt(zoomK)}`)
+          .attr('class', 'cti-hub-shield-ring')
+          .style('animation-delay', `${(hubIdx * 0.45).toFixed(2)}s`);
+      }
+
       // Diamond marker for monitored sovereign infrastructure
       g.append('path')
         .attr('d', `M 0 ${-size} L ${size} 0 L 0 ${size} L ${-size} 0 Z`)
         .attr('fill', palette.hubFill)
         .attr('stroke', palette.hubStroke)
-        .attr('stroke-width', 1.2 / Math.sqrt(zoomK));
+        .attr('stroke-width', 1.2 / Math.sqrt(zoomK))
+        .attr('filter', showTelemetryFx && !isSocLight ? 'url(#cti-hub-glow)' : null);
 
       g.append('text')
-        .attr('x', size + 3 / Math.sqrt(zoomK))
+        .attr('x', size + 4.5 / Math.sqrt(zoomK))
         .attr('y', 3 / Math.sqrt(zoomK))
         .attr('font-size', `${9.5 / Math.sqrt(zoomK)}px`)
         .attr('font-family', 'JetBrains Mono, monospace')
@@ -858,14 +926,14 @@ export const GlobalCtiIntelligenceMap: React.FC<GlobalCtiIntelligenceMapProps> =
         .text(hub.shortLabel);
     });
 
-    // 4. Localized Attack Source Clusters Layer
+    // 4. Localized Attack Source Clusters Layer (Custom CSS Pulses + Glowing Orbiting Particles)
     const clusterLayer = rootG.select<SVGGElement>('.layer-clusters');
     clusterLayer.selectAll('*').remove();
 
     const maxBlocked = d3.max(clusters, (c) => c.totalBlocked) || 5000;
-    const radiusScale = d3.scaleSqrt().domain([500, maxBlocked]).range([6.5, 19]);
+    const radiusScale = d3.scaleSqrt().domain([500, maxBlocked]).range([6.5, 18.5]);
 
-    clusters.forEach((cluster) => {
+    clusters.forEach((cluster, clusterIdx) => {
       const actor = THREAT_ACTORS.find((a) => a.id === cluster.dominantActorId);
       const fillColor = actor
         ? isSocLight
@@ -875,7 +943,9 @@ export const GlobalCtiIntelligenceMap: React.FC<GlobalCtiIntelligenceMapProps> =
           ? '#be123c'
           : '#f43f5e';
       const isSelected = activeCluster?.id === cluster.id;
+      const isCritical = cluster.severity === 'critical';
       const baseR = radiusScale(cluster.totalBlocked) / Math.sqrt(zoomK);
+      const scaleInv = 1 / Math.sqrt(zoomK);
 
       const g = clusterLayer
         .append('g')
@@ -888,29 +958,97 @@ export const GlobalCtiIntelligenceMap: React.FC<GlobalCtiIntelligenceMapProps> =
         .on('mouseenter', () => setHoveredClusterId(cluster.id))
         .on('mouseleave', () => setHoveredClusterId((prev) => (prev === cluster.id ? null : prev)));
 
+      // Dual staggered custom CSS sonar pulse waves radiating from active real-time telemetry node
+      if (showTelemetryFx) {
+        g.append('circle')
+          .attr('r', baseR * 1.12)
+          .attr('fill', fillColor)
+          .attr('fill-opacity', isSocLight ? 0.14 : 0.22)
+          .attr('stroke', fillColor)
+          .attr('stroke-width', (isCritical ? 1.5 : 1.05) * scaleInv)
+          .attr('stroke-opacity', 0.85)
+          .attr('class', isCritical ? 'cti-node-pulse-ring-critical' : 'cti-node-pulse-ring')
+          .style('animation-delay', `${((clusterIdx % 5) * 0.28).toFixed(2)}s`)
+          .attr('pointer-events', 'none');
+
+        g.append('circle')
+          .attr('r', baseR * 1.12)
+          .attr('fill', 'none')
+          .attr('stroke', fillColor)
+          .attr('stroke-width', 0.9 * scaleInv)
+          .attr('stroke-opacity', 0.7)
+          .attr(
+            'class',
+            isCritical ? 'cti-node-pulse-ring-critical-delay' : 'cti-node-pulse-ring-delay'
+          )
+          .style('animation-delay', `${(((clusterIdx % 5) * 0.28) + (isCritical ? 0.72 : 0.95)).toFixed(2)}s`)
+          .attr('pointer-events', 'none');
+
+        // Glowing orbiting particle field around active threat telemetry node
+        const orbitRadius = baseR * 1.95;
+        const particleCount = isCritical ? 4 : cluster.severity === 'high' ? 3 : 2;
+        const orbitGroup = g
+          .append('g')
+          .attr('class', clusterIdx % 2 === 0 ? 'cti-particle-orbit-cw' : 'cti-particle-orbit-ccw')
+          .style('animation-duration', `${(isCritical ? 5.8 : 8.4) + (clusterIdx % 3) * 1.1}s`)
+          .attr('pointer-events', 'none');
+
+        for (let i = 0; i < particleCount; i++) {
+          const angle = (i * (Math.PI * 2)) / particleCount + clusterIdx * 0.7;
+          const px = Math.cos(angle) * orbitRadius;
+          const py = Math.sin(angle) * orbitRadius;
+          orbitGroup
+            .append('circle')
+            .attr('cx', px)
+            .attr('cy', py)
+            .attr('r', (i === 0 ? 2.4 : 1.7) * scaleInv)
+            .attr('fill', i === 0 ? '#ffffff' : fillColor)
+            .attr('stroke', fillColor)
+            .attr('stroke-width', 0.8 * scaleInv)
+            .attr('filter', isSocLight ? null : 'url(#cti-particle-glow)')
+            .attr('class', 'cti-particle-spark')
+            .style('animation-delay', `${(i * 0.42).toFixed(2)}s`);
+        }
+      }
+
       // Concentric outer density halo
       g.append('circle')
-        .attr('r', baseR * 1.65)
+        .attr('r', baseR * 1.55)
         .attr('fill', fillColor)
-        .attr('fill-opacity', isSelected ? 0.28 : isSocLight ? 0.18 : 0.2)
+        .attr('fill-opacity', isSelected ? 0.28 : isSocLight ? 0.16 : 0.18)
         .attr('stroke', fillColor)
-        .attr('stroke-opacity', isSelected ? 0.9 : 0.45)
-        .attr('stroke-width', (isSelected ? 1.5 : 0.8) / Math.sqrt(zoomK));
+        .attr('stroke-opacity', isSelected ? 0.95 : 0.48)
+        .attr('stroke-width', (isSelected ? 1.5 : 0.8) * scaleInv);
 
-      // Core cluster circle
+      // Tactical rotating target-lock reticle on the active selected node
+      if (isSelected) {
+        const lockR = baseR * 2.15;
+        g.append('circle')
+          .attr('r', lockR)
+          .attr('fill', 'none')
+          .attr('stroke', palette.selectionRing)
+          .attr('stroke-width', 1.35 * scaleInv)
+          .attr('stroke-dasharray', `${5.5 * scaleInv} ${4.5 * scaleInv}`)
+          .attr('class', showTelemetryFx ? 'cti-target-lock-ring' : '')
+          .attr('pointer-events', 'none');
+      }
+
+      // Core cluster circle with luminous BlackOps glow
       g.append('circle')
         .attr('r', baseR)
         .attr('fill', fillColor)
-        .attr('fill-opacity', 0.92)
+        .attr('fill-opacity', 0.95)
         .attr('stroke', isSelected ? palette.selectionRing : isSocLight ? '#ffffff' : '#020617')
-        .attr('stroke-width', (isSelected ? 2.2 : 1.1) / Math.sqrt(zoomK));
+        .attr('stroke-width', (isSelected ? 2.2 : 1.15) * scaleInv)
+        .attr('filter', showTelemetryFx && !isSocLight ? 'url(#cti-node-glow)' : null)
+        .attr('class', showTelemetryFx ? 'cti-node-core-glow' : '');
 
       // Cluster source count label inside proportional circle
       if (cluster.origins.length > 1 || baseR * Math.sqrt(zoomK) >= 9) {
         g.append('text')
           .attr('text-anchor', 'middle')
           .attr('dominant-baseline', 'central')
-          .attr('font-size', `${(cluster.origins.length > 1 ? 9.5 : 8) / Math.sqrt(zoomK)}px`)
+          .attr('font-size', `${(cluster.origins.length > 1 ? 9.5 : 8) * scaleInv}px`)
           .attr('font-family', 'JetBrains Mono, monospace')
           .attr('font-weight', '700')
           .attr('fill', palette.clusterText)
@@ -968,7 +1106,7 @@ export const GlobalCtiIntelligenceMap: React.FC<GlobalCtiIntelligenceMapProps> =
           .text(tkt.ticketId);
       });
     }
-  }, [clusters, activeCluster, geoPath, projection, showArcs, showTicketsOnMap, ctiTickets, isSocLight, zoomK]);
+  }, [clusters, activeCluster, geoPath, projection, showArcs, showTelemetryFx, showTicketsOnMap, ctiTickets, isSocLight, zoomK]);
 
   const handleZoomStep = (factor: number) => {
     if (!svgRef.current || !zoomBehaviorRef.current) return;
@@ -1072,15 +1210,53 @@ export const GlobalCtiIntelligenceMap: React.FC<GlobalCtiIntelligenceMapProps> =
     ? THREAT_ACTORS.find((a) => a.id === activeCluster.dominantActorId)
     : null;
 
+  // Visual telemetry analytics for BlackOps graphic HUD cards
+  const severityBreakdown = useMemo(() => {
+    const critical = clusters.filter((c) => c.severity === 'critical').length;
+    const high = clusters.filter((c) => c.severity === 'high').length;
+    const medium = clusters.filter((c) => c.severity === 'medium').length;
+    const total = Math.max(1, critical + high + medium);
+    return { critical, high, medium, total };
+  }, [clusters]);
+
+  const actorVelocitySeries = useMemo(() => {
+    const map = new Map<string, { id: string; short: string; color: string; pps: number; blocked: number }>();
+    THREAT_ACTORS.forEach((a) => {
+      map.set(a.id, {
+        id: a.id,
+        short: a.name.split(' ')[0],
+        color: isSocLight ? a.lightColor : a.darkColor,
+        pps: 0,
+        blocked: 0,
+      });
+    });
+    activeOrigins.forEach((o) => {
+      const entry = map.get(o.actorId);
+      if (entry) {
+        entry.pps += o.velocityPps;
+        entry.blocked += o.blockedEvents;
+      }
+    });
+    const list = Array.from(map.values()).sort((a, b) => b.pps - a.pps);
+    const maxPps = Math.max(1, ...list.map((x) => x.pps));
+    return { list, maxPps };
+  }, [activeOrigins, isSocLight]);
+
+  const quarantinedNodePct = useMemo(() => {
+    if (activeOrigins.length === 0) return 0;
+    const q = activeOrigins.filter((o) => quarantinedIps.includes(o.sampleIp)).length;
+    return Math.round((q / activeOrigins.length) * 100);
+  }, [activeOrigins, quarantinedIps]);
+
   return (
-    <section className="bg-slate-900 border border-slate-800 rounded-xl p-6 space-y-5">
-      {/* Header & Map Controls */}
+    <section className="bg-slate-900 border border-slate-800 rounded-xl p-5 sm:p-6 space-y-5">
+      {/* Compact BlackOps Command Header & Map Controls */}
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-slate-800 pb-4">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-slate-400">
-            <span className="text-cyan-400 font-semibold">D3.js Global CTI Intelligence Engine</span>
+            <span className="text-cyan-400 font-semibold">Global CTI Command Surface</span>
             <span aria-hidden="true">·</span>
-            <span>Threat Actor Attribution &amp; Localized Attack Source Clustering</span>
+            <span className="tabular-nums">{clusters.length} Active Nodes</span>
             <span aria-hidden="true">·</span>
             <span className="tabular-nums">Zoom {zoomK.toFixed(1)}x</span>
           </div>
@@ -1088,16 +1264,13 @@ export const GlobalCtiIntelligenceMap: React.FC<GlobalCtiIntelligenceMapProps> =
             <Globe className="w-5 h-5 text-cyan-400 shrink-0" />
             <span>Global CTI Intelligence Map</span>
           </h2>
-          <p className="text-xs text-slate-400 max-w-3xl">
-            Projects real-time attributed threat actor campaigns and localized ASN attack clusters against AegisCore-monitored sovereign infrastructure hubs. Zoom in or tune cluster radius to split regional clusters into city-level origins.
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0 font-mono text-xs">
           <div className="flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5">
             <Layers className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
             <label htmlFor="cti-cluster-radius" className="text-[11px] text-slate-400 whitespace-nowrap">
-              Cluster Radius:
+              Radius:
             </label>
             <input
               id="cti-cluster-radius"
@@ -1116,6 +1289,19 @@ export const GlobalCtiIntelligenceMap: React.FC<GlobalCtiIntelligenceMapProps> =
 
           <button
             type="button"
+            onClick={() => setShowTelemetryFx((prev) => !prev)}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border transition-colors whitespace-nowrap cursor-pointer ${
+              showTelemetryFx
+                ? 'bg-emerald-950 border-emerald-700 text-emerald-300 font-semibold'
+                : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <Radar className="w-3.5 h-3.5 shrink-0" />
+            <span>{showTelemetryFx ? 'Pulses & Particles: ON' : 'Pulses & Particles: OFF'}</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setShowArcs((prev) => !prev)}
             className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border transition-colors whitespace-nowrap cursor-pointer ${
               showArcs
@@ -1123,8 +1309,8 @@ export const GlobalCtiIntelligenceMap: React.FC<GlobalCtiIntelligenceMapProps> =
                 : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
             }`}
           >
-            <Crosshair className="w-3.5 h-3.5" />
-            <span>{showArcs ? 'Attack Arcs: ON' : 'Attack Arcs: OFF'}</span>
+            <Crosshair className="w-3.5 h-3.5 shrink-0" />
+            <span>{showArcs ? 'Strike Arcs: ON' : 'Strike Arcs: OFF'}</span>
           </button>
 
           <button
@@ -1136,9 +1322,9 @@ export const GlobalCtiIntelligenceMap: React.FC<GlobalCtiIntelligenceMapProps> =
                 : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
             }`}
           >
-            <Ticket className="w-3.5 h-3.5 text-rose-400" />
+            <Ticket className="w-3.5 h-3.5 text-rose-400 shrink-0" />
             <span>
-              SOC Tickets ({ctiTickets.filter((t) => t.status !== 'RESOLVED').length})
+              Tickets ({ctiTickets.filter((t) => t.status !== 'RESOLVED').length})
             </span>
           </button>
 
@@ -1185,7 +1371,7 @@ export const GlobalCtiIntelligenceMap: React.FC<GlobalCtiIntelligenceMapProps> =
               : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
           }`}
         >
-          All Attributed Actors ({INITIAL_ATTACK_ORIGINS.length} origins)
+          All Actors ({INITIAL_ATTACK_ORIGINS.length})
         </button>
 
         {THREAT_ACTORS.map((actor) => {
@@ -1213,64 +1399,292 @@ export const GlobalCtiIntelligenceMap: React.FC<GlobalCtiIntelligenceMapProps> =
         })}
       </div>
 
-      {/* 4-Column CTI Intelligence Summary KPIs */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 font-mono">
-        <div className="bg-slate-950 border border-slate-800 rounded-lg p-3.5">
-          <div className="text-[11px] text-slate-400 font-sans">Active Source Clusters</div>
-          <div className="text-xl font-bold text-slate-100 mt-1 tabular-nums">
-            {clusters.length}
-            <span className="text-xs font-normal text-slate-400 ml-1.5">
-              ({activeOrigins.length} ASN origins)
+      {/* BlackOps Graphic-First Tactical Telemetry Strip (SVG Gauges, Equalizer & Shield Ring) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 font-mono">
+        {/* Graphic 1: Semicircular Threat Node Severity Gauge */}
+        <div className="bg-slate-950 border border-slate-800 rounded-xl p-3.5 flex items-center justify-between gap-3">
+          <div className="space-y-1 min-w-0">
+            <div className="text-[11px] text-slate-400 font-sans">Threat Telemetry Nodes</div>
+            <div className="text-2xl font-bold text-slate-100 tabular-nums leading-none">
+              {clusters.length}
+            </div>
+            <div className="text-[10px] text-slate-400 tabular-nums">
+              <span className="text-rose-400 font-semibold">{severityBreakdown.critical} Crit</span>
+              <span aria-hidden="true"> · </span>
+              <span className="text-amber-400 font-semibold">{severityBreakdown.high} High</span>
+              <span aria-hidden="true"> · </span>
+              <span className="text-cyan-400 font-semibold">{severityBreakdown.medium} Med</span>
+            </div>
+          </div>
+          <svg
+            viewBox="0 0 92 56"
+            className="w-24 h-14 shrink-0"
+            aria-label="Threat node severity radial arc gauge"
+          >
+            <path
+              d="M 10 48 A 36 36 0 0 1 82 48"
+              fill="none"
+              stroke={isSocLight ? '#cbd5e1' : '#1e293b'}
+              strokeWidth="8"
+              strokeLinecap="round"
+            />
+            <path
+              d="M 10 48 A 36 36 0 0 1 82 48"
+              fill="none"
+              stroke="#f43f5e"
+              strokeWidth="8"
+              strokeLinecap="round"
+              strokeDasharray={`${Math.round((severityBreakdown.critical / severityBreakdown.total) * 113)} 114`}
+            />
+            <path
+              d="M 10 48 A 36 36 0 0 1 82 48"
+              fill="none"
+              stroke="#f59e0b"
+              strokeWidth="8"
+              strokeDasharray={`${Math.round((severityBreakdown.high / severityBreakdown.total) * 113)} 114`}
+              strokeDashoffset={`-${Math.round((severityBreakdown.critical / severityBreakdown.total) * 113)}`}
+            />
+            <text
+              x="46"
+              y="44"
+              textAnchor="middle"
+              fontSize="11"
+              fontWeight="700"
+              fill={isSocLight ? '#0f172a' : '#f8fafc'}
+            >
+              {activeOrigins.length} ASNs
+            </text>
+          </svg>
+        </div>
+
+        {/* Graphic 2: Live Threat Actor Velocity Waveform Equalizer */}
+        <div className="bg-slate-950 border border-slate-800 rounded-xl p-3.5 flex items-center justify-between gap-3">
+          <div className="space-y-1 min-w-0">
+            <div className="text-[11px] text-slate-400 font-sans">Peak Strike Velocity</div>
+            <div className="text-2xl font-bold text-amber-400 tabular-nums leading-none">
+              {(totalVelocityPps / 1000).toFixed(1)}k
+              <span className="text-xs font-normal text-slate-400 ml-1">pps</span>
+            </div>
+            <div className="text-[10px] text-slate-400 tabular-nums">
+              {totalBlockedEvents.toLocaleString()} blocked pkts
+            </div>
+          </div>
+          <svg
+            viewBox="0 0 96 52"
+            className="w-24 h-13 shrink-0"
+            aria-label="Threat actor packet velocity equalizer graphic"
+          >
+            {actorVelocitySeries.list.map((item, i) => {
+              const barH = Math.max(6, Math.round((item.pps / actorVelocitySeries.maxPps) * 40));
+              const x = 4 + i * 15;
+              const y = 46 - barH;
+              return (
+                <g key={item.id}>
+                  <rect
+                    x={x}
+                    y={6}
+                    width={10}
+                    height={40}
+                    rx={2}
+                    fill={isSocLight ? '#e2e8f0' : '#0f172a'}
+                  />
+                  <rect
+                    x={x}
+                    y={y}
+                    width={10}
+                    height={barH}
+                    rx={2}
+                    fill={item.color}
+                    fillOpacity={0.9}
+                  />
+                  <rect
+                    x={x}
+                    y={Math.max(4, y - 3)}
+                    width={10}
+                    height={2}
+                    rx={1}
+                    fill="#ffffff"
+                    fillOpacity={0.85}
+                  />
+                </g>
+              );
+            })}
+          </svg>
+        </div>
+
+        {/* Graphic 3: Proportional Actor Attribution Share Bar */}
+        <div className="bg-slate-950 border border-slate-800 rounded-xl p-3.5 flex flex-col justify-between gap-2">
+          <div className="flex items-center justify-between text-[11px]">
+            <span className="text-slate-400 font-sans">Actor Volume Share</span>
+            <span className="text-rose-400 font-bold tabular-nums">
+              {actorVelocitySeries.list[0]?.short || 'APT'} Peak
             </span>
           </div>
-        </div>
-
-        <div className="bg-slate-950 border border-slate-800 rounded-lg p-3.5">
-          <div className="text-[11px] text-slate-400 font-sans">Blocked Attributed Events</div>
-          <div className="text-xl font-bold text-rose-400 mt-1 tabular-nums">
-            {totalBlockedEvents.toLocaleString()}
+          <div className="w-full h-3.5 rounded-md overflow-hidden flex bg-slate-900 border border-slate-800">
+            {actorVelocitySeries.list
+              .filter((a) => a.blocked > 0)
+              .map((a) => {
+                const pct = Math.max(4, Math.round((a.blocked / Math.max(1, totalBlockedEvents)) * 100));
+                return (
+                  <div
+                    key={a.id}
+                    title={`${a.short}: ${a.blocked.toLocaleString()} blocked`}
+                    style={{ width: `${pct}%`, backgroundColor: a.color }}
+                    className="h-full border-r border-slate-950/70 last:border-r-0"
+                  />
+                );
+              })}
+          </div>
+          <div className="grid grid-cols-3 gap-1.5 text-[10px] text-slate-400 tabular-nums">
+            {actorVelocitySeries.list.slice(0, 3).map((a) => (
+              <div key={a.id} className="truncate flex items-center gap-1">
+                <span
+                  className="w-1.5 h-1.5 rounded-full shrink-0"
+                  style={{ backgroundColor: a.color }}
+                />
+                <span className="truncate text-slate-300">{a.short}</span>
+              </div>
+            ))}
           </div>
         </div>
 
-        <div className="bg-slate-950 border border-slate-800 rounded-lg p-3.5">
-          <div className="text-[11px] text-slate-400 font-sans">Peak Threat Velocity</div>
-          <div className="text-xl font-bold text-amber-400 mt-1 tabular-nums">
-            {totalVelocityPps.toLocaleString()} pps
+        {/* Graphic 4: 6-Hub Sovereign Defense Shield Ring */}
+        <div className="bg-slate-950 border border-slate-800 rounded-xl p-3.5 flex items-center justify-between gap-3">
+          <div className="space-y-1 min-w-0">
+            <div className="text-[11px] text-slate-400 font-sans">Sovereign Shield</div>
+            <div className="text-2xl font-bold text-emerald-400 tabular-nums leading-none">
+              {MONITORED_INFRA_HUBS.length}/{MONITORED_INFRA_HUBS.length}
+            </div>
+            <div className="text-[10px] text-slate-400 tabular-nums">
+              {quarantinedNodePct}% origins quarantined
+            </div>
           </div>
-        </div>
-
-        <div className="bg-slate-950 border border-slate-800 rounded-lg p-3.5">
-          <div className="text-[11px] text-slate-400 font-sans">Protected Sovereign Hubs</div>
-          <div className="text-xl font-bold text-emerald-400 mt-1 tabular-nums">
-            {MONITORED_INFRA_HUBS.length} / {MONITORED_INFRA_HUBS.length} Defended
-          </div>
+          <svg
+            viewBox="0 0 60 60"
+            className="w-14 h-14 shrink-0"
+            aria-label="Sovereign hub 6-node defense ring"
+          >
+            <circle
+              cx="30"
+              cy="30"
+              r="22"
+              fill="none"
+              stroke={isSocLight ? '#cbd5e1' : '#1e293b'}
+              strokeWidth="4"
+            />
+            <circle
+              cx="30"
+              cy="30"
+              r="22"
+              fill="none"
+              stroke="#10b981"
+              strokeWidth="4"
+              strokeDasharray="19 4"
+              strokeLinecap="round"
+            />
+            <circle
+              cx="30"
+              cy="30"
+              r="14"
+              fill="none"
+              stroke="#22d3ee"
+              strokeWidth="2.5"
+              strokeDasharray={`${Math.max(8, Math.round((quarantinedNodePct / 100) * 88))} 88`}
+              transform="rotate(-90 30 30)"
+            />
+            <polygon
+              points="30,22 36,30 30,38 24,30"
+              fill="#22d3ee"
+            />
+          </svg>
         </div>
       </div>
 
-      {/* Main Split: D3 Cartographic SVG Canvas + Threat Actor Cluster Inspection Dossier */}
+      {/* Main Split: D3 BlackOps Cartographic SVG Canvas + Threat Actor Cluster Inspection Dossier */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-        {/* Left: D3 SVG Projection Canvas */}
+        {/* Left: D3 SVG Projection Canvas with Radar Sweep & Glowing Particle Filters */}
         <div className="xl:col-span-8 relative rounded-xl border border-slate-800 overflow-hidden bg-slate-950">
-          <svg
-            ref={svgRef}
-            data-theme-aware="true"
-            viewBox={`0 0 ${SVG_WIDTH} ${SVG_HEIGHT}`}
-            className="w-full h-[360px] sm:h-[440px] block select-none"
-            role="img"
-            aria-label="D3.js Global CTI Intelligence Map visualizing threat actor attribution and localized attack source clusters"
-          >
-            <g className="cti-zoom-layer">
-              <g className="layer-geo" />
-              <g className="layer-arcs" />
-              <g className="layer-hubs" />
-              <g className="layer-clusters" />
-              <g className="layer-tickets" />
-            </g>
-          </svg>
+          <div className="relative overflow-hidden">
+            {/* Subtle BlackOps Radar Sweep Beam */}
+            {showTelemetryFx && (
+              <div
+                aria-hidden="true"
+                className="cti-blackops-radar-sweep"
+              />
+            )}
+
+            {/* Tactical Corner Crosshair Reticles */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute top-2.5 left-2.5 w-4 h-4 border-t-2 border-l-2 border-cyan-400/50 z-10"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute top-2.5 right-2.5 w-4 h-4 border-t-2 border-r-2 border-cyan-400/50 z-10"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute bottom-2.5 left-2.5 w-4 h-4 border-b-2 border-l-2 border-cyan-400/50 z-10"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute bottom-2.5 right-2.5 w-4 h-4 border-b-2 border-r-2 border-cyan-400/50 z-10"
+            />
+
+            <svg
+              ref={svgRef}
+              data-theme-aware="true"
+              viewBox={`0 0 ${SVG_WIDTH} ${SVG_HEIGHT}`}
+              className="w-full h-[380px] sm:h-[470px] block select-none relative z-0"
+              role="img"
+              aria-label="D3.js Global CTI Intelligence Map visualizing real-time pulsing threat telemetry nodes, glowing particle streams, and localized attack source clusters"
+            >
+              <defs>
+                <radialGradient id="cti-ocean-vignette" cx="50%" cy="46%" r="64%">
+                  <stop offset="0%" stopColor="#071122" />
+                  <stop offset="68%" stopColor="#030916" />
+                  <stop offset="100%" stopColor="#02050d" />
+                </radialGradient>
+
+                <filter id="cti-node-glow" x="-60%" y="-60%" width="220%" height="220%">
+                  <feGaussianBlur stdDeviation="3.4" result="blur" />
+                  <feMerge>
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+
+                <filter id="cti-particle-glow" x="-120%" y="-120%" width="340%" height="340%">
+                  <feGaussianBlur stdDeviation="2.6" result="blur" />
+                  <feMerge>
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+
+                <filter id="cti-hub-glow" x="-80%" y="-80%" width="260%" height="260%">
+                  <feGaussianBlur stdDeviation="2.8" result="blur" />
+                  <feMerge>
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+              </defs>
+
+              <g className="cti-zoom-layer">
+                <g className="layer-geo" />
+                <g className="layer-arcs" />
+                <g className="layer-hubs" />
+                <g className="layer-clusters" />
+                <g className="layer-tickets" />
+              </g>
+            </svg>
+          </div>
 
           {/* Hover Tooltip Overlay */}
           {hoveredCluster && (
-            <div className="pointer-events-none absolute top-3 left-3 max-w-xs rounded-lg bg-slate-900/95 border border-slate-700 p-3 shadow-xl text-xs space-y-1">
+            <div className="pointer-events-none absolute top-4 left-4 z-20 max-w-xs rounded-lg bg-slate-900/95 border border-cyan-500/40 p-3 shadow-xl text-xs space-y-1">
               <div className="font-bold text-slate-100">{hoveredCluster.label}</div>
               <div className="font-mono text-[11px] text-cyan-400">
                 {THREAT_ACTORS.find((a) => a.id === hoveredCluster.dominantActorId)?.name} ·{' '}
@@ -1288,14 +1702,18 @@ export const GlobalCtiIntelligenceMap: React.FC<GlobalCtiIntelligenceMapProps> =
             <div className="flex flex-wrap items-center gap-4">
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rotate-45 inline-block bg-cyan-400 border border-slate-700" />
-                <span>AegisCore Sovereign Hub</span>
+                <span>Sovereign Hub</span>
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full inline-block bg-rose-500" />
-                <span>Localized Attack Source Cluster (sized by volume)</span>
+                <span className="w-2.5 h-2.5 rounded-full inline-block bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.85)]" />
+                <span>Pulsing Threat Telemetry Node + Orbiting Particles</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-4 h-0.5 inline-block bg-amber-400" />
+                <span>Live Photon Strike Vector</span>
               </span>
             </div>
-            <span>Drag to pan · Scroll to zoom &amp; decluster</span>
+            <span>Drag pan · Scroll zoom</span>
           </div>
         </div>
 

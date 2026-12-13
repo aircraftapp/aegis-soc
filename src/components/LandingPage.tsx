@@ -29,6 +29,14 @@ import {
   ClipboardCheck,
   Activity,
   FileSpreadsheet,
+  Presentation,
+  Download,
+  Sun,
+  Moon,
+  GitFork,
+  HardDrive,
+  RefreshCw,
+  Layers,
 } from 'lucide-react';
 import { AppNavTab } from './TopNav';
 import {
@@ -52,19 +60,36 @@ import {
 } from '../data/outscalePartnershipData';
 import { useI18n, SUPPORTED_LANGUAGES } from '../i18n/translations';
 import { useFirebase } from '../context/FirebaseContext';
+import { useTheme } from '../context/ThemeContext';
 import { AegisCoreLogo } from './AegisCoreLogo';
 import { HeroNetworkTrafficCanvas } from './HeroNetworkTrafficCanvas';
-import { LandingPaymentCheckoutSection } from './LandingPaymentCheckoutSection';
+import { exportExecutiveDeckPdf } from './ExecutivePresentationDeck';
+import {
+  CheckoutPrefillConfig,
+  LandingPaymentCheckoutSection,
+} from './LandingPaymentCheckoutSection';
+import {
+  CisoExecutiveConversionSection,
+  ExecutiveBillingCycle,
+  ExecutivePlanId,
+} from './CisoExecutiveConversionSection';
+import { LandingInvestorVideoSection } from './LandingInvestorVideoSection';
 import defenseRackVaultImg from '../assets/images/defense_rack_hardware_vault_1796239627468.jpg';
 import tradeFinanceCorridorImg from '../assets/images/trade_finance_corridor_1795984748932.jpg';
 
 interface LandingPageProps {
   onLaunchApp: (initialTab?: AppNavTab) => void;
+  onOpenPresentation?: (initialSlideIndex?: number) => void;
 }
 
-export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
+export const LandingPage: React.FC<LandingPageProps> = ({
+  onLaunchApp,
+  onOpenPresentation,
+}) => {
   const { lang, setLang, t } = useI18n();
-  const { user, signInWithGoogle, submitPartnerInquiry } = useFirebase();
+  const { user, isSigningIn, signInWithGoogle, signOutUser, submitPartnerInquiry } = useFirebase();
+  const { theme, setTheme } = useTheme();
+  const [checkoutPrefill, setCheckoutPrefill] = useState<CheckoutPrefillConfig | null>(null);
   const [email, setEmail] = useState('');
   const [organization, setOrganization] = useState('');
   const [investorRole, setInvestorRole] = useState('CISO / Enterprise Security Architect');
@@ -79,6 +104,23 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
   const [activeVehicleId, setActiveVehicleId] = useState<string>(PROJECT_TRADE_FINANCE_VEHICLES[0].id);
   const [activePartnerId, setActivePartnerId] = useState<StrategicPartnerId>('outscale');
   const [activeBriefingIdx, setActiveBriefingIdx] = useState<number>(0);
+
+  const handleProceedToExecutiveCheckout = (config: {
+    planId: ExecutivePlanId;
+    nodeCount: number;
+    billingCycle: ExecutiveBillingCycle;
+  }) => {
+    setCheckoutPrefill({
+      planId: config.planId,
+      nodeCount: config.nodeCount,
+      billingCycle: config.billingCycle,
+      nonce: Date.now(),
+    });
+    const target = document.getElementById('investors-billing');
+    if (target) {
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
 
   // Interactive Regulatory Compliance tab
   const [activeFrameworkId, setActiveFrameworkId] = useState<RegulatoryFrameworkSpec['id']>('NIS2');
@@ -297,6 +339,29 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
             </div>
 
             <div className="pt-3 border-t border-slate-800 grid grid-cols-2 gap-2 text-xs font-mono">
+              {onOpenPresentation && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMobileNavOpen(false);
+                    onOpenPresentation(0);
+                  }}
+                  className="col-span-2 px-3 py-2 rounded-lg bg-cyan-500/15 border border-cyan-500/45 text-cyan-200 font-semibold text-left flex items-center justify-between transition-colors"
+                >
+                  <span>Present 10-Slide Executive Deck</span>
+                  <Presentation className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMobileNavOpen(false);
+                  onLaunchApp('routing_protocols');
+                }}
+                className="px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 hover:border-cyan-500/50 text-cyan-300 text-left truncate transition-colors"
+              >
+                {t.consoleNav.tabs.routing_protocols}
+              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -306,16 +371,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
                 className="px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 hover:border-cyan-500/50 text-cyan-300 text-left truncate transition-colors"
               >
                 {t.consoleNav.tabs.architecture}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsMobileNavOpen(false);
-                  onLaunchApp('cti_maps');
-                }}
-                className="px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 hover:border-cyan-500/50 text-cyan-300 text-left truncate transition-colors"
-              >
-                {t.consoleNav.tabs.cti_maps}
               </button>
             </div>
 
@@ -347,29 +402,68 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
 
       <main id="top">
         {/* Section 1: Military-Grade Sovereign Defense Command Hero */}
-        <section className="max-w-7xl mx-auto px-6 pt-10 pb-16 lg:pt-16 lg:pb-20">
-          {/* Top Domain Metadata & Language Selector Bar (preserves strict 3-zone header contract) */}
+        <section className="marketing-hero-grid border-b border-slate-800/70">
+          <div className="max-w-7xl mx-auto px-6 pt-10 pb-16 lg:pt-16 lg:pb-20">
+          {/* Top Domain Metadata, Theme Toggle, Cloud Identity & Language Selector Bar (preserves strict 3-zone header contract) */}
           <div className="flex flex-wrap items-center justify-between gap-4 pb-6 mb-10 border-b border-slate-800/80">
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-mono text-slate-400">
               <span className="text-amber-400 font-semibold">{t.hero.kicker}</span>
             </div>
-            <div className="flex items-center gap-1.5 text-xs font-mono">
-              <Languages className="w-3.5 h-3.5 text-slate-500 mr-1" />
-              {SUPPORTED_LANGUAGES.map((opt) => (
+            <div className="flex flex-wrap items-center gap-3 text-xs font-mono">
+              <button
+                type="button"
+                onClick={() => setTheme(theme === 'soc-light' ? 'dark' : 'soc-light')}
+                className="inline-flex items-center gap-1.5 pr-3 border-r border-slate-800 text-[11px] text-slate-300 hover:text-cyan-300 cursor-pointer whitespace-nowrap"
+                title="Switch daylight / dark presentation theme"
+              >
+                {theme === 'soc-light' ? (
+                  <Moon className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                ) : (
+                  <Sun className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                )}
+                <span>{theme === 'soc-light' ? 'Dark Mode' : 'Light Mode'}</span>
+              </button>
+              {user ? (
+                <div className="inline-flex items-center gap-2 pr-3 border-r border-slate-800 text-[11px]">
+                  <Cloud className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <span className="text-emerald-300 max-w-[180px] truncate">{user.email}</span>
+                  <button
+                    type="button"
+                    onClick={() => void signOutUser()}
+                    className="text-slate-400 hover:text-slate-200 underline cursor-pointer whitespace-nowrap"
+                  >
+                    Sign out
+                  </button>
+                </div>
+              ) : (
                 <button
-                  key={opt.code}
                   type="button"
-                  onClick={() => setLang(opt.code)}
-                  className={`px-2 py-0.5 rounded transition-colors cursor-pointer ${
-                    lang === opt.code
-                      ? 'bg-slate-800 text-cyan-300 font-bold border border-cyan-500/40'
-                      : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                  title={opt.nativeName}
+                  onClick={() => void signInWithGoogle()}
+                  disabled={isSigningIn}
+                  className="inline-flex items-center gap-1.5 pr-3 border-r border-slate-800 text-[11px] text-cyan-300 hover:text-cyan-200 cursor-pointer whitespace-nowrap disabled:opacity-50"
                 >
-                  {opt.label}
+                  <Cloud className="w-3.5 h-3.5 shrink-0" />
+                  <span>{isSigningIn ? 'Signing in...' : 'Google Sign-In (Cloud Sync)'}</span>
                 </button>
-              ))}
+              )}
+              <div className="flex items-center gap-1.5">
+                <Languages className="w-3.5 h-3.5 text-slate-500 mr-1" />
+                {SUPPORTED_LANGUAGES.map((opt) => (
+                  <button
+                    key={opt.code}
+                    type="button"
+                    onClick={() => setLang(opt.code)}
+                    className={`px-2 py-0.5 rounded transition-colors cursor-pointer ${
+                      lang === opt.code
+                        ? 'bg-slate-800 text-cyan-300 font-bold border border-cyan-500/40'
+                        : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                    title={opt.nativeName}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -420,32 +514,43 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
               </div>
 
               <div className="space-y-5">
-                <div className="flex flex-wrap items-center gap-5">
+                <div className="flex flex-wrap items-center gap-3.5">
                   <button
                     type="button"
                     onClick={() => onLaunchApp('overview')}
-                    className="px-6 py-3 text-sm font-semibold text-slate-950 bg-cyan-400 hover:bg-cyan-300 rounded-lg transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-2 cursor-pointer"
+                    className="px-5 py-3 text-sm font-semibold text-slate-950 bg-cyan-400 hover:bg-cyan-300 rounded-lg transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-2 cursor-pointer"
                   >
                     <span>{t.hero.primaryCta}</span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
 
-                  <a
-                    href="#investors-billing"
-                    className="text-sm font-medium text-emerald-300 hover:text-emerald-200 transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 underline underline-offset-4 decoration-emerald-700 hover:decoration-emerald-400"
-                  >
-                    <span>Pricing &amp; Direct Checkout</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </a>
+                  {onOpenPresentation && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenPresentation(0)}
+                      className="px-4 py-3 text-sm font-semibold text-slate-100 bg-slate-900 hover:bg-slate-800 border border-cyan-500/45 rounded-lg transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-2 cursor-pointer"
+                    >
+                      <Presentation className="w-4 h-4 text-cyan-400" />
+                      <span>Present 10-Slide Deck</span>
+                    </button>
+                  )}
 
                   <button
                     type="button"
-                    onClick={() => onLaunchApp('nis2_recyf')}
-                    className="text-sm font-medium text-slate-300 hover:text-cyan-300 transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 underline underline-offset-4 decoration-slate-700 hover:decoration-cyan-400 cursor-pointer"
+                    onClick={exportExecutiveDeckPdf}
+                    className="text-sm font-medium text-emerald-300 hover:text-emerald-200 transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 underline underline-offset-4 decoration-emerald-700 hover:decoration-emerald-400 cursor-pointer"
                   >
-                    <span>NIS2 &amp; RéCyF SI Hub</span>
-                    <ArrowUpRight className="w-4 h-4" />
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Download Deck PDF</span>
                   </button>
+
+                  <a
+                    href="#executive-roi"
+                    className="text-sm font-medium text-slate-300 hover:text-cyan-300 transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 underline underline-offset-4 decoration-slate-700 hover:decoration-cyan-400"
+                  >
+                    <span>C-Suite ROI</span>
+                    <ArrowUpRight className="w-4 h-4" />
+                  </a>
                 </div>
 
                 {/* Unboxed Sovereign Assurance Line */}
@@ -506,7 +611,163 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
               </div>
             </div>
           </div>
+          </div>
         </section>
+
+        {/* Executive Marketing Showcase & Interactive Presentation Suite */}
+        <section
+          id="executive-presentation"
+          className="max-w-7xl mx-auto px-6 py-16 lg:py-20 border-b border-slate-800/80 space-y-10"
+        >
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+            <div className="max-w-3xl space-y-2.5">
+              <div className="text-xs font-mono text-cyan-400 font-semibold">
+                Executive Marketing &amp; Boardroom Presentation Suite
+              </div>
+              <h2
+                className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-100"
+                style={{ textWrap: 'balance' }}
+              >
+                Present the Full Sovereign Defense Architecture in One Click
+              </h2>
+              <p className="text-sm text-slate-400 leading-relaxed">
+                Run a widescreen 10-slide boardroom presentation with speaker notes, projector light/dark mode, and offline 16:9 PDF export—or jump straight into any live interactive engineering module below.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              {onOpenPresentation && (
+                <button
+                  type="button"
+                  onClick={() => onOpenPresentation(0)}
+                  className="px-4 py-2.5 text-xs font-semibold text-slate-950 bg-cyan-400 hover:bg-cyan-300 rounded-lg transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Presentation className="w-4 h-4" />
+                  <span>Start Fullscreen Presentation</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={exportExecutiveDeckPdf}
+                className="px-4 py-2.5 text-xs font-semibold text-slate-200 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-lg transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Download className="w-4 h-4 text-emerald-400" />
+                <span>Export 10-Slide PDF</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Asymmetric 6-Pillar Marketing Bento Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-5">
+            {[
+              {
+                span: 'lg:col-span-6',
+                num: '01',
+                slideIdx: 4,
+                tab: 'routing_protocols' as AppNavTab,
+                icon: GitFork,
+                meta: '26 Router & IEEE Protocols · IS-IS · OSPF · DOI/ISBN Glossary',
+                title: 'ECMP, WCMP/DLB, IS-IS, OSPF & Routing Control Plane Lab',
+                desc: 'Interactive 5-tuple ECMP hash & polarization simulator, IS-IS NSAP/NET builder, OSPF cost/LSA workbench, <50ms TI-LFA failover diagram, and verified IEEE/DOI/ISBN technical glossary.',
+              },
+              {
+                span: 'lg:col-span-6',
+                num: '02',
+                slideIdx: 5,
+                tab: 'anssi_backup' as AppNavTab,
+                icon: HardDrive,
+                meta: 'ANSSI 3-2-1-1-0 · Atempo Tina/Miria/Lina · SecNumCloud 3.2',
+                title: 'ANSSI-Certified & Atempo Sovereign Backup & Restore',
+                desc: 'Live Atempo telemetry connectors, automated 5-point recovery point validation sweeps, isolated Clean-Room AD recovery drills, and SHA-256 hash-chained verification logs.',
+              },
+              {
+                span: 'lg:col-span-4',
+                num: '03',
+                slideIdx: 6,
+                tab: 'cyber_insurance' as AppNavTab,
+                icon: ShieldCheck,
+                meta: 'Chubb · Beazley · AXA XL · Coalition · LMA5567',
+                title: 'Cyber Insurance & Continuous Assurance',
+                desc: 'Map live telemetry to underwriter controls, model 18–35% renewal premium credits, and export signed broker evidence binders.',
+              },
+              {
+                span: 'lg:col-span-4',
+                num: '04',
+                slideIdx: 7,
+                tab: 'full_circle_epc' as AppNavTab,
+                icon: RefreshCw,
+                meta: '8 Phases · 32 Stage Gates · FIDIC Silver & Yellow',
+                title: 'Full-Circle EPC (360°) Infrastructure Delivery',
+                desc: 'Closed-loop Engineering, Procurement, Construction, FAT/SAT/FAC Commissioning, Cyber Ops, and NIST 800-88 circular decommissioning.',
+              },
+              {
+                span: 'lg:col-span-4',
+                num: '05',
+                slideIdx: 2,
+                tab: 'architecture' as AppNavTab,
+                icon: Layers,
+                meta: 'HLD + LLD · OpenBSD PF · Linux eBPF · ML-KEM-768',
+                title: 'Unified Multi-OS Firewall & HLD/LLD Blueprint',
+                desc: 'Full High-Level & Low-Level Design covering kernel fast-path packet processing, ZTNA post-quantum tunnels, and HA clustering.',
+              },
+            ].map((card) => {
+              const Icon = card.icon;
+              return (
+                <div
+                  key={card.num}
+                  className={`${card.span} marketing-showcase-card rounded-xl bg-slate-900/90 border border-slate-800 p-6 flex flex-col justify-between gap-5`}
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2 text-xs font-mono text-slate-400">
+                      <span className="text-cyan-400 font-semibold">{card.num}.</span>
+                      <span className="truncate">{card.meta}</span>
+                    </div>
+                    <h3 className="text-base sm:text-lg font-semibold text-slate-100 leading-snug">
+                      {card.title}
+                    </h3>
+                    <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
+                      {card.desc}
+                    </p>
+                  </div>
+
+                  <div className="pt-4 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-3">
+                    <button
+                      type="button"
+                      onClick={() => onLaunchApp(card.tab)}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-cyan-300 hover:text-cyan-200 transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      <span>Open Live Module</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                    {onOpenPresentation && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenPresentation(card.slideIdx)}
+                        className="inline-flex items-center gap-1 text-xs font-mono text-slate-400 hover:text-slate-100 transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        <Presentation className="w-3.5 h-3.5" />
+                        <span>Slide 0{card.slideIdx + 1}</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Executive Briefing Video & Institutional Investor Thesis */}
+        <LandingInvestorVideoSection
+          onOpenInvestorRoom={() => onLaunchApp('billing')}
+          onOpenRedTeam={() => onLaunchApp('red_team')}
+          onOpenMatrixOfFlows={() => onLaunchApp('telemetry_matrix')}
+        />
+
+        {/* CISO & C-Suite Executive Business Case, ROI Payback Calculator & Fast-Track Procurement */}
+        <CisoExecutiveConversionSection
+          onProceedToCheckout={handleProceedToExecutiveCheckout}
+          onOpenSecurityConsole={() => onLaunchApp('overview')}
+        />
 
         {/* New Release Capabilities Bento Grid: Operational Governance, AI/OT Integrations & Compliance Exports */}
         <section className="max-w-7xl mx-auto px-6 py-16 lg:py-20 border-t border-slate-800/80 space-y-10">
@@ -1792,6 +2053,79 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
               ))}
             </div>
           </div>
+
+          {/* Cyber Assurance & Cyber Insurance Underwriting Readiness Callout */}
+          <div className="rounded-xl border border-emerald-500/30 bg-slate-900/75 p-6 space-y-5">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="space-y-1.5 max-w-3xl">
+                <div className="text-xs font-mono uppercase tracking-wider text-emerald-400">
+                  Cyber Assurance &amp; Tier-1 Cyber Insurance Underwriting Readiness
+                </div>
+                <h3 className="text-lg sm:text-xl font-bold text-slate-100 tracking-tight">
+                  Built to Satisfy Chubb, Beazley, AXA XL, Coalition, Travelers &amp; Munich Re
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
+                  Insurers have shifted from static questionnaires to evidence-based underwriting. AegisCore’s <strong className="text-slate-200">Continuous Control Monitoring (CCM)</strong> eliminates “attestation gap” claim denials across all 7 mandatory underwriting controls—while sealing SHA-256 forensic attribution evidence to navigate <strong className="text-slate-200">Lloyd’s LMA5567 / LMA5569</strong> cyber-war exclusions.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => onLaunchApp('cyber_insurance')}
+                  className="px-4 py-2.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/45 text-xs font-semibold text-emerald-200 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Cyber Insurance &amp; Assurance Hub</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onLaunchApp('full_circle_epc')}
+                  className="px-4 py-2.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/45 text-xs font-semibold text-cyan-200 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Building2 className="w-3.5 h-3.5 text-cyan-400" />
+                  <span>Full-Circle EPC (360°)</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onLaunchApp('anssi_backup')}
+                  className="px-4 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold text-slate-100 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Archive className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>ANSSI Backup &amp; Atempo</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 border-t border-slate-800/80 text-xs">
+              <div className="p-4 rounded-lg bg-slate-950/70 border border-slate-800 space-y-1.5">
+                <div className="font-mono text-[11px] uppercase tracking-wider text-cyan-400">
+                  ANSSI 3-2-1-1-0 &amp; Atempo Clean-Room Restore
+                </div>
+                <p className="text-slate-300 leading-relaxed">
+                  Non-AD-joined Atempo (Tina/Miria/Lina) backups, SecNumCloud 3.2 Compliance-Mode WORM, Eviden/Prim’X CSPN encryption, offline LTO-9 air-gap, and tested AD forest recovery.
+                </p>
+              </div>
+              <div className="p-4 rounded-lg bg-slate-950/70 border border-slate-800 space-y-1.5">
+                <div className="font-mono text-[11px] uppercase tracking-wider text-emerald-400">
+                  6 Assurance Frameworks Unified
+                </div>
+                <p className="text-slate-300 leading-relaxed">
+                  Collect cryptographic proof once to satisfy NIST CSF 2.0 (Govern), ISO/IEC 27001, SOC 2 Type II, Cyber Essentials Plus, EU DORA, and NIS2 simultaneously.
+                </p>
+              </div>
+              <div className="p-4 rounded-lg bg-slate-950/70 border border-slate-800 space-y-1.5">
+                <div className="font-mono text-[11px] uppercase tracking-wider text-amber-400">
+                  SHA-256 Broker Evidence Binder
+                </div>
+                <p className="text-slate-300 leading-relaxed">
+                  Export verifiable underwriting JSON packs and CFO renewal briefs to negotiate preferred pricing, lower retentions, and zero ransomware coinsurance.
+                </p>
+              </div>
+            </div>
+          </div>
         </section>
 
         {/* Section 3c: Strategic Sovereign Cloud & Cybersecurity Partner Ecosystem */}
@@ -2265,6 +2599,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
           {/* Integrated Pricing Tiers & Live Multi-Rail Payment Checkout */}
           <LandingPaymentCheckoutSection
             onLaunchBillingRoom={() => onLaunchApp('billing')}
+            prefillConfig={checkoutPrefill}
           />
 
           {/* Target MVP Design-Partner Profiles (Zero Named Clients) */}
@@ -2603,6 +2938,27 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLaunchApp }) => {
               className="hover:text-slate-200 transition-colors cursor-pointer"
             >
               NIS2 &amp; RéCyF SI
+            </button>
+            <button
+              type="button"
+              onClick={() => onLaunchApp('cyber_insurance')}
+              className="hover:text-emerald-300 text-emerald-400/90 transition-colors cursor-pointer"
+            >
+              Cyber Insurance &amp; Assurance
+            </button>
+            <button
+              type="button"
+              onClick={() => onLaunchApp('full_circle_epc')}
+              className="hover:text-cyan-300 text-cyan-400/90 transition-colors cursor-pointer"
+            >
+              Full-Circle EPC (360°)
+            </button>
+            <button
+              type="button"
+              onClick={() => onLaunchApp('anssi_backup')}
+              className="hover:text-emerald-300 text-emerald-400/90 transition-colors cursor-pointer"
+            >
+              ANSSI Backup &amp; Atempo
             </button>
             <a href="#investors-billing" className="hover:text-slate-200 transition-colors">
               Pricing &amp; Checkout

@@ -13,6 +13,10 @@ import {
   UserCheck,
   AlertTriangle,
   Plus,
+  Terminal,
+  Globe,
+  ShieldAlert,
+  Fingerprint,
 } from 'lucide-react';
 import {
   useFirebase,
@@ -109,6 +113,151 @@ const INITIAL_IAM_IDENTITIES: IamIdentityRecord[] = [
     sodStatus: 'REVIEW_FLAGGED',
     enclaves: 'Avionics Staging Vault (Time-Bound Only)',
     complianceTags: 'DORA Art.28 ICT 3P · DO-326A · LPM',
+  },
+];
+
+interface IdentityProviderConnector {
+  id: string;
+  name: string;
+  protocol: 'OIDC + SCIM 2.0' | 'SAML 2.0 + CAE' | 'eIDAS High OIDC' | 'SPIFFE / X.509 SVID';
+  sovereigntyRegion: string;
+  syncedPrincipals: number;
+  fido2Enforced: boolean;
+  tpmDevicePosture: boolean;
+  scimAutoRevoke: boolean;
+  lastSyncUtc: string;
+  complianceMapping: string;
+}
+
+interface SessionCommandEvent {
+  offset: string;
+  user: string;
+  command: string;
+  risk: 'NOMINAL' | 'SENSITIVE' | 'BLOCKED_BY_POLICY';
+  policyNote: string;
+}
+
+const INITIAL_IDP_CONNECTORS: IdentityProviderConnector[] = [
+  {
+    id: 'idp-keycloak-eu',
+    name: 'Keycloak Sovereign (SecNumCloud Paris)',
+    protocol: 'OIDC + SCIM 2.0',
+    sovereigntyRegion: 'EU-FR-PAR-01 (ANSSI Qualified)',
+    syncedPrincipals: 1420,
+    fido2Enforced: true,
+    tpmDevicePosture: true,
+    scimAutoRevoke: true,
+    lastSyncUtc: '2026-12-13 09:32:10 UTC',
+    complianceMapping: 'NIS2 Art.21(2)(i) · LPM OIV · SecNumCloud 6.2',
+  },
+  {
+    id: 'idp-entra-cae',
+    name: 'Microsoft Entra ID P2 (Continuous Access Eval)',
+    protocol: 'SAML 2.0 + CAE',
+    sovereigntyRegion: 'EU Data Boundary (Frankfurt / Dublin)',
+    syncedPrincipals: 3840,
+    fido2Enforced: true,
+    tpmDevicePosture: true,
+    scimAutoRevoke: true,
+    lastSyncUtc: '2026-12-13 09:34:45 UTC',
+    complianceMapping: 'DORA Art.9(4)(d) · ISO 27001 A.8.5',
+  },
+  {
+    id: 'idp-proconnect-wallix',
+    name: 'ANSSI ProConnect / WALLIX Trustelem',
+    protocol: 'eIDAS High OIDC',
+    sovereigntyRegion: 'FR Gov / OIV Sovereign Enclave',
+    syncedPrincipals: 312,
+    fido2Enforced: true,
+    tpmDevicePosture: true,
+    scimAutoRevoke: true,
+    lastSyncUtc: '2026-12-13 09:29:04 UTC',
+    complianceMapping: 'ANSSI PDIS · LPM Rule #6 · RéCyF',
+  },
+  {
+    id: 'idp-spiffe-nhi',
+    name: 'SPIFFE / SPIRE Workload Identity Plane (NHI)',
+    protocol: 'SPIFFE / X.509 SVID',
+    sovereigntyRegion: 'Multi-Cluster Bare-Metal & K8s',
+    syncedPrincipals: 964,
+    fido2Enforced: false,
+    tpmDevicePosture: true,
+    scimAutoRevoke: true,
+    lastSyncUtc: '2026-12-13 09:35:00 UTC',
+    complianceMapping: 'NIST SP 800-207 · PCI-DSS v4.0.1 Req. 8.6.1',
+  },
+];
+
+const SESSION_COMMAND_TRANSCRIPTS: Record<string, SessionCommandEvent[]> = {
+  'PAM-SEED-01': [
+    {
+      offset: '00:00:04',
+      user: 'lead.netops@aegiscore.eu',
+      command: 'pfctl -sr | grep -E "rosenpass|ml-kem"',
+      risk: 'NOMINAL',
+      policyNote: 'Read-only OpenBSD PF inspection permitted under JIT change ticket.',
+    },
+    {
+      offset: '00:01:18',
+      user: 'lead.netops@aegiscore.eu',
+      command: 'rosenpass-ctl status --interface wg-gcf0 --verify-pqc',
+      risk: 'NOMINAL',
+      policyNote: 'Verified ML-KEM-768 hybrid re-key epoch #4412 (0.34 ms overhead).',
+    },
+    {
+      offset: '00:02:45',
+      user: 'lead.netops@aegiscore.eu',
+      command: 'cat /etc/rosenpass/private.sk',
+      risk: 'BLOCKED_BY_POLICY',
+      policyNote: 'PAM Bastion blocked private key read; HSM PKCS#11 non-exportable guard triggered.',
+    },
+    {
+      offset: '00:03:12',
+      user: 'lead.netops@aegiscore.eu',
+      command: 'pfctl -t <soar_blocklist> -T show | wc -l',
+      risk: 'SENSITIVE',
+      policyNote: 'Audit logged to WORM Merkle ledger; Four-Eyes approver notified.',
+    },
+  ],
+  'PAM-SEED-02': [
+    {
+      offset: '00:00:09',
+      user: 'ot.maritime.eng@aegiscore.eu',
+      command: 'diode-verify --firmware ecdis-kongsberg-v4.9.sig --alg ML-DSA-65',
+      risk: 'NOMINAL',
+      policyNote: 'Post-quantum firmware signature verified before air-lock staging.',
+    },
+    {
+      offset: '00:01:02',
+      user: 'ot.maritime.eng@aegiscore.eu',
+      command: 'gnss-guard status --compare-imu-drift',
+      risk: 'SENSITIVE',
+      policyNote: 'Logged under IACS UR E26 & LPM Maritime incident response policy.',
+    },
+  ],
+};
+
+const DEFAULT_TRANSCRIPT: SessionCommandEvent[] = [
+  {
+    offset: '00:00:05',
+    user: 'jit.operator@aegiscore.eu',
+    command: 'aegis-bastion attest --fido2-aal3 --tpm-quote',
+    risk: 'NOMINAL',
+    policyNote: 'Hardware FIDO2 assertion & TPM 2.0 PCR quote sealed to session hash.',
+  },
+  {
+    offset: '00:00:42',
+    user: 'jit.operator@aegiscore.eu',
+    command: 'nft list table inet aegis_sovereign_filter',
+    risk: 'NOMINAL',
+    policyNote: 'Read-only policy verification recorded in immutable audit stream.',
+  },
+  {
+    offset: '00:01:19',
+    user: 'jit.operator@aegiscore.eu',
+    command: 'sudo -i --bypass-bastion',
+    risk: 'BLOCKED_BY_POLICY',
+    policyNote: 'Privileged shell escape intercepted by PAM command filter; alert sent to SOC.',
   },
 ];
 
@@ -228,8 +377,24 @@ export const IamPamGovernanceConsole: React.FC = () => {
     updatePrivilegedSessionStatus,
   } = useFirebase();
 
-  const [subTab, setSubTab] = useState<'pam_vault' | 'iam_directory' | 'compliance_matrix'>('pam_vault');
+  const [subTab, setSubTab] = useState<
+    'pam_vault' | 'iam_directory' | 'idp_federation' | 'session_audit' | 'compliance_matrix'
+  >('pam_vault');
   const [identities, setIdentities] = useState<IamIdentityRecord[]>(INITIAL_IAM_IDENTITIES);
+  const [idpConnectors, setIdpConnectors] = useState<IdentityProviderConnector[]>(
+    INITIAL_IDP_CONNECTORS
+  );
+  const [selectedAuditSessionId, setSelectedAuditSessionId] = useState<string>('PAM-SEED-01');
+  const [quorumSignatures, setQuorumSignatures] = useState<{
+    ciso: boolean;
+    socLead: boolean;
+    dpoLegal: boolean;
+  }>({ ciso: false, socLead: false, dpoLegal: false });
+  const [newPrincipalEmail, setNewPrincipalEmail] = useState('');
+  const [newPrincipalType, setNewPrincipalType] = useState<
+    'HUMAN_OPERATOR' | 'NON_HUMAN_SERVICE'
+  >('HUMAN_OPERATOR');
+  const [newPrincipalRole, setNewPrincipalRole] = useState('L2 SOC Responder (JIT Scoped)');
   const [localSessions, setLocalSessions] = useState<LocalPamSession[]>(DEFAULT_LOCAL_SESSIONS);
   const [banner, setBanner] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -399,6 +564,94 @@ export const IamPamGovernanceConsole: React.FC = () => {
     setBanner(`Identity ${id}: Credentials / FIDO2 assertion rotated and Separation of Duties re-validated.`);
   };
 
+  const handleProvisionIdentity = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = newPrincipalEmail.trim();
+    if (cleaned.length < 3) return;
+    const nextId = `ID-${String(identities.length + 1).padStart(3, '0')}`;
+    const today = new Date().toISOString().slice(0, 10);
+    setIdentities((prev) => [
+      {
+        id: nextId,
+        principal: cleaned,
+        type: newPrincipalType,
+        role: newPrincipalRole.trim() || 'Scoped Operator (JIT Only)',
+        mfaFactor:
+          newPrincipalType === 'HUMAN_OPERATOR'
+            ? 'FIDO2 Hardware Key (AAL3) + OIDC'
+            : 'SPIFFE X.509 SVID (15m Auto-Rotate)',
+        lastKeyRotation: `${today} (Provisioned)`,
+        sodStatus: 'CLEAN',
+        enclaves: 'Zero-Standing JIT Perimeter',
+        complianceTags: 'NIST AC-6 · NIS2 Art.21 · DORA Art.9',
+      },
+      ...prev,
+    ]);
+    setNewPrincipalEmail('');
+    setBanner(
+      `Provisioned ${newPrincipalType === 'HUMAN_OPERATOR' ? 'Human IAM Principal' : 'Non-Human Workload Identity'} ${cleaned} with zero standing privileges.`
+    );
+  };
+
+  const handleToggleIdpControl = (
+    idpId: string,
+    field: 'fido2Enforced' | 'tpmDevicePosture' | 'scimAutoRevoke'
+  ) => {
+    setIdpConnectors((prev) =>
+      prev.map((idp) => (idp.id === idpId ? { ...idp, [field]: !idp[field] } : idp))
+    );
+    setBanner(`Updated Conditional Access enforcement flag (${field}) for IdP connector ${idpId}.`);
+  };
+
+  const handleTriggerScimSync = (idpId: string) => {
+    const stamp = new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+    setIdpConnectors((prev) =>
+      prev.map((idp) => (idp.id === idpId ? { ...idp, lastSyncUtc: stamp } : idp))
+    );
+    setBanner(
+      `SCIM 2.0 delta sync & OIDC signing-key validation completed for ${idpId} at ${stamp}.`
+    );
+  };
+
+  const quorumCount =
+    Number(quorumSignatures.ciso) +
+    Number(quorumSignatures.socLead) +
+    Number(quorumSignatures.dpoLegal);
+
+  const handleActivateBreakGlassQuorum = async () => {
+    if (quorumCount < 2) {
+      setBanner('Break-Glass HSM Quorum requires at least 2 of 3 hardware-custodian approvals.');
+      return;
+    }
+    const auditHash = await computeAuditHash(`BREAKGLASS|${quorumCount}|${Date.now()}`);
+    const bgId = `PAM-BG-${Date.now().toString().slice(-4)}`;
+    setLocalSessions((prev) => [
+      {
+        id: bgId,
+        sessionId: bgId,
+        requester: user?.email || 'ciso.emergency@aegiscore.eu',
+        targetAsset: 'hsm-thales-luna-root-paris-01 (Emergency Break-Glass)',
+        targetTier: 'HSM_KMS_ROOT',
+        protocol: 'HSM_QUORUM',
+        ttlMinutes: 15,
+        remainingSec: 900,
+        justification: `M-of-N (${quorumCount}/3) Sovereign Emergency Break-Glass Quorum sealed for geopolitical containment.`,
+        approver: 'Quorum 2/3 Sealed (CISO + Co-Custodian)',
+        status: 'ACTIVE',
+        complianceFrameworks: ['NIST-800-53', 'NIS2', 'DORA', 'LPM-ANSSI'],
+        auditHash,
+        createdAtLabel: new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC',
+        persistedInFirestore: false,
+      },
+      ...prev,
+    ]);
+    setSelectedAuditSessionId(bgId);
+    setQuorumSignatures({ ciso: false, socLead: false, dpoLegal: false });
+    setBanner(
+      `Emergency Break-Glass session ${bgId} issued under ${quorumCount}-of-3 HSM Quorum (15m auto-revoke).`
+    );
+  };
+
   const handleExportCompliancePack = () => {
     const pack = {
       generatedAtUtc: new Date().toISOString(),
@@ -507,38 +760,62 @@ export const IamPamGovernanceConsole: React.FC = () => {
         <button
           type="button"
           onClick={() => setSubTab('pam_vault')}
-          className={`px-3 py-1.5 rounded-lg border flex items-center gap-1.5 transition-colors ${
+          className={`px-3 py-1.5 rounded-lg border flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
             subTab === 'pam_vault'
               ? 'bg-emerald-950/80 border-emerald-700 text-emerald-200 font-bold'
               : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
           }`}
         >
           <Lock className="w-3.5 h-3.5" />
-          <span>PAM JIT Vault &amp; Four-Eyes Sessions ({mergedSessions.length})</span>
+          <span>PAM JIT Vault ({mergedSessions.length})</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setSubTab('session_audit')}
+          className={`px-3 py-1.5 rounded-lg border flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+            subTab === 'session_audit'
+              ? 'bg-amber-950/80 border-amber-700 text-amber-200 font-bold'
+              : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          <Terminal className="w-3.5 h-3.5" />
+          <span>Session Transcripts &amp; HSM Quorum</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setSubTab('idp_federation')}
+          className={`px-3 py-1.5 rounded-lg border flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+            subTab === 'idp_federation'
+              ? 'bg-indigo-950/80 border-indigo-700 text-indigo-200 font-bold'
+              : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          <Globe className="w-3.5 h-3.5" />
+          <span>IdP Federation &amp; SCIM ({idpConnectors.length})</span>
         </button>
         <button
           type="button"
           onClick={() => setSubTab('iam_directory')}
-          className={`px-3 py-1.5 rounded-lg border flex items-center gap-1.5 transition-colors ${
+          className={`px-3 py-1.5 rounded-lg border flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
             subTab === 'iam_directory'
               ? 'bg-cyan-950/80 border-cyan-700 text-cyan-200 font-bold'
               : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
           }`}
         >
           <Users className="w-3.5 h-3.5" />
-          <span>IAM Principals, RBAC &amp; NHI ({identities.length})</span>
+          <span>IAM Principals &amp; NHI ({identities.length})</span>
         </button>
         <button
           type="button"
           onClick={() => setSubTab('compliance_matrix')}
-          className={`px-3 py-1.5 rounded-lg border flex items-center gap-1.5 transition-colors ${
+          className={`px-3 py-1.5 rounded-lg border flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
             subTab === 'compliance_matrix'
               ? 'bg-sky-950/80 border-sky-700 text-sky-200 font-bold'
               : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
           }`}
         >
           <FileCheck2 className="w-3.5 h-3.5" />
-          <span>Compliance Matrix (NIST · NIS2 · DORA · PCI-DSS · LPM)</span>
+          <span>Compliance Matrix (8 Frameworks)</span>
         </button>
       </div>
 
@@ -695,11 +972,22 @@ export const IamPamGovernanceConsole: React.FC = () => {
                     </div>
 
                     <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedAuditSessionId(sess.sessionId);
+                          setSubTab('session_audit');
+                        }}
+                        className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 font-semibold text-[11px] flex items-center gap-1 transition-colors cursor-pointer"
+                      >
+                        <Terminal className="w-3 h-3" />
+                        <span>Inspect Transcript</span>
+                      </button>
                       {sess.status === 'PENDING_APPROVAL' && (
                         <button
                           type="button"
                           onClick={() => void handleSessionTransition(sess, 'ACTIVE')}
-                          className="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-bold text-[11px] flex items-center gap-1 transition-colors"
+                          className="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-bold text-[11px] flex items-center gap-1 transition-colors cursor-pointer"
                         >
                           <UserCheck className="w-3 h-3" />
                           <span>Approve (Four-Eyes)</span>
@@ -709,7 +997,7 @@ export const IamPamGovernanceConsole: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => void handleSessionTransition(sess, 'REVOKED')}
-                          className="px-2.5 py-1 rounded bg-rose-950 hover:bg-rose-900 border border-rose-700 text-rose-200 font-semibold text-[11px] flex items-center gap-1 transition-colors"
+                          className="px-2.5 py-1 rounded bg-rose-950 hover:bg-rose-900 border border-rose-700 text-rose-200 font-semibold text-[11px] flex items-center gap-1 transition-colors cursor-pointer"
                         >
                           <XCircle className="w-3 h-3" />
                           <span>Revoke / Kill</span>
@@ -724,9 +1012,273 @@ export const IamPamGovernanceConsole: React.FC = () => {
         </div>
       )}
 
-      {/* SUB-TAB 2: IAM Directory, RBAC/ABAC & NHI */}
+      {/* SUB-TAB 2: Privileged Session Recording Transcript & Break-Glass 2-of-3 HSM Quorum */}
+      {subTab === 'session_audit' && (
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+          {/* Left: Command Audit Playback */}
+          <div className="xl:col-span-8 bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-800">
+              <div className="flex items-center gap-2 text-xs font-mono">
+                <Terminal className="w-4 h-4 text-amber-400" />
+                <span className="font-bold text-slate-100">
+                  Privileged Bastion Session Recording &amp; Command Audit Log
+                </span>
+              </div>
+              <select
+                aria-label="Select PAM session recording"
+                value={selectedAuditSessionId}
+                onChange={(e) => setSelectedAuditSessionId(e.target.value)}
+                className="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-cyan-300"
+              >
+                {mergedSessions.map((s) => (
+                  <option key={s.id} value={s.sessionId}>
+                    {s.sessionId} · {s.targetAsset.slice(0, 32)} ({s.status})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-2.5 font-mono text-xs">
+              {(SESSION_COMMAND_TRANSCRIPTS[selectedAuditSessionId] || DEFAULT_TRANSCRIPT).map(
+                (evt, idx) => (
+                  <div
+                    key={idx}
+                    className="p-3 rounded-lg bg-slate-950 border border-slate-800 space-y-1.5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                      <span className="text-slate-400 tabular-nums">
+                        +{evt.offset} · {evt.user}
+                      </span>
+                      <span
+                        className={`font-bold ${
+                          evt.risk === 'BLOCKED_BY_POLICY'
+                            ? 'text-rose-400'
+                            : evt.risk === 'SENSITIVE'
+                              ? 'text-amber-400'
+                              : 'text-emerald-400'
+                        }`}
+                      >
+                        {evt.risk}
+                      </span>
+                    </div>
+                    <div className="text-cyan-200 bg-slate-900/90 px-2.5 py-1.5 rounded border border-slate-800/80 overflow-x-auto">
+                      $ {evt.command}
+                    </div>
+                    <div className="text-[11px] font-sans text-slate-400">{evt.policyNote}</div>
+                  </div>
+                )
+              )}
+            </div>
+          </div>
+
+          {/* Right: Break-Glass 2-of-3 HSM Custodian Quorum */}
+          <div className="xl:col-span-4 bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
+            <div className="space-y-1 pb-3 border-b border-slate-800">
+              <div className="flex items-center gap-2 text-xs font-mono font-bold text-amber-300">
+                <ShieldAlert className="w-4 h-4 shrink-0" />
+                <span>Break-Glass M-of-N HSM Quorum (2-of-3)</span>
+              </div>
+              <p className="text-xs text-slate-400 leading-relaxed">
+                Emergency root recovery for air-gapped Tier-0 HSMs during geopolitical disruption requires at least two independent FIDO2 hardware custodians.
+              </p>
+            </div>
+
+            <div className="space-y-2.5 text-xs font-mono">
+              {[
+                { key: 'ciso' as const, label: 'Custodian 1 · CISO / RSSI (YubiKey FIPS #01)' },
+                { key: 'socLead' as const, label: 'Custodian 2 · Lead SOC Commander (PIV #04)' },
+                { key: 'dpoLegal' as const, label: 'Custodian 3 · Legal / DORA Officer (HSM #07)' },
+              ].map((cust) => {
+                const signed = quorumSignatures[cust.key];
+                return (
+                  <button
+                    key={cust.key}
+                    type="button"
+                    onClick={() =>
+                      setQuorumSignatures((prev) => ({ ...prev, [cust.key]: !prev[cust.key] }))
+                    }
+                    className={`w-full p-3 rounded-lg border text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                      signed
+                        ? 'bg-emerald-950/50 border-emerald-700 text-emerald-200'
+                        : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700'
+                    }`}
+                  >
+                    <span className="truncate">{cust.label}</span>
+                    <span className="shrink-0 font-bold">
+                      {signed ? 'SIGNED' : 'TAP TO SIGN'}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="pt-2 space-y-2.5">
+              <div className="flex items-center justify-between text-xs font-mono tabular-nums">
+                <span className="text-slate-400">Quorum Threshold</span>
+                <span className={quorumCount >= 2 ? 'text-emerald-400 font-bold' : 'text-amber-400 font-bold'}>
+                  {quorumCount} / 3 Custodians Signed
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => void handleActivateBreakGlassQuorum()}
+                disabled={quorumCount < 2}
+                className="w-full py-2.5 rounded-lg bg-amber-400 hover:bg-amber-300 disabled:opacity-40 text-slate-950 text-xs font-mono font-bold transition-colors cursor-pointer"
+              >
+                Issue 15m Break-Glass HSM Session
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SUB-TAB 3: Sovereign Identity Federation (IdP), OIDC/SAML & SCIM 2.0 Conditional Access */}
+      {subTab === 'idp_federation' && (
+        <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
+            <div className="flex items-center gap-2 text-xs font-mono">
+              <Fingerprint className="w-4 h-4 text-indigo-400" />
+              <span className="font-bold text-slate-100">
+                Identity Federation (OIDC / SAML 2.0 / SCIM 2.0) &amp; Conditional Access Enforcement
+              </span>
+            </div>
+            <span className="text-xs font-mono text-slate-400 tabular-nums">
+              {idpConnectors.reduce((acc, c) => acc + c.syncedPrincipals, 0).toLocaleString()} Federated Identities
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {idpConnectors.map((idp) => (
+              <div
+                key={idp.id}
+                className="p-4 rounded-xl bg-slate-950/80 border border-slate-800 space-y-3 text-xs"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <div className="font-bold text-slate-100 text-sm">{idp.name}</div>
+                    <div className="font-mono text-[11px] text-cyan-300 mt-0.5">
+                      {idp.protocol} · {idp.sovereigntyRegion}
+                    </div>
+                  </div>
+                  <div className="text-right font-mono tabular-nums shrink-0">
+                    <div className="text-emerald-400 font-bold">
+                      {idp.syncedPrincipals.toLocaleString()} identities
+                    </div>
+                    <div className="text-[10px] text-slate-500">{idp.lastSyncUtc}</div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 font-mono text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleIdpControl(idp.id, 'fido2Enforced')}
+                    className={`px-2 py-1.5 rounded border text-center transition-colors cursor-pointer ${
+                      idp.fido2Enforced
+                        ? 'bg-emerald-950/60 border-emerald-700 text-emerald-300'
+                        : 'bg-slate-900 border-slate-800 text-slate-400'
+                    }`}
+                  >
+                    FIDO2: {idp.fido2Enforced ? 'ON' : 'OFF'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleIdpControl(idp.id, 'tpmDevicePosture')}
+                    className={`px-2 py-1.5 rounded border text-center transition-colors cursor-pointer ${
+                      idp.tpmDevicePosture
+                        ? 'bg-emerald-950/60 border-emerald-700 text-emerald-300'
+                        : 'bg-slate-900 border-slate-800 text-slate-400'
+                    }`}
+                  >
+                    TPM 2.0: {idp.tpmDevicePosture ? 'ON' : 'OFF'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleIdpControl(idp.id, 'scimAutoRevoke')}
+                    className={`px-2 py-1.5 rounded border text-center transition-colors cursor-pointer ${
+                      idp.scimAutoRevoke
+                        ? 'bg-emerald-950/60 border-emerald-700 text-emerald-300'
+                        : 'bg-slate-900 border-slate-800 text-slate-400'
+                    }`}
+                  >
+                    SCIM Revoke: {idp.scimAutoRevoke ? 'ON' : 'OFF'}
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/80 text-[11px] font-mono">
+                  <span className="text-slate-400">{idp.complianceMapping}</span>
+                  <button
+                    type="button"
+                    onClick={() => handleTriggerScimSync(idp.id)}
+                    className="inline-flex items-center gap-1 text-cyan-400 hover:text-cyan-300 cursor-pointer whitespace-nowrap"
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                    <span>Sync SCIM Now</span>
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* SUB-TAB 4: IAM Directory, RBAC/ABAC, NHI & Live Provisioning */}
       {subTab === 'iam_directory' && (
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 overflow-x-auto">
+        <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-5 overflow-x-auto">
+          <form
+            onSubmit={handleProvisionIdentity}
+            className="grid grid-cols-1 md:grid-cols-12 gap-3 pb-4 border-b border-slate-800 text-xs font-mono items-end"
+          >
+            <div className="md:col-span-4 space-y-1">
+              <label htmlFor="iam-new-principal" className="text-[11px] text-slate-400 block">
+                Provision New IAM Principal / Service Account
+              </label>
+              <input
+                id="iam-new-principal"
+                type="text"
+                value={newPrincipalEmail}
+                onChange={(e) => setNewPrincipalEmail(e.target.value)}
+                placeholder="analyst.dfir@aegiscore.eu or svc-k8s-vault"
+                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500"
+              />
+            </div>
+            <div className="md:col-span-3 space-y-1">
+              <label htmlFor="iam-new-type" className="text-[11px] text-slate-400 block">
+                Identity Class
+              </label>
+              <select
+                id="iam-new-type"
+                value={newPrincipalType}
+                onChange={(e) =>
+                  setNewPrincipalType(e.target.value as 'HUMAN_OPERATOR' | 'NON_HUMAN_SERVICE')
+                }
+                className="w-full px-2.5 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100"
+              >
+                <option value="HUMAN_OPERATOR">Human Operator (FIDO2)</option>
+                <option value="NON_HUMAN_SERVICE">Non-Human Service (NHI)</option>
+              </select>
+            </div>
+            <div className="md:col-span-3 space-y-1">
+              <label htmlFor="iam-new-role" className="text-[11px] text-slate-400 block">
+                Least-Privilege Role Scope
+              </label>
+              <input
+                id="iam-new-role"
+                type="text"
+                value={newPrincipalRole}
+                onChange={(e) => setNewPrincipalRole(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-cyan-500"
+              />
+            </div>
+            <div className="md:col-span-2">
+              <button
+                type="submit"
+                className="w-full py-2 px-3 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-bold whitespace-nowrap cursor-pointer"
+              >
+                + Provision
+              </button>
+            </div>
+          </form>
+
           <table className="w-full text-left text-xs font-mono border-collapse">
             <thead>
               <tr className="border-b border-slate-800 text-[10px] uppercase text-slate-500">
@@ -762,10 +1314,10 @@ export const IamPamGovernanceConsole: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => handleRotateIdentityKey(idRec.id)}
-                      className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] inline-flex items-center gap-1 transition-colors"
+                      className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] inline-flex items-center gap-1 transition-colors cursor-pointer"
                     >
                       <RefreshCw className="w-3 h-3 text-cyan-400" />
-                      <span>Rotate Key</span>
+                      <span>{idRec.sodStatus === 'REVIEW_FLAGGED' ? 'Remediate SoD & Rotate' : 'Rotate Key'}</span>
                     </button>
                   </td>
                 </tr>

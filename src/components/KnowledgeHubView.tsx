@@ -29,9 +29,16 @@ import { AppNavTab } from './TopNav';
 import { useI18n } from '../i18n/translations';
 import { VxlanGeneveMultiTenancyGuide } from './VxlanGeneveMultiTenancyGuide';
 import { InteractiveSecurityBestPracticesGuide } from './InteractiveSecurityBestPracticesGuide';
+import { LegacyNextGenWarrantyIntegrationGuide } from './LegacyNextGenWarrantyIntegrationGuide';
 
 interface KnowledgeHubViewProps {
-  initialSection?: 'best_practices' | 'academic_whitepapers' | 'vxlan_geneve' | 'glossary' | 'blog';
+  initialSection?:
+    | 'best_practices'
+    | 'academic_whitepapers'
+    | 'vxlan_geneve'
+    | 'warranty_integration'
+    | 'glossary'
+    | 'blog';
   onNavigateTab?: (tab: AppNavTab) => void;
 }
 
@@ -101,7 +108,12 @@ export const KnowledgeHubView: React.FC<KnowledgeHubViewProps> = ({
 }) => {
   const { t } = useI18n();
   const [activeTab, setActiveTab] = useState<
-    'best_practices' | 'academic_whitepapers' | 'vxlan_geneve' | 'glossary' | 'blog'
+    | 'best_practices'
+    | 'academic_whitepapers'
+    | 'vxlan_geneve'
+    | 'warranty_integration'
+    | 'glossary'
+    | 'blog'
   >(initialSection);
   const [selectedPublication, setSelectedPublication] = useState<ResearchPublication | null>(null);
 
@@ -301,13 +313,24 @@ export const KnowledgeHubView: React.FC<KnowledgeHubViewProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('vxlan_geneve')}
-            className={`px-3 py-1.5 rounded-md transition-colors whitespace-nowrap ${
+            className={`px-3 py-1.5 rounded-md transition-colors whitespace-nowrap cursor-pointer ${
               activeTab === 'vxlan_geneve'
                 ? 'bg-cyan-950 text-cyan-300 font-bold border border-cyan-800'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
             VXLAN &amp; GENEVE Multi-Tenancy (4 Maps)
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('warranty_integration')}
+            className={`px-3 py-1.5 rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+              activeTab === 'warranty_integration'
+                ? 'bg-cyan-950 text-cyan-300 font-bold border border-cyan-800'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            Legacy &amp; Next-Gen Warranty Guide
           </button>
           <button
             type="button"
@@ -344,6 +367,11 @@ export const KnowledgeHubView: React.FC<KnowledgeHubViewProps> = ({
       {/* TAB 0: INTERACTIVE SECURITY BEST PRACTICES & AI CHECKLIST GENERATOR */}
       {activeTab === 'best_practices' && (
         <InteractiveSecurityBestPracticesGuide onNavigateTab={onNavigateTab} />
+      )}
+
+      {/* TAB 0B: LEGACY (UNDER OEM WARRANTY) & NEXT-GEN INTEGRATION GUIDE */}
+      {activeTab === 'warranty_integration' && (
+        <LegacyNextGenWarrantyIntegrationGuide onNavigateTab={onNavigateTab} />
       )}
 
       {/* TAB 1: ACADEMIC RESOURCES & WHITEPAPERS */}
