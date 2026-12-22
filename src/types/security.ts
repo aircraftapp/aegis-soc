@@ -232,10 +232,20 @@ export interface SoarPlaybookStep {
   logOutput?: string;
 }
 
+export type SoarScenarioType =
+  | 'c2_beaconing'
+  | 'syn_flood_ddos'
+  | 'ransomware_lateral'
+  | 'identity_pam_nhi'
+  | 'cloud_k8s_microseg'
+  | 'hsm_pqc_crypto'
+  | 'dns_exfil_bgp'
+  | 'compliance_cra_nis2';
+
 export interface SoarPlaybook {
   playbookId: string;
   title: string;
-  scenarioType: 'c2_beaconing' | 'syn_flood_ddos' | 'ransomware_lateral';
+  scenarioType: SoarScenarioType;
   objective: string;
   triggerCondition: string;
   autoExecuteOnScore: number;
@@ -376,7 +386,7 @@ export interface ThreatIntelIoc {
   type: 'IPv4' | 'Domain' | 'SHA-256' | 'CIDR' | 'CVE';
   feedSource: 'CISA KEV' | 'AlienVault OTX' | 'AbuseIPDB' | 'abuse.ch Feodo' | 'MISP CIRCL';
   threatActor: string;
-  severity: 'critical' | 'high' | 'medium';
+  severity: 'critical' | 'high' | 'medium' | 'low';
   confidenceScore: number; // 0 - 100
   targetSector: string;
   mitreTactic: string;

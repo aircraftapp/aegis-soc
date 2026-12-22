@@ -22,6 +22,8 @@ import { QRadarLeefConfigPanel } from './QRadarLeefConfigPanel';
 import { SplunkHecConfigCard } from './SplunkHecConfigCard';
 import { N8nWorkflowAutomationPanel } from './N8nWorkflowAutomationPanel';
 import { AnssiNis2LpmSoftwareHub } from './AnssiNis2LpmSoftwareHub';
+import { EnterpriseStackAndIamPamMatrix } from './EnterpriseStackAndIamPamMatrix';
+import { ObservabilityTelemetryIntegrationsHub } from './ObservabilityTelemetryIntegrationsHub';
 import { useI18n } from '../i18n/translations';
 
 interface SiemIntegrationHubProps {
@@ -44,7 +46,9 @@ type SiemWireFormat =
   | 'OPENSEARCH_NDJSON'
   | 'GELF_1_1'
   | 'OTLP_JSON'
-  | 'N8N_WEBHOOK_JSON';
+  | 'N8N_WEBHOOK_JSON'
+  | 'NETCOOL_OMNIBUS_JSON'
+  | 'CISO_ASSISTANT_GRC_JSON';
 
 interface SiemConnectorDefinition {
   id: string;
@@ -406,6 +410,59 @@ return items.filter((item) =>
 # TLS: TLS 1.3 + Mutual Certificate Auth (CN=aegiscore-n8n-webhook.soc.internal)`,
     defaultEnabled: true,
   },
+  {
+    id: 'netcool_omnibus',
+    name: 'IBM Tivoli Netcool/OMNIbus (ObjectServer)',
+    vendor: 'IBM (Cloud Pak for AIOps / Netcool)',
+    category: 'commercial',
+    license: 'Commercial Enterprise Telco / NOC',
+    format: 'NETCOOL_OMNIBUS_JSON',
+    formatLabel: 'Netcool/OMNIbus alerts.status Probe JSON',
+    fileExtension: 'json',
+    defaultTransport: 'HTTPS / TLS 1.3',
+    endpointPattern: 'https://netcool-probe.noc.internal:8443/probe/webhook/aegiscore',
+    envVarName: 'IBM_NETCOOL_PROBE_TOKEN',
+    queryLanguage: 'ObjectServer SQL (alerts.status)',
+    description:
+      'Correlates carrier-grade firewall, BGP/RPKI, and SOC alerts directly into IBM Tivoli Netcool/OMNIbus ObjectServer (alerts.status) with deduplication Tally keys and AIOps Impact enrichment.',
+    huntingQuery: `SELECT Serial, Identifier, Node, AlertGroup, Severity, Tally, Summary
+FROM alerts.status
+WHERE Manager = 'AegisCore-XDR-Probe' AND Severity >= 4
+ORDER BY LastOccurrence DESC;`,
+    pipelineConfig: `# Netcool/OMNIbus Message Bus / Syslog Probe Rules (aegiscore_xdr.rules)
+@Manager    = "AegisCore-XDR-Probe"
+@Node       = $srcIp
+@AlertGroup = $platform
+@AlertKey   = $action + ":" + $dstIp
+@Severity   = lookup($severity, aegiscore_sev_table)
+@Identifier = @Node + " " + @AlertGroup + " " + @AlertKey + " " + @Type`,
+    defaultEnabled: true,
+  },
+  {
+    id: 'ciso_assistant',
+    name: 'CISO Assistant (Intuitem GRC)',
+    vendor: 'Intuitem (Open-Source EU GRC)',
+    category: 'open_source',
+    license: 'MIT / Open-Source + Enterprise',
+    format: 'CISO_ASSISTANT_GRC_JSON',
+    formatLabel: 'CISO Assistant Evidence & Risk API JSON',
+    fileExtension: 'json',
+    defaultTransport: 'HTTPS / TLS 1.3',
+    endpointPattern: 'https://ciso-assistant.grc.internal/api/evidences/aegiscore-sync/',
+    envVarName: 'CISO_ASSISTANT_API_TOKEN',
+    queryLanguage: 'REST API v1 & EBIOS RM / NIS2 / DORA Mapping',
+    description:
+      'Continuously syncs certified audit logs, SHA-256 forensic custody receipts, and blocked ASN/firewall controls into CISO Assistant to automate ISO 27001, NIS2, DORA, and EBIOS RM risk evidence.',
+    huntingQuery: `GET /api/applied-controls/?framework=NIS2&status=active&source=aegiscore-xdr
+Authorization: Token $CISO_ASSISTANT_API_TOKEN
+Accept: application/json`,
+    pipelineConfig: `# CISO Assistant Automated Evidence Sync (ciso-assistant-sync.yaml)
+endpoint: https://ciso-assistant.grc.internal/api/evidences/
+frameworks: [ISO-27001-2022, NIS2-EU, DORA-ICT, EBIOS-RM]
+attach_sha256_custody_seal: true
+sync_interval_minutes: 15`,
+    defaultEnabled: true,
+  },
 ];
 
 const SEVERITY_RANK: Record<string, number> = {
@@ -636,6 +693,51 @@ const formatTelemetryForSiem = (
             dstIp: ev.dstIp,
             proto: ev.proto,
             message: ev.message,
+          })),
+        },
+        null,
+        2
+      );
+
+    case 'NETCOOL_OMNIBUS_JSON':
+      return JSON.stringify(
+        {
+          ObjectServer: 'NCOMS_PRIMARY',
+          Table: 'alerts.status',
+          ProbeManager: 'AegisCore-XDR-Probe',
+          Records: sample.map((ev) => ({
+            Identifier: `${ev.srcIp}:${ev.platform}:${ev.action}:${ev.dstIp}`,
+            Node: ev.device || ev.srcIp,
+            NodeAlias: ev.srcIp,
+            Manager: 'AegisCore-XDR-Probe',
+            Agent: ev.platform,
+            AlertGroup: 'AegisCore_XDR_Perimeter',
+            AlertKey: `${ev.action}:${ev.proto}:${ev.dstPort}`,
+            Severity: ev.severity === 'critical' ? 5 : ev.severity === 'high' ? 4 : ev.severity === 'medium' ? 3 : 2,
+            Type: 1,
+            Summary: `[${ev.action}] ${ev.srcIp}:${ev.srcPort} -> ${ev.dstIp}:${ev.dstPort} (${ev.proto}) — ${ev.message}`,
+            FirstOccurrence: Math.floor(Date.now() / 1000),
+            LastOccurrence: Math.floor(Date.now() / 1000),
+          })),
+        },
+        null,
+        2
+      );
+
+    case 'CISO_ASSISTANT_GRC_JSON':
+      return JSON.stringify(
+        {
+          connector: 'aegiscore-xdr-grc-bridge',
+          exportedAtUtc: nowIso,
+          frameworks: ['NIS2', 'DORA', 'ISO-27001:2022', 'EBIOS-RM'],
+          evidenceBatch: sample.map((ev) => ({
+            external_ref: ev.id,
+            control_domain: ev.action === 'BLOCK' || ev.action === 'QUARANTINE' ? 'Perimeter Containment & Detection' : 'Continuous Security Monitoring',
+            risk_level: ev.severity.toUpperCase(),
+            asset_engine: ev.platform,
+            summary: ev.message,
+            network_tuple: `${ev.srcIp}:${ev.srcPort} -> ${ev.dstIp}:${ev.dstPort} (${ev.proto})`,
+            attestation_status: 'VERIFIED_TELEMETRY',
           })),
         },
         null,
@@ -1539,6 +1641,12 @@ export const SiemIntegrationHub: React.FC<SiemIntegrationHubProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Open-Source & Commercial Observability & Telemetry Hub (Grafana, Prometheus, Loki, OTel, Datadog, Dynatrace, New Relic, etc.) */}
+      <ObservabilityTelemetryIntegrationsHub telemetryEvents={telemetryEvents} />
+
+      {/* Enterprise Architecture: IBM Tivoli Netcool, CISO Assistant, RCDevs & PAM/IAM Matrix */}
+      <EnterpriseStackAndIamPamMatrix />
 
       {/* ANSSI Visa, NIS2 & LPM Approved Software Integrations Hub */}
       <AnssiNis2LpmSoftwareHub />

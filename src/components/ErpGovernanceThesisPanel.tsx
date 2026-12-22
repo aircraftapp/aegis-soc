@@ -25,6 +25,7 @@ import autoTable from 'jspdf-autotable';
 import { RedPurpleBlueLegalBilling } from './RedPurpleBlueLegalBilling';
 import { MissedSecurityAndFinancePanel } from './MissedSecurityAndFinancePanel';
 import { SecurityClearanceAndLegalExportPanel } from './SecurityClearanceAndLegalExportPanel';
+import { useI18n } from '../i18n/translations';
 
 interface CorporateGovernanceProfile {
   legalForm: 'SASU' | 'SAS';
@@ -488,6 +489,8 @@ function buildFullThesisMarkdown(
 }
 
 export const ErpGovernanceThesisPanel: React.FC = () => {
+  const { lang } = useI18n();
+  const isFr = lang === 'fr';
   const [subTab, setSubTab] = useState<
     'erp' | 'payments' | 'statutes' | 'thesis' | 'legal_billing' | 'finance_security' | 'clearance_legal'
   >('clearance_legal');
@@ -737,14 +740,19 @@ export const ErpGovernanceThesisPanel: React.FC = () => {
       <div className="flex flex-col xl:flex-row xl:items-start justify-between gap-4 border-b border-slate-800 pb-5">
         <div className="space-y-1">
           <div className="text-xs font-mono text-cyan-400">
-            ERP Open Source · Paiements Régulés · Gouvernance SAS / SASU · Documentation Thèse
+            {isFr
+              ? 'ERP Open Source · Paiements Régulés · Gouvernance SAS / SASU · Documentation Thèse'
+              : 'Open-Source ERP · Regulated Payments · Corporate Governance (SAS/SASU) · Architecture Thesis'}
           </div>
           <h2 className="text-lg font-bold text-slate-100">
-            Intégration ERP Open Source, Audit Paiements (ACPR / DGFiP / Cour des comptes) &amp; Dossier SAS/SASU
+            {isFr
+              ? 'Intégration ERP Open Source, Audit Paiements (ACPR / DGFiP / Cour des comptes) & Dossier SAS/SASU'
+              : 'Open-Source ERP Integration, Regulated Payment Audit (ACPR / DGFiP) & Corporate Governance'}
           </h2>
           <p className="text-xs text-slate-400 max-w-3xl leading-relaxed">
-            Vérification transparente des rails de paiement, connecteurs ERP open source compatibles FEC/Factur-X,
-            contrôle statutaire SAS/SASU (Expert-Comptable OEC &amp; Commissaire aux Comptes CNCC) et mémoire complet des exigences et manques.
+            {isFr
+              ? 'Vérification transparente des rails de paiement, connecteurs ERP open source compatibles FEC/Factur-X, contrôle statutaire SAS/SASU (Expert-Comptable OEC & Commissaire aux Comptes CNCC) et mémoire complet des exigences et manques.'
+              : 'Transparent verification of regulated payment rails, FEC/Factur-X open-source ERP connectors, statutory corporate governance (OEC Chartered Accountant & CNCC Auditor), and full requirements & gap thesis.'}
           </p>
         </div>
 
@@ -755,7 +763,7 @@ export const ErpGovernanceThesisPanel: React.FC = () => {
             className="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
           >
             <Download className="w-3.5 h-3.5 text-cyan-400" />
-            <span>Thèse (.md)</span>
+            <span>{isFr ? 'Thèse (.md)' : 'Thesis (.md)'}</span>
           </button>
           <button
             type="button"
@@ -763,7 +771,7 @@ export const ErpGovernanceThesisPanel: React.FC = () => {
             className="px-3.5 py-2 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-xs font-semibold text-slate-950 inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
           >
             <BookOpen className="w-3.5 h-3.5" />
-            <span>Exporter Thèse PDF</span>
+            <span>{isFr ? 'Exporter Thèse PDF' : 'Export Thesis PDF'}</span>
           </button>
         </div>
       </div>
@@ -771,48 +779,81 @@ export const ErpGovernanceThesisPanel: React.FC = () => {
       {/* Honest 4-Metric Audit Bar (Single Elevation, Hairline Dividers, Tabular Numerals) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-800 border border-slate-800 rounded-lg bg-slate-950/60">
         <div className="p-4 space-y-1">
-          <div className="text-xs text-slate-400">ERP Open Source intégrés</div>
-          <div className="text-xl font-bold font-mono tabular-nums text-cyan-300">6 connecteurs</div>
+          <div className="text-xs text-slate-400">
+            {isFr ? 'ERP Open Source intégrés' : 'Integrated Open-Source ERPs'}
+          </div>
+          <div className="text-xl font-bold font-mono tabular-nums text-cyan-300">
+            {isFr ? '6 connecteurs' : '6 connectors'}
+          </div>
           <div className="text-[11px] text-slate-400">Dolibarr · Odoo CE · Tryton · ERPNext · FEC 18 col.</div>
         </div>
 
         <div className="p-4 space-y-1">
-          <div className="text-xs text-slate-400">Moyens de paiement (Code / Live)</div>
+          <div className="text-xs text-slate-400">
+            {isFr ? 'Moyens de paiement (Code / Live)' : 'Payment Rails (Coded / Live)'}
+          </div>
           <div className="text-xl font-bold font-mono tabular-nums text-amber-300">
-            5 codés / {liveRailCount} en prod
+            {isFr ? `5 codés / ${liveRailCount} en prod` : `5 coded / ${liveRailCount} live`}
           </div>
           <div className="text-[11px] text-slate-400">
-            {liveRailCount > 0 ? 'Clés PSP détectées côté serveur' : 'Aucun PSP ACPR ni clé PISTE en prod'}
+            {liveRailCount > 0
+              ? isFr
+                ? 'Clés PSP détectées côté serveur'
+                : 'Server-side PSP keys detected'
+              : isFr
+                ? 'Aucun PSP ACPR ni clé PISTE en prod'
+                : 'No live ACPR PSP or PISTE key active'}
           </div>
         </div>
 
         <div className="p-4 space-y-1">
-          <div className="text-xs text-slate-400">Statuts {profile.legalForm} renseignés</div>
+          <div className="text-xs text-slate-400">
+            {isFr ? `Statuts ${profile.legalForm} renseignés` : `${profile.legalForm} Statutory Fields`}
+          </div>
           <div
             className={`text-xl font-bold font-mono tabular-nums ${
               missingStatutesCount === 0 ? 'text-emerald-400' : 'text-rose-400'
             }`}
           >
-            {missingStatutesCount === 0 ? 'Complets (9/9)' : `${9 - missingStatutesCount}/9 — Incomplet`}
+            {missingStatutesCount === 0
+              ? isFr
+                ? 'Complets (9/9)'
+                : 'Complete (9/9)'
+              : isFr
+                ? `${9 - missingStatutesCount}/9 — Incomplet`
+                : `${9 - missingStatutesCount}/9 — Incomplete`}
           </div>
           <div className="text-[11px] text-slate-400">
             {missingStatutesCount === 0
-              ? `SIREN ${profile.siren} vérifié (Luhn)`
-              : `${missingStatutesCount} mention(s) légale(s) manquante(s)`}
+              ? isFr
+                ? `SIREN ${profile.siren} vérifié (Luhn)`
+                : `SIREN ${profile.siren} verified (Luhn)`
+              : isFr
+                ? `${missingStatutesCount} mention(s) légale(s) manquante(s)`
+                : `${missingStatutesCount} statutory field(s) missing`}
           </div>
         </div>
 
         <div className="p-4 space-y-1">
-          <div className="text-xs text-slate-400">Validation OEC &amp; CAC</div>
+          <div className="text-xs text-slate-400">
+            {isFr ? 'Validation OEC & CAC' : 'OEC Accountant & Statutory Auditor'}
+          </div>
           <div
             className={`text-xl font-bold font-mono tabular-nums ${
               audit?.oecReady ? 'text-emerald-400' : 'text-amber-300'
             }`}
           >
-            OEC {audit?.oecReady ? 'Validé' : 'En attente'}
+            OEC {audit?.oecReady ? (isFr ? 'Validé' : 'Verified') : isFr ? 'En attente' : 'Pending'}
           </div>
           <div className="text-[11px] text-slate-400">
-            CAC : {audit?.cacLegallyMandatory ? 'Obligatoire (Décret 2024-152)' : 'Sous seuils légaux (optionnel)'}
+            CAC:{' '}
+            {audit?.cacLegallyMandatory
+              ? isFr
+                ? 'Obligatoire (Décret 2024-152)'
+                : 'Mandatory (Decree 2024-152)'
+              : isFr
+                ? 'Sous seuils légaux (optionnel)'
+                : 'Below statutory threshold (optional)'}
           </div>
         </div>
       </div>
@@ -821,13 +862,47 @@ export const ErpGovernanceThesisPanel: React.FC = () => {
       <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-950 border border-slate-800 rounded-lg">
         {(
           [
-            { id: 'clearance_legal', label: 'Clearance Verification · Lawyer & Judge Audit · Sheets / Word', icon: Gavel },
-            { id: 'erp', label: '1. ERP Open Source & FEC', icon: Database },
-            { id: 'payments', label: '2. Paiements & Cour des comptes', icon: Landmark },
-            { id: 'statutes', label: '3. Statuts SAS/SASU & OEC/CAC', icon: Building2 },
-            { id: 'thesis', label: '4. Thèse des Besoins & Manques', icon: BookOpen },
-            { id: 'legal_billing', label: '5. Preuves Red/Purple/Blue & Factures UE (8 langues)', icon: Languages },
-            { id: 'finance_security', label: '6. Project & Trade Finance + 8 Modules Sécurité', icon: Briefcase },
+            {
+              id: 'clearance_legal',
+              label: isFr
+                ? 'Vérification Habilitations · Audit Avocat/Juge · Exports'
+                : 'Clearance Verification · Lawyer & Judge Audit · Sheets / Word',
+              icon: Gavel,
+            },
+            {
+              id: 'erp',
+              label: isFr ? '1. ERP Open Source & FEC' : '1. Open-Source ERP & FEC',
+              icon: Database,
+            },
+            {
+              id: 'payments',
+              label: isFr ? '2. Paiements & Cour des comptes' : '2. Regulated Payments & Audit',
+              icon: Landmark,
+            },
+            {
+              id: 'statutes',
+              label: isFr ? '3. Statuts SAS/SASU & OEC/CAC' : '3. Corporate Statutes & OEC/CAC',
+              icon: Building2,
+            },
+            {
+              id: 'thesis',
+              label: isFr ? '4. Thèse des Besoins & Manques' : '4. Requirements & Gap Thesis',
+              icon: BookOpen,
+            },
+            {
+              id: 'legal_billing',
+              label: isFr
+                ? '5. Preuves Red/Purple/Blue & Factures UE (8 langues)'
+                : '5. Red/Purple/Blue Evidence & EU Invoices (8 Languages)',
+              icon: Languages,
+            },
+            {
+              id: 'finance_security',
+              label: isFr
+                ? '6. Project & Trade Finance + 8 Modules Sécurité'
+                : '6. Project & Trade Finance + 8 Security Modules',
+              icon: Briefcase,
+            },
           ] as const
         ).map((tab) => {
           const Icon = tab.icon;

@@ -46,7 +46,7 @@ const EIB_CAPITAL_BENCHMARK_DATA = [
     sharePct: 38,
     estEurM: 1520,
     color: '#22d3ee',
-    relevance: 'Direct alignment with QuantumGate FIPS 203–205 PQC & kernel eBPF R&D.',
+    relevance: 'Direct alignment with QuantumGate 6-Tier FIPS 203–206 + HQC-192 PQC, Optical/EuroQCI QKD & kernel eBPF R&D.',
   },
   {
     segment: 'Critical Infrastructure',
@@ -86,8 +86,8 @@ const TRACTION_ROADMAP: RoadmapMilestone[] = [
     deliverables: [
       'Multi-OS SOC console (OpenBSD PF, FreeBSD IPFW, Linux eBPF/nftables, PAN-OS), ZTNA Micro-Segmentation Rule Builder & segregated IT/OT perimeter radar with 2D/3D SOC ticketing',
       'Physical Hardware Audit suite: Bulk OOB Vendor Firmware Scan, ≤90-day Warranty Expiry Alerts, 24-month Monte Carlo Predictive Failure Engine, NIS2 Supply Chain Graph, Equinix Fabric <15ms Monitor & Signed Audit Trail PDF',
-      'Quantum & Optical Backbone: Live ETSI GS QKD 014 Heartbeat & Key Rotation Monitor (ID Quantique, Toshiba, NEC + Open-Source QKD Simulators), Global Subsea Consortium Health (EllaLink, Amitié, Grace Hopper + SecNumCloud v3.2) & VXLAN/GENEVE EVPN-BGP Dark Fiber Topology',
-      'Regional NIS2/LPM Compliance Heatmap, DORA Scorecard, 48h Predictive Sovereign Cloud SLA Forecasting (Outscale/Scaleway/IONIS >80% alert), On-Prem OpenStack/VMware VCF Controls & Green Datacenter Telemetry',
+      'Quantum & Optical Backbone (6-Tier HLD/LLD): NIST FIPS 203–206 + HQC-192 PQC, BSI CatKDF triple-hybrid combiner, live ETSI GS QKD 014/015/020 & EuroQCI/ESA EAGLE-1 LEO QKD Monitor (<20ms QBER failover), Subsea Consortium Health & VXLAN/GENEVE Dark Fiber Topology',
+      'Multi-Cloud Sovereignty, EPC & PSSI Governance: 48h Predictive SLA Forecasting across Oracle OCI EU, Microsoft Azure Bleu, Google Cloud / S3NS, 3DS OUTSCALE, Scaleway, OVHcloud, IONOS & IONIS; 1 GW Waterless (WUE 0.00 L/kWh) Turnkey AI Campus EPC; 14-workflow Security Policy (PSSI) & MCO Hub in 5 languages',
     ],
     exitGateKpi: 'Live verifiable MVP with 0 fabricated clients & full technical diligence dossier.',
   },
@@ -240,15 +240,15 @@ export const InvestorRelationsDeck: React.FC<InvestorRelationsDeckProps> = ({
     <li><strong>Unsustainable Energy Overhead:</strong> Userspace DPI appliances burn ~0.96 W/Gbps inspecting volumetric floods, undermining statutory EU EED 2023/1791 datacenter PUE and Scope 2 carbon targets.</li>
   </ul>
 
-  <h2>2. Solution &amp; Technical Defensibility (QuantumGate v3.0)</h2>
+  <h2>2. Solution &amp; Technical Defensibility (QuantumGate v3.0 · 6-Tier PQC &amp; QKD)</h2>
   <p style="font-size: 13px;">
-    AegisCore unifies a 3-plane Post-Quantum Zero-Trust architecture (<code>qg-pdp</code>, <code>qg-pki</code>, <code>qg-pep</code>, <code>qg-psk</code>, <code>qg-audit</code>) with ETSI GS QKD 014 optical key monitoring, physical rack hardware auditing, subsea/dark-fiber resilience, and kernel-level EDR/XDR across OpenBSD 7.5+, FreeBSD 14.1+, Linux Debian 12 / Ubuntu 24.04 (eBPF/nftables), commercial firewalls, and on-premises OpenStack / VMware VCF:
+    AegisCore unifies a 6-Tier Post-Quantum Zero-Trust &amp; Optical QKD architecture (<code>qg-pdp</code>, <code>qg-pki</code>, <code>qg-pep</code>, <code>qg-psk</code>, <code>qg-qkd-kme</code>, <code>qg-audit</code>) with 1 GW Waterless (Zero-WUE) Turnkey AI Campus EPC blueprints, 14-workflow Security Policy (PSSI) &amp; MCO governance, physical rack hardware auditing, subsea/dark-fiber resilience, and kernel-level EDR/XDR across OpenBSD 7.5+, FreeBSD 14.1+, Linux Debian 12 / Ubuntu 24.04 (eBPF/nftables), commercial firewalls, and on-premises OpenStack / VMware VCF:
   </p>
   <ul>
-    <li><strong>Mandatory Hybrid PQC + Optical QKD:</strong> HKDF-SHA384 combiner pairing X25519 + ML-KEM-768 (TLS 1.3), RFC 9370 IKEv2 AKE (P-384 + ML-KEM-1024), ML-DSA-65 SVIDs via FIPS 140-3 Level 3 HSMs, plus live ID Quantique / Toshiba / NEC ETSI GS QKD 014 heartbeat &amp; key-rotation telemetry.</li>
-    <li><strong>Physical Hardware, Bulk OOB &amp; Subsea Resilience:</strong> Automated bulk manufacturer firmware DB sweeps, ≤90-day warranty expiry alerts, 24-month Monte Carlo failure forecasting, Equinix Fabric &lt;15ms EU interconnect alerts, EllaLink/Amitié/Grace Hopper subsea SecNumCloud landing-point audits, and VXLAN/GENEVE EVPN-BGP dark-fiber topology.</li>
-    <li><strong>Kernel-Bypass eBPF Offload &amp; Sovereign Cloud Intelligence:</strong> Drops volumetric/CISA KEV threats in 84 ns at 0.27 W/Gbps, auto-generates ZTNA nftables rules, and forecasts 48-hour SLA breaches (&gt;80% alert threshold) across 3DS OUTSCALE, Scaleway, and IONIS.</li>
-    <li><strong>Dual-Region Regulatory Automation:</strong> Interactive European Regional NIS2/LPM Compliance Heatmap, DORA (Art. 9/17/25/26) &amp; ANSSI SecNumCloud 3.2 evidence vaults, signed Asset Integrity &amp; Audit Trail PDFs, plus India DPDPA 2023, CERT-In (6h reporting), and RBI mandates.</li>
+    <li><strong>Mandatory Triple-Hybrid PQC + Optical/EuroQCI QKD:</strong> BSI CatKDF combiner pairing X25519 + ML-KEM-1024 (FIPS 203) + HQC-192 (NIST IR 8545) + Optical/LEO Satellite QKD (ETSI GS QKD 014/015/020) with &lt;20 ms automatic QBER &gt; 11% failover, plus ML-DSA-65 / SLH-DSA / FN-DSA-1024 SVIDs via FIPS 140-3 Level 3 HSMs.</li>
+    <li><strong>1 GW Waterless AI Campus EPC &amp; Physical Hardware Resilience:</strong> Phased 100 MW modular to 1 GW closed-loop dielectric immersion &amp; dry-cooler blueprints (WUE 0.00 L/kWh, zero potable water draw), bulk manufacturer firmware DB sweeps, 24-month Monte Carlo failure forecasting, Equinix &lt;15ms EU interconnects, and VXLAN/GENEVE EVPN-BGP dark-fiber topology.</li>
+    <li><strong>Kernel-Bypass eBPF Offload &amp; Tri-Hyperscaler + EU Sovereign Cloud Intelligence:</strong> Drops volumetric/CISA KEV threats in 84 ns at 0.27 W/Gbps and forecasts 48-hour SLA breaches (&gt;80% alert threshold) across Oracle OCI EU Sovereign/Alloy, Microsoft Azure Sovereign/Bleu, Google Cloud / S3NS, 3DS OUTSCALE, Scaleway, OVHcloud, IONOS, and IONIS.</li>
+    <li><strong>Dual-Region Regulatory &amp; Security Policy (PSSI) Automation:</strong> Interactive European NIS2/LPM Heatmap, DORA &amp; ANSSI SecNumCloud 3.2 vaults, 14-workflow PSSI Level-1 Controls/Waivers/MCO Hub (5 strictly separated languages), plus India DPDPA 2023, CERT-In (6h reporting), and RBI mandates.</li>
   </ul>
 
   <h2>3. Traction, Engineering Roadmap &amp; Capital Deployment (Q3 2026 – Q2 2027)</h2>
@@ -301,11 +301,11 @@ export const InvestorRelationsDeck: React.FC<InvestorRelationsDeckProps> = ({
   </p>
 
   <div class="notice">
-    <strong>Disclosure &amp; Honesty Statement:</strong> ${CAPITALIZATION_STATUS.governanceNote} All market estimates synthesize public industry projections and statutory compliance populations; technical latencies reflect NIST FIPS 203–205 reference benchmarks and QuantumGate v3.0 architecture targets prior to third-party lab certification.
+    <strong>Disclosure &amp; Honesty Statement:</strong> ${CAPITALIZATION_STATUS.governanceNote} All market estimates synthesize public industry projections and statutory compliance populations; technical latencies reflect NIST FIPS 203–206 + HQC-192 &amp; ETSI GS QKD 014/015 reference benchmarks and QuantumGate v3.0 6-Tier architecture targets prior to third-party lab certification.
   </div>
 
   <footer>
-    <span>AegisCore Systems · Sovereign PQC-ZTNA &amp; Kernel XDR</span>
+    <span>AegisCore Systems · Sovereign PQC-ZTNA, QKD &amp; Kernel XDR</span>
     <span>Pre-Seed Diligence Teaser · Print to PDF via Browser (Ctrl/Cmd + P)</span>
   </footer>
 </body>
@@ -315,12 +315,12 @@ export const InvestorRelationsDeck: React.FC<InvestorRelationsDeckProps> = ({
   const generateExecutiveSummaryMarkdown = (): string => {
     const today = new Date().toISOString().slice(0, 10);
     return [
-      `# AegisCore Systems · QuantumGate PQC-ZTNA — Pre-Seed Investment Teaser`,
+      `# AegisCore Systems · QuantumGate 6-Tier PQC & QKD — Pre-Seed Investment Teaser`,
       `> Generated: ${today} | Stage: Pre-Seed (100% Founder-Owned · 0 External Investors · 0 Production Clients)`,
       '',
       `## Executive Highlights`,
       `- **Problem**: Legacy commercial NGFW/ZTNA stacks are vulnerable to Harvest-Now, Decrypt-Later (HNDL) quantum threats, fragmented across IT/Datacenter/OT domains, and burn ~0.96 W/Gbps in userspace DPI.`,
-      `- **Solution**: Unified 3-Plane Post-Quantum ZTNA + ETSI GS QKD 014 Optical Link Monitor (ID Quantique/Toshiba/NEC) + ZTNA nftables Rule Builder + Physical Hardware Audit (Bulk OOB Firmware Scan, ≤90d Warranty Alerts, 24m Monte Carlo Engine, Equinix <15ms) + Subsea Consortium Health (EllaLink/Amitié/Grace Hopper SecNumCloud) + VXLAN/EVPN-BGP Dark Fiber & 48h Sovereign Cloud SLA Forecasting.`,
+      `- **Solution**: Unified 6-Tier PQC (FIPS 203–206 + HQC-192) & Optical/EuroQCI QKD (ETSI GS QKD 014/015/020, BSI CatKDF, <20ms QBER failover) + 1 GW Waterless (WUE 0.00 L/kWh) Turnkey AI Campus EPC + 14-workflow Security Policy (PSSI) & MCO Hub + Tri-Hyperscaler & EU Sovereign Cloud SLA Forecasting (Oracle OCI EU, Microsoft Azure Bleu, Google S3NS, 3DS OUTSCALE, Scaleway, OVHcloud, IONOS, IONIS).`,
       `- **2030E Combined TAM**: €91.1B (PQC Hybrid €21.8B + Sovereign ZTNA €31.9B + Regulated IT/OT XDR €37.4B) | **EU-India Regulated SAM**: €14.8B.`,
       `- **Target 3-Year SOM**: €18M–€32M ARR via 150–250 Tier-1/Tier-2 regulated financial, energy & sovereign datacenter accounts.`,
       '',

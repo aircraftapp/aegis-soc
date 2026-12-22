@@ -85,6 +85,8 @@ const PROVIDER_ORDER: SovereignCloudProviderId[] = [
   'ionis',
   'ionos',
   'google',
+  'microsoft',
+  'oracle',
 ];
 
 const CORE_SLA_MONITORED_PARTNERS: SovereignCloudProviderId[] = [
@@ -102,6 +104,8 @@ const DEFAULT_SLA_THRESHOLDS: Record<SovereignCloudProviderId, PartnerSlaThresho
   ionis: { minUptimePct: 99.85, minCompliancePct: 100, maxLatencyMs: 110 },
   ionos: { minUptimePct: 99.9, minCompliancePct: 100, maxLatencyMs: 95 },
   google: { minUptimePct: 99.95, minCompliancePct: 100, maxLatencyMs: 90 },
+  microsoft: { minUptimePct: 99.95, minCompliancePct: 100, maxLatencyMs: 90 },
+  oracle: { minUptimePct: 99.95, minCompliancePct: 100, maxLatencyMs: 85 },
 };
 
 const buildInitialDeployments = (): Record<SovereignCloudProviderId, SovereignDeploymentUnit[]> => ({
@@ -113,6 +117,8 @@ const buildInitialDeployments = (): Record<SovereignCloudProviderId, SovereignDe
   ionis: SOVEREIGN_CLOUD_PROVIDERS.ionis.deployments,
   ionos: SOVEREIGN_CLOUD_PROVIDERS.ionos.deployments,
   google: SOVEREIGN_CLOUD_PROVIDERS.google.deployments,
+  microsoft: SOVEREIGN_CLOUD_PROVIDERS.microsoft.deployments,
+  oracle: SOVEREIGN_CLOUD_PROVIDERS.oracle.deployments,
 });
 
 const buildInitialSecurityGroups = (): Record<
@@ -127,6 +133,8 @@ const buildInitialSecurityGroups = (): Record<
   ionis: SOVEREIGN_CLOUD_PROVIDERS.ionis.securityGroups,
   ionos: SOVEREIGN_CLOUD_PROVIDERS.ionos.securityGroups,
   google: SOVEREIGN_CLOUD_PROVIDERS.google.securityGroups,
+  microsoft: SOVEREIGN_CLOUD_PROVIDERS.microsoft.securityGroups,
+  oracle: SOVEREIGN_CLOUD_PROVIDERS.oracle.securityGroups,
 });
 
 const buildInitialAuditLogs = (): Record<SovereignCloudProviderId, SovereignApiAuditLog[]> => ({
@@ -138,6 +146,8 @@ const buildInitialAuditLogs = (): Record<SovereignCloudProviderId, SovereignApiA
   ionis: SOVEREIGN_CLOUD_PROVIDERS.ionis.auditLogs,
   ionos: SOVEREIGN_CLOUD_PROVIDERS.ionos.auditLogs,
   google: SOVEREIGN_CLOUD_PROVIDERS.google.auditLogs,
+  microsoft: SOVEREIGN_CLOUD_PROVIDERS.microsoft.auditLogs,
+  oracle: SOVEREIGN_CLOUD_PROVIDERS.oracle.auditLogs,
 });
 
 const buildInitialLiveHealth = (): Record<SovereignCloudProviderId, PartnerLiveHealth> => {
@@ -199,6 +209,20 @@ const buildInitialLiveHealth = (): Record<SovereignCloudProviderId, PartnerLiveH
       slaUptimePenalty: 0,
       lastHeartbeat: nowZulu,
     },
+    microsoft: {
+      uptimePct: SOVEREIGN_CLOUD_PROVIDERS.microsoft.baselineUptimePct,
+      latencyMs: SOVEREIGN_CLOUD_PROVIDERS.microsoft.baselineLatencyMs,
+      degradedWarning: false,
+      slaUptimePenalty: 0,
+      lastHeartbeat: nowZulu,
+    },
+    oracle: {
+      uptimePct: SOVEREIGN_CLOUD_PROVIDERS.oracle.baselineUptimePct,
+      latencyMs: SOVEREIGN_CLOUD_PROVIDERS.oracle.baselineLatencyMs,
+      degradedWarning: false,
+      slaUptimePenalty: 0,
+      lastHeartbeat: nowZulu,
+    },
   };
 };
 
@@ -235,6 +259,8 @@ export const CloudSovereignPartnerModule: React.FC<CloudSovereignPartnerModulePr
     ionis: '16:28:11Z',
     ionos: '16:27:49Z',
     google: '16:28:20Z',
+    microsoft: '16:28:24Z',
+    oracle: '16:28:26Z',
   });
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
   const [selectedProbeId, setSelectedProbeId] = useState<OutscaleProbeActionId>('ReadVms');
@@ -255,6 +281,8 @@ export const CloudSovereignPartnerModule: React.FC<CloudSovereignPartnerModulePr
     ionis: '',
     ionos: '',
     google: '',
+    microsoft: '',
+    oracle: '',
   });
 
   // Real-time mock status telemetry probe updating uptime & API RTT across all partners
@@ -1171,7 +1199,7 @@ export const CloudSovereignPartnerModule: React.FC<CloudSovereignPartnerModulePr
               </span>
             </div>
             <p className="text-xs text-slate-400">
-              Live uptime and security compliance telemetry across Outscale, Scaleway, IONIS, IONOS Cloud, and Google Cloud / S3NS with automatic SLA threshold ALERT notifications.
+              Live uptime and security compliance telemetry across 3DS OUTSCALE, OVHcloud, Scaleway, IONOS Cloud, IONIS, Google Cloud / S3NS, Microsoft Azure / Bleu, and Oracle Cloud / OCI EU Sovereign with automatic SLA threshold ALERT notifications.
             </p>
           </div>
 

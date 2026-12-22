@@ -48,6 +48,12 @@ const SERIES_COLORS = [
   '#a78bfa',
   '#fb7185',
   '#38bdf8',
+  '#34d399',
+  '#fbbf24',
+  '#c084fc',
+  '#f472b6',
+  '#60a5fa',
+  '#2dd4bf',
 ];
 
 function deterministicHash(input: string): number {

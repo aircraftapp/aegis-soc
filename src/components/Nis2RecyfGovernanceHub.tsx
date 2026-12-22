@@ -33,6 +33,8 @@ import {
 import { MultiFrameworkCompliancePanel } from './MultiFrameworkCompliancePanel';
 import { AnssiNis2LpmSoftwareHub } from './AnssiNis2LpmSoftwareHub';
 import { AnssiBackupRestorePanel } from './AnssiBackupRestorePanel';
+import { EuCraArt14ReportingPipeline } from './EuCraArt14ReportingPipeline';
+import { useI18n } from '../i18n/translations';
 
 interface Nis2RecyfGovernanceHubProps {
   firewalls: FirewallNode[];
@@ -45,6 +47,7 @@ interface Nis2RecyfGovernanceHubProps {
 type HubSection =
   | 'perimeter_tools'
   | 'nis2_recyf'
+  | 'eu_cra_art14'
   | 'multi_frameworks'
   | 'anssi_lpm_integrations'
   | 'anssi_backup_restore'
@@ -528,6 +531,8 @@ export const Nis2RecyfGovernanceHub: React.FC<Nis2RecyfGovernanceHubProps> = ({
   playbooks,
   onNavigateTab,
 }) => {
+  const { lang } = useI18n();
+  const isFr = lang === 'fr';
   const [activeSection, setActiveSection] = useState<HubSection>('perimeter_tools');
   const [entityProfile, setEntityProfile] = useState<'EE' | 'EI'>('EE');
   const [categoryFilter, setCategoryFilter] = useState<PerimeterCategory>('ALL');
@@ -820,18 +825,28 @@ export const Nis2RecyfGovernanceHub: React.FC<Nis2RecyfGovernanceHubProps> = ({
                 ISO 27001 · EBIOS-RM · ISO 27005 · HDS · HIPAA · LPM · NIS2 / RéCyF
               </span>
               <span aria-hidden="true">·</span>
-              <span>Pilotage Opérationnel &amp; Audit SI Interne</span>
+              <span>
+                {isFr
+                  ? 'Pilotage Opérationnel & Audit SI Interne'
+                  : 'Operational Security & Internal IS Audit'}
+              </span>
               <span aria-hidden="true">·</span>
-              <span>Périmètre 9 Technologies</span>
+              <span>{isFr ? 'Périmètre 9 Technologies' : '9-Technology Perimeter'}</span>
             </div>
 
             <h1 className="text-xl sm:text-2xl font-bold text-slate-100 flex items-center gap-2">
               <ClipboardCheck className="w-5 h-5 text-cyan-400 shrink-0" />
-              <span>Centre de Gouvernance Multi-Référentiels &amp; Sécurité Opérationnelle SI</span>
+              <span>
+                {isFr
+                  ? 'Centre de Gouvernance Multi-Référentiels & Sécurité Opérationnelle SI'
+                  : 'Multi-Framework Governance & Operational IS Security Center'}
+              </span>
             </h1>
 
             <p className="text-xs sm:text-sm text-slate-400 max-w-4xl leading-relaxed">
-              Pilotage unifié de la conformité ISO 27001, EBIOS-RM, ISO 27005, HDS, HIPAA, LPM, NIS2 &amp; RéCyF, administration du périmètre technique (Linux, Windows, Proxmox, Docker, Terraform, Veeam Backup, Cisco, Fortinet, FortiGate), sensibilisation utilisateurs, suivi des alertes/incidents, audit interne et projets SI.
+              {isFr
+                ? 'Pilotage unifié de la conformité ISO 27001, EBIOS-RM, ISO 27005, HDS, HIPAA, LPM, NIS2 & RéCyF, administration du périmètre technique (Linux, Windows, Proxmox, Docker, Terraform, Veeam Backup, Cisco, Fortinet, FortiGate), sensibilisation utilisateurs, suivi des alertes/incidents, audit interne et projets SI.'
+                : 'Unified governance across ISO 27001, EBIOS-RM, ISO 27005, HDS, HIPAA, LPM, NIS2 & ANSSI RéCyF, 9-technology perimeter hardening (Linux, Windows, Proxmox, Docker, Terraform, Veeam Backup, Cisco, Fortinet, FortiGate), user awareness, alerts/incidents, internal IS audits, and Security-by-Design projects.'}
             </p>
           </div>
 
@@ -839,7 +854,7 @@ export const Nis2RecyfGovernanceHub: React.FC<Nis2RecyfGovernanceHubProps> = ({
             <div
               className="inline-flex p-0.5 bg-slate-950 border border-slate-800 rounded-lg"
               role="group"
-              aria-label="Profil réglementaire NIS2 RéCyF"
+              aria-label={isFr ? 'Profil réglementaire NIS2 RéCyF' : 'NIS2 RéCyF regulatory profile'}
             >
               <button
                 type="button"
@@ -850,7 +865,7 @@ export const Nis2RecyfGovernanceHub: React.FC<Nis2RecyfGovernanceHubProps> = ({
                     : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
-                Entité Essentielle (RéCyF 20)
+                {isFr ? 'Entité Essentielle (RéCyF 20)' : 'Essential Entity (RéCyF 20)'}
               </button>
               <button
                 type="button"
@@ -861,7 +876,7 @@ export const Nis2RecyfGovernanceHub: React.FC<Nis2RecyfGovernanceHubProps> = ({
                     : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
-                Entité Importante (RéCyF 15)
+                {isFr ? 'Entité Importante (RéCyF 15)' : 'Important Entity (RéCyF 15)'}
               </button>
             </div>
 
@@ -892,36 +907,50 @@ export const Nis2RecyfGovernanceHub: React.FC<Nis2RecyfGovernanceHubProps> = ({
           </div>
         )}
 
-        {/* Operational Security KPI Strip (Tableau de bord & Indicateurs) */}
+        {/* Operational Security KPI Strip */}
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 divide-y md:divide-y-0 md:divide-x divide-slate-800 bg-slate-950 border border-slate-800 rounded-lg font-mono">
           <div className="px-4 py-3">
-            <div className="text-[11px] text-slate-400">Conformité NIS2 / RéCyF</div>
+            <div className="text-[11px] text-slate-400">
+              {isFr ? 'Conformité NIS2 / RéCyF' : 'NIS2 / RéCyF Compliance'}
+            </div>
             <div className="text-xl font-bold text-emerald-400 tabular-nums mt-0.5">
               {kpis.recyfScore}%
             </div>
             <div className="text-[10px] text-slate-500">
-              Profil {entityProfile === 'EE' ? 'EE · 20 objectifs' : 'EI · 15 objectifs'}
+              {isFr
+                ? `Profil ${entityProfile === 'EE' ? 'EE · 20 objectifs' : 'EI · 15 objectifs'}`
+                : `${entityProfile === 'EE' ? 'EE · 20 objectives' : 'EI · 15 objectives'}`}
             </div>
           </div>
 
           <div className="px-4 py-3">
-            <div className="text-[11px] text-slate-400">Durcissement Périmètre</div>
+            <div className="text-[11px] text-slate-400">
+              {isFr ? 'Durcissement Périmètre' : 'Perimeter Hardening'}
+            </div>
             <div className="text-xl font-bold text-cyan-300 tabular-nums mt-0.5">
               {kpis.perimeterScore}%
             </div>
-            <div className="text-[10px] text-slate-500">9 technologies auditées</div>
+            <div className="text-[10px] text-slate-500">
+              {isFr ? '9 technologies auditées' : '9 audited technologies'}
+            </div>
           </div>
 
           <div className="px-4 py-3">
-            <div className="text-[11px] text-slate-400">Sensibilisation &amp; Formation</div>
+            <div className="text-[11px] text-slate-400">
+              {isFr ? 'Sensibilisation & Formation' : 'Awareness & Training'}
+            </div>
             <div className="text-xl font-bold text-slate-100 tabular-nums mt-0.5">
               {kpis.awarenessPct}%
             </div>
-            <div className="text-[10px] text-slate-500">Taux clic phishing 2,8 %</div>
+            <div className="text-[10px] text-slate-500">
+              {isFr ? 'Taux clic phishing 2,8 %' : 'Phishing click rate 2.8%'}
+            </div>
           </div>
 
           <div className="px-4 py-3">
-            <div className="text-[11px] text-slate-400">Alertes &amp; Anomalies SI</div>
+            <div className="text-[11px] text-slate-400">
+              {isFr ? 'Alertes & Anomalies SI' : 'IS Alerts & Anomalies'}
+            </div>
             <div
               className={`text-xl font-bold tabular-nums mt-0.5 ${
                 kpis.openAlerts > 0 ? 'text-amber-300' : 'text-emerald-400'
@@ -930,25 +959,31 @@ export const Nis2RecyfGovernanceHub: React.FC<Nis2RecyfGovernanceHubProps> = ({
               {kpis.openAlerts}
             </div>
             <div className="text-[10px] text-slate-500 tabular-nums">
-              +{kpis.liveCriticalTelemetry} crit. flux SOC
+              +{kpis.liveCriticalTelemetry} {isFr ? 'crit. flux SOC' : 'crit. SOC stream'}
             </div>
           </div>
 
           <div className="px-4 py-3">
-            <div className="text-[11px] text-slate-400">Sauvegardes Veeam PRA</div>
+            <div className="text-[11px] text-slate-400">
+              {isFr ? 'Sauvegardes Veeam PRA' : 'Veeam DR Backups'}
+            </div>
             <div className="text-xl font-bold text-emerald-400 tabular-nums mt-0.5">
               3-2-1-1-0
             </div>
-            <div className="text-[10px] text-slate-500">Immuabilité XFS active</div>
+            <div className="text-[10px] text-slate-500">
+              {isFr ? 'Immuabilité XFS active' : 'XFS immutability active'}
+            </div>
           </div>
 
           <div className="px-4 py-3">
-            <div className="text-[11px] text-slate-400">Audit SI &amp; Projets</div>
+            <div className="text-[11px] text-slate-400">
+              {isFr ? 'Audit SI & Projets' : 'IS Audit & Projects'}
+            </div>
             <div className="text-xl font-bold text-cyan-300 tabular-nums mt-0.5">
               {kpis.conformedAudits}/{auditItems.length}
             </div>
             <div className="text-[10px] text-slate-500 tabular-nums">
-              {projects.length} projets Security by Design
+              {projects.length} {isFr ? 'projets Security by Design' : 'Security-by-Design projects'}
             </div>
           </div>
         </div>
@@ -958,14 +993,15 @@ export const Nis2RecyfGovernanceHub: React.FC<Nis2RecyfGovernanceHubProps> = ({
       <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-800 pb-3 text-xs font-mono">
         {(
           [
-            ['perimeter_tools', 'Périmètre Technique & Outils (9)', Server],
-            ['nis2_recyf', 'Conformité NIS2 & RéCyF', ShieldCheck],
+            ['perimeter_tools', isFr ? 'Périmètre Technique & Outils (9)' : 'Technical Perimeter & Tools (9)', Server],
+            ['nis2_recyf', isFr ? 'Conformité NIS2 & RéCyF' : 'NIS2 & RéCyF Compliance', ShieldCheck],
+            ['eu_cra_art14', isFr ? 'EU CRA Art. 14 · ENISA SRP (24h/72h/14j)' : 'EU CRA Art. 14 · ENISA SRP (24h/72h/14d)', ShieldAlert],
             ['multi_frameworks', 'ISO 27001 · EBIOS-RM · 27005 · HDS · HIPAA · LPM', Layers],
-            ['anssi_lpm_integrations', 'Intégrations ANSSI · NIS2 · LPM (17)', Shield],
-            ['anssi_backup_restore', 'Sauvegarde ANSSI · Atempo · SecNumCloud', HardDrive],
-            ['awareness_training', 'Sensibilisation & Formation', GraduationCap],
-            ['alerts_incidents', `Alertes, Incidents & Anomalies (${kpis.openAlerts})`, ShieldAlert],
-            ['internal_audit_projects', 'Audit SI Interne & Projets', FolderKanban],
+            ['anssi_lpm_integrations', isFr ? 'Intégrations ANSSI · NIS2 · LPM (17)' : 'ANSSI · NIS2 · LPM Integrations (17)', Shield],
+            ['anssi_backup_restore', isFr ? 'Sauvegarde ANSSI · Atempo · SecNumCloud' : 'ANSSI Backup · Atempo · SecNumCloud', HardDrive],
+            ['awareness_training', isFr ? 'Sensibilisation & Formation' : 'Awareness & Training', GraduationCap],
+            ['alerts_incidents', isFr ? `Alertes, Incidents & Anomalies (${kpis.openAlerts})` : `Alerts, Incidents & Anomalies (${kpis.openAlerts})`, ShieldAlert],
+            ['internal_audit_projects', isFr ? 'Audit SI Interne & Projets' : 'Internal IS Audit & Projects', FolderKanban],
           ] as const
         ).map(([id, label, Icon]) => (
           <button
@@ -983,6 +1019,9 @@ export const Nis2RecyfGovernanceHub: React.FC<Nis2RecyfGovernanceHubProps> = ({
           </button>
         ))}
       </div>
+
+      {/* EU CRA ART. 14 ENISA SINGLE REPORTING PLATFORM PIPELINE */}
+      {activeSection === 'eu_cra_art14' && <EuCraArt14ReportingPipeline />}
 
       {/* TAB 1: TECHNICAL PERIMETER & SECURITY TOOLS ADMINISTRATION */}
       {activeSection === 'perimeter_tools' && (
@@ -1114,7 +1153,11 @@ export const Nis2RecyfGovernanceHub: React.FC<Nis2RecyfGovernanceHubProps> = ({
                                   <div className="flex items-center justify-between text-[11px] text-slate-400">
                                     <span className="inline-flex items-center gap-1">
                                       <Terminal className="w-3.5 h-3.5 text-emerald-400" />
-                                      <span>Commande d’audit / vérification ({ctrl.technology})</span>
+                                      <span>
+                                        {isFr
+                                          ? `Commande d’audit / vérification (${ctrl.technology})`
+                                          : `Audit / verification command (${ctrl.technology})`}
+                                      </span>
                                     </span>
                                     <button
                                       type="button"
@@ -1124,12 +1167,14 @@ export const Nis2RecyfGovernanceHub: React.FC<Nis2RecyfGovernanceHubProps> = ({
                                       {copiedId === ctrl.id ? (
                                         <>
                                           <Check className="w-3 h-3 text-emerald-400" />
-                                          <span className="text-emerald-400">Copié</span>
+                                          <span className="text-emerald-400">
+                                            {isFr ? 'Copié' : 'Copied'}
+                                          </span>
                                         </>
                                       ) : (
                                         <>
                                           <Copy className="w-3 h-3" />
-                                          <span>Copier</span>
+                                          <span>{isFr ? 'Copier' : 'Copy'}</span>
                                         </>
                                       )}
                                     </button>

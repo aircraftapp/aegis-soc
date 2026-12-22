@@ -48,7 +48,14 @@ export interface OutscalePartnershipPillar {
   jointOutcome: string;
 }
 
-export type StrategicPartnerId = 'outscale' | 'scaleway' | 'ionos' | 'ionis' | 'google';
+export type StrategicPartnerId =
+  | 'outscale'
+  | 'scaleway'
+  | 'ionos'
+  | 'ionis'
+  | 'google'
+  | 'microsoft'
+  | 'oracle';
 
 export interface StrategicPartnerBlueprint {
   id: StrategicPartnerId;
@@ -395,6 +402,138 @@ export const STRATEGIC_PARTNER_BLUEPRINTS: StrategicPartnerBlueprint[] = [
           'Enable financial institutions and infrastructure sponsors to run analytics on Google Cloud / S3NS while maintaining active sovereign failover across European cloud providers.',
         jointOutcome:
           'Directly satisfies DORA multi-cloud exit testing and lowers operational risk for institutional capital.',
+      },
+    ],
+  },
+  {
+    id: 'microsoft',
+    shortLabel: 'Microsoft Azure / Bleu',
+    partnerName: 'Microsoft Azure (Cloud for Sovereignty & Bleu by Orange / Capgemini)',
+    partnerType: 'Hyperscale Enterprise Cloud, Confidential Computing & SecNumCloud 3.2 Target (Bleu)',
+    partnerWebsite: 'https://www.microsoft.com/en-us/industry/sovereignty/cloud',
+    websiteLabel: 'Visit Microsoft Sovereign Cloud',
+    headlineBadge: 'Bleu SecNumCloud Target & Confidential AI',
+    summary:
+      'Microsoft delivers regulated European cloud infrastructure through Microsoft Cloud for Sovereignty, the EU Data Boundary, and Bleu—the French trusted cloud joint venture founded by Orange and Capgemini engineered for ANSSI SecNumCloud 3.2 qualification. Pairing Azure / Bleu with AegisCore adds multi-OS kernel enforcement, PQC + QKD interconnects, and direct Microsoft Sentinel ASIM / Defender XDR correlation.',
+    qualificationFacts: [
+      'Bleu (Orange + Capgemini joint venture) operates dedicated French Azure regions engineered for ANSSI SecNumCloud 3.2 qualification',
+      'Azure Confidential Computing (AMD SEV-SNP & Intel TDX) protects AI model weights and sensitive data in use',
+      'Azure Managed HSM & Double Key Encryption (DKE) enforce European customer-controlled cryptographic custody',
+      'Native interoperability with Microsoft Sentinel (ASIM), Microsoft Entra ID P2 Continuous Access Evaluation, and Azure Arc hybrid clusters',
+    ],
+    ecosystemHeading: 'Microsoft Azure & Bleu Sovereign Integration Architecture',
+    ecosystemSummary:
+      'AegisCore extends Microsoft Cloud for Sovereignty and Bleu across hybrid on-premises, OT/ICS, and multi-cloud AI campuses with quantum-safe tunnels and unified forensic custody:',
+    complementaryEcosystemPeers: [
+      'Bleu Cloud de Confiance (Orange + Capgemini)',
+      'Microsoft Sentinel ASIM & Defender XDR',
+      'Azure Confidential VMs & Managed HSM (DKE)',
+      'Microsoft Entra ID P2 + Azure Arc Hybrid',
+    ],
+    statusDisclaimer:
+      'Status: Target Cloud & Security Integration Blueprint (pre-agreement strategic roadmap—not an active endorsement by Microsoft Corporation or Bleu).',
+    pillars: [
+      {
+        index: '01',
+        track: 'Bleu Trusted Cloud & EU Data Boundary Governance',
+        title: 'Continuous SecNumCloud & Sovereign Landing Zone Verification',
+        description:
+          'Continuously audit Azure Sovereign Landing Zone policies, EU Data Boundary residency locks, and Bleu enclave compliance directly inside AegisCore’s governance console.',
+        jointOutcome:
+          'Unifies Azure / Bleu compliance evidence alongside Google Cloud / S3NS, Oracle EU Sovereign, and 3DS OUTSCALE.',
+      },
+      {
+        index: '02',
+        track: 'Microsoft Sentinel ASIM & Entra ID Zero-Trust Sync',
+        title: 'Bidirectional ASIM Telemetry & Hardware FIDO2 Containment',
+        description:
+          'Stream SHA-256 signed eBPF/XDP and OT telemetry into Microsoft Sentinel Data Collection Rules (ASIM JSON) while enforcing Entra ID P2 CAE session revocations in seconds.',
+        jointOutcome:
+          'Eliminates blind spots between enterprise Microsoft 365 / Azure estates and sovereign bare-metal firewalls.',
+      },
+      {
+        index: '03',
+        track: 'Quantum-Safe ExpressRoute & 1 GW AI Campus Hosting',
+        title: 'PQC (ML-KEM-1024) + ETSI QKD Optical Trunks for AI Clusters',
+        description:
+          'Wrap Azure ExpressRoute and Bleu dark-fiber interconnects in NIST FIPS 203 ML-KEM-1024 and BSI CatKDF QKD key mixing to protect hyperscale AI training and sovereign inference traffic.',
+        jointOutcome:
+          'Prevents Harvest-Now-Decrypt-Later interception on high-bandwidth AI campus links.',
+      },
+      {
+        index: '04',
+        track: 'DORA Multi-Cloud Exit & Active Directory Forest Recovery',
+        title: 'Non-AD Air-Gapped Clean-Room Recovery & Portability',
+        description:
+          'Pair Azure / Bleu production workloads with ANSSI-aligned non-AD air-gapped clean-room backups and automated DORA multi-cloud exit drills.',
+        jointOutcome:
+          'Satisfies Tier-1 banking, energy, and cyber-insurance underwriting resilience covenants.',
+      },
+    ],
+  },
+  {
+    id: 'oracle',
+    shortLabel: 'Oracle Cloud / OCI EU',
+    partnerName: 'Oracle Cloud Infrastructure (OCI EU Sovereign Cloud & Dedicated Region)',
+    partnerType: 'EU Sovereign Cloud, Dedicated Region / Alloy & Bare-Metal GPU Superclusters',
+    partnerWebsite: 'https://www.oracle.com/cloud/sovereign-cloud/european-union/',
+    websiteLabel: 'Visit Oracle EU Sovereign Cloud',
+    headlineBadge: 'OCI EU Sovereign & Dedicated AI Campus',
+    summary:
+      'Oracle Cloud Infrastructure (OCI) EU Sovereign Cloud operates physically and logically isolated European regions (Frankfurt & Madrid) under separate EU legal entities with EU-resident operations—complemented by OCI Dedicated Region and Oracle Alloy for hosting full hyperscale services inside a Project Owner’s own 1 GW waterless AI datacenter campus.',
+    qualificationFacts: [
+      'OCI EU Sovereign Cloud (Frankfurt & Madrid) is operated strictly by EU legal entities and EU-resident personnel with zero data egress outside the EU',
+      'OCI Dedicated Region & Oracle Alloy bring full OCI bare-metal GPU superclusters and Exadata Cloud directly inside customer-owned sovereign facilities',
+      'Ultra-low-latency RDMA RoCEv2 bare-metal GPU networking engineered for gigawatt-scale sovereign AI training and national models',
+      'OCI Vault FIPS 140-3 Level 3 HSMs, External Key Management, and Autonomous Database zero-trust encryption with zero hidden egress penalties',
+    ],
+    ecosystemHeading: 'Oracle OCI EU Sovereign & Dedicated Region Architecture',
+    ecosystemSummary:
+      'AegisCore wraps OCI EU Sovereign Cloud, Dedicated Region campuses, and bare-metal GPU fabrics in multi-OS perimeter defense, PQC/QKD optical encryption, and DORA/NIS2 auditability:',
+    complementaryEcosystemPeers: [
+      'OCI EU Sovereign Cloud (Frankfurt & Madrid)',
+      'OCI Dedicated Region & Oracle Alloy',
+      'OCI Bare-Metal GPU Superclusters (RDMA)',
+      'OCI Vault FIPS 140-3 L3 HSM & Cloud Guard',
+    ],
+    statusDisclaimer:
+      'Status: Target Cloud & AI Infrastructure Integration Blueprint (pre-agreement strategic roadmap—not an active endorsement by Oracle Corporation).',
+    pillars: [
+      {
+        index: '01',
+        track: 'OCI EU Sovereign Cloud & Dedicated Region Readiness',
+        title: 'Turnkey 1 GW Sovereign Campus & Alloy Hosting Architecture',
+        description:
+          'Align purpose-built zero-water (WUE 0.00 L/kWh) sovereign datacenter halls with OCI Dedicated Region / Oracle Alloy power, cooling, physical security, and dark-fiber specifications.',
+        jointOutcome:
+          'Enables Project Owners to host Oracle sovereign cloud and AI factories with full EU legal and operational autonomy.',
+      },
+      {
+        index: '02',
+        track: 'Bare-Metal GPU Fabric & RDMA Micro-Segmentation',
+        title: 'eBPF / XDP & EVPN-VXLAN Isolation for Multi-Tenant AI Clusters',
+        description:
+          'Enforce line-rate north-south and east-west tenant isolation across OCI bare-metal GPU pods and Exadata enclaves without introducing latency into RDMA compute fabrics.',
+        jointOutcome:
+          'Protects proprietary AI weights and regulated financial/defense datasets on shared physical campuses.',
+      },
+      {
+        index: '03',
+        track: 'Post-Quantum FastConnect & Optical QKD Key Custody',
+        title: 'OCI Vault HSM + NIST FIPS 203–206 + ETSI GS QKD 014 Backbone',
+        description:
+          'Integrate OCI Vault FIPS 140-3 HSM custody with AegisCore’s triple-hybrid Classical + ML-KEM-1024 + QKD FastConnect optical trunks between sovereign sites.',
+        jointOutcome:
+          'Delivers provable long-term cryptographic sovereignty for multi-decade database and AI archives.',
+      },
+      {
+        index: '04',
+        track: 'Unified Tri-Hyperscaler + EU Sovereign Multi-Cloud Fabric',
+        title: 'Interoperable Governance Across Oracle, Microsoft, Google & EU Clouds',
+        description:
+          'Operate a single zero-trust policy, SIEM/SOAR, and DORA/NIS2 compliance plane spanning Oracle OCI EU, Microsoft Azure/Bleu, Google Cloud/S3NS, and 3DS OUTSCALE.',
+        jointOutcome:
+          'Eliminates single-vendor lock-in for sovereign governments, banks, and gigawatt-scale AI campus sponsors.',
       },
     ],
   },

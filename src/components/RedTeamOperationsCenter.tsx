@@ -61,6 +61,9 @@ import {
   SovereignEnclaveId,
 } from './RedTeamScenarioBuilder';
 import { RedTeamCampaignDashboard } from './RedTeamCampaignDashboard';
+import { MitreNistEbiosCoverageMatrix } from './MitreNistEbiosCoverageMatrix';
+import { TriTeamAdversarialGraphicsStudio } from './TriTeamAdversarialGraphicsStudio';
+import { useTriTeamThreatSync } from '../utils/triTeamThreatSync';
 
 interface RedTeamOperationsCenterProps {
   firewalls: FirewallNode[];
@@ -1759,6 +1762,13 @@ export const RedTeamOperationsCenter: React.FC<RedTeamOperationsCenterProps> = (
         </div>
 
         {/* 2026 Geopolitical Threat Theater & Escalation Readiness Matrix */}
+        <LiveSyncedTriTeamBriefsPanel />
+
+        {/* Interactive Red Team, Purple Team & Blue Team Adversarial Graphics Studio */}
+        <div className="mt-5">
+          <TriTeamAdversarialGraphicsStudio />
+        </div>
+
         <div className="mt-5 pt-5 border-t border-slate-800 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-2 font-mono font-bold text-slate-100">
@@ -2441,6 +2451,191 @@ export const RedTeamOperationsCenter: React.FC<RedTeamOperationsCenterProps> = (
           </table>
         </div>
       </div>
+
+      {/* Complete MITRE ATT&CK (38 Tactics: Enterprise 14 + ICS 12 + Mobile 12) × NIST CSF 2.0 × SP 800-53 × ANSSI EBIOS-RM */}
+      <MitreNistEbiosCoverageMatrix />
     </div>
   );
 };
+
+const LiveSyncedTriTeamBriefsPanel: React.FC = () => {
+  const { briefs, updateBrief } = useTriTeamThreatSync();
+  const [expandedBriefId, setExpandedBriefId] = useState<string | null>(null);
+
+  if (briefs.length === 0) return null;
+
+  return (
+    <div
+      data-testid="red-center-live-tri-team-briefs"
+      className="mt-5 pt-5 border-t border-slate-800 space-y-3"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+        <div className="flex items-center gap-2 font-bold text-slate-100">
+          <Radio className="w-4 h-4 text-purple-400 shrink-0" />
+          <span>Live Synced Threat Intelligence Queue — Red · Blue · Purple Teams</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-400 tabular-nums">
+          <span className="text-rose-300">
+            Red Emulated: {briefs.filter((b) => b.redBrief.status === 'EMULATED').length}/{briefs.length}
+          </span>
+          <span className="text-sky-300">
+            Blue Contained: {briefs.filter((b) => b.blueBrief.status === 'CONTAINED').length}/{briefs.length}
+          </span>
+          <span className="text-emerald-300">
+            Purple Closed: {briefs.filter((b) => b.purpleBrief.status === 'GAP_CLOSED').length}/{briefs.length}
+          </span>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+        {briefs.slice(0, 6).map((brief) => {
+          const isExpanded = expandedBriefId === brief.id;
+          return (
+            <div
+              key={brief.id}
+              role="button"
+              tabIndex={0}
+              aria-expanded={isExpanded}
+              onClick={() => setExpandedBriefId(isExpanded ? null : brief.id)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setExpandedBriefId(isExpanded ? null : brief.id);
+                }
+              }}
+              className={`p-3.5 rounded-xl bg-slate-950 border transition-colors cursor-pointer space-y-2 ${
+                isExpanded
+                  ? 'border-cyan-600/70'
+                  : 'border-slate-800 hover:border-slate-700'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    className={`font-bold ${
+                      brief.severity === 'CRITICAL'
+                        ? 'text-rose-400'
+                        : brief.severity === 'HIGH'
+                          ? 'text-amber-400'
+                          : 'text-sky-400'
+                    }`}
+                  >
+                    {brief.severity}
+                  </span>
+                  <span className="text-cyan-300 font-bold truncate">{brief.indicatorValue}</span>
+                  <span className="text-slate-500">·</span>
+                  <span className="text-slate-300 truncate">{brief.threatActor}</span>
+                </div>
+                <span className="text-[10px] text-cyan-400 shrink-0">
+                  {isExpanded ? 'Hide Notes' : 'Forensic Notes'}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3 text-[10px] font-mono">
+                <span className="text-rose-300">RED: {brief.redBrief.status}</span>
+                <span className="text-sky-300">BLUE: {brief.blueBrief.status}</span>
+                <span className="text-purple-300">PURPLE: {brief.purpleBrief.status}</span>
+                <span className="text-slate-500 ml-auto">{brief.mitreId}</span>
+              </div>
+
+              {isExpanded && (
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  className="pt-2.5 mt-1 border-t border-slate-800 space-y-2 text-[11px]"
+                >
+                  <div className="font-mono text-[10px] text-cyan-300">
+                    {brief.telemetryFingerprint} · {brief.feedSource} · {brief.asn} ({brief.countryCode})
+                  </div>
+                  {brief.frameworkCrosswalk && (
+                    <div className="font-mono text-[10px] p-2 rounded bg-slate-900 border border-slate-800 space-y-0.5">
+                      <div className="text-sky-300">
+                        MITRE {brief.frameworkCrosswalk.mitreMatrix} ({brief.frameworkCrosswalk.mitreTacticId}) · NIST CSF {brief.frameworkCrosswalk.nistCsfFunction} ({brief.frameworkCrosswalk.nistCsfCategory})
+                      </div>
+                      <div className="text-amber-300">
+                        NIST SP 800-53: {brief.frameworkCrosswalk.nist80053Controls.join(', ')} · {brief.frameworkCrosswalk.ebiosRmWorkshop}
+                      </div>
+                    </div>
+                  )}
+                  <p className="text-slate-300 leading-relaxed">{brief.forensicTelemetryNotes}</p>
+                  <div className="p-2 rounded bg-slate-900 border border-slate-800 font-mono text-[10px] text-slate-300 break-all">
+                    <span className="text-rose-400 font-bold">Red Cmd: </span>
+                    {brief.redBrief.emulationCommand}
+                  </div>
+                  <div className="p-2 rounded bg-slate-900 border border-slate-800 font-mono text-[10px] text-slate-300 break-all">
+                    <span className="text-sky-400 font-bold">Blue Containment: </span>
+                    {brief.blueBrief.containmentCommand}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 pt-1 font-mono text-[10px]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nowUtc = new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+                        updateBrief(brief.id, (curr) => ({
+                          ...curr,
+                          redBrief: { ...curr.redBrief, status: 'EMULATED', lastRunUtc: nowUtc },
+                          blueBrief:
+                            curr.blueBrief.status === 'MONITORING'
+                              ? { ...curr.blueBrief, status: 'DETECTED', mttdSeconds: 1.7 }
+                              : curr.blueBrief,
+                        }));
+                      }}
+                      className="px-2 py-1 rounded bg-rose-950/70 hover:bg-rose-900/70 border border-rose-700 text-rose-200 font-semibold cursor-pointer"
+                    >
+                      Mark Red Emulated
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        updateBrief(brief.id, (curr) => ({
+                          ...curr,
+                          blueBrief: {
+                            ...curr.blueBrief,
+                            status: 'CONTAINED',
+                            mttdSeconds: curr.blueBrief.mttdSeconds ?? 1.8,
+                            mttcSeconds: 3.1,
+                          },
+                        }));
+                      }}
+                      className="px-2 py-1 rounded bg-sky-950/70 hover:bg-sky-900/70 border border-sky-700 text-sky-200 font-semibold cursor-pointer"
+                    >
+                      Mark Blue Contained
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nowUtc = new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+                        updateBrief(brief.id, (curr) => ({
+                          ...curr,
+                          redBrief: {
+                            ...curr.redBrief,
+                            status: 'EMULATED',
+                            lastRunUtc: curr.redBrief.lastRunUtc ?? nowUtc,
+                          },
+                          blueBrief: {
+                            ...curr.blueBrief,
+                            status: 'CONTAINED',
+                            mttdSeconds: curr.blueBrief.mttdSeconds ?? 1.6,
+                            mttcSeconds: curr.blueBrief.mttcSeconds ?? 3.2,
+                          },
+                          purpleBrief: {
+                            ...curr.purpleBrief,
+                            status: 'GAP_CLOSED',
+                            verifiedAtUtc: nowUtc,
+                          },
+                        }));
+                      }}
+                      className="px-2 py-1 rounded bg-purple-950/70 hover:bg-purple-900/70 border border-purple-700 text-purple-200 font-semibold cursor-pointer"
+                    >
+                      Close Purple Gap
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+

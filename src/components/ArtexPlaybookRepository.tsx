@@ -182,42 +182,64 @@ function classifyCorePlaybook(pb: SoarPlaybook): {
   const titleLower = `${pb.title} ${pb.objective} ${pb.scenarioType}`.toLowerCase();
 
   if (
+    pb.scenarioType === 'hsm_pqc_crypto' ||
     titleLower.includes('hsm') ||
     titleLower.includes('luna') ||
     titleLower.includes('crypto') ||
-    titleLower.includes('key')
+    titleLower.includes('tpm') ||
+    titleLower.includes('firmware')
   ) {
     return {
       category: 'Cryptographic Custody',
       controls: ['ARTEX-DC-04'],
-      keywords: ['luna', 'hsm', 'pkcs', 'ntls', 'tamper'],
+      keywords: ['luna', 'hsm', 'pkcs', 'ntls', 'tamper', 'tpm', 'pcr', 'worm', 'ml-kem'],
     };
   }
   if (
     pb.scenarioType === 'syn_flood_ddos' ||
+    pb.scenarioType === 'dns_exfil_bgp' ||
     titleLower.includes('ddos') ||
     titleLower.includes('syn flood') ||
     titleLower.includes('perimeter') ||
-    titleLower.includes('bgp')
+    titleLower.includes('bgp') ||
+    titleLower.includes('rpki') ||
+    titleLower.includes('flowspec')
   ) {
     return {
       category: 'Boundary Defense',
       controls: ['ARTEX-DC-01', 'ARTEX-DC-06'],
-      keywords: ['syn', 'flood', 'overload', 'bruteforce', 'scan', 'drop', 'openbsd', 'freebsd'],
+      keywords: ['syn', 'flood', 'overload', 'bruteforce', 'scan', 'drop', 'bgp', 'rpki', 'dns', 'openbsd', 'freebsd'],
     };
   }
   if (
     pb.scenarioType === 'ransomware_lateral' ||
+    pb.scenarioType === 'compliance_cra_nis2' ||
     titleLower.includes('memfd') ||
     titleLower.includes('ptrace') ||
     titleLower.includes('ransomware') ||
     titleLower.includes('process') ||
+    titleLower.includes('container escape') ||
     titleLower.includes('edr')
   ) {
     return {
       category: 'Runtime Containment',
       controls: ['ARTEX-DC-02'],
-      keywords: ['memfd', 'ptrace', 'edr', 'lsm', 'elf', 'yara', 'linux', 'process'],
+      keywords: ['memfd', 'ptrace', 'edr', 'lsm', 'elf', 'yara', 'linux', 'process', 'cve', 'enisa', 'cra'],
+    };
+  }
+  if (
+    pb.scenarioType === 'identity_pam_nhi' ||
+    pb.scenarioType === 'cloud_k8s_microseg' ||
+    titleLower.includes('mcp') ||
+    titleLower.includes('nhi') ||
+    titleLower.includes('pam') ||
+    titleLower.includes('illumio') ||
+    titleLower.includes('nsx')
+  ) {
+    return {
+      category: 'Internal Segmentation',
+      controls: ['ARTEX-DC-05', 'ARTEX-DC-03'],
+      keywords: ['pam', 'cyberark', 'wallix', 'illumio', 'nsx', 'mcp', 'nhi', 'ztna', 'lateral', 'k8s', 'svid'],
     };
   }
   return {

@@ -96,7 +96,12 @@ export const WireGuardPgpOAuthModule: React.FC = () => {
   const fetchStatus = useCallback(async () => {
     setIsLoading(true);
     try {
-      const res = await fetch('/api/ztna/wireguard-pgp/status');
+      const headers: Record<string, string> = {};
+      if (user) {
+        const idToken = await user.getIdToken();
+        headers.Authorization = `Bearer ${idToken}`;
+      }
+      const res = await fetch('/api/ztna/wireguard-pgp/status', { headers });
       if (res.ok) {
         const data = await res.json();
         setAuthority(data.pgpAuthority || null);
@@ -110,17 +115,16 @@ export const WireGuardPgpOAuthModule: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [user]);
 
   useEffect(() => {
     void fetchStatus();
   }, [fetchStatus]);
 
-  // Listen for OIDC OAuth popup completion via postMessage
+  // Listen for OIDC OAuth popup completion via postMessage (strict same-origin verification)
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
-      const origin = event.origin;
-      if (!origin.endsWith('.run.app') && !origin.includes('localhost')) {
+      if (event.origin !== window.location.origin) {
         return;
       }
       if (event.data?.type === 'OAUTH_AUTH_SUCCESS') {

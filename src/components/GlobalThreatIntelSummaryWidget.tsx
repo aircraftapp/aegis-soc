@@ -14,10 +14,16 @@ import {
   Layers,
   Lock,
   Activity,
+  Radio,
 } from 'lucide-react';
 import { FirewallNode, EdrSensor, TelemetryEvent } from '../types/security';
 import { INITIAL_IOCS } from './ThreatIntelFeed';
 import { useI18n } from '../i18n/translations';
+import {
+  buildTriTeamBriefFromCve,
+  useTriTeamThreatSync,
+} from '../utils/triTeamThreatSync';
+import { resolveFrameworkCrosswalk } from '../data/mitreNistEbiosCatalog';
 
 interface GlobalThreatIntelSummaryWidgetProps {
   firewalls: FirewallNode[];
@@ -328,7 +334,7 @@ export const GlobalThreatIntelSummaryWidget: React.FC<GlobalThreatIntelSummaryWi
   onExecuteSoarRemediation,
   isSoarExecuting = false,
 }) => {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [liveCves, setLiveCves] = useState<RawCveItem[]>(FALLBACK_FEED_CVES);
   const [feedSourceMode, setFeedSourceMode] = useState<string>('ThreatIntelFeed + CISA KEV');
   const [lastSynced, setLastSynced] = useState<string>('Synced');
@@ -336,6 +342,7 @@ export const GlobalThreatIntelSummaryWidget: React.FC<GlobalThreatIntelSummaryWi
   const [expandedCveId, setExpandedCveId] = useState<string | null>(null);
   const [stagedMitigations, setStagedMitigations] = useState<Record<string, boolean>>({});
   const [activeGpuUseCaseId, setActiveGpuUseCaseId] = useState<string>(GPU_SECURITY_USE_CASES[0].id);
+  const { briefs: triTeamBriefs, syncBrief: syncCveToTriTeams } = useTriTeamThreatSync();
 
   const fetchLatestCves = useCallback(async () => {
     setIsRefreshing(true);
@@ -548,6 +555,7 @@ export const GlobalThreatIntelSummaryWidget: React.FC<GlobalThreatIntelSummaryWi
         {top3EmergingCves.map((cve, idx) => {
           const isExpanded = expandedCveId === cve.cveId;
           const isStaged = Boolean(stagedMitigations[cve.cveId]);
+          const syncedBrief = triTeamBriefs.find((b) => b.id === `CVE-SYNC-${cve.cveId}`);
           const severityColor =
             cve.severity === 'CRITICAL'
               ? 'text-red-400'
@@ -555,10 +563,26 @@ export const GlobalThreatIntelSummaryWidget: React.FC<GlobalThreatIntelSummaryWi
               ? 'text-amber-400'
               : 'text-cyan-400';
 
+          const toggleExpand = () => setExpandedCveId(isExpanded ? null : cve.cveId);
+
           return (
             <div
               key={cve.cveId}
-              className="bg-slate-950/70 border border-slate-800 hover:border-slate-700 rounded-xl p-4 flex flex-col justify-between gap-3.5 transition-colors"
+              role="button"
+              tabIndex={0}
+              aria-expanded={isExpanded}
+              onClick={toggleExpand}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  toggleExpand();
+                }
+              }}
+              className={`bg-slate-950/70 border rounded-xl p-4 flex flex-col justify-between gap-3.5 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70 ${
+                isExpanded
+                  ? 'border-cyan-700/80 ring-1 ring-cyan-500/30'
+                  : 'border-slate-800 hover:border-slate-700'
+              }`}
             >
               <div className="space-y-2.5">
                 {/* Unboxed metadata kicker */}
@@ -605,7 +629,9 @@ export const GlobalThreatIntelSummaryWidget: React.FC<GlobalThreatIntelSummaryWi
                 </div>
 
                 {/* Concise Summary */}
-                <p className="text-xs text-slate-400 leading-relaxed line-clamp-3">{cve.summary}</p>
+                <p className={`text-xs text-slate-400 leading-relaxed ${isExpanded ? '' : 'line-clamp-3'}`}>
+                  {cve.summary}
+                </p>
 
                 {/* Matched Deployed Infrastructure Section */}
                 <div className="pt-2 border-t border-slate-800/80 space-y-2">
@@ -631,13 +657,16 @@ export const GlobalThreatIntelSummaryWidget: React.FC<GlobalThreatIntelSummaryWi
                         <button
                           key={asset.id}
                           type="button"
-                          onClick={() =>
-                            asset.kind === 'firewall'
-                              ? onViewFirewall(asset.id)
-                              : onViewEdr(asset.id)
-                          }
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (asset.kind === 'firewall') {
+                              onViewFirewall(asset.id);
+                            } else {
+                              onViewEdr(asset.id);
+                            }
+                          }}
                           title={`Inspect ${asset.label} (${asset.detail})`}
-                          className="px-2 py-1 rounded-md bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-[11px] font-mono text-cyan-300 hover:text-cyan-200 transition-colors flex items-center gap-1.5 whitespace-nowrap"
+                          className="px-2 py-1 rounded-md bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-[11px] font-mono text-cyan-300 hover:text-cyan-200 transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                         >
                           <span
                             className={`w-1.5 h-1.5 rounded-full ${
@@ -669,26 +698,90 @@ export const GlobalThreatIntelSummaryWidget: React.FC<GlobalThreatIntelSummaryWi
                   </div>
                 </div>
 
-                {/* Expandable Mitigation Guidance */}
+                {/* Expandable Deeper Forensic Telemetry & Tri-Team Sync Guidance */}
                 {isExpanded && (
-                  <div className="p-2.5 rounded-lg bg-slate-900 border border-slate-800 space-y-1.5 text-[11px]">
-                    <div className="font-mono text-cyan-300 font-semibold">
-                      MITRE: {cve.mitreTactic}
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="p-2.5 rounded-lg bg-slate-900 border border-cyan-900/60 space-y-2 text-[11px]"
+                  >
+                    <div className="flex items-center justify-between gap-2 font-mono">
+                      <span className="text-cyan-300 font-semibold">
+                        MITRE: {cve.mitreTactic}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          syncCveToTriTeams(
+                            buildTriTeamBriefFromCve({
+                              cveId: cve.cveId,
+                              vendor: cve.vendor,
+                              product: cve.product,
+                              severity: cve.severity,
+                              threatActor: cve.threatActor,
+                              feedSource: cve.feedSource,
+                              mitreTactic: cve.mitreTactic,
+                              summary: cve.summary,
+                              recommendedAction: cve.recommendedAction,
+                              publishedDate: cve.publishedDate,
+                            })
+                          )
+                        }
+                        className={`px-2 py-0.5 rounded border text-[10px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                          syncedBrief
+                            ? 'bg-emerald-950/70 border-emerald-700 text-emerald-300'
+                            : 'bg-purple-950/70 hover:bg-purple-900/70 border-purple-700 text-purple-200'
+                        }`}
+                      >
+                        <Radio className="w-3 h-3" />
+                        <span>
+                          {syncedBrief ? t.threatCard.teamsSyncedBtn : t.threatCard.syncTeamsBtn}
+                        </span>
+                      </button>
                     </div>
                     <div className="text-slate-300 leading-relaxed">
-                      <span className="text-slate-400 font-semibold">Recommended Mitigation: </span>
+                      <span className="text-slate-400 font-semibold">Forensic Mitigation: </span>
                       {cve.recommendedAction}
                     </div>
+                    {(() => {
+                      const cw = resolveFrameworkCrosswalk(
+                        cve.mitreTactic,
+                        `${cve.vendor} ${cve.product}`,
+                        'CVE',
+                        lang === 'fr' ? 'fr' : 'en'
+                      );
+                      return (
+                        <div className="pt-1.5 border-t border-slate-800 font-mono text-[10px] space-y-0.5">
+                          <div className="text-sky-300">
+                            NIST CSF 2.0: {cw.nistCsfFunction} ({cw.nistCsfCategory}) · SP 800-53: {cw.nist80053Controls.join(', ')}
+                          </div>
+                          <div className="text-amber-300">
+                            EBIOS-RM: {cw.ebiosRmWorkshop} · MITRE {cw.mitreMatrix} ({cw.mitreTacticId})
+                          </div>
+                        </div>
+                      );
+                    })()}
+                    {syncedBrief && (
+                      <div className="font-mono text-[10px] text-purple-300 pt-1 border-t border-slate-800 flex flex-wrap gap-2">
+                        <span>RED: {syncedBrief.redBrief.status}</span>
+                        <span>·</span>
+                        <span>BLUE: {syncedBrief.blueBrief.status}</span>
+                        <span>·</span>
+                        <span>PURPLE: {syncedBrief.purpleBrief.status}</span>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
 
               {/* Card Action Footer */}
-              <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-slate-800/80">
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="flex items-center justify-between gap-2 pt-2.5 border-t border-slate-800/80"
+              >
                 <button
                   type="button"
-                  onClick={() => setExpandedCveId(isExpanded ? null : cve.cveId)}
-                  className="text-[11px] font-medium text-slate-400 hover:text-slate-200 flex items-center gap-1 whitespace-nowrap"
+                  onClick={toggleExpand}
+                  className="text-[11px] font-medium text-slate-400 hover:text-slate-200 flex items-center gap-1 whitespace-nowrap cursor-pointer"
                 >
                   {isExpanded ? (
                     <>
@@ -706,7 +799,7 @@ export const GlobalThreatIntelSummaryWidget: React.FC<GlobalThreatIntelSummaryWi
                 <button
                   type="button"
                   onClick={() => handleToggleStageMitigation(cve.cveId)}
-                  className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap border ${
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap border cursor-pointer ${
                     isStaged
                       ? 'bg-emerald-950/60 border-emerald-700/70 text-emerald-300'
                       : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-200'

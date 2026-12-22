@@ -205,8 +205,8 @@ export interface GreenDataCenterAsset {
   id: string;
   assetName: string;
   facility: string;
-  domain: 'Datacenter Spine' | 'PCI-DSS HSM Vault' | 'K8s eBPF Compute' | 'Edge Perimeter' | 'OT/ICS DMZ';
-  coolingSystem: 'Direct-to-Chip Liquid (45°C)' | 'Rear-Door Heat Exchanger' | 'Closed-Loop Dry Cooler' | 'Free-Air Economizer';
+  domain: 'Datacenter Spine' | 'PCI-DSS HSM Vault' | 'K8s eBPF Compute' | 'Edge Perimeter' | 'OT/ICS DMZ' | '1 GW Waterless AI Campus';
+  coolingSystem: 'Direct-to-Chip Liquid (45°C)' | 'Rear-Door Heat Exchanger' | 'Closed-Loop Dry Cooler' | 'Free-Air Economizer' | 'Waterless Dielectric Immersion + Dry Cooler';
   itPowerKw: number;
   coolingOverheadKw: number;
   totalPowerKw: number;
@@ -221,6 +221,24 @@ export interface GreenDataCenterAsset {
 }
 
 export const GREEN_DATACENTER_ASSETS: GreenDataCenterAsset[] = [
+  {
+    id: 'dc-eu-1gw-waterless-00',
+    assetName: 'ai-campus-1gw-block01 (Zero-WUE Immersion · 100 MW Skid)',
+    facility: 'Sovereign 1 GW Waterless AI Campus — Modular Block 01',
+    domain: '1 GW Waterless AI Campus',
+    coolingSystem: 'Waterless Dielectric Immersion + Dry Cooler',
+    itPowerKw: 120.0,
+    coolingOverheadKw: 10.8,
+    totalPowerKw: 130.8,
+    pue: 1.09,
+    wueLPerKwh: 0.0,
+    gridCarbonIntensityGPerKwh: 44,
+    dailyCarbonKg: 138.1,
+    renewableCfePct: 97,
+    heatReuseErfPct: 62,
+    xdpWattsPerGbps: 0.24,
+    status: 'Optimal',
+  },
   {
     id: 'dc-fra-spine-01',
     assetName: 'dc-spine-vxlan-evpn01 (400GbE Fabric)',
@@ -382,6 +400,50 @@ export interface ResearchPublication {
 }
 
 export const RESEARCH_PUBLICATIONS: ResearchPublication[] = [
+  {
+    id: 'wp-ot-it-quantum-gateway',
+    kind: 'whitepaper',
+    title: 'Bidirectional OT & IT Quantum Gateway: ISA 62443 SL-4 Protocol Rupture with ML-KEM-1024 & ETSI GS QKD 014',
+    subtitle: 'Reference Engineering Architecture (HLD-T7 / LLD-OTQ-07) for Air-Gapped SCADA/ModBus Protocol Termination, BSI CatKDF Triple-Hybrid Re-Encryption & M-of-N HSM Maintenance Quorums',
+    authors: 'Uday Moorjani · Vimana Systems / AegisCore Architecture Specification (December 2026)',
+    publishedDate: 'December 2026',
+    readTime: '22 min read',
+    category: 'OT/ICS & Quantum Gateway Architecture',
+    image: VISUAL_ASSETS.pqcHsmHardware,
+    imageAlt: 'Bidirectional OT and IT Quantum Gateway combining OpenBSD PF protocol rupture, FIPS 140-3 HSM, and ETSI GS QKD 014 optical link',
+    abstract:
+      'Industrial Control Systems (ICS/SCADA) operating on ModBus/TCP, IEC 60870-5-104, and OPC-UA cannot natively run post-quantum lattice handshakes or survive direct TCP exposure to enterprise IT SOCs. This specification defines HLD-T7 (qg-ot-rupture-qgw), a Bidirectional OT & IT Quantum Gateway deployed at Purdue Level 3.5 on hardened OpenBSD 7.6+ PF/relayd appliances that enforces zero-TCP protocol rupture while sealing sanitized OT telemetry with NIST FIPS 204 ML-DSA-87 and re-encrypting IT SOC links using BSI CatKDF Triple-Hybrid keys (X25519 + ML-KEM-1024 + ETSI GS QKD 014).',
+    keyTakeaways: [
+      'Strict zero-TCP bridging: OpenBSD pf(4) blocks all routed IPv4/IPv6 forwarding between Zone 0/1 OT VLAN 620 and Zone 3 IT SOC networks; every industrial frame is terminated, stripped, schema-validated, and reconstructed in pledge(2)/unveil(2) memory.',
+      'Triple-Hybrid Quantum Transport (BSI CatKDF): combines classical X25519, NIST FIPS 203 ML-KEM-1024, and ETSI GS QKD 014 optical keys via HKDF-SHA384 with deterministic < 20 ms failover to ML-KEM-1024 + HQC-192 whenever QBER exceeds 11%.',
+      'Cryptographically gated bidirectional maintenance: unauthorized IT→OT ModBus write function codes (FC 05/06/15/16) are structurally dropped unless accompanied by a time-bound M-of-N ML-DSA-87 HSM quorum attestation token.',
+      'Full traceability from HLD-T7 down to LLD-OTQ-07 (VLAN 620/625, qg-ot-rupture-qgw daemon budgets, OpenBSD PF anchors, and ISA/IEC 62443-3-3 SL-4 / ANSSI LPM OIV / NIS2 compliance mappings).',
+    ],
+    sections: [
+      {
+        heading: '1. Why Legacy OT Firewalls & Unidirectional Diodes Are No Longer Sufficient',
+        body: 'Packet-filtering OT firewalls preserve end-to-end TCP state across Purdue L3.5, allowing covert channels and protocol-smuggling attacks into Siemens and Schneider PLCs. Pure hardware optical diodes solve outbound exfiltration but fail to support audited emergency firmware maintenance or cryptographic non-repudiation against Harvest-Now, Decrypt-Later (HNDL) interception of industrial telemetry. The Bidirectional OT & IT Quantum Gateway resolves both constraints through memory-safe protocol rupture coupled with post-quantum cryptography.',
+      },
+      {
+        heading: '2. Three-Stage OpenBSD PF + qg-ot-rupture-qgw Execution Pipeline',
+        body: 'Stage 1 terminates ModBus/TCP (502), IEC-104 (2404), and OPC-UA (4840) from non-routable OT VLAN 620 locally via OpenBSD pf(4) rdr-to 127.0.0.1:15020 inside a pledge(2)/unveil(2) parser that strips raw binary framing and drops disallowed write codes (FC 05/06/15/16). Stage 2 fetches fresh 256-bit quantum key material from the ETSI GS QKD 014 KME over VLAN 220 and blends it with X25519 and ML-KEM-1024 via BSI CatKDF. Stage 3 signs the canonical JSON telemetry frame with ML-DSA-87 inside the Purdue L3.5 FIPS 140-3 L3 HSM and transmits it over port 8443 to the IT SOC/SIEM.',
+      },
+      {
+        heading: '3. Sub-20ms QBER Optical Tap Failover & Crypto-Agility',
+        body: 'Because optical QKD links are sensitive to fiber taps, attenuation, and eavesdropping (Shor-Preskill 11% QBER ceiling), qg-ot-rupture-qgw continuously monitors optical QBER from the ETSI 014/015 KMS. If QBER spikes above 11% or fiber continuity drops, the gateway atomically pivots within < 20 ms to pure ML-KEM-1024 + NIST IR 8545 HQC-192 code-based hybrid encryption—maintaining uninterrupted SCADA observability and zero PLC safety-loop disruption.',
+      },
+      {
+        heading: '4. Controlled IT→OT Maintenance via M-of-N ML-DSA-87 HSM Quorum',
+        body: 'In the reverse direction (IT → OT), the gateway operates fail-closed by default. Scheduled engineering maintenance requires a 15-minute ephemeral ticket co-signed by an M-of-N custodian quorum (e.g., 2-of-3 or 3-of-5) in the sovereign PQC HSM, verified via ML-DSA-87 before a whitelisted OPC-UA or staging command can cross the rupture buffer, with every byte committed to the SLH-DSA WORM evidence locker.',
+      },
+    ],
+    citations: [
+      'ISA/IEC 62443-3-3: System Security Requirements and Security Levels (SL-4 Zone & Conduit Isolation)',
+      'NIST FIPS 203 (ML-KEM-1024), FIPS 204 (ML-DSA-87), & NIST IR 8545 (HQC-192)',
+      'ETSI GS QKD 014 (REST KMS) & BSI TR-02102 CatKDF Hybrid Key Combination',
+      'ANSSI LPM OIV Industrial Cybersecurity & EU NIS2 Critical Infrastructure Directives',
+    ],
+  },
   {
     id: 'wp-quantumgate-ztna-v3',
     kind: 'whitepaper',

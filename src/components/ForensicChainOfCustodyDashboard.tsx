@@ -29,6 +29,11 @@ import {
   RelationalForensicAssetBrowser,
   PromotedRelationalEventPayload,
 } from './RelationalForensicAssetBrowser';
+import {
+  ComplianceAuditLogEntry,
+  INITIAL_COMPLIANCE_AUDIT_LOG_30D,
+} from '../data/complianceAuditLogData';
+import type { CertifiedAuditCustodyPdfReceipt } from '../utils/exportCertifiedAuditCustodyPdf';
 
 interface ForensicChainOfCustodyDashboardProps {
   latestAnalysis: IncidentAnalysisResult | null;
@@ -36,6 +41,7 @@ interface ForensicChainOfCustodyDashboardProps {
   playbooks: SoarPlaybook[];
   firewalls: FirewallNode[];
   edrSensors: EdrSensor[];
+  auditLogEntries?: ComplianceAuditLogEntry[];
 }
 
 type CustodyPhase =
@@ -209,6 +215,7 @@ export const ForensicChainOfCustodyDashboard: React.FC<ForensicChainOfCustodyDas
   playbooks,
   firewalls,
   edrSensors,
+  auditLogEntries = INITIAL_COMPLIANCE_AUDIT_LOG_30D,
 }) => {
   const { user } = useFirebase();
 
@@ -389,6 +396,9 @@ export const ForensicChainOfCustodyDashboard: React.FC<ForensicChainOfCustodyDas
 
   // Signing & Export State
   const [isExporting, setIsExporting] = useState(false);
+  const [isExportingCertifiedPdf, setIsExportingCertifiedPdf] = useState(false);
+  const [certifiedPdfReceipt, setCertifiedPdfReceipt] =
+    useState<CertifiedAuditCustodyPdfReceipt | null>(null);
   const [isCompilingAiArtifact, setIsCompilingAiArtifact] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [lastReceipt, setLastReceipt] = useState<ChainSealReceipt | null>(null);
@@ -1066,6 +1076,46 @@ export const ForensicChainOfCustodyDashboard: React.FC<ForensicChainOfCustodyDas
     URL.revokeObjectURL(url);
   };
 
+  const handleExportCertifiedAuditCustodyPdf = async () => {
+    setIsExportingCertifiedPdf(true);
+    setExportError(null);
+    try {
+      const { exportCertifiedAuditAndCustodyPdf } = await import(
+        '../utils/exportCertifiedAuditCustodyPdf'
+      );
+      const receipt = await exportCertifiedAuditAndCustodyPdf({
+        reportTitle: 'Certified Compliance Audit Log & Forensic Chain of Custody Report',
+        incidentId: activeCase.incidentId,
+        incidentTitle: activeCase.title,
+        jurisdiction: activeCase.jurisdiction,
+        chainIntact: isChainIntact,
+        custodyBlocks: hashedChain.map((b) => ({
+          stageIndex: b.stageIndex,
+          phaseLabel: PHASE_LABELS[b.phase],
+          timestampUtc: b.timestampUtc,
+          custodian: b.custodian,
+          systemRef: b.systemRef,
+          actionSummary: b.actionSummary,
+          artifactRef: b.artifactRef,
+          prevHash: b.prevHash,
+          blockHash: b.blockHash,
+          linkValid: b.linkValid,
+        })),
+        auditLogEntries,
+        generatedBy: user?.email || 'Lead SOC Custodian (AegisCore Vault)',
+      });
+      setCertifiedPdfReceipt(receipt);
+    } catch (err) {
+      setExportError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to export Certified Compliance Audit & Custody PDF.'
+      );
+    } finally {
+      setIsExportingCertifiedPdf(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -1091,6 +1141,25 @@ export const ForensicChainOfCustodyDashboard: React.FC<ForensicChainOfCustodyDas
           >
             <FileJson className="w-3.5 h-3.5 text-cyan-400" />
             <span>Export Hash Chain JSON</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="export-certified-audit-custody-pdf-btn"
+            disabled={isExportingCertifiedPdf}
+            onClick={() => void handleExportCertifiedAuditCustodyPdf()}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-950/80 hover:bg-emerald-900/80 border border-emerald-600/70 disabled:opacity-60 text-emerald-200 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+          >
+            {isExportingCertifiedPdf ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+            )}
+            <span>
+              {isExportingCertifiedPdf
+                ? 'Certifying PDF...'
+                : 'Certified Audit + Custody PDF'}
+            </span>
           </button>
 
           <button
@@ -1126,6 +1195,35 @@ export const ForensicChainOfCustodyDashboard: React.FC<ForensicChainOfCustodyDas
           </button>
         </div>
       </div>
+
+      {certifiedPdfReceipt && (
+        <div
+          role="status"
+          className="rounded-xl border border-emerald-700/70 bg-emerald-950/30 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs font-mono"
+        >
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-200 tabular-nums">
+            <span className="inline-flex items-center gap-1.5 text-emerald-300 font-semibold">
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+              <span>Certified PDF Downloaded ({certifiedPdfReceipt.certificateId})</span>
+            </span>
+            <span className="text-slate-600" aria-hidden="true">·</span>
+            <span>{certifiedPdfReceipt.custodyBlockCount} Custody Blocks</span>
+            <span className="text-slate-600" aria-hidden="true">·</span>
+            <span>{certifiedPdfReceipt.auditCount} Audit Entries</span>
+            <span className="text-slate-600" aria-hidden="true">·</span>
+            <span>
+              SHA-256: <strong className="text-cyan-300">{certifiedPdfReceipt.sha256Digest.slice(0, 16)}</strong>
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setCertifiedPdfReceipt(null)}
+            className="text-slate-400 hover:text-slate-200 cursor-pointer whitespace-nowrap"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* Forensics Workspace View Switcher */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">

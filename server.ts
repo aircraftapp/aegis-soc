@@ -35,6 +35,14 @@ dotenv.config();
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+app.set('trust proxy', 1);
+app.disable('x-powered-by');
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  next();
+});
 app.use(express.json({ limit: '10mb' }));
 
 // Server-side Gemini initialization with recommended httpOptions User-Agent
@@ -5390,8 +5398,11 @@ app.post('/api/sql/nsx-policies', requireAuth, async (req: AuthRequest, res) => 
     });
     return res.status(201).json({ policy });
   } catch (error: any) {
+    if (error instanceof Error && error.message.startsWith('OWNERSHIP_CONFLICT:')) {
+      return res.status(403).json({ error: 'Policy code belongs to another operator.' });
+    }
     console.error('Failed to upsert NSX policy:', error);
-    return res.status(500).json({ error: error?.message || 'Unable to save NSX policy.' });
+    return res.status(500).json({ error: 'Unable to save NSX policy.' });
   }
 });
 
@@ -6067,9 +6078,14 @@ app.post('/api/graphql', async (req: AuthRequest, res) => {
       },
     });
   } catch (error: any) {
+    if (error instanceof Error && error.message.startsWith('OWNERSHIP_CONFLICT:')) {
+      return res.status(403).json({
+        errors: [{ message: 'Resource code belongs to another operator.' }],
+      });
+    }
     console.error('GraphQL query execution failed:', error);
     return res.status(500).json({
-      errors: [{ message: error?.message || 'GraphQL execution failed.' }],
+      errors: [{ message: 'GraphQL execution failed.' }],
     });
   }
 });
@@ -6355,11 +6371,27 @@ const handleOidcCallback = async (req: express.Request, res: express.Response) =
     console.error('OIDC token exchange error:', err);
   }
 
-  const safePayload = JSON.stringify({
+  const escapeForInlineScript = (value: unknown) =>
+    JSON.stringify(value)
+      .replace(/</g, '\\u003c')
+      .replace(/>/g, '\\u003e')
+      .replace(/&/g, '\\u0026')
+      .replace(/\u2028/g, '\\u2028')
+      .replace(/\u2029/g, '\\u2029');
+
+  const safePayload = escapeForInlineScript({
     type: 'OAUTH_AUTH_SUCCESS',
     provider: 'sovereign-oidc',
     email: verifiedEmail,
   });
+
+  let expectedOrigin = '';
+  try {
+    expectedOrigin = new URL(getAppBaseUrl(req)).origin;
+  } catch {
+    expectedOrigin = '';
+  }
+  const safeTargetOrigin = escapeForInlineScript(expectedOrigin);
 
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   return res.send(`<!DOCTYPE html>
@@ -6367,7 +6399,8 @@ const handleOidcCallback = async (req: express.Request, res: express.Response) =
   <body>
     <script>
       if (window.opener) {
-        window.opener.postMessage(${safePayload}, '*');
+        var targetOrigin = ${safeTargetOrigin} || window.location.origin;
+        window.opener.postMessage(${safePayload}, targetOrigin);
         window.close();
       } else {
         window.location.href = '/';
@@ -6382,7 +6415,22 @@ app.get(['/auth/callback', '/auth/callback/'], handleOidcCallback);
 
 app.get('/api/ztna/wireguard-pgp/status', async (req, res) => {
   try {
+    let authenticatedUid: string | null = null;
+    const authHeader = req.headers.authorization;
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      try {
+        const decoded = await adminAuth.verifyIdToken(authHeader.split('Bearer ')[1]);
+        authenticatedUid = decoded.uid;
+      } catch {
+        authenticatedUid = null;
+      }
+    }
+
     const authority = await getPgpAuthority();
+    const scopedPeers = authenticatedUid
+      ? ACTIVE_WG_PEERS.filter((p) => p.ownerUid === authenticatedUid).slice(0, 25)
+      : [];
+
     return res.json({
       pgpAuthority: {
         userId: 'AegisCore Sovereign ZTNA Authority <ztna-pgp-authority@aegiscore.eu>',
@@ -6399,7 +6447,7 @@ app.get('/api/ztna/wireguard-pgp/status', async (req, res) => {
       },
       oidcConfigured: Boolean(process.env.OIDC_CLIENT_ID && process.env.OIDC_PROVIDER_AUTH_URL),
       oidcCallbackUrl: `${getAppBaseUrl(req)}/auth/callback`,
-      peers: ACTIVE_WG_PEERS.slice(0, 25),
+      peers: scopedPeers,
     });
   } catch (err) {
     console.error('PGP/WireGuard status error:', err);

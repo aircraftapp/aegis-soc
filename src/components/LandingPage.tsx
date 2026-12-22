@@ -74,6 +74,8 @@ import {
   ExecutivePlanId,
 } from './CisoExecutiveConversionSection';
 import { LandingInvestorVideoSection } from './LandingInvestorVideoSection';
+import { LandingQuantumAndNewFeaturesSection } from './LandingQuantumAndNewFeaturesSection';
+import { PrincipalArchitectCvSection } from './PrincipalArchitectCvSection';
 import defenseRackVaultImg from '../assets/images/defense_rack_hardware_vault_1796239627468.jpg';
 import tradeFinanceCorridorImg from '../assets/images/trade_finance_corridor_1795984748932.jpg';
 
@@ -161,6 +163,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       'infrastructure-finance',
       'outscale-partnership',
       'investors-billing',
+      'principal-architect',
     ];
     const observer = new IntersectionObserver(
       (entries) => {
@@ -487,27 +490,27 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 {/* Operational Specifications Matrix */}
                 <div className="grid grid-cols-2 gap-x-6 gap-y-3 pt-2 text-xs border-t border-slate-800/80">
                   <div>
-                    <div className="text-slate-500 font-mono">NIS2, RéCyF &amp; SI Perimeter</div>
+                    <div className="text-slate-500 font-mono">BGP RTBH &amp; Multi-OS Kernel Drop</div>
                     <div className="text-slate-200 font-semibold mt-0.5">
-                      Linux · Windows · Proxmox · Docker · Terraform · Veeam · Cisco · FortiGate
+                      RFC 7999 RTBH (65535:666) · OpenBSD PF · FreeBSD IPFW · Linux eBPF/XDP
                     </div>
                   </div>
                   <div>
-                    <div className="text-slate-500 font-mono">Autonomous AI &amp; Industrial OT</div>
+                    <div className="text-slate-500 font-mono">Enterprise PAM &amp; Microsegmentation</div>
                     <div className="text-slate-200 font-semibold mt-0.5">
-                      Darktrace AI Analyst SOAR · Nozomi Guardian SCADA
+                      CyberArk · WALLIX (ANSSI/BSI) · Illumio PCE · VMware NSX-T 4.2 &amp; Avi WAF
                     </div>
                   </div>
                   <div>
-                    <div className="text-slate-500 font-mono">Live Topology &amp; Threat Telemetry</div>
+                    <div className="text-slate-500 font-mono">Visual Diagrams &amp; EA Export</div>
                     <div className="text-slate-200 font-semibold mt-0.5">
-                      D3 Force-Directed Graph · Hourly Spike Timeline · L7 DPI
+                      ArchiMate 3.1 XML &amp; Vector SVG Export · Pulsing Threat Metrics · 3D WebGL
                     </div>
                   </div>
                   <div>
-                    <div className="text-slate-500 font-mono">Compliance &amp; Quantum Crypto</div>
+                    <div className="text-slate-500 font-mono">PQC/QKD, OT/ICS &amp; Audit Custody</div>
                     <div className="text-slate-200 font-semibold mt-0.5">
-                      ML-KEM-768 PQC · DORA Audit · SHA-256 CTI CSV &amp; SIEM JSON
+                      NIST FIPS 203–206 · NIS2 / DORA / LPM · SHA-256 Sealed CSV &amp; PDF
                     </div>
                   </div>
                 </div>
@@ -557,11 +560,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-400 pt-4 border-t border-slate-800/80 font-mono">
                   <span>ML-KEM-768 PQC &lt; 0.4 ms</span>
                   <span aria-hidden="true">·</span>
-                  <span>Darktrace SOAR Auto-Block &amp; Nozomi OT</span>
+                  <span>1-Click BGP RTBH (65535:666) + OpenBSD PF</span>
                   <span aria-hidden="true">·</span>
-                  <span>BGP/ASN Lookup &amp; Permissive OSS SBOM</span>
+                  <span>CyberArk / WALLIX / Illumio / NSX-T &amp; Avi</span>
                   <span aria-hidden="true">·</span>
-                  <span>PCI-DSS SAQ-A Stripe, SEPA &amp; Chorus Pro Checkout</span>
+                  <span>ArchiMate 3.1 XML &amp; SVG Diagram Exports</span>
                 </div>
               </div>
             </div>
@@ -703,11 +706,31 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 span: 'lg:col-span-4',
                 num: '05',
                 slideIdx: 2,
-                tab: 'architecture' as AppNavTab,
+                tab: 'routing_protocols' as AppNavTab,
                 icon: Layers,
-                meta: 'HLD + LLD · OpenBSD PF · Linux eBPF · ML-KEM-768',
-                title: 'Unified Multi-OS Firewall & HLD/LLD Blueprint',
-                desc: 'Full High-Level & Low-Level Design covering kernel fast-path packet processing, ZTNA post-quantum tunnels, and HA clustering.',
+                meta: 'Edge LSR · LSP Loss/Jitter · ZeroTrustBSD CE · SRv6 · QoS · DNSSEC',
+                title: 'MPLS L3VPN Edge LSR, ZeroTrustBSD CE & Multi-OS NetEng Lab',
+                desc: 'Real-time MPLS Edge LSR path loss & jitter telemetry, CIDR/VLSM, multi-tunnel MTU/MSS (WireGuard, IPsec, VXLAN, L2TPv3, MPLS, SRv6), DiffServ QoS/ECN shaper, and DNSSEC/DoT/DoH/DoQ Anycast—generating ready-to-copy OpenBSD PF, FreeBSD ipfw, Linux iproute2/nftables/tc, FRRouting & Unbound configs.',
+              },
+              {
+                span: 'lg:col-span-6',
+                num: '06',
+                slideIdx: 1,
+                tab: 'threat_intel' as AppNavTab,
+                icon: Sparkles,
+                meta: 'BGP RTBH (65535:666) · OpenBSD PF · Pulsing Metrics · ArchiMate 3.1 XML & SVG',
+                title: '1-Click BGP RTBH + OpenBSD PF Blackholing & Exportable Visual Architecture Diagrams',
+                desc: 'Isolate originating ASNs directly in the Threat Intelligence feed with pulsing critical/high severity metrics, interactive ASN concentration charts, and one-click RFC 5635/7999 BGP RTBH (65535:666 -> Null0) plus OpenBSD pf table synthesis—with every live pipeline, radar, and topology diagram exportable to Open Group ArchiMate 3.1 XML (.archimate.xml) or standalone vector SVG.',
+              },
+              {
+                span: 'lg:col-span-6',
+                num: '07',
+                slideIdx: 2,
+                tab: 'pam_microseg_hub' as AppNavTab,
+                icon: Lock,
+                meta: 'CyberArk · WALLIX (ANSSI/BSI) · Illumio PCE v2 · VMware NSX-T 4.2 & Avi WAF 30.2',
+                title: 'Enterprise PAM, Microsegmentation & VMware NSX-T / Avi Closed-Loop Sync',
+                desc: 'Connect CyberArk Privilege Cloud/Conjur, ANSSI/BSI-certified WALLIX Bastion, and Illumio Core PCE v2 alongside bidirectional VMware NSX-T 4.2 DFW and NSX Advanced Load Balancer (Avi) policy synchronization, live Black Ops Secure Drop classification & ML-KEM-1024 key fingerprints, and ArchiMate/SVG architecture exports.',
               },
             ].map((card) => {
               const Icon = card.icon;
@@ -822,17 +845,32 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </div>
               <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-800">
                 <span className="text-xs font-mono text-slate-400 tabular-nums">
-                  9 infrastructure technologies · CLI audit checks · Live KPI rollups
+                  {lang === 'fr'
+                    ? '9 technologies SI · Contrôles N1, Dérogations & MCO · KPI temps réel'
+                    : '9 infrastructure technologies · L1 Controls, Waivers & MCO · Live KPIs'}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => onLaunchApp('nis2_recyf')}
-                  className="text-xs font-semibold text-cyan-400 hover:text-cyan-300 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
-                >
-                  <ClipboardCheck className="w-3.5 h-3.5" />
-                  <span>Open NIS2 &amp; RéCyF Hub</span>
-                  <ArrowUpRight className="w-3.5 h-3.5" />
-                </button>
+                <div className="flex flex-wrap items-center gap-4">
+                  <button
+                    type="button"
+                    onClick={() => onLaunchApp('security_policy_ops')}
+                    className="text-xs font-semibold text-emerald-400 hover:text-emerald-300 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    <span>
+                      {lang === 'fr' ? 'Hub PSSI, N1 & MCO' : 'Security Policy & MCO Hub'}
+                    </span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onLaunchApp('nis2_recyf')}
+                    className="text-xs font-semibold text-cyan-400 hover:text-cyan-300 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                  >
+                    <ClipboardCheck className="w-3.5 h-3.5" />
+                    <span>{lang === 'fr' ? 'Hub NIS2 & RéCyF' : 'Open NIS2 & RéCyF Hub'}</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
             </article>
 
@@ -1014,12 +1052,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 domain: 'ZTNA Micro-Segmentation & Perimeter Doctrine',
                 title: 'Identity-Aware Rule Synthesis Across Multi-OS Firewalls & Segregated IT/OT Radars',
                 summary:
-                  'A zero-day exploit against a single firewall vendor must never collapse a sovereign enclave. Define source-identity-to-resource policies in the ZTNA Rule Builder to auto-generate nftables and ingress rules across OpenBSD PF, FreeBSD IPFW, Linux eBPF/XDP, Stormshield SNS, Palo Alto, Fortinet, Cisco, and Check Point—backed by dedicated IT and OT/ICS perimeter radars with integrated SOC ticketing.',
+                  'A zero-day exploit against a single firewall vendor must never collapse a sovereign enclave. Synthesize ready-to-copy policies across OpenBSD PF (CARP/pfsync + MPLS Edge LSR mpe0/ldpd), FreeBSD ipfw (CARP + ng_mpls), Linux iproute2/nftables/tc/eBPF (SR-MPLS, SRv6, DiffServ QoS/ECN), FRRouting, Unbound (DNSSEC/DoT/DoH/DoQ Anycast), Stormshield SNS, Palo Alto, Fortinet, Cisco, and Check Point—backed by real-time LSP loss/jitter telemetry and IT/OT radars.',
                 specs: [
-                  { label: 'ZTNA Rule Synthesis', value: 'Auto-Generated nftables & Firewall Ingress' },
-                  { label: 'Enforcement Diversity', value: '10+ Multi-OS, ASIC & Cloud Engines' },
-                  { label: 'Radar & Incident Ops', value: 'Segregated IT / OT-ICS Radar + SOC Tickets' },
-                  { label: 'Policy Push Convergence', value: '< 1.2s Fleet-Wide Verified Rollout' },
+                  { label: 'Multi-OS Config Synthesis', value: 'OpenBSD PF · FreeBSD ipfw · Linux tc/nft · FRR · Unbound' },
+                  { label: 'MPLS Edge LSR & Transport', value: 'Real-Time LSP Loss/Jitter · WireGuard/IPsec/VXLAN/L2TPv3/SRv6' },
+                  { label: 'QoS, DNS & Radar Ops', value: 'DiffServ QoS/ECN · DNSSEC/DoT/DoH/DoQ Anycast · IT/OT Radar' },
+                  { label: 'Policy Push Convergence', value: '< 1.2s Fleet-Wide Verified Rollout · < 50ms TI-LFA FRR' },
                 ],
                 ctaLabel: 'Launch ZTNA Rule Builder & Console',
                 ctaTab: 'ztna' as AppNavTab,
@@ -1629,6 +1667,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </button>
                 <button
                   type="button"
+                  onClick={() => onLaunchApp('pqc_readiness')}
+                  className="text-xs font-semibold text-purple-400 hover:text-purple-300 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                >
+                  <span>Open PQC &amp; QKD Physics Lab</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
                   onClick={() => onLaunchApp('telemetry_matrix')}
                   className="text-xs font-semibold text-emerald-400 hover:text-emerald-300 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                 >
@@ -1717,6 +1763,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </div>
             </div>
           </div>
+
+          {/* Interactive PQC (FIPS 203-206, HQC, CBOM), QKD (TF-QKD, EAGLE-1) & Newly Added Capabilities Showcase */}
+          <LandingQuantumAndNewFeaturesSection onLaunchApp={onLaunchApp} />
 
           {/* 5-Framework Interactive Regulatory Compliance Matrix */}
           <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-6 lg:p-8 space-y-6">
@@ -2084,7 +2133,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   className="px-4 py-2.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/45 text-xs font-semibold text-cyan-200 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Building2 className="w-3.5 h-3.5 text-cyan-400" />
-                  <span>Full-Circle EPC (360°)</span>
+                  <span>Full-Circle EPC (1 GW Waterless)</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onLaunchApp('security_policy_ops')}
+                  className="px-4 py-2.5 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/45 text-xs font-semibold text-indigo-200 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5 text-indigo-400" />
+                  <span>Security Policy (PSSI) &amp; MCO</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
                 <button
@@ -2145,7 +2203,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 Multi-Cloud &amp; Sovereign Cyber Alliances Across Europe
               </h2>
               <p className="text-sm text-slate-400 leading-relaxed">
-                AegisCore operates without single-cloud lock-in across European sovereign providers, carrier-grade <strong className="text-slate-200">OpenStack NFV, Ceph All-NVMe &amp; VMware VCF/NSX-T</strong> clusters, and permissive <strong className="text-emerald-300">BSD / MIT / Apache-2.0</strong> stacks—with live <strong className="text-cyan-300">MariaDB Galera &amp; RabbitMQ HA Alerting</strong>, per-tenant RAM/CPU/Disk trend telemetry, and 48-hour Predictive SLA forecasting across <strong className="text-slate-200">OVHcloud</strong>, <strong className="text-slate-200">3DS OUTSCALE</strong>, <strong className="text-slate-200">Scaleway</strong>, <strong className="text-slate-200">IONOS Cloud</strong>, and <strong className="text-slate-200">Google Cloud / S3NS</strong>.
+                AegisCore operates without single-cloud lock-in across European sovereign providers, carrier-grade <strong className="text-slate-200">OpenStack NFV, Ceph All-NVMe &amp; VMware VCF/NSX-T</strong> clusters, and permissive <strong className="text-emerald-300">BSD / MIT / Apache-2.0</strong> stacks—with live <strong className="text-cyan-300">MariaDB Galera &amp; RabbitMQ HA Alerting</strong>, per-tenant RAM/CPU/Disk trend telemetry, and 48-hour Predictive SLA forecasting across <strong className="text-slate-200">OVHcloud</strong>, <strong className="text-slate-200">3DS OUTSCALE</strong>, <strong className="text-slate-200">Scaleway</strong>, <strong className="text-slate-200">IONOS Cloud</strong>, <strong className="text-slate-200">Google Cloud / S3NS</strong>, <strong className="text-slate-200">Microsoft Azure / Bleu</strong>, and <strong className="text-slate-200">Oracle Cloud / OCI EU Sovereign</strong>.
               </p>
             </div>
 
@@ -2703,7 +2761,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 Schedule a Sovereign Cybersecurity Briefing or Investor Diligence Review
               </h2>
               <p className="text-sm text-slate-400 leading-relaxed">
-                Speak directly with our cybersecurity architects and risk-assurance team to evaluate a 90-day pilot, discuss cloud &amp; academic partnerships (3DS OUTSCALE, Scaleway, IONOS Cloud, IONIS Group, Google Cloud / S3NS), or review cyber-bankability documentation for infrastructure lenders and Export Credit Agencies.
+                Speak directly with our cybersecurity architects and risk-assurance team to evaluate a 90-day pilot, discuss cloud &amp; academic partnerships (3DS OUTSCALE, Scaleway, IONOS Cloud, IONIS Group, Google Cloud / S3NS, Microsoft Azure / Bleu, Oracle Cloud / OCI EU Sovereign), or review 1 GW waterless turnkey EPC and cyber-bankability documentation for infrastructure lenders and Export Credit Agencies.
               </p>
               <div className="pt-3">
                 <button
@@ -2806,7 +2864,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                         className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2.5 text-xs text-slate-100 focus:outline-none focus:border-cyan-500"
                       >
                         <option>CISO / Enterprise Security Architect</option>
-                        <option>Cloud Partner (OUTSCALE / Scaleway / IONOS / Google S3NS)</option>
+                        <option>Cloud Partner (OUTSCALE / Scaleway / IONOS / Google S3NS / Microsoft Bleu / Oracle OCI EU)</option>
                         <option>Academic &amp; Cyber R&amp;D Partner (IONIS / EPITA / Epitech)</option>
                         <option>Institutional Investor / Infrastructure Lender</option>
                         <option>Export Credit Agency (ECA) / Trade Bank</option>
@@ -2826,9 +2884,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       >
                         <option>500 – 5,000 Critical Endpoints / Nodes</option>
                         <option>5,000+ Multi-Site / Sovereign Cloud Fleet</option>
+                        <option>1 GW Waterless Sovereign AI Data Center (Turnkey EPC · Zero-WUE)</option>
                         <option>Infrastructure Project / ECA Cyber Diligence</option>
                         <option>Multi-Cloud ISV / Marketplace Co-Deployment</option>
-                        <option>Academic Cyber-Range &amp; PQC Research Lab</option>
+                        <option>Academic Cyber-Range &amp; PQC/QKD Research Lab</option>
                       </select>
                     </div>
 
@@ -2842,9 +2901,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                         onChange={(e) => setPrimaryStack(e.target.value)}
                         className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2.5 text-xs text-slate-100 focus:outline-none focus:border-cyan-500"
                       >
-                        <option>Sovereign Cybersecurity &amp; PQC ZTNA Pilot</option>
+                        <option>Sovereign Cybersecurity &amp; PQC / QKD ZTNA Pilot</option>
+                        <option>1 GW Waterless (Zero-WUE) Turnkey AI Data Center EPC</option>
                         <option>3DS OUTSCALE / Scaleway / IONOS Cloud Alliance</option>
-                        <option>Google Cloud Assured Workloads / S3NS Integration</option>
+                        <option>Google Cloud / S3NS, Microsoft Azure / Bleu &amp; Oracle OCI EU</option>
                         <option>IONIS Group (EPITA / Epitech) Cyber-Range Partnership</option>
                         <option>Project Finance &amp; ECA Cyber Assurance</option>
                         <option>Trade Finance &amp; Port Cyber Protection</option>
@@ -2884,6 +2944,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </div>
           </div>
         </section>
+
+        {/* Principal PAM/IAM Architect & Vimana Systems R&D Credentials with Embedded CV PDF */}
+        <PrincipalArchitectCvSection onLaunchApp={onLaunchApp} />
       </main>
 
       {/* Quiet Editorial Footer */}
@@ -2898,6 +2961,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-6">
+            <a href="#principal-architect" className="text-cyan-400 hover:text-cyan-300 font-medium transition-colors">
+              Principal Architect CV
+            </a>
             <a href="#architecture" className="hover:text-slate-200 transition-colors">
               {t.nav.architecture}
             </a>
@@ -2931,6 +2997,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               className="hover:text-slate-200 transition-colors cursor-pointer"
             >
               {t.nav.research}
+            </button>
+            <button
+              type="button"
+              onClick={() => onLaunchApp('architecture')}
+              className="hover:text-cyan-300 text-cyan-400/90 transition-colors cursor-pointer"
+            >
+              {lang === 'fr' ? 'Plans HLD/LLD PQC & QKD' : 'PQC & QKD HLD/LLD Docs'}
+            </button>
+            <button
+              type="button"
+              onClick={() => onLaunchApp('security_policy_ops')}
+              className="hover:text-emerald-300 text-emerald-400/90 transition-colors cursor-pointer"
+            >
+              {lang === 'fr' ? 'PSSI, Contrôles N1 & MCO' : 'Security Policy, L1 & MCO'}
             </button>
             <button
               type="button"

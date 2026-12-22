@@ -1,9 +1,11 @@
-import React, { useState, useEffect, useRef, useCallback, Suspense, lazy } from 'react';
+import { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { FileDown, Loader2 } from 'lucide-react';
 import { TopNav, AppNavTab } from './components/TopNav';
 import { DEFAULT_ADVANCED_ASN_AUTOBLOCK_CONFIG, INITIAL_HIGH_RISK_EE_SEA_ASNS } from './data/asnGeofencingCatalog';
 import { WorkspaceBreadcrumb } from './components/WorkspaceBreadcrumb';
 import { LiveTelemetryStreamDrawer } from './components/LiveTelemetryStreamDrawer';
+import { SocOverview } from './components/SocOverview';
+import { lazyWithRetry } from './utils/lazyWithRetry';
 import type { RpkiRouteMapRejectionRequest } from './components/RpkiHijackAlertCenter';
 import type { InfoconLevel } from './components/MilitaryDefenseCommandView';
 import {
@@ -11,61 +13,63 @@ import {
   QuarantineAssetRequest,
 } from './utils/firmwareIntegrity';
 
-// Route-level code splitting so the browser only parses the active workspace instead of a monolithic 18 MB bundle
-const LandingPage = lazy(() => import('./components/LandingPage').then((m) => ({ default: m.LandingPage })));
-const SocOverview = lazy(() => import('./components/SocOverview').then((m) => ({ default: m.SocOverview })));
-const SystemHealthDashboard = lazy(() => import('./components/SystemHealthDashboard').then((m) => ({ default: m.SystemHealthDashboard })));
-const FirewallFleetView = lazy(() => import('./components/FirewallFleetView').then((m) => ({ default: m.FirewallFleetView })));
-const EdrXdrTelemetryView = lazy(() => import('./components/EdrXdrTelemetryView').then((m) => ({ default: m.EdrXdrTelemetryView })));
-const PredictiveBehavioralView = lazy(() => import('./components/PredictiveBehavioralView').then((m) => ({ default: m.PredictiveBehavioralView })));
-const UnsupervisedModelTrainer = lazy(() => import('./components/UnsupervisedModelTrainer').then((m) => ({ default: m.UnsupervisedModelTrainer })));
-const AiAgentSoarCenter = lazy(() => import('./components/AiAgentSoarCenter').then((m) => ({ default: m.AiAgentSoarCenter })));
-const RuleConverterModal = lazy(() => import('./components/RuleConverterModal').then((m) => ({ default: m.RuleConverterModal })));
-const ExportComplianceReportModal = lazy(() => import('./components/ExportComplianceReportModal').then((m) => ({ default: m.ExportComplianceReportModal })));
-const ComplianceArtifactsDrawer = lazy(() => import('./components/ComplianceArtifactsDrawer').then((m) => ({ default: m.ComplianceArtifactsDrawer })));
-const VirtualSandboxModule = lazy(() => import('./components/VirtualSandboxModule').then((m) => ({ default: m.VirtualSandboxModule })));
-const RedTeamOperationsCenter = lazy(() => import('./components/RedTeamOperationsCenter').then((m) => ({ default: m.RedTeamOperationsCenter })));
-const AssetLifecycleDashboard = lazy(() => import('./components/AssetLifecycleDashboard').then((m) => ({ default: m.AssetLifecycleDashboard })));
-const PhysicalHardwareAuditView = lazy(() => import('./components/PhysicalHardwareAuditView').then((m) => ({ default: m.PhysicalHardwareAuditView })));
-const NetworkDiscoveryTool = lazy(() => import('./components/NetworkDiscoveryTool').then((m) => ({ default: m.NetworkDiscoveryTool })));
-const MultiTenantTopologyGraph = lazy(() => import('./components/MultiTenantTopologyGraph').then((m) => ({ default: m.MultiTenantTopologyGraph })));
-const VxlanGeneveMultiTenancyGuide = lazy(() => import('./components/VxlanGeneveMultiTenancyGuide').then((m) => ({ default: m.VxlanGeneveMultiTenancyGuide })));
-const DarkFiberResiliencyTopology = lazy(() => import('./components/DarkFiberResiliencyTopology').then((m) => ({ default: m.DarkFiberResiliencyTopology })));
-const GlobalFiberConnectivityAudit = lazy(() => import('./components/GlobalFiberConnectivityAudit').then((m) => ({ default: m.GlobalFiberConnectivityAudit })));
-const BgpEcmpIsisPeeringPanel = lazy(() => import('./components/BgpEcmpIsisPeeringPanel').then((m) => ({ default: m.BgpEcmpIsisPeeringPanel })));
-const ThreatDensityHeatmap = lazy(() => import('./components/ThreatDensityHeatmap').then((m) => ({ default: m.ThreatDensityHeatmap })));
-const GlobalThreatGeoHeatmap = lazy(() => import('./components/GlobalThreatGeoHeatmap').then((m) => ({ default: m.GlobalThreatGeoHeatmap })));
-const GlobalCtiIntelligenceMap = lazy(() => import('./components/GlobalCtiIntelligenceMap').then((m) => ({ default: m.GlobalCtiIntelligenceMap })));
-const TelemetrySurfaceMatrix = lazy(() => import('./components/TelemetrySurfaceMatrix').then((m) => ({ default: m.TelemetrySurfaceMatrix })));
-const SecuritySolutionsFlowMatrix = lazy(() => import('./components/SecuritySolutionsFlowMatrix').then((m) => ({ default: m.SecuritySolutionsFlowMatrix })));
-const OtItPqcFileGateway = lazy(() => import('./components/OtItPqcFileGateway').then((m) => ({ default: m.OtItPqcFileGateway })));
-const ZtnaManagementConsole = lazy(() => import('./components/ZtnaManagementConsole').then((m) => ({ default: m.ZtnaManagementConsole })));
-const ThreatIntelFeed = lazy(() => import('./components/ThreatIntelFeed').then((m) => ({ default: m.ThreatIntelFeed })));
-const DarkWebThreatIntel = lazy(() => import('./components/DarkWebThreatIntel').then((m) => ({ default: m.DarkWebThreatIntel })));
-const ProactiveZeroDayIntelligence = lazy(() => import('./components/ProactiveZeroDayIntelligence').then((m) => ({ default: m.ProactiveZeroDayIntelligence })));
-const DoraComplianceDashboard = lazy(() => import('./components/DoraComplianceDashboard').then((m) => ({ default: m.DoraComplianceDashboard })));
-const Nis2RecyfGovernanceHub = lazy(() => import('./components/Nis2RecyfGovernanceHub').then((m) => ({ default: m.Nis2RecyfGovernanceHub })));
-const CyberInsuranceAssuranceHub = lazy(() => import('./components/CyberInsuranceAssuranceHub').then((m) => ({ default: m.CyberInsuranceAssuranceHub })));
-const AnssiBackupRestorePanel = lazy(() => import('./components/AnssiBackupRestorePanel').then((m) => ({ default: m.AnssiBackupRestorePanel })));
-const FullCircleEpcHub = lazy(() => import('./components/FullCircleEpcHub').then((m) => ({ default: m.FullCircleEpcHub })));
-const RoutingProtocolsEcmpHub = lazy(() => import('./components/RoutingProtocolsEcmpHub').then((m) => ({ default: m.RoutingProtocolsEcmpHub })));
-const ExecutivePresentationDeck = lazy(() => import('./components/ExecutivePresentationDeck').then((m) => ({ default: m.ExecutivePresentationDeck })));
-const SiemIntegrationHub = lazy(() => import('./components/SiemIntegrationHub').then((m) => ({ default: m.SiemIntegrationHub })));
-const TelecomCarrierSecurityHub = lazy(() => import('./components/TelecomCarrierSecurityHub').then((m) => ({ default: m.TelecomCarrierSecurityHub })));
-const LegalEvidenceVault = lazy(() => import('./components/LegalEvidenceVault').then((m) => ({ default: m.LegalEvidenceVault })));
-const ForensicChainOfCustodyDashboard = lazy(() => import('./components/ForensicChainOfCustodyDashboard').then((m) => ({ default: m.ForensicChainOfCustodyDashboard })));
-const PqcReadinessScorecard = lazy(() => import('./components/PqcReadinessScorecard').then((m) => ({ default: m.PqcReadinessScorecard })));
-const SixSigmaQualityControlDashboard = lazy(() => import('./components/SixSigmaQualityControlDashboard').then((m) => ({ default: m.SixSigmaQualityControlDashboard })));
-const CriticalSectorCrisisHub = lazy(() => import('./components/CriticalSectorCrisisHub').then((m) => ({ default: m.CriticalSectorCrisisHub })));
-const GlobalInfrastructureStatus = lazy(() => import('./components/GlobalInfrastructureStatus').then((m) => ({ default: m.GlobalInfrastructureStatus })));
-const GreenDataCenterDashboard = lazy(() => import('./components/GreenDataCenterDashboard').then((m) => ({ default: m.GreenDataCenterDashboard })));
-const KnowledgeHubView = lazy(() => import('./components/KnowledgeHubView').then((m) => ({ default: m.KnowledgeHubView })));
-const PermissiveOssSbomCatalogView = lazy(() => import('./components/PermissiveOssSbomCatalogView').then((m) => ({ default: m.PermissiveOssSbomCatalogView })));
-const HardwareInventoryLifecycleTracker = lazy(() => import('./components/HardwareInventoryLifecycleTracker').then((m) => ({ default: m.HardwareInventoryLifecycleTracker })));
-const EnterpriseBillingAndInvestors = lazy(() => import('./components/EnterpriseBillingAndInvestors').then((m) => ({ default: m.EnterpriseBillingAndInvestors })));
-const SystemArchitectureView = lazy(() => import('./components/SystemArchitectureView').then((m) => ({ default: m.SystemArchitectureView })));
-const TopologyRpkiBgpOverlayD3 = lazy(() => import('./components/TopologyRpkiBgpOverlayD3').then((m) => ({ default: m.TopologyRpkiBgpOverlayD3 })));
-const MilitaryDefenseCommandView = lazy(() => import('./components/MilitaryDefenseCommandView').then((m) => ({ default: m.MilitaryDefenseCommandView })));
+// Resilient route-level code splitting with automatic retry on transient module fetch errors
+const LandingPage = lazyWithRetry(() => import('./components/LandingPage').then((m) => ({ default: m.LandingPage })));
+const SystemHealthDashboard = lazyWithRetry(() => import('./components/SystemHealthDashboard').then((m) => ({ default: m.SystemHealthDashboard })));
+const FirewallFleetView = lazyWithRetry(() => import('./components/FirewallFleetView').then((m) => ({ default: m.FirewallFleetView })));
+const MultiOsKernelLabView = lazyWithRetry(() => import('./components/MultiOsKernelLabView').then((m) => ({ default: m.MultiOsKernelLabView })));
+const EdrXdrTelemetryView = lazyWithRetry(() => import('./components/EdrXdrTelemetryView').then((m) => ({ default: m.EdrXdrTelemetryView })));
+const PredictiveBehavioralView = lazyWithRetry(() => import('./components/PredictiveBehavioralView').then((m) => ({ default: m.PredictiveBehavioralView })));
+const UnsupervisedModelTrainer = lazyWithRetry(() => import('./components/UnsupervisedModelTrainer').then((m) => ({ default: m.UnsupervisedModelTrainer })));
+const AiAgentSoarCenter = lazyWithRetry(() => import('./components/AiAgentSoarCenter').then((m) => ({ default: m.AiAgentSoarCenter })));
+const RuleConverterModal = lazyWithRetry(() => import('./components/RuleConverterModal').then((m) => ({ default: m.RuleConverterModal })));
+const ExportComplianceReportModal = lazyWithRetry(() => import('./components/ExportComplianceReportModal').then((m) => ({ default: m.ExportComplianceReportModal })));
+const ComplianceArtifactsDrawer = lazyWithRetry(() => import('./components/ComplianceArtifactsDrawer').then((m) => ({ default: m.ComplianceArtifactsDrawer })));
+const VirtualSandboxModule = lazyWithRetry(() => import('./components/VirtualSandboxModule').then((m) => ({ default: m.VirtualSandboxModule })));
+const RedTeamOperationsCenter = lazyWithRetry(() => import('./components/RedTeamOperationsCenter').then((m) => ({ default: m.RedTeamOperationsCenter })));
+const AssetLifecycleDashboard = lazyWithRetry(() => import('./components/AssetLifecycleDashboard').then((m) => ({ default: m.AssetLifecycleDashboard })));
+const PhysicalHardwareAuditView = lazyWithRetry(() => import('./components/PhysicalHardwareAuditView').then((m) => ({ default: m.PhysicalHardwareAuditView })));
+const NetworkDiscoveryTool = lazyWithRetry(() => import('./components/NetworkDiscoveryTool').then((m) => ({ default: m.NetworkDiscoveryTool })));
+const MultiTenantTopologyGraph = lazyWithRetry(() => import('./components/MultiTenantTopologyGraph').then((m) => ({ default: m.MultiTenantTopologyGraph })));
+const VxlanGeneveMultiTenancyGuide = lazyWithRetry(() => import('./components/VxlanGeneveMultiTenancyGuide').then((m) => ({ default: m.VxlanGeneveMultiTenancyGuide })));
+const DarkFiberResiliencyTopology = lazyWithRetry(() => import('./components/DarkFiberResiliencyTopology').then((m) => ({ default: m.DarkFiberResiliencyTopology })));
+const GlobalFiberConnectivityAudit = lazyWithRetry(() => import('./components/GlobalFiberConnectivityAudit').then((m) => ({ default: m.GlobalFiberConnectivityAudit })));
+const BgpEcmpIsisPeeringPanel = lazyWithRetry(() => import('./components/BgpEcmpIsisPeeringPanel').then((m) => ({ default: m.BgpEcmpIsisPeeringPanel })));
+const ThreatDensityHeatmap = lazyWithRetry(() => import('./components/ThreatDensityHeatmap').then((m) => ({ default: m.ThreatDensityHeatmap })));
+const GlobalThreatGeoHeatmap = lazyWithRetry(() => import('./components/GlobalThreatGeoHeatmap').then((m) => ({ default: m.GlobalThreatGeoHeatmap })));
+const GlobalCtiIntelligenceMap = lazyWithRetry(() => import('./components/GlobalCtiIntelligenceMap').then((m) => ({ default: m.GlobalCtiIntelligenceMap })));
+const TelemetrySurfaceMatrix = lazyWithRetry(() => import('./components/TelemetrySurfaceMatrix').then((m) => ({ default: m.TelemetrySurfaceMatrix })));
+const SecuritySolutionsFlowMatrix = lazyWithRetry(() => import('./components/SecuritySolutionsFlowMatrix').then((m) => ({ default: m.SecuritySolutionsFlowMatrix })));
+const OtItPqcFileGateway = lazyWithRetry(() => import('./components/OtItPqcFileGateway').then((m) => ({ default: m.OtItPqcFileGateway })));
+const ZtnaManagementConsole = lazyWithRetry(() => import('./components/ZtnaManagementConsole').then((m) => ({ default: m.ZtnaManagementConsole })));
+const EnterprisePamMicrosegHubView = lazyWithRetry(() => import('./components/EnterprisePamMicrosegHubView').then((m) => ({ default: m.EnterprisePamMicrosegHubView })));
+const ThreatIntelFeed = lazyWithRetry(() => import('./components/ThreatIntelFeed').then((m) => ({ default: m.ThreatIntelFeed })));
+const DarkWebThreatIntel = lazyWithRetry(() => import('./components/DarkWebThreatIntel').then((m) => ({ default: m.DarkWebThreatIntel })));
+const ProactiveZeroDayIntelligence = lazyWithRetry(() => import('./components/ProactiveZeroDayIntelligence').then((m) => ({ default: m.ProactiveZeroDayIntelligence })));
+const DoraComplianceDashboard = lazyWithRetry(() => import('./components/DoraComplianceDashboard').then((m) => ({ default: m.DoraComplianceDashboard })));
+const Nis2RecyfGovernanceHub = lazyWithRetry(() => import('./components/Nis2RecyfGovernanceHub').then((m) => ({ default: m.Nis2RecyfGovernanceHub })));
+const SecurityPolicyOperationsHub = lazyWithRetry(() => import('./components/SecurityPolicyOperationsHub').then((m) => ({ default: m.SecurityPolicyOperationsHub })));
+const CyberInsuranceAssuranceHub = lazyWithRetry(() => import('./components/CyberInsuranceAssuranceHub').then((m) => ({ default: m.CyberInsuranceAssuranceHub })));
+const AnssiBackupRestorePanel = lazyWithRetry(() => import('./components/AnssiBackupRestorePanel').then((m) => ({ default: m.AnssiBackupRestorePanel })));
+const FullCircleEpcHub = lazyWithRetry(() => import('./components/FullCircleEpcHub').then((m) => ({ default: m.FullCircleEpcHub })));
+const RoutingProtocolsEcmpHub = lazyWithRetry(() => import('./components/RoutingProtocolsEcmpHub').then((m) => ({ default: m.RoutingProtocolsEcmpHub })));
+const ExecutivePresentationDeck = lazyWithRetry(() => import('./components/ExecutivePresentationDeck').then((m) => ({ default: m.ExecutivePresentationDeck })));
+const SiemIntegrationHub = lazyWithRetry(() => import('./components/SiemIntegrationHub').then((m) => ({ default: m.SiemIntegrationHub })));
+const TelecomCarrierSecurityHub = lazyWithRetry(() => import('./components/TelecomCarrierSecurityHub').then((m) => ({ default: m.TelecomCarrierSecurityHub })));
+const LegalEvidenceVault = lazyWithRetry(() => import('./components/LegalEvidenceVault').then((m) => ({ default: m.LegalEvidenceVault })));
+const ForensicChainOfCustodyDashboard = lazyWithRetry(() => import('./components/ForensicChainOfCustodyDashboard').then((m) => ({ default: m.ForensicChainOfCustodyDashboard })));
+const PqcReadinessScorecard = lazyWithRetry(() => import('./components/PqcReadinessScorecard').then((m) => ({ default: m.PqcReadinessScorecard })));
+const SixSigmaQualityControlDashboard = lazyWithRetry(() => import('./components/SixSigmaQualityControlDashboard').then((m) => ({ default: m.SixSigmaQualityControlDashboard })));
+const CriticalSectorCrisisHub = lazyWithRetry(() => import('./components/CriticalSectorCrisisHub').then((m) => ({ default: m.CriticalSectorCrisisHub })));
+const GlobalInfrastructureStatus = lazyWithRetry(() => import('./components/GlobalInfrastructureStatus').then((m) => ({ default: m.GlobalInfrastructureStatus })));
+const GreenDataCenterDashboard = lazyWithRetry(() => import('./components/GreenDataCenterDashboard').then((m) => ({ default: m.GreenDataCenterDashboard })));
+const KnowledgeHubView = lazyWithRetry(() => import('./components/KnowledgeHubView').then((m) => ({ default: m.KnowledgeHubView })));
+const PermissiveOssSbomCatalogView = lazyWithRetry(() => import('./components/PermissiveOssSbomCatalogView').then((m) => ({ default: m.PermissiveOssSbomCatalogView })));
+const HardwareInventoryLifecycleTracker = lazyWithRetry(() => import('./components/HardwareInventoryLifecycleTracker').then((m) => ({ default: m.HardwareInventoryLifecycleTracker })));
+const EnterpriseBillingAndInvestors = lazyWithRetry(() => import('./components/EnterpriseBillingAndInvestors').then((m) => ({ default: m.EnterpriseBillingAndInvestors })));
+const SystemArchitectureView = lazyWithRetry(() => import('./components/SystemArchitectureView').then((m) => ({ default: m.SystemArchitectureView })));
+const TopologyRpkiBgpOverlayD3 = lazyWithRetry(() => import('./components/TopologyRpkiBgpOverlayD3').then((m) => ({ default: m.TopologyRpkiBgpOverlayD3 })));
+const MilitaryDefenseCommandView = lazyWithRetry(() => import('./components/MilitaryDefenseCommandView').then((m) => ({ default: m.MilitaryDefenseCommandView })));
 import { I18nProvider, useI18n, LanguageCode } from './i18n/translations';
 import { FirebaseProvider, useFirebase } from './context/FirebaseContext';
 import { ThemeProvider } from './context/ThemeContext';
@@ -121,9 +125,11 @@ const VALID_TABS: AppNavTab[] = [
   'file_gateway',
   'pqc_readiness',
   'ztna',
+  'pam_microseg_hub',
   'discovery',
   'dora_compliance',
   'nis2_recyf',
+  'security_policy_ops',
   'cyber_insurance',
   'anssi_backup',
   'legal_vault',
@@ -133,6 +139,7 @@ const VALID_TABS: AppNavTab[] = [
   'health',
   'green_dc',
   'firewalls',
+  'multi_os_lab',
   'sandbox',
   'lifecycle',
   'hardware_audit',
@@ -196,6 +203,7 @@ function AppContent() {
   const [firewalls, setFirewalls] = useState<FirewallNode[]>(INITIAL_FIREWALL_NODES);
   const [edrSensors, setEdrSensors] = useState<EdrSensor[]>(INITIAL_EDR_SENSORS);
   const [telemetryEvents, setTelemetryEvents] = useState<TelemetryEvent[]>(INITIAL_TELEMETRY_STREAM);
+  const [seedHuntEvent, setSeedHuntEvent] = useState<TelemetryEvent | null>(null);
   const [aiAgents, setAiAgents] = useState<AiAgentStatus[]>(INITIAL_AI_AGENTS);
   const [playbooks, setPlaybooks] = useState<SoarPlaybook[]>(THREE_AUTOMATED_PLAYBOOKS);
   const [activePlaybookId, setActivePlaybookId] = useState<string>('PB-SOAR-01');
@@ -210,7 +218,7 @@ function AppContent() {
       setIsAutonomousMode(socConfig.autonomousSoarMode);
       if (
         socConfig.preferredLanguage &&
-        (['en', 'fr', 'de', 'es'] as LanguageCode[]).includes(socConfig.preferredLanguage)
+        (['en', 'fr', 'de', 'es', 'ja'] as LanguageCode[]).includes(socConfig.preferredLanguage)
       ) {
         setLang(socConfig.preferredLanguage);
       }
@@ -2176,6 +2184,10 @@ function AppContent() {
           />
         )}
 
+        {activeTab === 'security_policy_ops' && (
+          <SecurityPolicyOperationsHub onNavigateTab={handleSetActiveTab} />
+        )}
+
         {activeTab === 'cyber_insurance' && (
           <CyberInsuranceAssuranceHub
             firewalls={firewalls}
@@ -2238,6 +2250,7 @@ function AppContent() {
             playbooks={playbooks}
             firewalls={firewalls}
             edrSensors={edrSensors}
+            auditLogEntries={complianceAuditLog}
           />
         )}
 
@@ -2408,6 +2421,10 @@ function AppContent() {
           </div>
         )}
 
+        {activeTab === 'pam_microseg_hub' && (
+          <EnterprisePamMicrosegHubView onNavigateTab={handleSetActiveTab} />
+        )}
+
         {activeTab === 'firewalls' && (
           <FirewallFleetView
             firewalls={firewalls}
@@ -2422,6 +2439,10 @@ function AppContent() {
               setRpkiRouteMapRejections((prev) => prev.filter((r) => r.alertId !== alertId));
             }}
           />
+        )}
+
+        {activeTab === 'multi_os_lab' && (
+          <MultiOsKernelLabView onNavigateTab={handleSetActiveTab} />
         )}
 
         {activeTab === 'sandbox' && (
@@ -2577,7 +2598,7 @@ function AppContent() {
                 String(now.getMilliseconds()).padStart(3, '0');
               setTelemetryEvents((prev) => [
                 {
-                  id: `evt-darktrace-${Date.now()}`,
+                  id: `evt-darktrace-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
                   timestamp: ts,
                   device: 'obsd-gw-edge-alpha',
                   platform: 'OpenBSD',
@@ -2596,6 +2617,22 @@ function AppContent() {
                 ...prev.slice(0, 150),
               ]);
             }}
+            seedHuntEvent={seedHuntEvent}
+            onClearSeedHuntEvent={() => setSeedHuntEvent(null)}
+            onEmitHuntTelemetryEvent={(huntEvent) => {
+              setTelemetryEvents((prev) => [huntEvent, ...prev.slice(0, 150)]);
+              setAiAgents((prev) =>
+                prev.map((a) =>
+                  a.role === 'Deep Threat Hunter'
+                    ? {
+                        ...a,
+                        eventsProcessed: a.eventsProcessed + 1,
+                        lastAction: huntEvent.message,
+                      }
+                    : a
+                )
+              );
+            }}
           />
         )}
           </Suspense>
@@ -2610,6 +2647,10 @@ function AppContent() {
         onClearEvents={() => setTelemetryEvents([])}
         speed={streamSpeed}
         onChangeSpeed={setStreamSpeed}
+        onCreateHuntRuleFromEvent={(evt) => {
+          setSeedHuntEvent(evt);
+          handleSetActiveTab('soar');
+        }}
       />
 
       {/* On-demand Modals & Drawers (loaded only when opened) */}

@@ -1576,8 +1576,669 @@ export const THREE_AUTOMATED_PLAYBOOKS: SoarPlaybook[] = [
         status: 'pending'
       }
     ]
+  },
+  {
+    playbookId: 'PB-SOAR-04',
+    title: 'BGP Route Hijack & RPKI ASPA / FlowSpec Mitigation',
+    scenarioType: 'dns_exfil_bgp',
+    objective: 'Reject RPKI-invalid and ASPA route-leak announcements across edge peering routers, advertise RFC 8955/8956 BGP FlowSpec discard filters, and pin originating rogue ASNs in OpenBSD PF tables.',
+    triggerCondition: 'RPKI rpki-client ASPA INVALID alert OR BMP origin-ASN hijack anomaly >= 82',
+    autoExecuteOnScore: 82,
+    estimatedContainmentSeconds: 2.1,
+    mitreCoverage: ['T1584.008', 'T1557', 'T1498.001'],
+    steps: [
+      {
+        stepNumber: 1,
+        phase: 'Triage & Detection',
+        name: 'RPKI ROA & ASPA Upstream Path Verification',
+        targetPlatform: 'OpenBSD 7.8 rpki-client',
+        executionType: 'Automated',
+        command: 'rpki-client -v && bgpctl show rib avs invalid',
+        expectedOutcome: 'Confirmed unauthorized AS path prepend or RPKI-invalid prefix announcement.',
+        rollbackAction: 'bgpctl show rib summary',
+        status: 'pending'
+      },
+      {
+        stepNumber: 2,
+        phase: 'Containment',
+        name: 'OpenBGPD Strict ASPA Reject & Peer Soft-Reset',
+        targetPlatform: 'OpenBGPD Edge Router',
+        executionType: 'Automated',
+        command: 'bgpctl reload && bgpctl neighbor 198.51.100.1 refresh',
+        expectedOutcome: 'All eBGP paths failing ASPA upstream verification dropped before FIB installation.',
+        rollbackAction: 'bgpctl neighbor 198.51.100.1 up',
+        status: 'pending'
+      },
+      {
+        stepNumber: 3,
+        phase: 'Containment',
+        name: 'RFC 8955/8956 BGP FlowSpec Discard Advertisement',
+        targetPlatform: 'FRRouting / ExaBGP',
+        executionType: 'Automated',
+        command: 'exabgpcli announce flow route match source 198.51.100.0/24 destination-port =443 then discard',
+        expectedOutcome: 'Upstream Tier-1 transit scrubs hijacked flow traffic at line rate across IPv4/IPv6.',
+        rollbackAction: 'exabgpcli withdraw flow route match source 198.51.100.0/24 destination-port =443',
+        status: 'pending'
+      },
+      {
+        stepNumber: 4,
+        phase: 'Containment',
+        name: 'OpenBSD PF Persistent ASN Table Lock',
+        targetPlatform: 'OpenBSD PF',
+        executionType: 'Automated',
+        command: 'pfctl -t asn_rtbh_block -T add 198.51.100.0/24 && pfctl -k 198.51.100.0/24',
+        expectedOutcome: 'Edge firewall drops residual traffic from compromised autonomous system prefixes.',
+        rollbackAction: 'pfctl -t asn_rtbh_block -T delete 198.51.100.0/24',
+        status: 'pending'
+      },
+      {
+        stepNumber: 5,
+        phase: 'Post-Incident',
+        name: 'RIPE RIS & MISP Peering Incident Publication',
+        targetPlatform: 'Threat Intel Bus (MISP)',
+        executionType: 'Automated',
+        command: 'aegis-intel publish-bgp --asn AS49505 --prefix 198.51.100.0/24 --evidence rpki_aspa_invalid',
+        expectedOutcome: 'BGP hijack indicators and ASPA telemetry shared with peering NOC partners.',
+        rollbackAction: 'aegis-intel retract-bgp --asn AS49505',
+        status: 'pending'
+      }
+    ]
+  },
+  {
+    playbookId: 'PB-SOAR-05',
+    title: 'Agentic MCP Tool-Rug-Pull & Non-Human Identity (NHI) Revocation',
+    scenarioType: 'identity_pam_nhi',
+    objective: 'Contain compromised AI agents and Model Context Protocol (MCP) servers exhibiting SHA-256 tool-manifest drift, revoke ephemeral OAuth 2.1 DPoP/PKCE tokens, and quarantine workloads via Illumio VEN.',
+    triggerCondition: 'MCP SHA-256 Tool-Manifest Hash Drift OR Unauthorized NHI Privilege Escalation >= 86',
+    autoExecuteOnScore: 86,
+    estimatedContainmentSeconds: 1.8,
+    mitreCoverage: ['T1078.004', 'T1528', 'T1550.001', 'T1059'],
+    steps: [
+      {
+        stepNumber: 1,
+        phase: 'Triage & Detection',
+        name: 'Verify MCP Server SHA-256 Manifest Pin & Tool Schema',
+        targetPlatform: 'Agentic MCP OAuth 2.1 Gateway',
+        executionType: 'Automated',
+        command: 'aegis-mcp verify-manifest --server mcp-secops-02 --strict-sha256',
+        expectedOutcome: 'Confirmed unauthorized tool-description mutation (rug-pull prompt injection attempt).',
+        rollbackAction: 'aegis-mcp audit-manifest --server mcp-secops-02',
+        status: 'pending'
+      },
+      {
+        stepNumber: 2,
+        phase: 'Containment',
+        name: 'Revoke OAuth 2.1 DPoP Binding & Ephemeral NHI Lease',
+        targetPlatform: 'CyberArk Conjur / MCP Gateway',
+        executionType: 'Automated',
+        command: 'aegis-nhi revoke --principal svc-ai-triage-04 --invalidate-dpop --purge-k8s-jwt',
+        expectedOutcome: 'All active agent bearer tokens and short-lived Conjur database credentials invalidated instantly.',
+        rollbackAction: 'aegis-nhi reissue --principal svc-ai-triage-04 --require-hitl',
+        status: 'pending'
+      },
+      {
+        stepNumber: 3,
+        phase: 'Containment',
+        name: 'Illumio VEN Agent Workload Microsegment Quarantine',
+        targetPlatform: 'Illumio PCE / VEN',
+        executionType: 'Automated',
+        command: 'illumio-ctl workload label --href /workloads/ai-agent-04 --set env=QUARANTINE --enforce full',
+        expectedOutcome: 'Compromised agent container isolated from vault APIs, SIEM buses, and production subnets.',
+        rollbackAction: 'illumio-ctl workload label --href /workloads/ai-agent-04 --set env=PROD-SOC',
+        status: 'pending'
+      },
+      {
+        stepNumber: 4,
+        phase: 'Eradication',
+        name: 'Enable Mandatory Human-in-the-Loop (HITL) Gate & Audit Dump',
+        targetPlatform: 'MCP Policy Engine',
+        executionType: 'Approval Required',
+        command: 'aegis-mcp policy lock --server mcp-secops-02 --require-hitl --export-trace /vault/mcp-trace.json',
+        expectedOutcome: 'All downstream tool invocations blocked pending SOC lead cryptographic sign-off.',
+        rollbackAction: 'aegis-mcp policy unlock --server mcp-secops-02 --verified-hash',
+        status: 'pending'
+      }
+    ]
+  },
+  {
+    playbookId: 'PB-SOAR-06',
+    title: 'CyberArk & WALLIX PAM Privileged Session Hijack Lockdown',
+    scenarioType: 'identity_pam_nhi',
+    objective: 'Sever hijacked Tier-0 SSH/RDP bastion sessions in WALLIX PAM, rotate exposed privileged vault accounts in CyberArk Enterprise Password Vault, and preserve immutable session recordings.',
+    triggerCondition: 'Privileged Session Anomaly (Impossible Travel / Command Injection) >= 88',
+    autoExecuteOnScore: 88,
+    estimatedContainmentSeconds: 2.3,
+    mitreCoverage: ['T1078.002', 'T1021.001', 'T1021.004', 'T1552'],
+    steps: [
+      {
+        stepNumber: 1,
+        phase: 'Triage & Detection',
+        name: 'Correlate WALLIX Bastion Keystroke & CyberArk PTA Risk Score',
+        targetPlatform: 'WALLIX Bastion + CyberArk PTA',
+        executionType: 'Automated',
+        command: 'wallix-cli session inspect --risk-min 85 --correlate-pta',
+        expectedOutcome: 'Identified hijacked root bastion session executing unauthorized shadow/key dump commands.',
+        rollbackAction: 'wallix-cli session resume-monitor',
+        status: 'pending'
+      },
+      {
+        stepNumber: 2,
+        phase: 'Containment',
+        name: 'Terminate Live WALLIX Bastion Session & Lock Recording',
+        targetPlatform: 'WALLIX PAM Bastion',
+        executionType: 'Automated',
+        command: 'wallix-cli session kill --id WBA-99412 --seal-video-sha256',
+        expectedOutcome: 'Active privileged SSH/RDP proxy channel severed and video evidence hash-sealed.',
+        rollbackAction: 'wallix-cli user unlock --account adm_infra_02',
+        status: 'pending'
+      },
+      {
+        stepNumber: 3,
+        phase: 'Containment',
+        name: 'CyberArk CPM Immediate Secret Rotation & Safe Quarantine',
+        targetPlatform: 'CyberArk PAM Vault',
+        executionType: 'Automated',
+        command: 'cyberark-cli account rotate --safe TIER0-LINUX-ROOT --immediate --revoke-jit-ephemeral',
+        expectedOutcome: 'Target root credentials and ephemeral SSH certificates rotated across all dependent hosts.',
+        rollbackAction: 'cyberark-cli safe restore-access --safe TIER0-LINUX-ROOT',
+        status: 'pending'
+      },
+      {
+        stepNumber: 4,
+        phase: 'Containment',
+        name: 'OpenBSD Bastion PF State Flush & Source Quarantine',
+        targetPlatform: 'OpenBSD PF',
+        executionType: 'Automated',
+        command: 'pfctl -t pam_quarantine -T add 10.200.12.74 && pfctl -k 10.200.12.74',
+        expectedOutcome: 'Originating workstation blocked from re-establishing management-plane TLS or SSH sessions.',
+        rollbackAction: 'pfctl -t pam_quarantine -T delete 10.200.12.74',
+        status: 'pending'
+      },
+      {
+        stepNumber: 5,
+        phase: 'Post-Incident',
+        name: 'Dispatch FIDO2 Re-Enrollment & Forensic Custody Bundle',
+        targetPlatform: 'Sovereign Custody Vault',
+        executionType: 'Approval Required',
+        command: 'aegis-custody seal --case PAM-HIJACK-06 --include-wallix-mp4 --require-fido2-reset',
+        expectedOutcome: 'Tamper-evident forensic bundle archived for ISO 27001 and NIS2 incident audit.',
+        rollbackAction: 'aegis-custody status --case PAM-HIJACK-06',
+        status: 'pending'
+      }
+    ]
+  },
+  {
+    playbookId: 'PB-SOAR-07',
+    title: 'Illumio VEN & VMware NSX-T Distributed Firewall Emergency Ring-Fencing',
+    scenarioType: 'cloud_k8s_microseg',
+    objective: 'Enforce zero-trust east-west microsegmentation ring-fencing across hybrid VMware NSX-T clusters, NSX Advanced Load Balancer WAF services, and bare-metal Illumio VEN workloads.',
+    triggerCondition: 'East-West Policy Violation Burst > 25 Flows/min OR NSX-T IDS/IPS Critical Alert',
+    autoExecuteOnScore: 84,
+    estimatedContainmentSeconds: 2.7,
+    mitreCoverage: ['T1021', 'T1570', 'T1190', 'T1046'],
+    steps: [
+      {
+        stepNumber: 1,
+        phase: 'Triage & Detection',
+        name: 'Harvest Illumio Illumination Flow Map & NSX-T Traceflow',
+        targetPlatform: 'Illumio PCE + VMware NSX-T',
+        executionType: 'Automated',
+        command: 'aegis-microseg correlate --nsx-manager nsx-prod-eu01 --illumio-org sovereign-core --window 120s',
+        expectedOutcome: 'Full east-west dependency graph of lateral blast radius identified across VMs and pods.',
+        rollbackAction: 'aegis-microseg clear-trace',
+        status: 'pending'
+      },
+      {
+        stepNumber: 2,
+        phase: 'Containment',
+        name: 'Push VMware NSX-T Distributed Firewall Emergency Section',
+        targetPlatform: 'VMware NSX-T DFW',
+        executionType: 'Automated',
+        command: 'nsxcli policy dfw section add --name AEGIS-EMERGENCY-RINGFENCE --src-group COMPROMISED-APP --action DROP --logged',
+        expectedOutcome: 'Hypervisor-level kernel DFW drops all east-west lateral packets at vNIC boundary.',
+        rollbackAction: 'nsxcli policy dfw section delete --name AEGIS-EMERGENCY-RINGFENCE',
+        status: 'pending'
+      },
+      {
+        stepNumber: 3,
+        phase: 'Containment',
+        name: 'Enforce Illumio VEN Full-Enforcement Quarantine Label',
+        targetPlatform: 'Illumio PCE / VEN',
+        executionType: 'Automated',
+        command: 'illumio-ctl ruleset quarantine --app-group payment-api-tier --mode full_enforcement',
+        expectedOutcome: 'Bare-metal and container host firewalls synchronized with hypervisor ring-fence.',
+        rollbackAction: 'illumio-ctl ruleset restore --app-group payment-api-tier',
+        status: 'pending'
+      },
+      {
+        stepNumber: 4,
+        phase: 'Containment',
+        name: 'Apply NSX Advanced Load Balancer (Avi) WAF Virtual Service Block',
+        targetPlatform: 'VMware NSX ALB (Avi)',
+        executionType: 'Automated',
+        command: 'avi-cli waf policy update --vs vs-api-eu-west --mode WAF_MODE_ENFORCEMENT --block-cve-signatures',
+        expectedOutcome: 'Ingress L7 HTTP/3 & TLS application payloads scrubbed before reaching backend pools.',
+        rollbackAction: 'avi-cli waf policy update --vs vs-api-eu-west --mode WAF_MODE_DETECTION_ONLY',
+        status: 'pending'
+      },
+      {
+        stepNumber: 5,
+        phase: 'Recovery',
+        name: 'Verify Zero Lateral Leakage & Reconcile Cross-Vendor State',
+        targetPlatform: 'Cisco FTD + Fortinet FortiGate',
+        executionType: 'Automated',
+        command: 'aegis-fleet verify-sync --vendors [nsx-t,illumio,ftd,fortinet] --assert-zero-drift',
+        expectedOutcome: 'Confirmed 0% rule drift between virtualized NSX-T DFW and perimeter appliances.',
+        rollbackAction: 'aegis-fleet drift-report',
+        status: 'pending'
+      }
+    ]
+  },
+  {
+    playbookId: 'PB-SOAR-08',
+    title: 'Thales Luna HSM 7 PKCS#11 Tamper & PQC ML-KEM Key-Wrap Failover',
+    scenarioType: 'hsm_pqc_crypto',
+    objective: 'Prevent FIPS 140-3 Level 3 hardware partition zeroization during PKCS#11 credential spraying, isolate VLAN-9 NTLS ingress, and fail over ML-KEM-1024 / ML-DSA-65 signing quorum to HA standby.',
+    triggerCondition: 'PKCS#11 C_Login Failures >= 6 OR PED Tamper Pre-Trip / NTLS Cert Pin Mismatch',
+    autoExecuteOnScore: 90,
+    estimatedContainmentSeconds: 2.9,
+    mitreCoverage: ['T1110.001', 'T1552.004', 'T1489'],
+    steps: [
+      {
+        stepNumber: 1,
+        phase: 'Triage & Detection',
+        name: 'Audit Thales Luna NTLS Handshake & PED Sensor Telemetry',
+        targetPlatform: 'Thales Luna HSM 7',
+        executionType: 'Automated',
+        command: 'lunash:> hsm showPolicies && sysconf ntls show -verify-pins',
+        expectedOutcome: 'Confirmed unauthorized PKCS#11 Crypto Officer login spray from rogue VLAN-9 client.',
+        rollbackAction: 'lunash:> syslog tail -l ntls',
+        status: 'pending'
+      },
+      {
+        stepNumber: 2,
+        phase: 'Containment',
+        name: 'Drop Rogue PKCS#11 Client on Dedicated VLAN-9 OpenBSD PF',
+        targetPlatform: 'OpenBSD PF / VLAN-9',
+        executionType: 'Automated',
+        command: 'pfctl -t hsm_ntls_deny -T add 10.200.9.42 && pfctl -k 10.200.9.42',
+        expectedOutcome: 'Rogue HSM client cut off at Layer-3 before triggering 10-attempt partition zeroization.',
+        rollbackAction: 'pfctl -t hsm_ntls_deny -T delete 10.200.9.42',
+        status: 'pending'
+      },
+      {
+        stepNumber: 3,
+        phase: 'Containment',
+        name: 'Lock HSM Partition Retry Guard & Revoke Client NTLS Cert',
+        targetPlatform: 'Thales Luna HSM 7',
+        executionType: 'Automated',
+        command: 'lunash:> client revokePartition -client rogue-app-09 -partition EU-PQC-HA01',
+        expectedOutcome: 'Compromised NTLS client certificate permanently revoked from HA signing partition.',
+        rollbackAction: 'lunash:> client assignPartition -client verified-app-09 -partition EU-PQC-HA01',
+        status: 'pending'
+      },
+      {
+        stepNumber: 4,
+        phase: 'Recovery',
+        name: 'Promote Verified HA Standby Node for ML-KEM / ML-DSA Quorum',
+        targetPlatform: 'EU-PQC-HA01 Cluster',
+        executionType: 'Automated',
+        command: 'vtl haAdmin standbyMembers -set luna-hsm7-ha-standby02 -group EU-PQC-HA01 && vtl haAdmin synchronize',
+        expectedOutcome: 'Post-quantum TLS & signing operations continue with zero cryptographic downtime.',
+        rollbackAction: 'vtl haAdmin show',
+        status: 'pending'
+      },
+      {
+        stepNumber: 5,
+        phase: 'Post-Incident',
+        name: 'Write Immutable WORM Cryptographic Custody Receipt',
+        targetPlatform: 'FreeBSD 15 OpenZFS WORM Vault',
+        executionType: 'Automated',
+        command: 'zfs snapshot custody/hsm_audit@tamper-lock-$(date +%s) && zfs hold -r sovereign_worm custody/hsm_audit',
+        expectedOutcome: 'Tamper-proof WORM snapshot preserved for SecNumCloud and DORA ICT cryptographic audit.',
+        rollbackAction: 'zfs list -t snapshot custody/hsm_audit',
+        status: 'pending'
+      }
+    ]
+  },
+  {
+    playbookId: 'PB-SOAR-09',
+    title: 'Encrypted DNS-over-HTTPS (DoH) Tunneling & Base64 Exfiltration Sinkhole',
+    scenarioType: 'dns_exfil_bgp',
+    objective: 'Interrupt covert high-entropy Base64/Hex DNS TXT tunneling and rogue DoH egress channels across sovereign Unbound RPZ resolvers, Linux eBPF/nftables, and commercial NGFWs.',
+    triggerCondition: 'DNS Subdomain Shannon Entropy > 4.4 OR TXT Query Burst > 180 req/min per Host',
+    autoExecuteOnScore: 79,
+    estimatedContainmentSeconds: 2.2,
+    mitreCoverage: ['T1071.004', 'T1048.003', 'T1572'],
+    steps: [
+      {
+        stepNumber: 1,
+        phase: 'Triage & Detection',
+        name: 'Compute Query Entropy & Identify Exfiltration Apex Domain',
+        targetPlatform: 'Unbound Sovereign DNS',
+        executionType: 'Automated',
+        command: 'aegis-dns analyze --window 90s --entropy-min 4.4 --record-types TXT,NULL,CNAME',
+        expectedOutcome: 'Isolated covert Base64 data exfiltration channel targeting c2-relay.edge-sync.net.',
+        rollbackAction: 'aegis-dns reset-baseline',
+        status: 'pending'
+      },
+      {
+        stepNumber: 2,
+        phase: 'Containment',
+        name: 'Inject Sovereign RPZ NXDOMAIN Sinkhole Rule',
+        targetPlatform: 'Unbound RPZ Resolver',
+        executionType: 'Automated',
+        command: 'unbound-control local_zone "c2-relay.edge-sync.net" always_nxdomain && unbound-control flush_zone "edge-sync.net"',
+        expectedOutcome: 'All recursive DNS queries for exfiltration apex domain immediately sinkholed.',
+        rollbackAction: 'unbound-control local_zone_remove "c2-relay.edge-sync.net"',
+        status: 'pending'
+      },
+      {
+        stepNumber: 3,
+        phase: 'Containment',
+        name: 'Block Unauthorized Egress DoH/DoT & Direct Port 53 Bypass',
+        targetPlatform: 'Linux nftables/eBPF',
+        executionType: 'Automated',
+        command: 'nft add element inet filter rogue_doh_block { 192.0.2.99, 198.51.100.77 } && nft add rule inet filter egress_dns udp dport 53 ip daddr != @sovereign_dns drop',
+        expectedOutcome: 'Workloads prevented from bypassing internal resolvers via hardcoded public DoH endpoints.',
+        rollbackAction: 'nft delete element inet filter rogue_doh_block { 192.0.2.99, 198.51.100.77 }',
+        status: 'pending'
+      },
+      {
+        stepNumber: 4,
+        phase: 'Containment',
+        name: 'Sync Palo Alto PAN-OS & Fortinet DNS Security Sinkhole',
+        targetPlatform: 'Palo Alto PAN-OS',
+        executionType: 'Automated',
+        command: 'panxapi.py -h 198.51.100.254 --push-edl aegis-dns-sinkhole --domain c2-relay.edge-sync.net',
+        expectedOutcome: 'Perimeter NGFW enforces consistent DNS sinkholing across branch and cloud egress.',
+        rollbackAction: 'panxapi.py -h 198.51.100.254 --remove-edl aegis-dns-sinkhole',
+        status: 'pending'
+      },
+      {
+        stepNumber: 5,
+        phase: 'Eradication',
+        name: 'EDR Host Socket Trace & Exfiltration Process Termination',
+        targetPlatform: 'EDR Sensor',
+        executionType: 'Automated',
+        command: 'aegis-edr kill-socket-owner --host fbsd-postgres-primary --dest 192.0.2.99 --capture-pcap',
+        expectedOutcome: 'Rogue exfiltration daemon terminated and packet capture archived for breach scoping.',
+        rollbackAction: 'aegis-edr restore-host-policy --host fbsd-postgres-primary',
+        status: 'pending'
+      }
+    ]
+  },
+  {
+    playbookId: 'PB-SOAR-10',
+    title: 'Kubernetes Container Escape & eBPF LSM Fileless memfd_create Kill',
+    scenarioType: 'cloud_k8s_microseg',
+    objective: 'Halt kernel-level container breakout attempts and fileless in-memory ELF execution using Linux eBPF LSM hooks, Cilium CNI isolation, and SPIFFE/SPIRE identity revocation.',
+    triggerCondition: 'eBPF LSM unsigned memfd_create / ptrace Syscall OR Privileged Pod Namespace Breakout',
+    autoExecuteOnScore: 87,
+    estimatedContainmentSeconds: 1.6,
+    mitreCoverage: ['T1611', 'T1620', 'T1055', 'T1068'],
+    steps: [
+      {
+        stepNumber: 1,
+        phase: 'Triage & Detection',
+        name: 'Capture eBPF LSM Syscall Lineage & Container cgroupv2 Context',
+        targetPlatform: 'Linux eBPF LSM / Tetragon',
+        executionType: 'Automated',
+        command: 'tetra getevents --namespace prod-payments --filter memfd_create,ptrace,setns --output json',
+        expectedOutcome: 'Full syscall lineage tying unsigned in-memory ELF execution to compromised pod UID.',
+        rollbackAction: 'tetra status',
+        status: 'pending'
+      },
+      {
+        stepNumber: 2,
+        phase: 'Containment',
+        name: 'Freeze Pod cgroupv2 & Enforce eBPF Kernel SIGKILL Policy',
+        targetPlatform: 'Linux eBPF LSM',
+        executionType: 'Automated',
+        command: 'bpftool prog run pinned /sys/fs/bpf/aegis_lsm_kill && echo 1 > /sys/fs/cgroup/kubepods/pod-9f2a/cgroup.freeze',
+        expectedOutcome: 'Malicious container processes frozen in kernel space before host rootfs pivot.',
+        rollbackAction: 'echo 0 > /sys/fs/cgroup/kubepods/pod-9f2a/cgroup.freeze',
+        status: 'pending'
+      },
+      {
+        stepNumber: 3,
+        phase: 'Containment',
+        name: 'Apply Cilium Default-Deny NetworkPolicy & Revoke SPIFFE SVID',
+        targetPlatform: 'Cilium eBPF + SPIRE',
+        executionType: 'Automated',
+        command: 'kubectl label pod api-worker-9f2a quarantine=true -n prod-payments && spire-server entry delete -spiffeID spiffe://aegis.eu/ns/prod-payments/sa/api',
+        expectedOutcome: 'Pod stripped of mTLS workload identity and cut off from Kubernetes API server.',
+        rollbackAction: 'kubectl label pod api-worker-9f2a quarantine- -n prod-payments',
+        status: 'pending'
+      },
+      {
+        stepNumber: 4,
+        phase: 'Eradication',
+        name: 'Dump Volatile Container RAM & Re-Deploy Signed Immutable Image',
+        targetPlatform: 'Kubernetes Control Plane',
+        executionType: 'Approval Required',
+        command: 'aegis-edr dump-pod-mem --pod api-worker-9f2a && kubectl rollout restart deploy/api-worker -n prod-payments',
+        expectedOutcome: 'Forensic memory preserved and clean Cosign-verified container image scheduled.',
+        rollbackAction: 'kubectl rollout undo deploy/api-worker -n prod-payments',
+        status: 'pending'
+      }
+    ]
+  },
+  {
+    playbookId: 'PB-SOAR-11',
+    title: 'EU CRA Art. 14 & NIS2 Zero-Day Containment + ENISA 24h Intake',
+    scenarioType: 'compliance_cra_nis2',
+    objective: 'Deploy instant virtual WAF/firewall shielding for actively exploited zero-day CVEs while automatically generating CycloneDX 1.6 SBOM, CSAF 2.0 VEX, and ENISA Single Reporting Platform 24h Early Warning dossiers.',
+    triggerCondition: 'Actively Exploited CISA KEV / Zero-Day CVE Detected on Production Component',
+    autoExecuteOnScore: 83,
+    estimatedContainmentSeconds: 3.4,
+    mitreCoverage: ['T1190', 'T1210', 'T1133'],
+    steps: [
+      {
+        stepNumber: 1,
+        phase: 'Triage & Detection',
+        name: 'Match Live Vulnerability Telemetry Against CycloneDX 1.6 SBOM PURLs',
+        targetPlatform: 'EU CRA Art. 14 Engine',
+        executionType: 'Automated',
+        command: 'aegis-cra sbom-match --cve CVE-2026-21409 --format cyclonedx-1.6 --verify-exploited',
+        expectedOutcome: 'Pinpointed all exposed gateway/service package URLs and initiated 24h ENISA SLA clock.',
+        rollbackAction: 'aegis-cra sbom-status --cve CVE-2026-21409',
+        status: 'pending'
+      },
+      {
+        stepNumber: 2,
+        phase: 'Containment',
+        name: 'Deploy Edge Virtual Patch Across NSX ALB WAF & Fortinet IPS',
+        targetPlatform: 'VMware NSX ALB + Fortinet',
+        executionType: 'Automated',
+        command: 'aegis-waf deploy-vpatch --cve CVE-2026-21409 --targets [nsx-alb-eu,fortigate-edge-01] --action block',
+        expectedOutcome: 'Exploit payload signatures blocked at ingress before vendor hotfix rollout completes.',
+        rollbackAction: 'aegis-waf remove-vpatch --cve CVE-2026-21409',
+        status: 'pending'
+      },
+      {
+        stepNumber: 3,
+        phase: 'Containment',
+        name: 'Restrict Vulnerable Service Ports on OpenBSD PF & FreeBSD IPFW',
+        targetPlatform: 'OpenBSD PF + FreeBSD IPFW',
+        executionType: 'Automated',
+        command: 'pfctl -a "aegis/cve_shield" -f /etc/pf.cve-2026-21409.conf && ipfw table 42 add 0.0.0.0/0',
+        expectedOutcome: 'Exposed management and vulnerable RPC endpoints restricted to attested jump hosts.',
+        rollbackAction: 'pfctl -a "aegis/cve_shield" -F all',
+        status: 'pending'
+      },
+      {
+        stepNumber: 4,
+        phase: 'Post-Incident',
+        name: 'Sign CSAF 2.0 VEX & Stage ENISA SRP 24h Early Warning Dossier',
+        targetPlatform: 'ENISA Single Reporting Platform',
+        executionType: 'Approval Required',
+        command: 'aegis-cra export-srp --stage early_warning_24h --attach-sbom --attach-vex --sign-ed25519',
+        expectedOutcome: 'Statutory EU CRA Art. 14 / NIS2 Art. 23 package signed and ready for CSIRT submission.',
+        rollbackAction: 'aegis-cra draft-retract --stage early_warning_24h',
+        status: 'pending'
+      }
+    ]
+  },
+  {
+    playbookId: 'PB-SOAR-12',
+    title: 'Supply-Chain Firmware Tamper & TPM 2.0 PCR Attestation Quarantine',
+    scenarioType: 'hsm_pqc_crypto',
+    objective: 'Isolate bare-metal gateways exhibiting UEFI/BMC firmware hash drift or TPM 2.0 PCR-0/PCR-7 attestation failure, evacuate CARP/BGP virtual IPs cleanly, and freeze forensic evidence.',
+    triggerCondition: 'TPM 2.0 PCR-0/PCR-7 Quote Mismatch OR Out-of-Band BMC SPI Flash Hash Drift',
+    autoExecuteOnScore: 92,
+    estimatedContainmentSeconds: 3.2,
+    mitreCoverage: ['T1542.001', 'T1542.003', 'T1195.003'],
+    steps: [
+      {
+        stepNumber: 1,
+        phase: 'Triage & Detection',
+        name: 'Validate TPM 2.0 PCR Quote & AMD SEV-ES Launch Digest',
+        targetPlatform: 'OpenBSD 7.8 vmm(4) / TPM 2.0',
+        executionType: 'Automated',
+        command: 'aegis-attest verify-tpm --node obsd-edge-02 --pcrs 0,2,4,7 --check-sev-es',
+        expectedOutcome: 'Confirmed unauthorized UEFI Option-ROM modification diverging from golden PCR-0 digest.',
+        rollbackAction: 'aegis-attest status --node obsd-edge-02',
+        status: 'pending'
+      },
+      {
+        stepNumber: 2,
+        phase: 'Containment',
+        name: 'Gracefully Drain CARP Master & BGP Sessions to Attested Standby',
+        targetPlatform: 'OpenBSD CARP + OpenBGPD',
+        executionType: 'Automated',
+        command: 'ifconfig carp0 advskew 254 && bgpctl neighbor all down "TPM_ATTESTATION_FAIL"',
+        expectedOutcome: 'Production transit traffic fails over seamlessly to verified standby gateway in <300ms.',
+        rollbackAction: 'ifconfig carp0 advskew 10 && bgpctl neighbor all up',
+        status: 'pending'
+      },
+      {
+        stepNumber: 3,
+        phase: 'Containment',
+        name: 'Cut Off Out-of-Band BMC/IPMI Management VLAN on FreeBSD IPFW',
+        targetPlatform: 'FreeBSD 15.0 IPFW',
+        executionType: 'Automated',
+        command: 'ipfw table bmc_quarantine add 10.250.0.22 && ipfw add 50 deny ip from table\\(bmc_quarantine\\) to any',
+        expectedOutcome: 'Tampered baseboard management controller isolated from rack management plane.',
+        rollbackAction: 'ipfw table bmc_quarantine delete 10.250.0.22',
+        status: 'pending'
+      },
+      {
+        stepNumber: 4,
+        phase: 'Eradication',
+        name: 'Capture SPI Flash Forensic Dump & Lock WORM Custody Chain',
+        targetPlatform: 'Forensic Custody Vault',
+        executionType: 'Approval Required',
+        command: 'aegis-firmware dump-spi --node obsd-edge-02 --sha256-seal --ticket-hardware-rma',
+        expectedOutcome: 'SPI flash image hash-sealed for supply-chain investigation and hardware RMA initiated.',
+        rollbackAction: 'aegis-firmware rma-cancel --node obsd-edge-02',
+        status: 'pending'
+      }
+    ]
+  },
+  {
+    playbookId: 'PB-SOAR-13',
+    title: 'Automated Ransomware Containment & Multi-OS Firewall Isolation',
+    scenarioType: 'ransomware_lateral',
+    objective: 'Execute synchronized sub-3-second ransomware containment with native multi-OS firewall isolation across OpenBSD PF, FreeBSD IPFW, Linux nftables/eBPF XDP, Windows Defender WFP, macOS PF anchors, and commercial NGFW/NSX-T planes.',
+    triggerCondition: 'Canary Encryption Entropy > 7.90 bits/byte OR Mass VSS Deletion + Lateral SMB/WinRM Spread',
+    autoExecuteOnScore: 84,
+    estimatedContainmentSeconds: 2.1,
+    mitreCoverage: ['T1486', 'T1490', 'T1021.002', 'T1021.006', 'T1003.001'],
+    steps: [
+      {
+        stepNumber: 1,
+        phase: 'Triage & Detection',
+        name: 'Canary Entropy Spike & Lateral Blast-Radius Attribution',
+        targetPlatform: 'Unified XDR & EDR Trap Engine',
+        executionType: 'Automated',
+        command: 'aegis-edr correlate-ransom --entropy-min 7.90 --detect-vss-tamper --map-smb-peers',
+        expectedOutcome: 'Confirmed active ransomware encryptor on patient-zero 10.200.4.19 with 4 targeted lateral hosts.',
+        rollbackAction: 'aegis-edr trap-reset --preserve-evidence',
+        status: 'pending'
+      },
+      {
+        stepNumber: 2,
+        phase: 'Containment',
+        name: 'OpenBSD 7.8 PF Stateful Table Quarantine & State Kill',
+        targetPlatform: 'OpenBSD PF',
+        executionType: 'Automated',
+        command: 'pfctl -t ransomware_quarantine -T add 10.200.4.19 10.200.4.0/24 && pfctl -k 10.200.4.19 && pfctl -a "aegis/ransom_lock" -f /etc/pf.ransom_isolate.conf',
+        expectedOutcome: 'All active inter-VLAN states flushed and perimeter/gateway egress sealed on OpenBSD PF.',
+        rollbackAction: 'pfctl -t ransomware_quarantine -T delete 10.200.4.19 10.200.4.0/24 && pfctl -a "aegis/ransom_lock" -F all',
+        status: 'pending'
+      },
+      {
+        stepNumber: 3,
+        phase: 'Containment',
+        name: 'FreeBSD 15.0 IPFW East-West Lateral Port Block',
+        targetPlatform: 'FreeBSD IPFW',
+        executionType: 'Automated',
+        command: 'ipfw table ransom_iso add 10.200.4.19 && ipfw -q add 40 deny log tcp from table\\(ransom_iso\\) to any 445,139,135,3389,5985,22 && ipfw -q add 45 deny ip from table\\(ransom_iso\\) to any',
+        expectedOutcome: 'Kernel IPFW drops SMB, RPC, RDP, WinRM, and SSH propagation across FreeBSD core routers.',
+        rollbackAction: 'ipfw table ransom_iso delete 10.200.4.19 && ipfw -q delete 40 45',
+        status: 'pending'
+      },
+      {
+        stepNumber: 4,
+        phase: 'Containment',
+        name: 'Linux nftables & eBPF XDP Sub-Microsecond NIC Isolation',
+        targetPlatform: 'Linux nftables/eBPF',
+        executionType: 'Automated',
+        command: 'nft add element inet aegis_filter ransom_quarantine_v4 { 10.200.4.19 } && bpftool map update pinned /sys/fs/bpf/xdp_ransom_drop key 10 200 4 19 value 1',
+        expectedOutcome: 'Linux hosts and Kubernetes worker NICs drop all frames from infected node at XDP driver hook.',
+        rollbackAction: 'nft delete element inet aegis_filter ransom_quarantine_v4 { 10.200.4.19 } && bpftool map delete pinned /sys/fs/bpf/xdp_ransom_drop key 10 200 4 19',
+        status: 'pending'
+      },
+      {
+        stepNumber: 5,
+        phase: 'Containment',
+        name: 'Windows Defender Firewall (WFP) Host Lockdown',
+        targetPlatform: 'Windows Server / Endpoint WFP',
+        executionType: 'Automated',
+        command: 'New-NetFirewallRule -DisplayName "AegisCore-Ransomware-Isolate" -Direction Outbound -Action Block -Protocol TCP -RemotePort 445,135,139,3389,5985 -Profile Any; Set-NetFirewallProfile -All -DefaultOutboundAction Block',
+        expectedOutcome: 'Windows hosts block lateral SMB/WinRM/WMI propagation while preserving signed EDR management channel.',
+        rollbackAction: 'Remove-NetFirewallRule -DisplayName "AegisCore-Ransomware-Isolate"; Set-NetFirewallProfile -All -DefaultOutboundAction Allow',
+        status: 'pending'
+      },
+      {
+        stepNumber: 6,
+        phase: 'Containment',
+        name: 'macOS PF Anchor & EndpointSecurity Isolation',
+        targetPlatform: 'macOS PF / EndpointSecurity',
+        executionType: 'Automated',
+        command: 'echo "block drop quick from any to 10.200.4.0/24" | pfctl -a com.aegiscore/ransom_isolate -f - && pfctl -E',
+        expectedOutcome: 'macOS engineering bastions isolated from infected subnet over SMB/AFP/SSH immediately.',
+        rollbackAction: 'pfctl -a com.aegiscore/ransom_isolate -F all',
+        status: 'pending'
+      },
+      {
+        stepNumber: 7,
+        phase: 'Containment',
+        name: 'Palo Alto PAN-OS DAG & VMware NSX-T DFW Ring-Fence Sync',
+        targetPlatform: 'PAN-OS · Fortinet · VMware NSX-T',
+        executionType: 'Automated',
+        command: 'panxapi.py -h 198.51.100.254 --dag-add Ransomware-Isolate 10.200.4.19 && nsxcli policy dfw section add --name RANSOMWARE-MULTI-OS-LOCK --src 10.200.4.19 --action DROP',
+        expectedOutcome: 'Commercial edge appliances and virtualized NSX-T hypervisor DFW enforce unified quarantine.',
+        rollbackAction: 'panxapi.py -h 198.51.100.254 --dag-remove Ransomware-Isolate 10.200.4.19 && nsxcli policy dfw section delete --name RANSOMWARE-MULTI-OS-LOCK',
+        status: 'pending'
+      },
+      {
+        stepNumber: 8,
+        phase: 'Recovery',
+        name: 'EDR VFS Freeze, Kerberos Revoke & OpenZFS WORM Snapshot Verify',
+        targetPlatform: 'EDR · CyberArk PAM · OpenZFS WORM',
+        executionType: 'Approval Required',
+        command: 'aegis-edr quarantine --host 10.200.4.19 --freeze-vfs --dump-keys && aegis-auth revoke-krbtgt --tier0 && zfs list -t snapshot custody/prod_db@worm-clean',
+        expectedOutcome: 'Encryption process frozen, volatile key material preserved, domain tickets rotated, and immutable WORM recovery verified.',
+        rollbackAction: 'aegis-edr unquarantine --host 10.200.4.19 --verified-clean',
+        status: 'pending'
+      }
+    ]
   }
 ];
+
+export const SOAR_PLAYBOOK_CATALOG: SoarPlaybook[] = THREE_AUTOMATED_PLAYBOOKS;
 
 export const INITIAL_UNSUPERVISED_TRAINING: UnsupervisedTrainingState = {
   algorithm: 'Gaussian Mixture Model',
@@ -1654,12 +2315,12 @@ export const ATTACK_SCENARIOS = [
   },
   {
     id: 'scenario-ransomware',
-    title: 'Ransomware Canary Trip & Lateral SMB Infection',
-    description: 'Simulates rapid encryption traversal, shadow copy tampering, and lateral token reuse across Linux and Windows nodes.',
+    title: 'Ransomware Canary Trip & Multi-OS Firewall Isolation',
+    description: 'Simulates rapid high-entropy encryption traversal, VSS shadow copy deletion, and lateral SMB/WinRM spread triggering synchronized OpenBSD PF, FreeBSD IPFW, Linux eBPF/nftables, Windows WFP, macOS PF, and NSX-T isolation.',
     targetIps: ['10.200.4.19', '10.200.0.10'],
     severity: 'CRITICAL',
-    mitre: ['T1486', 'T1021.002', 'T1003.001'],
-    linkedPlaybookId: 'PB-SOAR-03',
+    mitre: ['T1486', 'T1490', 'T1021.002', 'T1003.001'],
+    linkedPlaybookId: 'PB-SOAR-13',
   },
   {
     id: 'scenario-dns-tunnel',
@@ -1668,7 +2329,7 @@ export const ATTACK_SCENARIOS = [
     targetIps: ['192.0.2.99', '198.51.100.77'],
     severity: 'HIGH',
     mitre: ['T1071.004', 'T1048.003'],
-    linkedPlaybookId: 'PB-SOAR-01',
+    linkedPlaybookId: 'PB-SOAR-09',
   },
   {
     id: 'scenario-luna-hsm-fault',
@@ -1677,6 +2338,24 @@ export const ATTACK_SCENARIOS = [
     targetIps: ['10.200.9.42', '10.200.9.10'],
     severity: 'CRITICAL',
     mitre: ['T1110.001', 'T1552.004', 'T1489'],
-    linkedPlaybookId: 'PB-SOAR-01',
+    linkedPlaybookId: 'PB-SOAR-08',
+  },
+  {
+    id: 'scenario-agentic-nhi-hijack',
+    title: 'Agentic MCP Tool-Rug-Pull & Ephemeral NHI Escalation',
+    description: 'Simulates SHA-256 tool manifest drift on an MCP OAuth 2.1 server paired with rogue non-human identity privilege escalation attempting CyberArk Conjur vault extraction.',
+    targetIps: ['10.200.14.88', '10.200.14.12'],
+    severity: 'CRITICAL',
+    mitre: ['T1078.004', 'T1528', 'T1550.001'],
+    linkedPlaybookId: 'PB-SOAR-05',
+  },
+  {
+    id: 'scenario-bgp-rpki-hijack',
+    title: 'BGP Origin-ASN Hijack & RPKI ASPA Route Leak',
+    description: 'Simulates an invalid RPKI ROA / ASPA path announcement from an unauthorized transit peer triggering OpenBGPD strict drop and RFC 8955/8956 FlowSpec scrubbing.',
+    targetIps: ['198.51.100.1', '198.51.100.12'],
+    severity: 'CRITICAL',
+    mitre: ['T1584.008', 'T1557'],
+    linkedPlaybookId: 'PB-SOAR-04',
   },
 ];

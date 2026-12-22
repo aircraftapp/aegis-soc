@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ShieldCheck,
   Search,
@@ -50,6 +50,9 @@ export const FounderCvQaPanel: React.FC<FounderCvQaPanelProps> = ({
 }) => {
   const { lang } = useI18n();
   const [qaLang, setQaLang] = useState<'en' | 'fr'>(lang === 'fr' ? 'fr' : 'en');
+  useEffect(() => {
+    setQaLang(lang === 'fr' ? 'fr' : 'en');
+  }, [lang]);
   const [category, setCategory] = useState<'ALL' | DiligenceQaCategory>('ALL');
   const [search, setSearch] = useState<string>('');
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({

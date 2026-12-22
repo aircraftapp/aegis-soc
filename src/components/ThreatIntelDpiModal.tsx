@@ -363,7 +363,7 @@ export function buildLayer7DpiProfile(
           name: `ET HUNTING DoH TXT C2 Beaconing to ${cleanDomain}`,
           protocol: 'TLS/DoH',
           offsetRange: '0x0015–0x0049',
-          severity: ioc.severity,
+          severity: ioc.severity === 'low' ? 'medium' : ioc.severity,
           matchedToken: cleanDomain,
           confidencePct: ioc.confidenceScore,
           explanation:
@@ -487,7 +487,7 @@ export function buildLayer7DpiProfile(
         name: `ET MALWARE ${ioc.feedSource} C2 Heartbeat to Direct IP (${ioc.indicatorValue})`,
         protocol: 'HTTP/TLS',
         offsetRange: '0x002A–0x0054',
-        severity: ioc.severity,
+        severity: ioc.severity === 'low' ? 'medium' : ioc.severity,
         matchedToken: `Host: ${ioc.indicatorValue}`,
         confidencePct: ioc.confidenceScore,
         explanation:

@@ -58,9 +58,11 @@ export interface TranslationDictionary {
       topology: string;
       routing_protocols: string;
       ztna: string;
+      pam_microseg_hub: string;
       file_gateway: string;
       pqc_readiness: string;
       firewalls: string;
+      multi_os_lab: string;
       edr: string;
       telemetry_matrix: string;
       discovery: string;
@@ -73,6 +75,7 @@ export interface TranslationDictionary {
       training: string;
       dora_compliance: string;
       nis2_recyf: string;
+      security_policy_ops: string;
       cyber_insurance: string;
       anssi_backup: string;
       siem_hub: string;
@@ -425,6 +428,59 @@ export interface TranslationDictionary {
     configLabTitle: string;
     referencesTitle: string;
   };
+  threatCard: {
+    expandForensics: string;
+    collapseForensics: string;
+    forensicNotesTitle: string;
+    firstSeenLabel: string;
+    lastUpdatedLabel: string;
+    coordinatesLabel: string;
+    targetSectorLabel: string;
+    attributionLabel: string;
+    allCvesLabel: string;
+    containmentHintLabel: string;
+    shareJson: string;
+    sharedJson: string;
+    blockIoc: string;
+    blocked: string;
+    updatedTag: string;
+    confidenceSuffix: string;
+    asNumberLabel: string;
+    originCountryLabel: string;
+    inspectBtn: string;
+    shareJsonTooltip: string;
+    filterByPrefix: string;
+    unattributedAsn: string;
+    quickSearchPlaceholder: string;
+    severityAll: string;
+    severityCritHigh: string;
+    severityCritical: string;
+    severityHigh: string;
+    severityMedium: string;
+    asnAll: string;
+    asnHighRiskOnly: string;
+    countrySortLabel: string;
+    severitySortLabel: string;
+    telemetryFingerprintLabel: string;
+    triTeamAlignmentTitle: string;
+    redTeamActionLabel: string;
+    blueTeamActionLabel: string;
+    purpleTeamActionLabel: string;
+    syncTeamsBtn: string;
+    teamsSyncedBtn: string;
+    broadcastTeamsBtn: string;
+    autoSyncTeamsLabel: string;
+    triTeamStatusPending: string;
+    triTeamStatusEmulated: string;
+    triTeamStatusContained: string;
+    triTeamStatusVerified: string;
+    triTeamLiveCountLabel: string;
+    frameworkCrosswalkTitle: string;
+    mitreMatrixLabel: string;
+    nistCsfLabel: string;
+    nist80053Label: string;
+    ebiosRmLabel: string;
+  };
 }
 
 export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
@@ -470,9 +526,11 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         topology: 'Network Topology',
         routing_protocols: 'ECMP, IS-IS & Routing',
         ztna: 'Zero Trust (ZTNA)',
+        pam_microseg_hub: 'PAM & Micro-Seg Hub',
         file_gateway: 'OT/IT PQC Gateway',
         pqc_readiness: 'PQC Readiness (SP 800-227)',
         firewalls: 'Multi-OS Firewalls',
+        multi_os_lab: 'Multi-OS Kernel Lab',
         edr: 'EDR / XDR Sensors',
         telemetry_matrix: 'Surface Matrix',
         discovery: 'Network Discovery',
@@ -485,6 +543,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         training: 'Model Training',
         dora_compliance: 'DORA CISO Dashboard',
         nis2_recyf: 'NIS2 & RéCyF SI Hub',
+        security_policy_ops: 'Security Policy, Controls & MCO',
         cyber_insurance: 'Cyber Insurance & Assurance',
         anssi_backup: 'ANSSI Backup & Restore (Atempo)',
         siem_hub: 'SIEM Hub (Splunk · QRadar · OSS)',
@@ -839,6 +898,59 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
       configLabTitle: 'Copy-Ready Production Configuration Lab',
       referencesTitle: 'RFC Standards, Academic DOIs & Books',
     },
+    threatCard: {
+      expandForensics: 'Forensic Notes',
+      collapseForensics: 'Hide Forensics',
+      forensicNotesTitle: 'Forensic IOC Telemetry Notes',
+      firstSeenLabel: 'First Seen (UTC)',
+      lastUpdatedLabel: 'Last Updated',
+      coordinatesLabel: 'Geo / Theater',
+      targetSectorLabel: 'Target Sector',
+      attributionLabel: 'Attribution Basis',
+      allCvesLabel: 'Linked CVEs',
+      containmentHintLabel: 'Perimeter & SIEM Triage',
+      shareJson: 'Share JSON',
+      sharedJson: 'JSON Exported',
+      blockIoc: 'Block IOC',
+      blocked: 'Blocked',
+      updatedTag: 'UPDATED',
+      confidenceSuffix: '% conf',
+      asNumberLabel: 'AS Number',
+      originCountryLabel: 'Origin Country',
+      inspectBtn: 'Inspect',
+      shareJsonTooltip: 'Export this threat card as a formatted JSON summary',
+      filterByPrefix: 'Filter feed by',
+      unattributedAsn: 'Unattributed ASN',
+      quickSearchPlaceholder: 'Quick-filter by AS Number (e.g. AS49505) or Country (e.g. Russia, VN, CN)...',
+      severityAll: 'Severity: All',
+      severityCritHigh: 'Critical + High Risk',
+      severityCritical: 'Critical Only',
+      severityHigh: 'High Only',
+      severityMedium: 'Medium Only',
+      asnAll: 'ASN Geofence: All ASNs',
+      asnHighRiskOnly: 'High-Risk EE / SEA ASNs Only',
+      countrySortLabel: 'Country',
+      severitySortLabel: 'Severity',
+      telemetryFingerprintLabel: 'Forensic Fingerprint',
+      triTeamAlignmentTitle: 'Red · Blue · Purple Team Live Alignment',
+      redTeamActionLabel: 'Red Team Emulation',
+      blueTeamActionLabel: 'Blue Team Detection & Drop',
+      purpleTeamActionLabel: 'Purple Team Gap Validation',
+      syncTeamsBtn: 'Sync Red / Blue / Purple',
+      teamsSyncedBtn: 'Synced to All 3 Teams',
+      broadcastTeamsBtn: 'Sync Filtered to R/B/P Teams',
+      autoSyncTeamsLabel: 'Auto-Sync High-Sev to R/B/P',
+      triTeamStatusPending: 'QUEUED',
+      triTeamStatusEmulated: 'EMULATED',
+      triTeamStatusContained: 'CONTAINED',
+      triTeamStatusVerified: 'GAP CLOSED',
+      triTeamLiveCountLabel: 'briefs live across Red · Blue · Purple',
+      frameworkCrosswalkTitle: 'MITRE ATT&CK × NIST CSF 2.0 × SP 800-53 × EBIOS-RM',
+      mitreMatrixLabel: 'MITRE Matrix',
+      nistCsfLabel: 'NIST CSF 2.0',
+      nist80053Label: 'NIST SP 800-53',
+      ebiosRmLabel: 'ANSSI EBIOS-RM',
+    },
   },
   fr: {
     nav: {
@@ -882,9 +994,11 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         topology: 'Topologie Réseau',
         routing_protocols: 'ECMP, IS-IS & Routage',
         ztna: 'Zero Trust (ZTNA)',
+        pam_microseg_hub: 'Hub PAM & Micro-Seg',
         file_gateway: 'Passerelle PQC OT/IT',
         pqc_readiness: 'Maturité PQC (SP 800-227)',
         firewalls: 'Pare-feux Multi-OS',
+        multi_os_lab: 'Labo Noyaux Multi-OS',
         edr: 'Sondes EDR / XDR',
         telemetry_matrix: 'Matrice de Surface',
         discovery: 'Découverte Réseau',
@@ -897,6 +1011,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         training: 'Entraînement IA',
         dora_compliance: 'Tableau CISO DORA',
         nis2_recyf: 'NIS2, RéCyF & Audit SI',
+        security_policy_ops: 'PSSI, Contrôles N1, MCO & Audits',
         cyber_insurance: 'Cyber-Assurance & Souscription',
         anssi_backup: 'Sauvegarde ANSSI & Atempo',
         siem_hub: 'Hub SIEM (Splunk · QRadar · OSS)',
@@ -1079,7 +1194,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
       perGpuTelemetryTitle: 'Télémétrie Calcul, Température & VRAM par GPU',
     },
     incidentControls: {
-      copyToClipboard: 'Copier la commande',
+      copyToClipboard: 'Copier dans le presse-papiers',
       copyAll: 'Tout copier',
       copied: 'Copié',
       severityLevelLabel: 'Niveau de sévérité',
@@ -1251,6 +1366,59 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
       configLabTitle: 'Laboratoire de Configurations de Production',
       referencesTitle: 'Normes RFC, DOI Académiques & Ouvrages',
     },
+    threatCard: {
+      expandForensics: 'Notes Forensiques',
+      collapseForensics: 'Masquer Notes',
+      forensicNotesTitle: 'Notes de Télémétrie Forensique IOC',
+      firstSeenLabel: 'Première Détection (UTC)',
+      lastUpdatedLabel: 'Dernière Mise à Jour',
+      coordinatesLabel: 'Géo / Théâtre',
+      targetSectorLabel: 'Secteur Ciblé',
+      attributionLabel: 'Base d’Attribution',
+      allCvesLabel: 'CVE Associées',
+      containmentHintLabel: 'Triage Périmètre & SIEM',
+      shareJson: 'Partager JSON',
+      sharedJson: 'JSON Exporté',
+      blockIoc: 'Bloquer IOC',
+      blocked: 'Bloqué',
+      updatedTag: 'MIS À JOUR',
+      confidenceSuffix: '% conf.',
+      asNumberLabel: 'Numéro AS',
+      originCountryLabel: 'Pays d’Origine',
+      inspectBtn: 'Inspecter',
+      shareJsonTooltip: 'Exporter cette carte menace en résumé JSON formaté',
+      filterByPrefix: 'Filtrer le flux par',
+      unattributedAsn: 'ASN non attribué',
+      quickSearchPlaceholder: 'Filtrage rapide par Numéro AS (ex. AS49505) ou Pays (ex. Russie, VN, CN)...',
+      severityAll: 'Gravité : Toutes',
+      severityCritHigh: 'Risque Critique + Élevé',
+      severityCritical: 'Critique Uniquement',
+      severityHigh: 'Élevé Uniquement',
+      severityMedium: 'Moyen Uniquement',
+      asnAll: 'Géofiltrage ASN : Tous',
+      asnHighRiskOnly: 'ASN à Haut Risque EE / SEA',
+      countrySortLabel: 'Pays',
+      severitySortLabel: 'Gravité',
+      telemetryFingerprintLabel: 'Empreinte Forensique',
+      triTeamAlignmentTitle: 'Alignement Temps Réel Red · Blue · Purple Team',
+      redTeamActionLabel: 'Émulation Red Team',
+      blueTeamActionLabel: 'Détection & Blocage Blue Team',
+      purpleTeamActionLabel: 'Validation d’Écart Purple Team',
+      syncTeamsBtn: 'Synchroniser Red / Blue / Purple',
+      teamsSyncedBtn: 'Synchronisé (3 Équipes)',
+      broadcastTeamsBtn: 'Diffuser vers Équipes R/B/P',
+      autoSyncTeamsLabel: 'Synchro Auto Critique → R/B/P',
+      triTeamStatusPending: 'EN FILE',
+      triTeamStatusEmulated: 'ÉMULÉ',
+      triTeamStatusContained: 'CONFINÉ',
+      triTeamStatusVerified: 'ÉCART CLOS',
+      triTeamLiveCountLabel: 'briefs actifs sur Red · Blue · Purple',
+      frameworkCrosswalkTitle: 'MITRE ATT&CK × NIST CSF 2.0 × SP 800-53 × EBIOS-RM',
+      mitreMatrixLabel: 'Matrice MITRE',
+      nistCsfLabel: 'NIST CSF 2.0',
+      nist80053Label: 'NIST SP 800-53',
+      ebiosRmLabel: 'ANSSI EBIOS-RM',
+    },
   },
   de: {
     nav: {
@@ -1294,9 +1462,11 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         topology: 'Netzwerktopologie',
         routing_protocols: 'ECMP, IS-IS & Routing',
         ztna: 'Zero Trust (ZTNA)',
+        pam_microseg_hub: 'PAM & Mikroseg-Hub',
         file_gateway: 'OT/IT-PQC-Gateway',
         pqc_readiness: 'PQC-Reifegrad (SP 800-227)',
         firewalls: 'Multi-OS-Firewalls',
+        multi_os_lab: 'Multi-OS-Kernel-Labor',
         edr: 'EDR / XDR-Sensoren',
         telemetry_matrix: 'Oberflächenmatrix',
         discovery: 'Netzwerkerkennung',
@@ -1309,6 +1479,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         training: 'Modelltraining',
         dora_compliance: 'DORA CISO-Dashboard',
         nis2_recyf: 'NIS2 & RéCyF SI-Hub',
+        security_policy_ops: 'Richtlinie, Stufe-1 & Betrieb',
         cyber_insurance: 'Cyber-Versicherung & Assurance',
         anssi_backup: 'ANSSI Backup & Restore (Atempo)',
         siem_hub: 'SIEM-Hub (Splunk · QRadar · OSS)',
@@ -1421,7 +1592,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
       tabGlossary: 'Glossar',
       tabAcademic: 'Quellen & ISBNs',
       readArticle: 'Volltext lesen',
-      downloadPaper: 'Brief herunterladen (.md)',
+      downloadPaper: 'Kurzbericht laden (.md)',
       copyCitation: 'Zitat kopieren',
     },
     billing: {
@@ -1450,8 +1621,8 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
     globalThreatIntel: {
       kicker: 'Globale Bedrohungsintelligenz',
       heading: 'Top 3 neue CVEs & Auswirkung auf aktive Infrastruktur',
-      syncFeed: 'Feed syncen',
-      syncing: 'Synct...',
+      syncFeed: 'Feed synchronisieren',
+      syncing: 'Synchronisiert...',
       openFeed: 'Threat-Intel-Feed öffnen',
       fleetImpact: 'Flotten-Auswirkung',
       remediationPlan: 'Maßnahmenplan',
@@ -1663,6 +1834,59 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
       configLabTitle: 'Produktionsfertiges Konfigurations-Labor',
       referencesTitle: 'RFC-Standards, Akademische DOIs & Fachbücher',
     },
+    threatCard: {
+      expandForensics: 'Forensik-Notizen',
+      collapseForensics: 'Forensik ausblenden',
+      forensicNotesTitle: 'Forensische IOC-Telemetrie-Notizen',
+      firstSeenLabel: 'Erstmalig erfasst (UTC)',
+      lastUpdatedLabel: 'Zuletzt aktualisiert',
+      coordinatesLabel: 'Geo / Sektor',
+      targetSectorLabel: 'Zielbranche',
+      attributionLabel: 'Zuordnungsbasis',
+      allCvesLabel: 'Verknüpfte CVEs',
+      containmentHintLabel: 'Perimeter- & SIEM-Triage',
+      shareJson: 'JSON teilen',
+      sharedJson: 'JSON exportiert',
+      blockIoc: 'IOC sperren',
+      blocked: 'Gesperrt',
+      updatedTag: 'AKTUALISIERT',
+      confidenceSuffix: '% Konf.',
+      asNumberLabel: 'AS-Nummer',
+      originCountryLabel: 'Herkunftsland',
+      inspectBtn: 'Prüfen',
+      shareJsonTooltip: 'Diese Bedrohungskarte als formatierte JSON-Zusammenfassung exportieren',
+      filterByPrefix: 'Feed filtern nach',
+      unattributedAsn: 'Nicht zugeordnete ASN',
+      quickSearchPlaceholder: 'Schnellfilter nach AS-Nummer (z. B. AS49505) oder Land (z. B. Russland, VN, CN)...',
+      severityAll: 'Schweregrad: Alle',
+      severityCritHigh: 'Kritisch + Hohes Risiko',
+      severityCritical: 'Nur Kritisch',
+      severityHigh: 'Nur Hoch',
+      severityMedium: 'Nur Mittel',
+      asnAll: 'ASN-Geofencing: Alle ASNs',
+      asnHighRiskOnly: 'Nur Hochrisiko-ASNs (EE / SEA)',
+      countrySortLabel: 'Land',
+      severitySortLabel: 'Schweregrad',
+      telemetryFingerprintLabel: 'Forensik-Fingerabdruck',
+      triTeamAlignmentTitle: 'Echtzeit-Abgleich Red · Blue · Purple Team',
+      redTeamActionLabel: 'Red-Team-Emulation',
+      blueTeamActionLabel: 'Blue-Team-Erkennung & Sperre',
+      purpleTeamActionLabel: 'Purple-Team-Lückenprüfung',
+      syncTeamsBtn: 'An Red / Blue / Purple senden',
+      teamsSyncedBtn: 'Alle 3 Teams aktuell',
+      broadcastTeamsBtn: 'Gefilterte IOCs an R/B/P senden',
+      autoSyncTeamsLabel: 'Auto-Sync Hochrisiko → R/B/P',
+      triTeamStatusPending: 'BEREIT',
+      triTeamStatusEmulated: 'EMULIERT',
+      triTeamStatusContained: 'EINGEDÄMMT',
+      triTeamStatusVerified: 'LÜCKE GESCHLOSSEN',
+      triTeamLiveCountLabel: 'Briefings aktiv bei Red · Blue · Purple',
+      frameworkCrosswalkTitle: 'MITRE ATT&CK × NIST CSF 2.0 × SP 800-53 × EBIOS-RM',
+      mitreMatrixLabel: 'MITRE-Matrix',
+      nistCsfLabel: 'NIST CSF 2.0',
+      nist80053Label: 'NIST SP 800-53',
+      ebiosRmLabel: 'ANSSI EBIOS-RM',
+    },
   },
   es: {
     nav: {
@@ -1706,9 +1930,11 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         topology: 'Topología de Red',
         routing_protocols: 'ECMP, IS-IS y Enrutamiento',
         ztna: 'Zero Trust (ZTNA)',
+        pam_microseg_hub: 'Hub PAM y Microseg',
         file_gateway: 'Pasarela PQC OT/IT',
         pqc_readiness: 'Preparación PQC (SP 800-227)',
         firewalls: 'Firewalls Multi-OS',
+        multi_os_lab: 'Lab Kernel Multi-OS',
         edr: 'Sensores EDR / XDR',
         telemetry_matrix: 'Matriz de Superficie',
         discovery: 'Descubrimiento de Red',
@@ -1721,6 +1947,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         training: 'Entrenamiento IA',
         dora_compliance: 'Panel CISO DORA',
         nis2_recyf: 'Gobernanza NIS2 y RéCyF',
+        security_policy_ops: 'Política, Controles N1 y MCO',
         cyber_insurance: 'Ciberseguro y Aseguramiento',
         anssi_backup: 'Respaldo ANSSI y Atempo',
         siem_hub: 'Hub SIEM (Splunk · QRadar · OSS)',
@@ -1792,7 +2019,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
       greenDcKicker: 'Ingeniería de Centros de Datos Verdes · ISO/IEC 30134 y EU EED 2023/1791',
       greenDcTitle: 'Arquitectura de seguridad diseñada para reducir energía, refrigeración y residuos Scope 3.',
       edrKicker: 'EDR de Kernel y Orquestación Firewall Multi-OS',
-      edrTitle: 'Forensia de memoria en menos de 2 ms integrada con contención perimetral y pruebas DORA.',
+      edrTitle: 'Análisis forense de memoria en menos de 2 ms integrado con contención perimetral y pruebas DORA.',
       researchKicker: 'Whitepapers, Blog de Ingeniería, Glosario y Fuentes Académicas',
       researchTitle: 'Publicaciones criptográficas, análisis normativos y bibliografía académica con ISBN.',
       investorsKicker: 'Pitch Pre-Semilla · Socios Piloto MVP e Inversores',
@@ -2075,6 +2302,59 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
       configLabTitle: 'Laboratorio de Configuraciones Listas para Producción',
       referencesTitle: 'Estándares RFC, DOIs Académicos y Libros',
     },
+    threatCard: {
+      expandForensics: 'Notas Forenses',
+      collapseForensics: 'Ocultar Forenses',
+      forensicNotesTitle: 'Notas de Telemetría Forense IOC',
+      firstSeenLabel: 'Primera Detección (UTC)',
+      lastUpdatedLabel: 'Última Actualización',
+      coordinatesLabel: 'Geo / Región',
+      targetSectorLabel: 'Sector Objetivo',
+      attributionLabel: 'Base de Atribución',
+      allCvesLabel: 'CVEs Vinculados',
+      containmentHintLabel: 'Triaje Perimetral y SIEM',
+      shareJson: 'Compartir JSON',
+      sharedJson: 'JSON Exportado',
+      blockIoc: 'Bloquear IOC',
+      blocked: 'Bloqueado',
+      updatedTag: 'ACTUALIZADO',
+      confidenceSuffix: '% conf.',
+      asNumberLabel: 'Número AS',
+      originCountryLabel: 'País de Origen',
+      inspectBtn: 'Inspeccionar',
+      shareJsonTooltip: 'Exportar esta tarjeta de amenaza como resumen JSON formateado',
+      filterByPrefix: 'Filtrar feed por',
+      unattributedAsn: 'ASN sin atribuir',
+      quickSearchPlaceholder: 'Filtro rápido por Número AS (ej. AS49505) o País (ej. Rusia, VN, CN)...',
+      severityAll: 'Severidad: Todas',
+      severityCritHigh: 'Riesgo Crítico + Alto',
+      severityCritical: 'Solo Crítico',
+      severityHigh: 'Solo Alto',
+      severityMedium: 'Solo Medio',
+      asnAll: 'Geocerca ASN: Todos',
+      asnHighRiskOnly: 'Solo ASN de Alto Riesgo EE / SEA',
+      countrySortLabel: 'País',
+      severitySortLabel: 'Severidad',
+      telemetryFingerprintLabel: 'Huella Forense',
+      triTeamAlignmentTitle: 'Alineación en Vivo Red · Blue · Purple Team',
+      redTeamActionLabel: 'Emulación Red Team',
+      blueTeamActionLabel: 'Detección y Bloqueo Blue Team',
+      purpleTeamActionLabel: 'Validación de Brecha Purple Team',
+      syncTeamsBtn: 'Sincronizar Red / Blue / Purple',
+      teamsSyncedBtn: 'Sincronizado (3 Equipos)',
+      broadcastTeamsBtn: 'Difundir Filtrados a R/B/P',
+      autoSyncTeamsLabel: 'Auto-Sync Alta Sev. → R/B/P',
+      triTeamStatusPending: 'EN COLA',
+      triTeamStatusEmulated: 'EMULADO',
+      triTeamStatusContained: 'CONTENIDO',
+      triTeamStatusVerified: 'BRECHA CERRADA',
+      triTeamLiveCountLabel: 'informes activos en Red · Blue · Purple',
+      frameworkCrosswalkTitle: 'MITRE ATT&CK × NIST CSF 2.0 × SP 800-53 × EBIOS-RM',
+      mitreMatrixLabel: 'Matriz MITRE',
+      nistCsfLabel: 'NIST CSF 2.0',
+      nist80053Label: 'NIST SP 800-53',
+      ebiosRmLabel: 'ANSSI EBIOS-RM',
+    },
   },
   ja: {
     nav: {
@@ -2118,9 +2398,11 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         topology: 'トポロジー',
         routing_protocols: 'ECMP・IS-IS・ルーティング',
         ztna: 'ゼロトラスト (ZTNA)',
+        pam_microseg_hub: 'PAM・マイクロセグメント',
         file_gateway: 'OT/IT PQCゲートウェイ',
         pqc_readiness: 'PQC対応度 (SP 800-227)',
         firewalls: 'マルチOSファイアウォール',
+        multi_os_lab: 'マルチOSカーネルラボ',
         edr: 'EDR / XDRセンサー',
         telemetry_matrix: 'サーフェスマトリクス',
         discovery: 'ネットワーク探索',
@@ -2133,6 +2415,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         training: 'モデル学習',
         dora_compliance: 'DORA CISOダッシュボード',
         nis2_recyf: 'NIS2・RéCyFガバナンス',
+        security_policy_ops: 'ポリシー・L1点検・保守運用',
         cyber_insurance: 'サイバー保険・アシュアランス',
         anssi_backup: 'ANSSI認証バックアップ (Atempo)',
         siem_hub: 'SIEM連携ハブ (Splunk・QRadar・OSS)',
@@ -2486,6 +2769,59 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
       tcoNetSavings: '5年間純削減コスト',
       configLabTitle: '本番投入向け設定コードラボ',
       referencesTitle: 'RFC標準・学術DOI・技術専門書',
+    },
+    threatCard: {
+      expandForensics: 'フォレンジック詳細',
+      collapseForensics: '詳細を閉じる',
+      forensicNotesTitle: 'フォレンジックIOCテレメトリ詳細',
+      firstSeenLabel: '初回検知 (UTC)',
+      lastUpdatedLabel: '最終更新',
+      coordinatesLabel: '座標・リージョン',
+      targetSectorLabel: '標的セクター',
+      attributionLabel: '帰属根拠',
+      allCvesLabel: '関連CVE',
+      containmentHintLabel: '境界防御・SIEM照会',
+      shareJson: 'JSON共有',
+      sharedJson: 'JSON出力済',
+      blockIoc: 'IOC遮断',
+      blocked: '遮断済',
+      updatedTag: '更新済',
+      confidenceSuffix: '% 信頼度',
+      asNumberLabel: 'AS番号',
+      originCountryLabel: '発信国',
+      inspectBtn: '詳細調査',
+      shareJsonTooltip: 'この脅威カードを整形済みJSONサマリーとして出力',
+      filterByPrefix: 'フィードを絞り込み:',
+      unattributedAsn: '未帰属ASN',
+      quickSearchPlaceholder: 'AS番号（例: AS49505）または国名（例: Russia, VN, CN）で即時絞り込み...',
+      severityAll: '深刻度: すべて',
+      severityCritHigh: '重大 + 高リスク',
+      severityCritical: '重大のみ',
+      severityHigh: '高のみ',
+      severityMedium: '中のみ',
+      asnAll: 'ASNジオフェンス: 全ASN',
+      asnHighRiskOnly: '高リスクEE/SEA ASNのみ',
+      countrySortLabel: '国',
+      severitySortLabel: '深刻度',
+      telemetryFingerprintLabel: 'フォレンジック指紋',
+      triTeamAlignmentTitle: 'Red・Blue・Purple チームリアルタイム連携',
+      redTeamActionLabel: 'Redチーム エミュレーション',
+      blueTeamActionLabel: 'Blueチーム 検知・遮断ルール',
+      purpleTeamActionLabel: 'Purpleチーム 検知ギャップ検証',
+      syncTeamsBtn: 'Red / Blue / Purpleへ同期',
+      teamsSyncedBtn: '3チーム同期済',
+      broadcastTeamsBtn: '絞込結果をR/B/Pチームへ配信',
+      autoSyncTeamsLabel: '高深刻度をR/B/Pへ自動同期',
+      triTeamStatusPending: '待機中',
+      triTeamStatusEmulated: '検証済',
+      triTeamStatusContained: '封じ込め済',
+      triTeamStatusVerified: 'ギャップ解消',
+      triTeamLiveCountLabel: '件がRed・Blue・Purpleで同期中',
+      frameworkCrosswalkTitle: 'MITRE ATT&CK × NIST CSF 2.0 × SP 800-53 × EBIOS-RM',
+      mitreMatrixLabel: 'MITREマトリクス',
+      nistCsfLabel: 'NIST CSF 2.0',
+      nist80053Label: 'NIST SP 800-53',
+      ebiosRmLabel: 'ANSSI EBIOS-RM',
     },
   },
 };

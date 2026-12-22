@@ -19,6 +19,7 @@ import {
   Network,
   FileJson,
   Eye,
+  EyeOff,
   Shield,
   Zap,
   WifiOff,
@@ -42,9 +43,13 @@ import {
 } from '../types/security';
 import { useZuluClock, formatZuluIso, formatZuluTime } from '../utils/zuluTime';
 import { AppNavTab } from './TopNav';
+import {
+  BlackOpsEmconPosture,
+  BlackOpsTacticalVisualEngine,
+} from './BlackOpsTacticalVisualEngine';
 
 export type InfoconLevel = 5 | 4 | 3 | 2 | 1;
-type DefenseSubTab = 'infocon' | 'openstack' | 'timing' | 'cds' | 'emcon_stix';
+type DefenseSubTab = 'infocon' | 'openstack' | 'timing' | 'cds' | 'emcon_stix' | 'blackops_ops';
 type TlpLevel = 'TLP:CLEAR' | 'TLP:GREEN' | 'TLP:AMBER' | 'TLP:AMBER+STRICT' | 'TLP:RED';
 type ClassificationMarking =
   | 'UNCLASSIFIED'
@@ -702,7 +707,17 @@ export const MilitaryDefenseCommandView: React.FC<MilitaryDefenseCommandViewProp
     { id: 'timing', label: 'PTP Stratum-1 & GNSS', icon: Clock },
     { id: 'cds', label: 'CDS Optical Diode & TLP', icon: Lock },
     { id: 'emcon_stix', label: 'EMCON / TEMPEST & STIX 2.1', icon: Radio },
+    { id: 'blackops_ops', label: 'Black Ops & Deception Radar', icon: EyeOff },
   ];
+
+  const mappedBlackOpsPosture: BlackOpsEmconPosture =
+    emconLevel === 3
+      ? 'COVERT_SILENT_DROP'
+      : emconLevel === 2
+        ? 'HONEY_SINKHOLE'
+        : emconLevel === 1
+          ? 'DECEPTIVE_TARPIT'
+          : 'ACTIVE_REJECT';
 
   return (
     <div className="space-y-6">
@@ -1764,6 +1779,75 @@ export const MilitaryDefenseCommandView: React.FC<MilitaryDefenseCommandViewProp
                 </div>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 6: BLACK OPS COVERT OPERATIONS, DECEPTION MESH & EMCON VISUAL DECK */}
+      {activeSubTab === 'blackops_ops' && (
+        <div className="space-y-6">
+          <div className="bg-slate-900/75 border border-emerald-900/60 rounded-xl p-5 space-y-4">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-emerald-400">
+                  <EyeOff className="w-4 h-4 shrink-0" />
+                  <span className="font-bold">BLACK OPS · COVERT DEFENSE &amp; MITRE ENGAGE COMMAND</span>
+                  <span aria-hidden="true" className="text-slate-600">·</span>
+                  <span className="text-slate-400">
+                    INFOCON {infoconLevel} ({activeProfile.codeName}) · EMCON {emconLevel}
+                  </span>
+                </div>
+                <h2 className="text-base font-bold text-slate-100">
+                  Tactical Covert Operations Radar, Shadow-Sinkhole &amp; Zero-Leakage EMCON Control
+                </h2>
+                <p className="text-xs text-slate-400 max-w-3xl">
+                  Directly coupled to active INFOCON readiness and EMCON emission levels. Switch emission control
+                  below to transition perimeter firebreaks seamlessly between Silent Drop, Honey-Sinkhole (198.18.0.66),
+                  and Viscous TCP Window-Zero Tarpit while maintaining SHA-256 WORM PCAP chain of custody.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] shrink-0">
+                {(
+                  [
+                    { lvl: 3 as EmconLevel, label: 'EMCON 3 · Silent Drop' },
+                    { lvl: 2 as EmconLevel, label: 'EMCON 2 · Sinkhole' },
+                    { lvl: 1 as EmconLevel, label: 'EMCON 1 · TCP Tarpit' },
+                    { lvl: 0 as EmconLevel, label: 'EMCON 0 · Active Reject' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.lvl}
+                    type="button"
+                    onClick={() => setEmconLevel(opt.lvl)}
+                    className={`px-2.5 py-1.5 rounded-lg border whitespace-nowrap cursor-pointer transition-colors ${
+                      emconLevel === opt.lvl
+                        ? 'bg-emerald-950/90 border-emerald-500/70 text-emerald-200 font-semibold'
+                        : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <BlackOpsTacticalVisualEngine
+              emconPosture={mappedBlackOpsPosture}
+              sinkholedEntries={telemetryEvents
+                .filter((e) => e.action === 'BLOCK' || e.severity === 'critical')
+                .slice(0, 6)
+                .map((ev) => ({
+                  id: ev.id,
+                  indicator: ev.srcIp,
+                  asn: ev.platform.toUpperCase(),
+                  severity: ev.severity,
+                  sinkholeIp: '198.18.0.66',
+                  capturedAt: ev.timestamp,
+                }))}
+              wormCustodyEnabled={emconLevel >= 1}
+              infoconLevel={infoconLevel}
+            />
           </div>
         </div>
       )}

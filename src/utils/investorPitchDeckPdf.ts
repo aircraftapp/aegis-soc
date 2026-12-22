@@ -386,7 +386,7 @@ export function generateInvestorPitchDeckPdf(
   doc.setFontSize(8.5);
   doc.setTextColor(...COLORS.slate800);
   const thesisText = doc.splitTextToSize(
-    'European critical infrastructure, defense enclaves, financial clearing systems, and project-finance SPVs face converging regulatory mandates: DORA (active), NIS2, ANSSI SecNumCloud 3.2 sovereignty requirements, and NIST FIPS 203-205 Post-Quantum Cryptography migration. Legacy US-headquartered EDR/cloud platforms introduce extraterritorial CLOUD Act exposure, opaque firmware supply chains, and spiraling SOC incident response costs. AegisCore consolidates OpenBSD/FreeBSD/Linux/RISC-V kernel defense, automated CISA KEV/NVD zero-day triage, GNU PGP-signed SBOM firmware custody, and IoT/OT VLAN 999 containment into a single EU-sovereign control plane.',
+    'European critical infrastructure, gigawatt AI data centers, defense enclaves, financial clearing systems, and project-finance SPVs face converging regulatory mandates: DORA (active), NIS2, ANSSI SecNumCloud 3.2 sovereignty requirements, Zero-WUE waterless sustainability, and NIST FIPS 203–206 + HQC-192 Post-Quantum Cryptography & ETSI GS QKD 014/015 migration. AegisCore consolidates OpenBSD/FreeBSD/Linux/RISC-V kernel defense, 6-Tier PQC & Optical/EuroQCI QKD blueprints, 1 GW Waterless Turnkey EPC readiness, 14-workflow Security Policy (PSSI) & MCO governance, and sovereign multi-cloud SLA monitoring (Oracle OCI EU, Microsoft Azure Bleu, Google S3NS, 3DS OUTSCALE, Scaleway, OVHcloud, IONOS) into a single EU-sovereign control plane.',
     pageW - 28
   );
   doc.text(thesisText, 14, 121);

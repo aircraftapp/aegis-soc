@@ -26,6 +26,8 @@ import {
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { QkdEcosystemConsole } from './QkdEcosystemConsole';
+import { PqcQkdResearchWorkbench } from './PqcQkdResearchWorkbench';
+import { PqcCertCbomExpiryRadar } from './PqcCertCbomExpiryRadar';
 
 type TunnelComplianceStatus = 'COMPLIANT' | 'TRANSITION' | 'MIGRATION_REQUIRED';
 
@@ -648,6 +650,12 @@ export const PqcReadinessScorecard: React.FC = () => {
           </table>
         </div>
       </section>
+
+      {/* Automated PQC Certificate & CycloneDX 1.6 CBOM Expiry Radar (Mosca HNDL Horizon) */}
+      <PqcCertCbomExpiryRadar />
+
+      {/* Advanced PQC (FIPS 203-206, HQC, CBOM, Mosca) & QKD Physics Lab */}
+      <PqcQkdResearchWorkbench />
 
       {/* Quantum Key Distribution (QKD) Vendors, Open-Source Stack & ETSI GS QKD 014 Monitor */}
       <QkdEcosystemConsole />

@@ -36,6 +36,7 @@ import {
   Crosshair
 } from 'lucide-react';
 import { TelemetryEvent, EventSeverity } from '../types/security';
+import { ObservabilityTelemetryIntegrationsHub } from './ObservabilityTelemetryIntegrationsHub';
 
 interface TelemetrySurfaceMatrixProps {
   telemetryEvents: TelemetryEvent[];
@@ -1623,6 +1624,9 @@ export const TelemetrySurfaceMatrix: React.FC<TelemetrySurfaceMatrixProps> = ({
           </aside>
         </div>
       )}
+
+      {/* Open-Source & Commercial Observability Telemetry Integrations (Grafana, Prometheus, Loki, OTel, Datadog, Dynatrace, etc.) */}
+      <ObservabilityTelemetryIntegrationsHub telemetryEvents={telemetryEvents} />
     </div>
   );
 };

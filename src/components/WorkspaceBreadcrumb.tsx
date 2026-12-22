@@ -53,6 +53,7 @@ const PARENT_DASHBOARD_MAP: Partial<Record<AppNavTab, AppNavTab>> = {
   // Compliance, ESG & Investors
   dora_compliance: 'overview',
   nis2_recyf: 'overview',
+  security_policy_ops: 'overview',
   cyber_insurance: 'overview',
   anssi_backup: 'nis2_recyf',
   legal_vault: 'dora_compliance',

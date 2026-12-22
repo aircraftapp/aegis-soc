@@ -20,6 +20,7 @@ type OsProfileId = 'ubuntu' | 'debian' | 'openbsd' | 'freebsd';
 type ConfigSnippetId =
   | 'openbgpd_rpki'
   | 'openbsd_pf_carp'
+  | 'openbsd_carp_mpls'
   | 'linux_ebpf_xdp'
   | 'freebsd_netmap_ipfw'
   | 'debian_nftables_frr';
@@ -98,6 +99,43 @@ block drop out quick on $ext_if from any to <geo_asn_ee_sea>
 pass in on $ext_if proto tcp to ($ext_if) port 443 \\
   keep state (max-src-conn 120, max-src-conn-rate 40/10, overload <bruteforce> flush global)
 pass out on $ext_if all keep state`,
+  },
+  openbsd_carp_mpls: {
+    label: 'OpenBSD CARP + MPLS (mpe0/ldpd)',
+    platform: 'OpenBSD 7.6+ Stateful HA + Native MPLS L3VPN PE',
+    filename: '/etc/hostname.carp0 · hostname.mpe0 · /etc/ldpd.conf',
+    code: `# OpenBSD 7.6+ — CARP + pfsync Stateful HA + Native Kernel MPLS PE (mpe0 / ldpd)
+# 1) /etc/sysctl.conf — Enable IP + MPLS forwarding and atomic CARP preemption
+net.inet.ip.forwarding=1
+net.inet.ip.mforwarding=1
+net.mpls.ttl=255
+net.inet.carp.allow=1
+net.inet.carp.preempt=1
+
+# 2) /etc/hostname.carp0 (Primary: advskew 0 · Standby: advskew 100)
+inet 198.51.100.1 255.255.255.0 198.51.100.255 vhid 1 carpdev ix0 advskew 0 pass "REDACTED_CARP_SECRET"
+
+# 3) /etc/hostname.pfsync0 (Dedicated VLAN 4090 HA state mirror over IPsec ESP)
+up syncdev ix2 syncpeer 172.31.254.2
+
+# 4) /etc/hostname.ix3 (MPLS-enabled core trunk — EtherType 0x8847)
+inet 10.250.10.1 255.255.255.252 mpls up
+
+# 5) /etc/hostname.mpe0 (MPLS PE L3VPN interface bound to isolated tenant rdomain 10)
+rdomain 10
+mplslabel 10042
+inet 10.40.10.1 255.255.255.0
+up
+
+# 6) /etc/ldpd.conf — Native RFC 5036 Label Distribution Protocol
+router-id 10.255.0.1
+address-family ipv4 {
+  interface ix3
+  transport-address 10.255.0.1
+}
+
+# Verify CARP election & MPLS Label Forwarding Table (LFIB):
+# ifconfig carp0 && ldpctl show fib && route -T 10 show -mpls`,
   },
   linux_ebpf_xdp: {
     label: 'Linux eBPF / XDP (C)',
@@ -325,57 +363,89 @@ export const EbpfBsdOpenBgpdReplacementHub: React.FC = () => {
       ubuntu: {
         name: 'Ubuntu 24.04 LTS (Linux 6.8+ HWE)',
         role: eb.osUbuntuRole,
-        dataplane: 'Native / Offloaded eBPF + XDP, TC hooks, nftables, AF_XDP',
-        routing: 'FRRouting (BGP/OSPF/IS-IS/EVPN), BIRD 2, ExaBGP (FlowSpec), Cilium BGP',
-        ha: 'Keepalived (VRRP) + conntrackd + ECMP Anycast',
-        security: 'AppArmor, eBPF LSM (Tetragon), Cilium Identity Microsegmentation, WireGuard',
+        dataplane: 'Native / Offloaded eBPF + XDP (0x8847 MPLS Guard), TC hooks, nftables, mpls_router, AF_XDP',
+        routing: 'FRRouting (BGP/OSPF/IS-IS/EVPN/SR-MPLS/LDP/SRv6), BIRD 2, ExaBGP (FlowSpec), Cilium BGP',
+        ha: 'Keepalived (VRRP) / UCARP + conntrackd + ECMP Anycast + SR-MPLS TI-LFA (<50ms)',
+        security: 'Landlock LSM, AppArmor, eBPF LSM (Tetragon), Cilium Identity Microsegmentation, WireGuard',
         replaces: 'Palo Alto PA-5400, Cisco Firepower, Commercial DDoS Scrubbers, Cloud WAF/CNI',
         strengths: [
           eb.osUbuntuS1,
           eb.osUbuntuS2,
           eb.osUbuntuS3,
         ],
+        deepCapabilities: [
+          { title: 'Driver-Level XDP & AF_XDP', spec: 'Drops 26–42 Mpps volumetric floods before sk_buff allocation; zero-copy Suricata IDS.' },
+          { title: 'Native MPLS & SRv6 Data Plane', spec: 'mpls_router, mpls_iptunnel, and native IPv6 seg6 SRv6 uSID forwarding with FRR 10.' },
+          { title: 'Unified inet nftables', spec: 'Atomic dual-stack IPv4/IPv6 rulesets with timeout sets, flowtables, and 0x8847 edge drops.' },
+          { title: 'Cilium & Tetragon eBPF LSM', spec: 'Kubernetes CNI, identity-based L7 microsegmentation, and real-time syscall containment.' },
+          { title: 'Landlock LSM Sandboxing', spec: 'Unprivileged self-sandboxing for daemons to restrict filesystem & TCP/network scopes.' },
+          { title: 'FIPS / Livepatch & WireGuard', spec: 'Kernel WireGuard PQC-PSK tunnels, kTLS offload, and zero-reboot enterprise patching.' },
+        ],
       },
       debian: {
-        name: 'Debian 12/13 (Bookworm / Trixie)',
+        name: 'Debian 12/13 (Bookworm / Trixie · Linux 6.8+)',
         role: eb.osDebianRole,
-        dataplane: 'Minimal Hardened Linux Kernel + eBPF/XDP (`xdp-tools`), `nftables`, `bpftool`',
-        routing: 'FRRouting (VyOS Foundation), BIRD 2, OpenBGPd Portable, GoBGP',
-        ha: 'Keepalived VRRP + conntrackd + BFD (<50ms failover)',
-        security: 'Reproducible builds, minimal attack surface, SEC-hardened sysctl, IPSec/WireGuard',
+        dataplane: 'Minimal Hardened Linux Kernel + eBPF/XDP (`xdp-tools`), `nftables`, `mpls_router`, `bpftool`',
+        routing: 'FRRouting 10 (BGP/SR-MPLS/LDP/SRv6/IS-IS), BIRD 2, OpenBGPd Portable, GoBGP',
+        ha: 'Keepalived VRRP / UCARP + conntrackd + BFD + TI-LFA (<50ms failover)',
+        security: 'Reproducible builds, Landlock LSM, minimal attack surface, SEC-hardened sysctl, IPSec/WireGuard',
         replaces: 'Cisco IOS-XE / ASR WAN Routers, Juniper vSRX, Proprietary SD-WAN Appliances',
         strengths: [
           eb.osDebianS1,
           eb.osDebianS2,
           eb.osDebianS3,
         ],
+        deepCapabilities: [
+          { title: 'VyOS / Sovereign Edge Foundation', spec: 'Reproducible minimal packages with zero bloat for carrier BGP/MPLS/SRv6 routers.' },
+          { title: 'FRRouting 10 Full Carrier Suite', spec: 'MP-BGP EVPN, LDP, SR-MPLS TI-LFA, IS-IS, OSPF, PIM-SM, and RFC 8955 FlowSpec.' },
+          { title: 'Atomic nftables + XDP Split', spec: 'Pairs stateless XDP_DROP ring filtering with stateful nftables conntrack + conntrackd HA.' },
+          { title: 'Linux VRF & Network Namespaces', spec: 'Hardware-backed multi-tenant L3VPN VRF routing tables isolated per customer enclave.' },
+          { title: 'Landlock & Seccomp-BPF', spec: 'Tight kernel syscall & path confinement for untrusted edge collectors and proxies.' },
+          { title: '10-Year LTS Deterministic Ops', spec: 'Predictable ABI stability for air-gapped sovereign, defense, and OT gateway appliances.' },
+        ],
       },
       openbsd: {
-        name: 'OpenBSD 7.6+ (Base-Integrated Security)',
+        name: 'OpenBSD 7.6 / 7.7 (Base-Integrated Security)',
         role: eb.osOpenBsdRole,
-        dataplane: 'Native PF (Packet Filter), HFSC/FQ-CoDel Queuing, Kernel Routing Domains (rdomains)',
-        routing: 'OpenBGPd (Base) + rpki-client (RPKI ROV) + OpenOSPFD + bgplgd + relayd',
-        ha: 'CARP (Common Address Redundancy Protocol) + pfsync real-time state sync',
-        security: 'pledge(2), unveil(2), strict privilege separation, audited clean-room C codebase, iked (IKEv2)',
-        replaces: 'Fortinet FortiGate, Cisco ASA/ASR Edge, Check Point Perimeter, IXP Route Servers',
+        dataplane: 'Native PF (anchor tables, fragment tracking), Kernel MPLS (mpe/mpw), rport(4), HFSC/FQ-CoDel, rdomains',
+        routing: 'OpenBGPd (VPNv4/L3VPN) + ldpd(8) MPLS + rpki-client (ROA/ASPA) + OpenOSPFD + bgplgd + relayd',
+        ha: 'CARP (Common Address Redundancy Protocol) + pfsync(4) low-chatter state sync (<1.2s)',
+        security: 'pledge(2), unveil(2), -fret-clean, ARM64 BTI/PAC, privilege separation, iked(8) IKEv2, vmd(8)',
+        replaces: 'Fortinet FortiGate, Cisco ASA/ASR MPLS PE Edge, Check Point Perimeter, IXP Route Servers',
         strengths: [
           eb.osOpenBsdS1,
           eb.osOpenBsdS2,
           eb.osOpenBsdS3,
         ],
+        deepCapabilities: [
+          { title: 'PF + CARP + pfsync HA Trio', spec: 'Zero-drop active/standby VIP failover with anchor-scoped tables and low-chatter TCP state sync.' },
+          { title: 'Native MPLS (ldpd + mpe/mpw)', spec: 'Base-integrated RFC 5036 LDP, L3VPN mpe(4) per-rdomain PE routing, and L2 mpw(4) pseudowires.' },
+          { title: 'rport(4) & rdomain(4) VRF', spec: 'Direct L3 point-to-point routing between isolated rdomains with zero Ethernet overhead.' },
+          { title: 'OpenBGPd + rpki-client', spec: 'Audited carrier BGP + RPKI ROA/ASPA cryptographic route validation powering top global IXPs.' },
+          { title: 'iked(8), relayd(8) & wg(4)', spec: 'Native IKEv2 IPsec, L7 TLS load-balancing/WAF, and in-kernel WireGuard in base OS.' },
+          { title: 'Compiler & Syscall Hardening', spec: 'pledge(2)/unveil(2) sandboxing, -fret-clean, ARM64 BTI/PAC ROP defense, and vmd(8) hypervisor.' },
+        ],
       },
       freebsd: {
-        name: 'FreeBSD 14.x (High-Throughput SMP)',
+        name: 'FreeBSD 14.2 (High-Throughput SMP & VNET)',
         role: eb.osFreeBsdRole,
-        dataplane: 'SMP-locked PF, IPFW + dummynet, netmap (14.88+ Mpps zero-copy), VNET Jails',
-        routing: 'FRRouting, BIRD 2, OpenBGPd + rpki-client (via pkg/ports), BSDRP & OPNsense',
-        ha: 'CARP + pfsync + LAGG/LACP + ECMP Radix Multipath',
-        security: 'Capsicum capability sandbox, ZFS atomic boot environments (instant rollback), Jails/VNET',
-        replaces: 'Juniper MX / SRX Carrier Routers, Cisco Nexus/ASR 100GbE, Commercial CGNAT/UTM',
+        dataplane: 'SMP-locked PF, IPFW + dummynet, ng_mpls, netmap/VALE (14.88+ Mpps), kTLS, VNET Jails',
+        routing: 'FRRouting (SR-MPLS/LDP/EVPN), BIRD 2, OpenBGPd + rpki-client, BSDRP & OPNsense',
+        ha: 'CARP + pfsync + LAGG/LACP + ECMP Radix Multipath + OpenZFS 2.2.6 Boot Environments',
+        security: 'Capsicum capability sandbox, kTLS hardware offload, ZFS atomic rollback (bectl), VNET isolation',
+        replaces: 'Juniper MX / SRX Carrier MPLS Routers, Cisco Nexus/ASR 100GbE, Commercial CGNAT/UTM',
         strengths: [
           eb.osFreeBsdS1,
           eb.osFreeBsdS2,
           eb.osFreeBsdS3,
+        ],
+        deepCapabilities: [
+          { title: 'VNET (VIMAGE) Jails', spec: 'Independent per-tenant TCP/IP stacks, routing tables, epair NICs, and pf/ipfw rulesets.' },
+          { title: 'netmap & VALE Zero-Copy I/O', spec: 'Bypasses kernel mbuf overhead for 14.88+ Mpps/core routing, IDS, and virtual switching.' },
+          { title: 'SMP PF + IPFW/Dummynet', spec: 'Multi-core RSS packet scaling with deterministic dummynet shaping and CARP/pfsync HA.' },
+          { title: 'kTLS Hardware Offload', spec: 'Moves TLS 1.3 encryption into the kernel with AES-NI / NIC crypto offload for 100G+ proxies.' },
+          { title: 'Capsicum Sandboxing', spec: 'Capability-mode process confinement locking network daemons out of global namespaces.' },
+          { title: 'OpenZFS 2.2.6 Boot Envs', spec: 'Atomic OS/config snapshots via bectl for instant <15s rollback on failed upgrades.' },
         ],
       },
     }),
@@ -387,14 +457,14 @@ export const EbpfBsdOpenBgpdReplacementHub: React.FC = () => {
       {
         commercial: 'Cisco ASR 9000 / IOS-XR & Catalyst Edge',
         category: eb.catEdgeRouter,
-        replacement: 'OpenBSD + OpenBGPd + rpki-client + CARP  /  Debian + FRRouting + ECMP',
+        replacement: 'OpenBSD + OpenBGPd + MPLS (ldpd/mpe0) + CARP  /  Debian + FRR SR-MPLS + ECMP',
         whyBetter: eb.repCiscoWhy,
         savings: '~86%',
       },
       {
         commercial: 'Juniper MX Series / SRX Carrier Firewall',
         category: eb.catCarrierFw,
-        replacement: 'FreeBSD 14 + netmap + PF/IPFW + BIRD 2 + VNET + CARP/pfsync',
+        replacement: 'FreeBSD 14 + netmap + PF/IPFW + ng_mpls/FRR + VNET + CARP/pfsync',
         whyBetter: eb.repJuniperWhy,
         savings: '~84%',
       },
@@ -741,6 +811,28 @@ export const EbpfBsdOpenBgpdReplacementHub: React.FC = () => {
                   </li>
                 ))}
               </ul>
+            </div>
+
+            <div className="space-y-2.5 pt-2 border-t border-slate-800">
+              <div className="flex items-center justify-between gap-2 text-xs font-mono">
+                <span className="font-semibold text-cyan-300">
+                  Production Capabilities &amp; Kernel Modules ({currentOs.name})
+                </span>
+                <span className="text-[11px] text-slate-500">
+                  {currentOs.deepCapabilities.length} audited subsystems
+                </span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                {currentOs.deepCapabilities.map((cap) => (
+                  <div
+                    key={cap.title}
+                    className="p-3 rounded-lg bg-slate-950 border border-slate-800 space-y-1"
+                  >
+                    <div className="text-xs font-semibold text-slate-100">{cap.title}</div>
+                    <div className="text-[11px] text-slate-400 leading-relaxed">{cap.spec}</div>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         </div>

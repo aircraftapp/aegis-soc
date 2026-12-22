@@ -23,6 +23,8 @@ import {
   PrivilegedTargetTier,
   PrivilegedSessionStatus,
 } from '../context/FirebaseContext';
+import { EnterpriseStackAndIamPamMatrix } from './EnterpriseStackAndIamPamMatrix';
+import { BreakGlassPamApprovalWorkflow } from './BreakGlassPamApprovalWorkflow';
 
 interface IamIdentityRecord {
   id: string;
@@ -119,7 +121,7 @@ const INITIAL_IAM_IDENTITIES: IamIdentityRecord[] = [
 interface IdentityProviderConnector {
   id: string;
   name: string;
-  protocol: 'OIDC + SCIM 2.0' | 'SAML 2.0 + CAE' | 'eIDAS High OIDC' | 'SPIFFE / X.509 SVID';
+  protocol: 'OIDC + SCIM 2.0' | 'SAML 2.0 + CAE' | 'eIDAS High OIDC' | 'SPIFFE / X.509 SVID' | 'RADIUS / SAML / FIDO2';
   sovereigntyRegion: string;
   syncedPrincipals: number;
   fido2Enforced: boolean;
@@ -185,6 +187,18 @@ const INITIAL_IDP_CONNECTORS: IdentityProviderConnector[] = [
     scimAutoRevoke: true,
     lastSyncUtc: '2026-12-13 09:35:00 UTC',
     complianceMapping: 'NIST SP 800-207 · PCI-DSS v4.0.1 Req. 8.6.1',
+  },
+  {
+    id: 'idp-rcdevs-openotp',
+    name: 'RCDevs WebADM / OpenOTP + SpanKey (rcdevs.com)',
+    protocol: 'RADIUS / SAML / FIDO2',
+    sovereigntyRegion: 'EU-LU / On-Premises Sovereign HA Cluster',
+    syncedPrincipals: 1185,
+    fido2Enforced: true,
+    tpmDevicePosture: true,
+    scimAutoRevoke: true,
+    lastSyncUtc: '2026-12-15 04:18:22 UTC',
+    complianceMapping: 'NIS2 Art.21 · DORA Art.9 · ANSSI MFA · WALLIX RADIUS Bridge',
   },
 ];
 
@@ -1374,6 +1388,12 @@ export const IamPamGovernanceConsole: React.FC = () => {
           </table>
         </div>
       )}
+
+      {/* Two-Person Break-Glass PAM Approval Workflow (RCDevs OpenOTP/FIDO2 + WALLIX/Teleport -> CISO Assistant) */}
+      <BreakGlassPamApprovalWorkflow />
+
+      {/* Enterprise PAM/IAM Recommendations (WALLIX, RCDevs, Systancia, Teleport, CyberArk, Netcool & CISO Assistant) */}
+      <EnterpriseStackAndIamPamMatrix />
     </div>
   );
 };

@@ -14,17 +14,14 @@ import {
   Copy, 
   AlertTriangle, 
   MapPin, 
-  Layers, 
-  Database, 
-  Compass, 
-  Eye, 
-  Share2, 
-  Server, 
-  Activity, 
-  Terminal, 
-  Shield, 
+  Layers,
+  Compass,
+  Eye,
+  Share2,
+  Activity,
+  Terminal,
+  Shield,
   X,
-  Maximize2,
   HelpCircle,
   BookOpen,
   FileSpreadsheet,
@@ -32,8 +29,16 @@ import {
   Network,
   ArrowUpDown,
   Flag,
-  ChevronDown
+  ChevronDown,
+  ChevronUp,
+  Ban,
+  EyeOff,
+  Mail,
+  UserCheck,
+  Zap
 } from 'lucide-react';
+import { BlackOpsDefensiveHud } from './BlackOpsDefensiveHud';
+import { ZeroTrustBsdSeverityDropdown } from './ZeroTrustBsdSeverityDropdown';
 import { FirewallNode, TelemetryEvent, ThreatIntelIoc } from '../types/security';
 import { 
   factualWorldLand, 
@@ -52,8 +57,28 @@ import {
   OverlayFabricProfile,
   ThreatIntelAsnLookupTool,
 } from './ThreatIntelAsnLookupTool';
+import {
+  SavedThreatWatchlistPresetsBar,
+  ThreatWatchlistIocLike,
+} from './SavedThreatWatchlistPresetsBar';
+import {
+  AutomatedSoarResponsePlaybookPanel,
+  SoarIncomingIocCandidate,
+} from './AutomatedSoarResponsePlaybookPanel';
+import {
+  AsnFirewallRateLimitRuleBuilder,
+  FeedAsnCandidate,
+} from './AsnFirewallRateLimitRuleBuilder';
+import { ThreatIntelVisualAnalyticsPanel } from './ThreatIntelVisualAnalyticsPanel';
+import { ThreatSeverityDonutAndAsnFilterBar } from './ThreatSeverityDonutAndAsnFilterBar';
+import { ThreatSeveritySvgIcon } from './ThreatSeveritySvgIcon';
+import { ThreatAsnToBsdArcVisualizerD3 } from './ThreatAsnToBsdArcVisualizerD3';
+import { AsnPersistentFirewallRuleModal } from './AsnPersistentFirewallRuleModal';
+import { ThreatMetricsVisualDiagram } from './ThreatMetricsVisualDiagram';
+import { TriTeamAdversarialGraphicsStudio } from './TriTeamAdversarialGraphicsStudio';
 import { useTheme } from '../context/ThemeContext';
 import { useFirebase } from '../context/FirebaseContext';
+import { useI18n } from '../i18n/translations';
 import {
   GlobalDenyListEntry,
   INITIAL_GLOBAL_DENY_LIST,
@@ -62,6 +87,12 @@ import {
   DEFAULT_ADVANCED_ASN_AUTOBLOCK_CONFIG,
   INITIAL_HIGH_RISK_EE_SEA_ASNS,
 } from '../data/asnGeofencingCatalog';
+import {
+  buildTriTeamBriefFromIoc,
+  useTriTeamThreatSync,
+} from '../utils/triTeamThreatSync';
+import { resolveFrameworkCrosswalk } from '../data/mitreNistEbiosCatalog';
+import { resolveAsnReputationProfile } from '../utils/asnReputation';
 
 type SiemTargetSchema = 'ELASTIC_ECS' | 'SPLUNK_HEC' | 'SENTINEL_ASIM' | 'QRADAR_JSON';
 
@@ -543,6 +574,54 @@ export const INITIAL_IOCS: ThreatIntelIoc[] = [
       asn: 'GNU glibc (LGPL-2.1) · USN-9730-1 / DSA-6693-1',
       elevationMeters: 25
     }
+  },
+  {
+    id: 'IOC-2026-916',
+    indicatorValue: '167.99.214.88',
+    type: 'IPv4',
+    feedSource: 'AbuseIPDB',
+    threatActor: 'Automated TLS Certificate & Banner Census',
+    severity: 'low',
+    confidenceScore: 54,
+    targetSector: 'Public Edge HTTPS & Reverse Proxies',
+    mitreTactic: 'Active Scanning · Gathering Victim Network Info (T1595.002)',
+    cveReferences: [],
+    description: 'Low-rate opportunistic TCP/443 TLS cipher suite and HTTP header inventory sweep without exploit payload.',
+    firstSeen: '2026-12-16T08:15:00Z',
+    lastUpdated: '42 mins ago',
+    geolocation: {
+      lat: 52.3676,
+      lng: 4.9041,
+      city: 'Amsterdam',
+      country: 'Netherlands',
+      countryCode: 'NL',
+      asn: 'AS14061 (DigitalOcean, LLC)',
+      elevationMeters: 2
+    }
+  },
+  {
+    id: 'IOC-2026-917',
+    indicatorValue: '172.64.155.19',
+    type: 'IPv4',
+    feedSource: 'AlienVault OTX',
+    threatActor: 'BGP Route Collector & RDAP Recon Probe',
+    severity: 'low',
+    confidenceScore: 48,
+    targetSector: 'Autonomous Edge Peering & DNS Resolvers',
+    mitreTactic: 'Gather Victim Network Information (T1590)',
+    cveReferences: [],
+    description: 'Informational DNS ANY/CHAOS version probe and passive BGP looking-glass reachability telemetry.',
+    firstSeen: '2026-12-17T14:20:00Z',
+    lastUpdated: '1 hour ago',
+    geolocation: {
+      lat: 37.7749,
+      lng: -122.4194,
+      city: 'San Francisco, CA',
+      country: 'United States',
+      countryCode: 'US',
+      asn: 'AS13335 (Cloudflare, Inc.)',
+      elevationMeters: 16
+    }
   }
 ];
 
@@ -557,6 +636,7 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
   onOpenOssAudit,
 }) => {
   const { isSocLight } = useTheme();
+  const { t, lang } = useI18n();
   const { user, signInWithGoogle, threatIntelExports, saveThreatIntelExport } = useFirebase();
   const [siemCloudSyncStatus, setSiemCloudSyncStatus] = useState<'idle' | 'synced' | 'local'>('idle');
   const [showSyncedExports, setShowSyncedExports] = useState<boolean>(false);
@@ -629,32 +709,62 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
   }, [firewalls.length, onSyncAllPerimeterFirewalls]);
 
   const [searchTerm, setSearchTerm] = useState('');
+  const [asnFilterInput, setAsnFilterInput] = useState('');
+  const [asnCountryQuickFilter, setAsnCountryQuickFilter] = useState('');
+  const [selectedAsnGeofence, setSelectedAsnGeofence] = useState<string>('all');
+  const [feedDisplayMode, setFeedDisplayMode] = useState<'cards' | 'table'>('cards');
+  const [expandedIocIds, setExpandedIocIds] = useState<Set<string>>(() => new Set());
+  const [sharedJsonIocId, setSharedJsonIocId] = useState<string | null>(null);
+  const { briefs: triTeamBriefs, syncBrief: syncIocToTriTeams, syncBatch: syncBatchToTriTeams } =
+    useTriTeamThreatSync();
+  const [autoSyncTriTeams, setAutoSyncTriTeams] = useState<boolean>(true);
+  const [triTeamBroadcastNotice, setTriTeamBroadcastNotice] = useState<string | null>(null);
+  const triTeamBriefsById = useMemo(() => {
+    const map = new Map<string, (typeof triTeamBriefs)[number]>();
+    for (const brief of triTeamBriefs) {
+      map.set(brief.id, brief);
+    }
+    return map;
+  }, [triTeamBriefs]);
   const [selectedSource, setSelectedSource] = useState<string>('all');
   const [selectedSeverity, setSelectedSeverity] = useState<string>('all');
+  const [showBlackOpsHud, setShowBlackOpsHud] = useState<boolean>(true);
+  const [shadowSinkholedIds, setShadowSinkholedIds] = useState<Set<string>>(() => {
+    const initialCrit = INITIAL_IOCS.find((i) => i.severity === 'critical');
+    return initialCrit ? new Set([initialCrit.id]) : new Set();
+  });
   const [selectedTheater, setSelectedTheater] = useState<string>('all');
   const [originFilterMode, setOriginFilterMode] = useState<'actor' | 'hosting'>('actor');
   const [selectedCountries, setSelectedCountries] = useState<string[]>([]);
   const [isCountryDropdownOpen, setIsCountryDropdownOpen] = useState<boolean>(false);
   const [isHeaderOriginDropdownOpen, setIsHeaderOriginDropdownOpen] = useState<boolean>(false);
+  const [isHeaderAsnPillOpen, setIsHeaderAsnPillOpen] = useState<boolean>(false);
+  const [headerAsnSearch, setHeaderAsnSearch] = useState<string>('');
   const [countrySearchQuery, setCountrySearchQuery] = useState<string>('');
   const countryDropdownRef = useRef<HTMLDivElement | null>(null);
   const headerOriginDropdownRef = useRef<HTMLDivElement | null>(null);
+  const headerAsnPillRef = useRef<HTMLDivElement | null>(null);
+  const [socAuditOperatorId, setSocAuditOperatorId] = useState<string>('');
   const [isolateHighCritical, setIsolateHighCritical] = useState<boolean>(false);
   const [selectedClassification, setSelectedClassification] = useState<
     'all' | ThreatIntelIoc['type']
   >('all');
   const [regionSortOrder, setRegionSortOrder] = useState<
-    'region_asc' | 'region_desc' | 'severity' | 'confidence'
-  >('region_asc');
+    'region_asc' | 'region_desc' | 'asn_asc' | 'asn_desc' | 'country_asc' | 'country_desc' | 'severity' | 'confidence'
+  >('severity');
   const [csvExportNotice, setCsvExportNotice] = useState<string | null>(null);
   const [csvExportReceipt, setCsvExportReceipt] = useState<{
     logId: string;
     count: number;
     sha256Short: string;
+    sha256Full: string;
     filename: string;
     exportedAtUtc: string;
+    operatorIdentity: string;
+    activeAsnScope: string;
   } | null>(null);
   const [asnReportNotice, setAsnReportNotice] = useState<string | null>(null);
+  const [quickJsonExportNotice, setQuickJsonExportNotice] = useState<string | null>(null);
   const [asnReportReceipt, setAsnReportReceipt] = useState<{
     format: 'CSV' | 'JSON';
     asnCount: number;
@@ -719,6 +829,79 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
   const [dpiInspectedIoc, setDpiInspectedIoc] = useState<ThreatIntelIoc | null>(null);
   // Educational Cartographic Analysis Modal ("Why 2D/3D maps are not factual")
   const [showCartoModal, setShowCartoModal] = useState<boolean>(false);
+  // One-click persistent OpenBSD PF table & Linux nftables ASN drop rule generator modal
+  const [showAsnRuleModal, setShowAsnRuleModal] = useState<boolean>(false);
+
+  const handleSimulateLiveIocArrival = useCallback(() => {
+    const waveNum = ingestWave + 1;
+    const pool = [
+      {
+        ip: `185.220.101.${10 + ((waveNum * 17) % 230)}`,
+        asn: 'AS4134 Chinanet Backbone',
+        cc: 'CN',
+        city: 'Beijing',
+        lat: 39.9,
+        lng: 116.41,
+        actor: 'Volt Typhoon Edge Relay',
+        sev: 'critical' as const,
+      },
+      {
+        ip: `91.240.118.${20 + ((waveNum * 23) % 210)}`,
+        asn: 'AS197695 Reg.Ru Bulletproof Transit',
+        cc: 'RU',
+        city: 'Moscow',
+        lat: 55.76,
+        lng: 37.62,
+        actor: 'Sandworm ICS Reconnaissance',
+        sev: 'critical' as const,
+      },
+      {
+        ip: `45.154.255.${15 + ((waveNum * 13) % 220)}`,
+        asn: 'AS202425 IP Volume Transit',
+        cc: 'NL',
+        city: 'Amsterdam',
+        lat: 52.37,
+        lng: 4.9,
+        actor: 'LockBit Affiliate C2 Beacon',
+        sev: 'high' as const,
+      },
+    ];
+    const picked = pool[waveNum % pool.length];
+    const newId = `ioc-live-burst-${Date.now()}-${waveNum}`;
+    const newIoc: ThreatIntelIoc = {
+      id: newId,
+      indicatorValue: picked.ip,
+      type: 'IPv4',
+      feedSource: 'abuse.ch Feodo',
+      severity: picked.sev,
+      threatActor: picked.actor,
+      confidenceScore: picked.sev === 'critical' ? 97 : 91,
+      targetSector: 'Sovereign Banking & Critical Infrastructure',
+      mitreTactic: 'Command and Control (T1071)',
+      cveReferences: ['CVE-2025-24813', 'CVE-2024-3400'],
+      description: `Real-time perimeter BGP/RPKI & OpenBSD PF sensor ingestion from ${picked.asn} targeting sovereign gateways.`,
+      firstSeen: new Date().toISOString().slice(0, 10),
+      lastUpdated: new Date().toISOString(),
+      geolocation: {
+        countryCode: picked.cc,
+        country: picked.cc === 'CN' ? 'China' : picked.cc === 'RU' ? 'Russia' : 'Netherlands',
+        city: picked.city,
+        lat: picked.lat,
+        lng: picked.lng,
+        asn: picked.asn,
+        elevationMeters: 45,
+      },
+    };
+
+    seenIocIdsRef.current.add(newId);
+    setIocs((prev) => [newIoc, ...prev]);
+    setNewlyIngestedIds(new Set([newId]));
+    setIngestWave(waveNum);
+    if (ingestClearTimerRef.current) clearTimeout(ingestClearTimerRef.current);
+    ingestClearTimerRef.current = setTimeout(() => {
+      setNewlyIngestedIds(new Set());
+    }, 6500);
+  }, [ingestWave]);
 
   // Composite Threat Feed Risk Score (0-100) & Critical Ingestion Pulse State
   const feedRiskMetrics = useMemo(() => {
@@ -1010,9 +1193,9 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
     [originFilterMode, getIocThreatActorOrigin]
   );
 
-  // Close Geographical Origin multi-select dropdowns on outside click or Escape key
+  // Close Geographical Origin & Quick-Action Source ASN dropdowns on outside click or Escape key
   useEffect(() => {
-    if (!isCountryDropdownOpen && !isHeaderOriginDropdownOpen) return;
+    if (!isCountryDropdownOpen && !isHeaderOriginDropdownOpen && !isHeaderAsnPillOpen) return;
     const handlePointerDown = (event: MouseEvent) => {
       const target = event.target as Node;
       if (
@@ -1029,11 +1212,19 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
       ) {
         setIsHeaderOriginDropdownOpen(false);
       }
+      if (
+        isHeaderAsnPillOpen &&
+        headerAsnPillRef.current &&
+        !headerAsnPillRef.current.contains(target)
+      ) {
+        setIsHeaderAsnPillOpen(false);
+      }
     };
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setIsCountryDropdownOpen(false);
         setIsHeaderOriginDropdownOpen(false);
+        setIsHeaderAsnPillOpen(false);
       }
     };
     document.addEventListener('mousedown', handlePointerDown);
@@ -1042,7 +1233,85 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
       document.removeEventListener('mousedown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isCountryDropdownOpen, isHeaderOriginDropdownOpen]);
+  }, [isCountryDropdownOpen, isHeaderOriginDropdownOpen, isHeaderAsnPillOpen]);
+
+  // Resolve SOC Operator Identity for timestamped CSV audit metadata headers
+  const resolvedSocOperator = useMemo(() => {
+    const manualCallsign = socAuditOperatorId.trim();
+    const displayName =
+      manualCallsign ||
+      user?.displayName ||
+      (user?.email ? user.email.split('@')[0] : '') ||
+      'SOC-L3-LEAD (AegisCore Operator)';
+    const email = user?.email || 'soc-ops@aegiscore-sovereign.eu';
+    const uid = user?.uid ? `UID-${user.uid.slice(0, 12)}` : 'SESSION-LOCAL-VERIFIED';
+    const roleClearance = user
+      ? 'Authenticated SOC L3 Analyst · DORA/NIS2 Audit Authority'
+      : 'Sovereign Console Operator · Tier-3 Threat Intelligence Desk';
+    return { displayName, email, uid, roleClearance };
+  }, [socAuditOperatorId, user]);
+
+  // Unique Source ASNs extracted from live IOCs for the Header Quick-Action ASN Filter Pill
+  const availableSourceAsns = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        asnCode: string;
+        orgName: string;
+        country: string;
+        count: number;
+        criticalHighCount: number;
+        sampleIoc: ThreatIntelIoc;
+      }
+    >();
+
+    for (const ioc of iocs) {
+      const rawAsn = ioc.geolocation?.asn || '';
+      const match = rawAsn.match(/AS\d+/i);
+      if (!match) continue;
+      const asnCode = match[0].toUpperCase();
+      const orgName =
+        rawAsn.replace(/AS\d+\s*[-–·]?\s*/i, '').trim() ||
+        ioc.geolocation?.country ||
+        'Autonomous Network';
+      const existing = map.get(asnCode);
+      const isHighCrit = ioc.severity === 'critical' || ioc.severity === 'high';
+      if (existing) {
+        existing.count += 1;
+        if (isHighCrit) existing.criticalHighCount += 1;
+      } else {
+        map.set(asnCode, {
+          asnCode,
+          orgName,
+          country: ioc.geolocation?.country || 'Global',
+          count: 1,
+          criticalHighCount: isHighCrit ? 1 : 0,
+          sampleIoc: ioc,
+        });
+      }
+    }
+
+    return Array.from(map.values())
+      .map((entry) => {
+        const rep = resolveAsnReputationProfile(entry.sampleIoc, iocs);
+        return {
+          asnCode: entry.asnCode,
+          orgName: entry.orgName,
+          country: entry.country,
+          count: entry.count,
+          criticalHighCount: entry.criticalHighCount,
+          reputationScore: rep.reputationScore,
+          scoreTextClass: rep.scoreTextClass,
+          riskLabel: rep.tierLabelEn,
+        };
+      })
+      .sort(
+        (a, b) =>
+          b.count - a.count ||
+          b.criticalHighCount - a.criticalHighCount ||
+          a.asnCode.localeCompare(b.asnCode)
+      );
+  }, [iocs]);
 
   const availableOriginCountries = useMemo(() => {
     const map = new Map<
@@ -1142,12 +1411,123 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
     [iocs]
   );
 
+  const highRiskAsnCodeSet = useMemo(
+    () => new Set(INITIAL_HIGH_RISK_EE_SEA_ASNS.map((item) => item.asn.toUpperCase())),
+    []
+  );
+
+  const highRiskEasternEuropeCodeSet = useMemo(
+    () =>
+      new Set(
+        INITIAL_HIGH_RISK_EE_SEA_ASNS.filter((item) => item.region === 'EASTERN_EUROPE').map(
+          (item) => item.asn.toUpperCase()
+        )
+      ),
+    []
+  );
+
+  const highRiskSoutheastAsiaCodeSet = useMemo(
+    () =>
+      new Set(
+        INITIAL_HIGH_RISK_EE_SEA_ASNS.filter((item) => item.region === 'SOUTHEAST_ASIA').map(
+          (item) => item.asn.toUpperCase()
+        )
+      ),
+    []
+  );
+
+  const [asnRuleCopiedNotice, setAsnRuleCopiedNotice] = useState<string | null>(null);
+  const [asnBulkBlockedNotice, setAsnBulkBlockedNotice] = useState<string | null>(null);
+
+  const asnGeofenceDropdownOptions = useMemo(() => {
+    const countsByAsn = new Map<string, number>();
+    let highRiskTotal = 0;
+    let easternEuropeTotal = 0;
+    let southeastAsiaTotal = 0;
+
+    iocs.forEach((ioc) => {
+      const m = (ioc.geolocation?.asn || '').match(/AS\d+/i);
+      if (!m) return;
+      const code = m[0].toUpperCase();
+      countsByAsn.set(code, (countsByAsn.get(code) || 0) + 1);
+      if (highRiskAsnCodeSet.has(code)) {
+        highRiskTotal += 1;
+      }
+      if (highRiskEasternEuropeCodeSet.has(code)) {
+        easternEuropeTotal += 1;
+      }
+      if (highRiskSoutheastAsiaCodeSet.has(code)) {
+        southeastAsiaTotal += 1;
+      }
+    });
+
+    const catalogOptions = INITIAL_HIGH_RISK_EE_SEA_ASNS.map((entry) => {
+      const code = entry.asn.toUpperCase();
+      return {
+        asn: code,
+        label: `${code} · ${entry.country} · ${entry.org.split(' ')[0]} [${entry.riskLevel} ${entry.abuseScore}]`,
+        count: countsByAsn.get(code) || 0,
+        riskLevel: entry.riskLevel,
+        region: entry.region,
+      };
+    });
+
+    const easternEuropeOptions = catalogOptions.filter((o) => o.region === 'EASTERN_EUROPE');
+    const southeastAsiaOptions = catalogOptions.filter((o) => o.region === 'SOUTHEAST_ASIA');
+
+    const extraLiveAsns: Array<{ asn: string; label: string; count: number; riskLevel: 'CRITICAL' | 'HIGH' | 'OBSERVED' }> = [];
+    countsByAsn.forEach((count, code) => {
+      if (!highRiskAsnCodeSet.has(code)) {
+        const sample = iocs.find((i) => (i.geolocation?.asn || '').toUpperCase().includes(code));
+        const cc = sample?.geolocation?.countryCode || 'GL';
+        extraLiveAsns.push({
+          asn: code,
+          label: `${code} · ${cc} (Live Feed)`,
+          count,
+          riskLevel: 'OBSERVED',
+        });
+      }
+    });
+
+    extraLiveAsns.sort((a, b) => b.count - a.count || a.asn.localeCompare(b.asn));
+
+    return {
+      highRiskTotal,
+      easternEuropeTotal,
+      southeastAsiaTotal,
+      catalogOptions,
+      easternEuropeOptions,
+      southeastAsiaOptions,
+      extraLiveAsns,
+    };
+  }, [iocs, highRiskAsnCodeSet, highRiskEasternEuropeCodeSet, highRiskSoutheastAsiaCodeSet]);
+
+  const activeHighRiskAsnMeta = useMemo(() => {
+    if (
+      selectedAsnGeofence === 'all' ||
+      selectedAsnGeofence === 'ALL_HIGH_RISK' ||
+      selectedAsnGeofence === 'REGION_EASTERN_EUROPE' ||
+      selectedAsnGeofence === 'REGION_SOUTHEAST_ASIA'
+    ) {
+      return null;
+    }
+    return (
+      INITIAL_HIGH_RISK_EE_SEA_ASNS.find(
+        (entry) => entry.asn.toUpperCase() === selectedAsnGeofence.toUpperCase()
+      ) || null
+    );
+  }, [selectedAsnGeofence]);
+
   // Filtered & Region-Sorted IoCs
   const filteredIocs = useMemo(() => {
-    const severityRank: Record<string, number> = { critical: 3, high: 2, medium: 1 };
+    const severityRank: Record<string, number> = { critical: 4, high: 3, medium: 2, low: 1 };
     const filtered = iocs.filter(ioc => {
       const matchesSource = selectedSource === 'all' || ioc.feedSource === selectedSource;
-      const matchesSeverity = selectedSeverity === 'all' || ioc.severity === selectedSeverity;
+      const matchesSeverity =
+        selectedSeverity === 'all' ||
+        (selectedSeverity === 'critical_high'
+          ? ioc.severity === 'critical' || ioc.severity === 'high'
+          : ioc.severity === selectedSeverity);
       const matchesHighCritical =
         !isolateHighCritical || ioc.severity === 'critical' || ioc.severity === 'high';
       const matchesClassification =
@@ -1159,6 +1539,50 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
       const matchesCountry =
         selectedCountries.length === 0 || selectedCountries.includes(origin.country);
       const query = searchTerm.toLowerCase();
+      const dedicatedAsnQuery = asnFilterInput.trim().toLowerCase();
+      const asnCountryQuery = asnCountryQuickFilter.trim().toLowerCase();
+      const normalizedAsn = (ioc.geolocation?.asn || '').toLowerCase();
+      const extractedAsnCode = (ioc.geolocation?.asn || '').match(/AS\d+/i)?.[0]?.toUpperCase() || '';
+      const extractedAsnDigits = extractedAsnCode.replace(/^AS/i, '');
+      const asnTokens = dedicatedAsnQuery
+        .split(/[,;]+/)
+        .map((tok) => tok.trim())
+        .filter(Boolean);
+      const matchSingleAsnToken = (rawToken: string): boolean => {
+        const digitsCandidate = rawToken.replace(/^as/i, '').trim();
+        return (
+          normalizedAsn.includes(rawToken) ||
+          (extractedAsnCode !== '' && extractedAsnCode.toLowerCase().includes(rawToken)) ||
+          (/^\d+$/.test(digitsCandidate) && extractedAsnDigits.includes(digitsCandidate))
+        );
+      };
+      const includeAsnTokens = asnTokens.filter((t) => !t.startsWith('!') && !t.startsWith('-'));
+      const excludeAsnTokens = asnTokens
+        .filter((t) => t.startsWith('!') || t.startsWith('-'))
+        .map((t) => t.slice(1).trim())
+        .filter(Boolean);
+      const matchesDedicatedAsn =
+        asnTokens.length === 0 ||
+        ((includeAsnTokens.length === 0 || includeAsnTokens.some(matchSingleAsnToken)) &&
+          excludeAsnTokens.every((tok) => !matchSingleAsnToken(tok)));
+      const matchesAsnGeofence =
+        selectedAsnGeofence === 'all' ||
+        (selectedAsnGeofence === 'ALL_HIGH_RISK'
+          ? highRiskAsnCodeSet.has(extractedAsnCode)
+          : selectedAsnGeofence === 'REGION_EASTERN_EUROPE'
+            ? highRiskEasternEuropeCodeSet.has(extractedAsnCode)
+            : selectedAsnGeofence === 'REGION_SOUTHEAST_ASIA'
+              ? highRiskSoutheastAsiaCodeSet.has(extractedAsnCode)
+              : extractedAsnCode === selectedAsnGeofence.toUpperCase());
+      const matchesAsnCountryQuick =
+        !asnCountryQuery ||
+        normalizedAsn.includes(asnCountryQuery) ||
+        (ioc.geolocation?.country || '').toLowerCase().includes(asnCountryQuery) ||
+        (ioc.geolocation?.countryCode || '').toLowerCase().includes(asnCountryQuery) ||
+        actorOrigin.country.toLowerCase().includes(asnCountryQuery) ||
+        actorOrigin.countryCode.toLowerCase().includes(asnCountryQuery) ||
+        origin.country.toLowerCase().includes(asnCountryQuery);
+
       const matchesSearch = 
         ioc.indicatorValue.toLowerCase().includes(query) ||
         ioc.threatActor.toLowerCase().includes(query) ||
@@ -1179,11 +1603,34 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
         matchesClassification &&
         matchesTheater &&
         matchesCountry &&
+        matchesDedicatedAsn &&
+        matchesAsnGeofence &&
+        matchesAsnCountryQuick &&
         matchesSearch
       );
     });
 
+    const extractAsnNum = (asnStr?: string): number => {
+      const m = (asnStr || '').match(/AS(\d+)/i);
+      return m ? parseInt(m[1], 10) : Number.MAX_SAFE_INTEGER;
+    };
+
     return [...filtered].sort((a, b) => {
+      if (regionSortOrder === 'asn_asc' || regionSortOrder === 'asn_desc') {
+        const dir = regionSortOrder === 'asn_asc' ? 1 : -1;
+        const numA = extractAsnNum(a.geolocation?.asn);
+        const numB = extractAsnNum(b.geolocation?.asn);
+        if (numA !== numB) return (numA - numB) * dir;
+        return (a.geolocation?.asn || '').localeCompare(b.geolocation?.asn || '') * dir;
+      }
+      if (regionSortOrder === 'country_asc' || regionSortOrder === 'country_desc') {
+        const dir = regionSortOrder === 'country_asc' ? 1 : -1;
+        const cA = getIocOriginCountry(a).country;
+        const cB = getIocOriginCountry(b).country;
+        const cmp = cA.localeCompare(cB);
+        if (cmp !== 0) return cmp * dir;
+        return (severityRank[b.severity] || 0) - (severityRank[a.severity] || 0);
+      }
       if (regionSortOrder === 'region_asc' || regionSortOrder === 'region_desc') {
         const dir = regionSortOrder === 'region_asc' ? 1 : -1;
         const thA = getIocTheater(a).label;
@@ -1209,6 +1656,10 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
     selectedClassification,
     selectedTheater,
     selectedCountries,
+    selectedAsnGeofence,
+    highRiskAsnCodeSet,
+    asnFilterInput,
+    asnCountryQuickFilter,
     searchTerm,
     regionSortOrder,
     getIocTheater,
@@ -1216,7 +1667,7 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
     getIocThreatActorOrigin,
   ]);
 
-  // Deterministic signature used to smoothly replay subtle staggered table row fade-in whenever any filter updates
+  // Deterministic signature used to smoothly replay subtle staggered entrance whenever any filter updates
   const filterTransitionKey = useMemo(
     () =>
       [
@@ -1227,6 +1678,9 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
         isolateHighCritical ? 'hc1' : 'hc0',
         selectedClassification,
         selectedCountries.slice().sort().join('|'),
+        selectedAsnGeofence,
+        asnFilterInput.trim().toLowerCase(),
+        asnCountryQuickFilter.trim().toLowerCase(),
         searchTerm.trim().toLowerCase(),
         regionSortOrder,
       ].join('::'),
@@ -1238,10 +1692,190 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
       isolateHighCritical,
       selectedClassification,
       selectedCountries,
+      selectedAsnGeofence,
+      asnFilterInput,
+      asnCountryQuickFilter,
       searchTerm,
       regionSortOrder,
     ]
   );
+
+  const handleSeverityFilterChange = useCallback(
+    (nextSeverity: string, scrollToFeed = false) => {
+      setSelectedSeverity(nextSeverity);
+      if (nextSeverity === 'critical_high') {
+        setIsolateHighCritical(true);
+      } else if (isolateHighCritical) {
+        setIsolateHighCritical(false);
+      }
+      if (scrollToFeed && nextSeverity !== 'all') {
+        feedTableRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    },
+    [isolateHighCritical]
+  );
+
+  const handleToggleShadowSinkhole = useCallback((ioc: ThreatIntelIoc) => {
+    setShadowSinkholedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(ioc.id)) {
+        next.delete(ioc.id);
+      } else {
+        next.add(ioc.id);
+      }
+      return next;
+    });
+  }, []);
+
+  const handleBatchSinkholeCriticalHigh = useCallback((candidates: ThreatIntelIoc[]) => {
+    if (candidates.length === 0) return;
+    setShadowSinkholedIds((prev) => {
+      const next = new Set(prev);
+      for (const item of candidates) {
+        next.add(item.id);
+      }
+      return next;
+    });
+  }, []);
+
+  const handleClearAllSinkholes = useCallback(() => {
+    setShadowSinkholedIds(new Set());
+  }, []);
+
+  const handleTriggerDeceptionIoc = useCallback((newIoc: ThreatIntelIoc) => {
+    setIocs((prev) => [newIoc, ...prev]);
+    setShadowSinkholedIds((prev) => new Set(prev).add(newIoc.id));
+    setNewlyIngestedIds((prev) => new Set(prev).add(newIoc.id));
+    setSelectedSeverity((prev) => (prev === 'medium' ? 'all' : prev));
+    setIngestWave((prev) => prev + 1);
+  }, []);
+
+  const handleSimulateHighSeverityArrival = useCallback(() => {
+    const arrivals: Array<{
+      indicatorValue: string;
+      type: ThreatIntelIoc['type'];
+      severity: 'critical' | 'high';
+      feedSource: ThreatIntelIoc['feedSource'];
+      threatActor: string;
+      targetSector: string;
+      mitreTactic: string;
+      cve: string;
+      city: string;
+      country: string;
+      countryCode: string;
+      lat: number;
+      lng: number;
+      asn: string;
+      description: string;
+    }> = [
+      {
+        indicatorValue: `185.220.${Math.floor(10 + Math.random() * 200)}.${Math.floor(20 + Math.random() * 210)}`,
+        type: 'IPv4',
+        severity: 'critical',
+        feedSource: 'MISP CIRCL',
+        threatActor: 'APT28 (Fancy Bear)',
+        targetSector: 'European Energy & Telecom Core',
+        mitreTactic: 'TA0011 · Command & Control',
+        cve: 'CVE-2026-21409',
+        city: 'Moscow',
+        country: 'Russia',
+        countryCode: 'RU',
+        lat: 55.7558,
+        lng: 37.6173,
+        asn: 'AS49505 Selectel Bulletproof Transit',
+        description: 'Live MISP sighting: encrypted TLS 1.3 C2 beacon attempting BGP route-server credential spray.',
+      },
+      {
+        indicatorValue: `103.149.${Math.floor(10 + Math.random() * 190)}.${Math.floor(15 + Math.random() * 220)}`,
+        type: 'IPv4',
+        severity: 'high',
+        feedSource: 'AlienVault OTX',
+        threatActor: 'APT32 (OceanLotus)',
+        targetSector: 'Maritime Ports & Defense Supply Chain',
+        mitreTactic: 'TA0001 · Initial Access',
+        cve: 'CVE-2026-19882',
+        city: 'Ho Chi Minh City',
+        country: 'Vietnam',
+        countryCode: 'VN',
+        lat: 10.8231,
+        lng: 106.6297,
+        asn: 'AS135905 VNPT High-Risk Relay',
+        description: 'Real-time OTX pulse: spear-phishing staging node distributing signed kernel loader.',
+      },
+      {
+        indicatorValue: `45.142.${Math.floor(20 + Math.random() * 190)}.${Math.floor(10 + Math.random() * 220)}`,
+        type: 'IPv4',
+        severity: 'critical',
+        feedSource: 'CISA KEV',
+        threatActor: 'Sandworm (Unit 74455)',
+        targetSector: 'Critical OT/SCADA & Subsea CLS',
+        mitreTactic: 'TA0040 · Impact',
+        cve: 'CVE-2026-24118',
+        city: 'St. Petersburg',
+        country: 'Russia',
+        countryCode: 'RU',
+        lat: 59.9343,
+        lng: 30.3351,
+        asn: 'AS202425 IP Volume Inc',
+        description: 'Active exploitation alert targeting edge firewall SSL-VPN appliances with automated lateral pivoting.',
+      },
+    ];
+    const pick = arrivals[Math.floor(Math.random() * arrivals.length)];
+    const newId = `LIVE-IOC-${Date.now()}`;
+    const nextIoc: ThreatIntelIoc = {
+      id: newId,
+      indicatorValue: pick.indicatorValue,
+      type: pick.type,
+      feedSource: pick.feedSource,
+      threatActor: pick.threatActor,
+      severity: pick.severity,
+      confidenceScore: pick.severity === 'critical' ? 98 : 92,
+      targetSector: pick.targetSector,
+      mitreTactic: pick.mitreTactic,
+      cveReferences: [pick.cve],
+      firstSeen: new Date().toISOString(),
+      lastUpdated: 'Just now',
+      description: pick.description,
+      geolocation: {
+        lat: pick.lat,
+        lng: pick.lng,
+        city: pick.city,
+        country: pick.country,
+        countryCode: pick.countryCode,
+        asn: pick.asn,
+        elevationMeters: 42,
+      },
+    };
+
+    setIocs((prev) => [nextIoc, ...prev]);
+    setNewlyIngestedIds((prev) => {
+      const next = new Set(prev);
+      next.add(newId);
+      return next;
+    });
+    setIngestWave((w) => w + 1);
+    setLatestAutoSoarCandidate({
+      id: newId,
+      indicator: nextIoc.indicatorValue,
+      type: nextIoc.type,
+      severity: nextIoc.severity === 'low' ? 'medium' : nextIoc.severity,
+      confidence: nextIoc.confidenceScore,
+      country: pick.countryCode,
+      asn: pick.asn.split(' ')[0] || 'AS49505',
+      source: nextIoc.feedSource,
+      threatFamily: nextIoc.threatActor,
+    });
+    if (autoSyncTriTeams) {
+      syncIocToTriTeams(
+        buildTriTeamBriefFromIoc(nextIoc, {
+          autoSynced: true,
+          countryLabel: pick.country,
+          countryCode: pick.countryCode,
+          asnLabel: pick.asn,
+        })
+      );
+    }
+  }, [autoSyncTriTeams, syncIocToTriTeams]);
 
   const handleRefreshFeeds = useCallback(async (manualTrigger = false) => {
     setIsRefreshing(true);
@@ -1280,7 +1914,7 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
             type: (ind.type || 'IPv4') as ThreatIntelIoc['type'],
             feedSource,
             threatActor: String(ind.threatActor || feedSource),
-            severity: (ind.severity === 'critical' || ind.severity === 'high' || ind.severity === 'medium'
+            severity: (ind.severity === 'critical' || ind.severity === 'high' || ind.severity === 'medium' || ind.severity === 'low'
               ? ind.severity
               : 'high') as ThreatIntelIoc['severity'],
             confidenceScore: Number(ind.confidenceScore || 92),
@@ -1480,9 +2114,219 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
     downloadAnchor.remove();
   };
 
-  const blockedGeofenceAsns = useMemo(
-    () => INITIAL_HIGH_RISK_EE_SEA_ASNS.filter((entry) => entry.enabled),
-    []
+  const handleQuickExportFilteredIocsJson = async () => {
+    const exportedAtUtc = new Date().toISOString();
+    const payload = {
+      schema: 'aegiscore.filtered_iocs.v1',
+      exportedAtUtc,
+      activeFilters: {
+        severity: selectedSeverity,
+        source: selectedSource,
+        classification: selectedClassification,
+        asnOrCountryQuickSearch: asnCountryQuickFilter.trim() || null,
+        searchQuery: searchTerm.trim() || null,
+        sortOrder: regionSortOrder,
+      },
+      summary: {
+        totalFilteredIocs: filteredIocs.length,
+        criticalCount: filteredIocs.filter((i) => i.severity === 'critical').length,
+        highCount: filteredIocs.filter((i) => i.severity === 'high').length,
+        mediumCount: filteredIocs.filter((i) => i.severity === 'medium').length,
+      },
+      indicators: filteredIocs.map((ioc) => ({
+        id: ioc.id,
+        indicator: ioc.indicatorValue,
+        type: ioc.type,
+        severity: ioc.severity,
+        confidenceScore: ioc.confidenceScore,
+        feedSource: ioc.feedSource,
+        threatActor: ioc.threatActor,
+        targetSector: ioc.targetSector,
+        mitreTactic: ioc.mitreTactic,
+        cveReferences: ioc.cveReferences,
+        asn: ioc.geolocation?.asn || null,
+        country: ioc.geolocation?.country || null,
+        countryCode: ioc.geolocation?.countryCode || null,
+        city: ioc.geolocation?.city || null,
+        firstSeen: ioc.firstSeen,
+        description: ioc.description,
+      })),
+    };
+
+    const jsonString = JSON.stringify(payload, null, 2);
+    const filename = `aegiscore-filtered-iocs-${selectedSeverity}-${exportedAtUtc.slice(0, 10)}.json`;
+    const blob = new Blob([jsonString], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+
+    setQuickJsonExportNotice(`Exported ${filteredIocs.length} IOCs JSON`);
+    window.setTimeout(() => setQuickJsonExportNotice(null), 3000);
+  };
+
+  const [highRiskRegionBan, setHighRiskRegionBan] = useState<{
+    EASTERN_EUROPE: boolean;
+    SOUTHEAST_ASIA: boolean;
+  }>({
+    EASTERN_EUROPE: false,
+    SOUTHEAST_ASIA: false,
+  });
+  const [latestAutoSoarCandidate, setLatestAutoSoarCandidate] = useState<SoarIncomingIocCandidate | null>(null);
+  const watchlistComparableIocs = useMemo<ThreatWatchlistIocLike[]>(
+    () =>
+      iocs.map((ioc) => ({
+        id: ioc.id,
+        indicator: ioc.indicatorValue,
+        type: ioc.type,
+        source: ioc.feedSource,
+        severity: ioc.severity === 'low' ? 'medium' : ioc.severity,
+        confidence: ioc.confidenceScore,
+        countryCode: ioc.geolocation?.countryCode || 'XX',
+        countryName: ioc.geolocation?.country || 'Unknown',
+        asn: (ioc.geolocation?.asn || 'AS0').split(' ')[0],
+        asOrg: ioc.geolocation?.asn || 'Unknown ASN',
+        threatFamily: ioc.threatActor,
+        description: ioc.description,
+        lastUpdated: ioc.lastUpdated,
+        mitreTactics: [ioc.mitreTactic],
+      })),
+    [iocs]
+  );
+
+  const feedAsnCandidates = useMemo<FeedAsnCandidate[]>(() => {
+    const byAsn = new Map<string, FeedAsnCandidate>();
+    for (const ioc of filteredIocs) {
+      const rawAsn = ioc.geolocation?.asn || '';
+      const asnMatch = rawAsn.match(/AS\d+/i);
+      if (!asnMatch) continue;
+      const asn = asnMatch[0].toUpperCase();
+      const ipMatch = ioc.indicatorValue.match(/^(\d{1,3}\.\d{1,3}\.\d{1,3})\.\d{1,3}$/);
+      const prefix = ipMatch ? `${ipMatch[1]}.0/24` : '198.51.100.0/24';
+      const existing = byAsn.get(asn);
+      if (existing) {
+        if (!existing.prefixes.includes(prefix)) existing.prefixes.push(prefix);
+        existing.iocCount += 1;
+        if (ioc.severity === 'critical') existing.severity = 'critical';
+      } else {
+        byAsn.set(asn, {
+          asn,
+          org: rawAsn.replace(asnMatch[0], '').trim() || ioc.threatActor,
+          countryCode: ioc.geolocation?.countryCode || 'XX',
+          severity: ioc.severity === 'low' ? 'medium' : ioc.severity,
+          prefixes: [prefix],
+          iocCount: 1,
+        });
+      }
+    }
+    return Array.from(byAsn.values());
+  }, [filteredIocs]);
+
+  const allOriginatingAsns = useMemo(() => {
+    const counts = new Map<string, { asn: string; org: string; count: number }>();
+    for (const ioc of iocs) {
+      const rawAsn = ioc.geolocation?.asn || '';
+      const asnMatch = rawAsn.match(/AS\d+/i);
+      if (!asnMatch) continue;
+      const asn = asnMatch[0].toUpperCase();
+      const org = rawAsn.replace(asnMatch[0], '').replace(/[()]/g, '').trim();
+      const prev = counts.get(asn);
+      if (prev) {
+        prev.count += 1;
+      } else {
+        counts.set(asn, { asn, org, count: 1 });
+      }
+    }
+    return Array.from(counts.values()).sort((a, b) => b.count - a.count);
+  }, [iocs]);
+
+  const [instantAsnBanBanner, setInstantAsnBanBanner] = useState<{
+    active: boolean;
+    asnsBanned: number;
+    cidrsBanned: number;
+    regionsLabel: string;
+    timestampUtc: string;
+  } | null>(null);
+
+  const isAllHighRiskRegionsBanned =
+    highRiskRegionBan.EASTERN_EUROPE && highRiskRegionBan.SOUTHEAST_ASIA;
+  const isAnyHighRiskRegionBanned =
+    highRiskRegionBan.EASTERN_EUROPE || highRiskRegionBan.SOUTHEAST_ASIA;
+
+  const blockedGeofenceAsns = useMemo(() => {
+    const activeRegions = INITIAL_HIGH_RISK_EE_SEA_ASNS.filter(
+      (entry) => entry.enabled && highRiskRegionBan[entry.region]
+    );
+    return activeRegions;
+  }, [highRiskRegionBan]);
+
+  const applyRegionAsnBanState = useCallback(
+    (nextRegions: { EASTERN_EUROPE: boolean; SOUTHEAST_ASIA: boolean }) => {
+      const targetAsnsToBan = INITIAL_HIGH_RISK_EE_SEA_ASNS.filter(
+        (entry) => entry.enabled && nextRegions[entry.region]
+      );
+      const targetAsnsToUnban = INITIAL_HIGH_RISK_EE_SEA_ASNS.filter(
+        (entry) => entry.enabled && !nextRegions[entry.region]
+      );
+
+      targetAsnsToBan.forEach((entry) => {
+        entry.samplePrefixes.forEach((prefix) => {
+          handleFallbackAddDeny({
+            indicator: prefix,
+            type: 'IPv4',
+            severity: entry.riskLevel === 'CRITICAL' ? 'critical' : 'high',
+            reason: `Instant High-Risk Region ASN Ban (${entry.asn} · ${entry.org} · ${entry.country})`,
+          });
+        });
+      });
+
+      targetAsnsToUnban.forEach((entry) => {
+        entry.samplePrefixes.forEach((prefix) => {
+          handleFallbackRemoveDeny(prefix);
+        });
+      });
+
+      if (targetAsnsToBan.length > 0) {
+        handleFallbackSyncFirewalls();
+      }
+
+      setHighRiskRegionBan(nextRegions);
+      const cidrsCount = targetAsnsToBan.reduce((sum, a) => sum + a.samplePrefixes.length, 0);
+      const regionLabels: string[] = [];
+      if (nextRegions.EASTERN_EUROPE) regionLabels.push('Eastern Europe');
+      if (nextRegions.SOUTHEAST_ASIA) regionLabels.push('Southeast Asia');
+
+      setInstantAsnBanBanner({
+        active: targetAsnsToBan.length > 0,
+        asnsBanned: targetAsnsToBan.length,
+        cidrsBanned: cidrsCount,
+        regionsLabel: regionLabels.length > 0 ? regionLabels.join(' + ') : 'None (Lifted)',
+        timestampUtc: new Date().toISOString().slice(11, 19) + ' UTC',
+      });
+    },
+    [handleFallbackAddDeny, handleFallbackRemoveDeny, handleFallbackSyncFirewalls]
+  );
+
+  const handleToggleAllHighRiskAsnBan = useCallback(() => {
+    const nextVal = !isAllHighRiskRegionsBanned;
+    applyRegionAsnBanState({
+      EASTERN_EUROPE: nextVal,
+      SOUTHEAST_ASIA: nextVal,
+    });
+  }, [applyRegionAsnBanState, isAllHighRiskRegionsBanned]);
+
+  const handleToggleSingleRegionAsnBan = useCallback(
+    (region: 'EASTERN_EUROPE' | 'SOUTHEAST_ASIA') => {
+      applyRegionAsnBanState({
+        ...highRiskRegionBan,
+        [region]: !highRiskRegionBan[region],
+      });
+    },
+    [applyRegionAsnBanState, highRiskRegionBan]
   );
 
   const computeSha256HexShort = async (payload: string): Promise<string> => {
@@ -1668,6 +2512,15 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
   const handleExportCsvComplianceLog = async () => {
     const now = new Date();
     const exportedAtUtc = now.toISOString();
+    const exportedAtLocal = now.toLocaleString(undefined, {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      timeZoneName: 'short',
+    });
     const complianceLogId = `INC-CTI-${exportedAtUtc.slice(0, 10).replace(/-/g, '')}-${exportedAtUtc.slice(11, 19).replace(/:/g, '')}`;
     const denyLookup = new Set(effectiveDenyList.map((d) => d.indicator.toLowerCase()));
     const escapeCsv = (value: string | number | undefined) => {
@@ -1676,14 +2529,18 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
       const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
       return `"${safe.replace(/"/g, '""')}"`;
     };
+    const sanitizeMetaLine = (value: string) => value.replace(/[\r\n]+/g, ' ').trim();
 
     const headers = [
       'Compliance Log ID',
       'Export Timestamp (UTC)',
+      'SOC Operator Identity',
       'Active Theater Filter',
       'Active Origin Countries Filter',
       'Active Severity Filter',
       'Active Classification Filter',
+      'Active Originating ASN Filter',
+      'Active Search Query',
       'IOC ID',
       'Indicator Value',
       'Indicator Type',
@@ -1695,6 +2552,8 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
       'Country',
       'City',
       'ASN',
+      'ASN Reputation Score (0-100)',
+      'Abuse Contact',
       'Threat Actor',
       'Target Sector',
       'MITRE ATT&CK Tactic',
@@ -1720,9 +2579,14 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
       selectedClassification === 'all'
         ? 'ALL_TYPES'
         : selectedClassification.toUpperCase();
+    const activeAsnFilterLabel =
+      asnFilterInput.trim() ||
+      (selectedAsnGeofence !== 'all' ? selectedAsnGeofence : 'ALL_ASNS');
+    const activeSearchLabel = searchTerm.trim() || 'NONE';
 
     const baseRowValues = filteredIocs.map((ioc) => {
       const theater = getIocTheater(ioc);
+      const asnRep = resolveAsnReputationProfile(ioc, iocs);
       const isDenied = denyLookup.has(ioc.indicatorValue.toLowerCase());
       const priority =
         ioc.severity === 'critical'
@@ -1735,10 +2599,13 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
       return [
         complianceLogId,
         exportedAtUtc,
+        resolvedSocOperator.displayName,
         activeTheaterLabel,
         activeOriginCountriesLabel,
         activeSeverityLabel,
         activeClassificationLabel,
+        activeAsnFilterLabel,
+        activeSearchLabel,
         ioc.id,
         ioc.indicatorValue,
         ioc.type,
@@ -1750,6 +2617,8 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
         ioc.geolocation?.country || 'Unspecified',
         ioc.geolocation?.city || 'Unspecified',
         ioc.geolocation?.asn || 'Unspecified',
+        `${asnRep.reputationScore}/100 (${asnRep.tierLabelEn})`,
+        asnRep.abuseEmail,
         ioc.threatActor,
         ioc.targetSector,
         ioc.mitreTactic,
@@ -1762,31 +2631,59 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
       ];
     });
 
-    // Compute SHA-256 integrity digest over payload rows for compliance chain-of-custody
+    // Compute SHA-256 integrity digest over operator audit metadata + payload rows for chain-of-custody
     const canonicalBody = baseRowValues.map((cols) => cols.join('|')).join('\n');
+    let sha256Full = `${complianceLogId}-LOCAL-DIGEST`;
     let sha256Short = 'SHA256-UNAVAILABLE';
     try {
       if (typeof crypto !== 'undefined' && crypto.subtle) {
-        const encoded = new TextEncoder().encode(`${complianceLogId}\n${canonicalBody}`);
+        const encoded = new TextEncoder().encode(
+          `${complianceLogId}\n${exportedAtUtc}\n${resolvedSocOperator.displayName}\n${resolvedSocOperator.uid}\n${canonicalBody}`
+        );
         const hashBuffer = await crypto.subtle.digest('SHA-256', encoded);
         const hashHex = Array.from(new Uint8Array(hashBuffer))
           .map((b) => b.toString(16).padStart(2, '0'))
-          .join('');
-        sha256Short = hashHex.slice(0, 16).toUpperCase();
+          .join('')
+          .toUpperCase();
+        sha256Full = hashHex;
+        sha256Short = hashHex.slice(0, 16);
       }
     } catch {
       sha256Short = `${complianceLogId.slice(-8)}-LOCAL`;
+      sha256Full = sha256Short;
     }
+
+    const auditMetadataHeaderLines = [
+      '# ==============================================================================',
+      '# AEGISCORE XDR — SOC OPERATOR THREAT INTELLIGENCE AUDIT METADATA HEADER',
+      '# ==============================================================================',
+      `# Audit Report ID       : ${sanitizeMetaLine(complianceLogId)}`,
+      `# Export Timestamp UTC  : ${sanitizeMetaLine(exportedAtUtc)}`,
+      `# Export Timestamp Local: ${sanitizeMetaLine(exportedAtLocal)}`,
+      `# SOC Operator Identity : ${sanitizeMetaLine(resolvedSocOperator.displayName)}`,
+      `# Operator Email / UID  : ${sanitizeMetaLine(resolvedSocOperator.email)} (${sanitizeMetaLine(resolvedSocOperator.uid)})`,
+      `# Operator Role / Tier  : ${sanitizeMetaLine(resolvedSocOperator.roleClearance)}`,
+      `# Active Filter Scope   : Theater=${sanitizeMetaLine(activeTheaterLabel)} | Countries=${sanitizeMetaLine(activeOriginCountriesLabel)} | Severity=${sanitizeMetaLine(activeSeverityLabel)} | Type=${sanitizeMetaLine(activeClassificationLabel)} | SourceASN=${sanitizeMetaLine(activeAsnFilterLabel)} | Search=${sanitizeMetaLine(activeSearchLabel)}`,
+      `# Exported Indicators   : ${filteredIocs.length} / ${iocs.length} total feed IOCs`,
+      '# Compliance Frameworks : EU DORA Art. 19 | NIS2 Art. 21 | ANSSI ReCyF | SecNumCloud 3.2 | ISO 27001',
+      `# Payload SHA-256 Digest: ${sha256Full}`,
+      '# ==============================================================================',
+    ];
 
     const rows = baseRowValues.map((cols) =>
       [...cols, sha256Short].map(escapeCsv).join(',')
     );
 
-    const csvContent = '\uFEFF' + [headers.map(escapeCsv).join(','), ...rows].join('\n');
+    const csvContent =
+      '\uFEFF' +
+      [...auditMetadataHeaderLines, headers.map(escapeCsv).join(','), ...rows].join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const theaterSlug = selectedTheater.toLowerCase();
-    const filename = `aegiscore_threat_intel_compliance_log_${theaterSlug}_${exportedAtUtc.slice(0, 10)}.csv`;
+    const asnSlug = asnFilterInput.trim()
+      ? `_${asnFilterInput.trim().replace(/[^a-zA-Z0-9_-]+/g, '').toLowerCase()}`
+      : '';
+    const filename = `aegiscore_soc_audit_cti_${theaterSlug}${asnSlug}_${exportedAtUtc.slice(0, 10)}.csv`;
     const anchor = document.createElement('a');
     anchor.href = url;
     anchor.download = filename;
@@ -1799,11 +2696,18 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
       logId: complianceLogId,
       count: filteredIocs.length,
       sha256Short,
+      sha256Full,
       filename,
       exportedAtUtc,
+      operatorIdentity: resolvedSocOperator.displayName,
+      activeAsnScope: activeAsnFilterLabel,
     });
-    setCsvExportNotice('CSV Log Downloaded');
-    setTimeout(() => setCsvExportNotice(null), 3000);
+    setCsvExportNotice(
+      lang === 'fr'
+        ? `Rapport CSV Audit (${filteredIocs.length} IOCs)`
+        : `Exported Audited CSV (${filteredIocs.length} IOCs)`
+    );
+    setTimeout(() => setCsvExportNotice(null), 3200);
   };
 
   const handleExportSiemJsonCompliancePayload = async () => {
@@ -1816,6 +2720,7 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
       critical: 95,
       high: 75,
       medium: 45,
+      low: 20,
     };
 
     const complianceFrameworks = [
@@ -2486,7 +3391,7 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
                 isolateHighCritical ? 'text-rose-400' : 'text-slate-400'
               }`}
             />
-            <span>Isolate High &amp; Critical</span>
+            <span>{lang === 'fr' ? 'Isoler Critique & Élevé' : 'Isolate High & Critical'}</span>
             <span
               className={`relative inline-flex h-4 w-7 items-center rounded-full transition-colors ${
                 isolateHighCritical ? 'bg-rose-500' : 'bg-slate-700'
@@ -2506,15 +3411,15 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
 
           <div className="h-5 w-px bg-slate-800 hidden sm:block" aria-hidden="true" />
 
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter IOCs by classification type">
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={lang === 'fr' ? 'Filtrer les IOC par type' : 'Filter IOCs by classification type'}>
             <span className="text-[11px] font-mono text-slate-400 mr-1 whitespace-nowrap">
-              Classification:
+              {lang === 'fr' ? 'Classification :' : 'Classification:'}
             </span>
             {(
               [
-                { key: 'all', label: 'All Types' },
+                { key: 'all', label: lang === 'fr' ? 'Tous types' : 'All Types' },
                 { key: 'IPv4', label: 'IPv4' },
-                { key: 'Domain', label: 'Domain' },
+                { key: 'Domain', label: lang === 'fr' ? 'Domaine' : 'Domain' },
                 { key: 'SHA-256', label: 'SHA-256' },
                 { key: 'CIDR', label: 'CIDR' },
                 { key: 'CVE', label: 'CVE' },
@@ -2545,8 +3450,12 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
                   }`}
                   title={
                     cls.key === 'all'
-                      ? 'Show all IOC classification types'
-                      : `Isolate High & Critical ${cls.label} indicators`
+                      ? lang === 'fr'
+                        ? 'Afficher tous les types d’IOC'
+                        : 'Show all IOC classification types'
+                      : lang === 'fr'
+                        ? `Isoler les indicateurs ${cls.label} Critiques et Élevés`
+                        : `Isolate High & Critical ${cls.label} indicators`
                   }
                 >
                   {cls.label} <span className="text-[10px] opacity-75">({count})</span>
@@ -2556,19 +3465,252 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center justify-between xl:justify-end gap-2 text-xs font-mono">
-          <span className="text-slate-400 whitespace-nowrap tabular-nums">
-            Active View:{' '}
-            <strong className="text-slate-100">
-              {filteredIocs.length} / {iocs.length}
-            </strong>{' '}
-            IOCs
-            {newlyIngestedIds.size > 0 && (
-              <span className="ml-2 text-cyan-400">· +{newlyIngestedIds.size} ingested</span>
+        <div className="flex flex-wrap items-center justify-between xl:justify-end gap-2 text-xs font-mono">
+          {/* Top-Bar Dedicated ZeroTrustBSD Severity Filter Dropdown */}
+          <ZeroTrustBsdSeverityDropdown
+            testId="top-severity-filter-dropdown"
+            compact
+            align="right"
+            value={selectedSeverity}
+            onChange={(nextSev) => handleSeverityFilterChange(nextSev, true)}
+            iocs={iocs}
+            isolatedIocs={filteredIocs}
+            onEnforceIsolatedBatch={
+              onAddToGlobalDenyList
+                ? (targets) => {
+                    targets.forEach((ioc) => {
+                      onAddToGlobalDenyList({
+                        indicator: ioc.indicatorValue,
+                        type: 'IPv4',
+                        severity: ioc.severity === 'low' ? 'medium' : ioc.severity,
+                        reason: `ZeroTrustBSD Severity Isolation (${ioc.severity.toUpperCase()}): ${ioc.threatActor}`,
+                      });
+                    });
+                  }
+                : undefined
+            }
+          />
+
+          {/* Top-Bar Inline Autonomous System Number (ASN) Filter Input */}
+          <div
+            className={`relative inline-flex items-center bg-slate-950 border rounded-lg px-2 py-1 text-[11px] shrink-0 transition-colors ${
+              asnFilterInput.trim()
+                ? 'border-cyan-400 ring-1 ring-cyan-500/35 text-cyan-100'
+                : 'border-cyan-800/70 text-slate-200 focus-within:border-cyan-400'
+            }`}
+          >
+            <Network className="w-3.5 h-3.5 text-cyan-400 shrink-0 mr-1.5" />
+            <input
+              type="text"
+              data-testid="top-asn-filter-input"
+              aria-label={
+                lang === 'fr'
+                  ? 'Filtrer par ASN d’origine (ex. AS24940, 16509)'
+                  : 'Filter by originating ASN (e.g. AS24940, 16509)'
+              }
+              placeholder={lang === 'fr' ? 'ASN (ex. AS24940)...' : 'ASN (e.g. AS24940)...'}
+              value={asnFilterInput}
+              onChange={(e) => setAsnFilterInput(e.target.value)}
+              className="bg-transparent text-slate-100 placeholder-slate-500 focus:outline-none font-mono text-[11px] w-[140px] sm:w-[165px]"
+            />
+            {asnFilterInput && (
+              <button
+                type="button"
+                onClick={() => setAsnFilterInput('')}
+                aria-label={lang === 'fr' ? 'Effacer le filtre ASN' : 'Clear ASN filter'}
+                className="text-cyan-300 hover:text-cyan-100 ml-1 cursor-pointer"
+                title={lang === 'fr' ? 'Effacer le filtre ASN' : 'Clear ASN filter'}
+              >
+                <X className="w-3 h-3" />
+              </button>
             )}
-          </span>
+          </div>
+
+          {/* Top-Bar Quick-Action ASN Geofencing Filter Dropdown */}
+          <div
+            className={`inline-flex items-center gap-1.5 bg-slate-950 border rounded-lg px-2 py-1 text-[11px] shrink-0 transition-colors ${
+              selectedAsnGeofence !== 'all'
+                ? 'border-amber-500/80 ring-1 ring-amber-500/30 text-amber-200'
+                : 'border-amber-800/70 text-slate-200'
+            }`}
+          >
+            <Ban className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+            <select
+              data-testid="top-asn-geofencing-filter-dropdown"
+              aria-label={t.threatCard.asnAll}
+              value={selectedAsnGeofence}
+              onChange={(e) => {
+                setSelectedAsnGeofence(e.target.value);
+                if (e.target.value !== 'all') {
+                  feedTableRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+              }}
+              className="bg-transparent text-slate-100 focus:outline-none cursor-pointer pr-1 max-w-[215px]"
+            >
+              <option value="all" className="bg-slate-950">
+                {t.threatCard.asnAll} ({iocs.length})
+              </option>
+              <option value="ALL_HIGH_RISK" className="bg-slate-950">
+                {t.threatCard.asnHighRiskOnly} ({asnGeofenceDropdownOptions.highRiskTotal})
+              </option>
+              <option value="REGION_EASTERN_EUROPE" className="bg-slate-950">
+                {lang === 'fr' ? 'ASN Haut Risque Europe de l’Est' : 'Eastern Europe High-Risk ASNs'} ({asnGeofenceDropdownOptions.easternEuropeTotal})
+              </option>
+              <option value="REGION_SOUTHEAST_ASIA" className="bg-slate-950">
+                {lang === 'fr' ? 'ASN Haut Risque Asie du Sud-Est' : 'Southeast Asia High-Risk ASNs'} ({asnGeofenceDropdownOptions.southeastAsiaTotal})
+              </option>
+              <optgroup
+                label={lang === 'fr' ? 'ASN Haut Risque Europe de l’Est' : 'Eastern Europe High-Risk ASNs'}
+                className="bg-slate-950 text-rose-300"
+              >
+                {asnGeofenceDropdownOptions.easternEuropeOptions.map((opt) => (
+                  <option key={opt.asn} value={opt.asn} className="bg-slate-950 text-slate-100">
+                    {opt.label} ({opt.count})
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup
+                label={lang === 'fr' ? 'ASN Haut Risque Asie du Sud-Est' : 'Southeast Asia High-Risk ASNs'}
+                className="bg-slate-950 text-amber-300"
+              >
+                {asnGeofenceDropdownOptions.southeastAsiaOptions.map((opt) => (
+                  <option key={opt.asn} value={opt.asn} className="bg-slate-950 text-slate-100">
+                    {opt.label} ({opt.count})
+                  </option>
+                ))}
+              </optgroup>
+            </select>
+            {selectedAsnGeofence !== 'all' && (
+              <button
+                type="button"
+                onClick={() => setSelectedAsnGeofence('all')}
+                aria-label={lang === 'fr' ? 'Réinitialiser le filtre géofencing ASN' : 'Clear ASN geofencing filter'}
+                className="text-amber-300 hover:text-amber-100 cursor-pointer"
+                title={lang === 'fr' ? 'Réinitialiser le filtre géofencing ASN' : 'Clear ASN geofencing filter'}
+              >
+                <X className="w-3 h-3" />
+              </button>
+            )}
+          </div>
+
+          {/* Top-Bar One-Click BGP RTBH (65535:666) & OpenBSD PF Persistent Table Generator */}
+          <button
+            type="button"
+            data-testid="top-generate-asn-pf-nft-btn"
+            onClick={() => setShowAsnRuleModal(true)}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-gradient-to-r from-rose-500/20 to-amber-500/20 hover:from-rose-500/30 hover:to-amber-500/30 border border-amber-400/60 text-amber-100 text-[11px] font-mono font-semibold whitespace-nowrap transition-colors cursor-pointer shrink-0"
+            title={
+              lang === 'fr'
+                ? 'Générer en 1 clic une annonce BGP RTBH (65535:666) et une table OpenBSD pf persistante pour tous les indicateurs du filtre ASN actif'
+                : 'Instantly generate a BGP Route-Based RTBH (65535:666) announcement and OpenBSD pf table entry for all indicators belonging to the selected ASN filter'
+            }
+          >
+            <Zap className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+            <span>
+              {asnFilterInput.trim()
+                ? `BGP RTBH + PF (${asnFilterInput.trim().toUpperCase()})`
+                : selectedAsnGeofence !== 'all'
+                  ? `BGP RTBH + PF (${selectedAsnGeofence})`
+                  : lang === 'fr'
+                    ? 'BGP RTBH + Table PF (ASN)'
+                    : 'BGP RTBH + OpenBSD PF'}
+            </span>
+          </button>
+
+          {/* Top-Bar One-Click Filtered IOCs CSV Audit Report Export */}
+          <button
+            type="button"
+            data-testid="top-export-filtered-iocs-csv-btn"
+            onClick={() => void handleExportCsvComplianceLog()}
+            disabled={filteredIocs.length === 0}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 disabled:opacity-40 border border-emerald-500/60 text-emerald-200 text-[11px] font-mono font-semibold whitespace-nowrap transition-colors cursor-pointer tabular-nums shrink-0"
+            title={
+              lang === 'fr'
+                ? 'Exporter les indicateurs filtrés dans un rapport CSV signé SHA-256 pour audit SOC hors ligne'
+                : 'Export currently filtered Threat Intelligence indicators into a SHA-256 sealed CSV report for offline SOC auditing'
+            }
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            <span>
+              {csvExportNotice
+                ? csvExportNotice
+                : lang === 'fr'
+                  ? `Export CSV (${filteredIocs.length})`
+                  : `Export CSV (${filteredIocs.length})`}
+            </span>
+          </button>
+
+          {/* Black Ops Active Defense Console Toggle */}
+          <button
+            type="button"
+            data-testid="toggle-black-ops-hud-btn"
+            aria-pressed={showBlackOpsHud}
+            onClick={() => setShowBlackOpsHud((prev) => !prev)}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer tabular-nums ${
+              showBlackOpsHud
+                ? 'bg-emerald-950/75 border-emerald-600/85 text-emerald-200 shadow-sm'
+                : 'bg-slate-950 border-slate-700 text-slate-300 hover:border-emerald-700/70 hover:text-emerald-200'
+            }`}
+            title={
+              lang === 'fr'
+                ? 'Afficher / masquer la console défensive Black Ops (EMCON, MITRE Engage, Sinkhole)'
+                : 'Toggle Black Ops Active Defense Console (EMCON, MITRE Engage, Covert Sinkhole)'
+            }
+          >
+            <EyeOff className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            <span>Black Ops</span>
+            {shadowSinkholedIds.size > 0 && (
+              <span className="text-[10px] text-emerald-300">({shadowSinkholedIds.size})</span>
+            )}
+          </button>
+
+          <div className="inline-flex items-center gap-2 whitespace-nowrap tabular-nums">
+            <span
+              key={`active-ioc-counter-${ingestWave}`}
+              data-testid="active-ioc-counter-badge"
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-mono transition-colors ${
+                newlyIngestedIds.size > 0
+                  ? 'bg-cyan-950/60 border-cyan-600/80 text-cyan-100 ioc-counter-badge-pulse'
+                  : 'bg-slate-950 border-slate-800 text-slate-300'
+              }`}
+            >
+              <span className="text-slate-400">
+                {lang === 'fr' ? 'Vue active :' : 'Active View:'}
+              </span>
+              <strong className="text-slate-100">
+                {filteredIocs.length} / {iocs.length}
+              </strong>
+              <span className="text-slate-400">IOCs</span>
+            </span>
+            {newlyIngestedIds.size > 0 && (
+              <span
+                key={`ingested-badge-${ingestWave}`}
+                data-testid="newly-ingested-counter-badge"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-cyan-950/85 border border-cyan-400 text-cyan-200 text-[11px] font-mono font-bold ioc-counter-badge-live"
+              >
+                +{newlyIngestedIds.size} {lang === 'fr' ? 'ingérés' : 'ingested'}
+              </span>
+            )}
+            <button
+              type="button"
+              data-testid="simulate-ioc-arrival-btn"
+              onClick={handleSimulateLiveIocArrival}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-950 hover:bg-cyan-950/60 border border-slate-700 hover:border-cyan-500/70 text-cyan-300 text-[10.5px] font-mono font-semibold transition-colors cursor-pointer"
+              title={
+                lang === 'fr'
+                  ? 'Ingérer un nouvel indicateur en direct pour observer l’animation slide-in et la pulsation lumineuse du compteur'
+                  : 'Ingest a live IOC to trigger the smooth slide-in arrival animation and glowing counter badge pulse'
+              }
+            >
+              <Radio className="w-3 h-3 text-cyan-400 shrink-0" />
+              <span>{lang === 'fr' ? '+ Simuler IOC' : '+ Ingest IOC'}</span>
+            </button>
+          </div>
           {(isolateHighCritical ||
+            selectedSeverity !== 'all' ||
             selectedClassification !== 'all' ||
+            selectedAsnGeofence !== 'all' ||
+            asnFilterInput.trim() !== '' ||
             selectedCountries.length > 0) && (
             <>
               <button
@@ -2578,23 +3720,40 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
                 }
                 className="px-2.5 py-1 rounded-md text-[11px] font-mono font-medium text-cyan-300 bg-cyan-950/50 hover:bg-cyan-950 border border-cyan-800/80 whitespace-nowrap transition-colors cursor-pointer"
               >
-                Jump to Feed
+                {lang === 'fr' ? 'Aller au flux' : 'Jump to Feed'}
               </button>
               <button
                 type="button"
                 onClick={() => {
                   setIsolateHighCritical(false);
+                  setSelectedSeverity('all');
                   setSelectedClassification('all');
+                  setSelectedAsnGeofence('all');
+                  setAsnFilterInput('');
                   setSelectedCountries([]);
                 }}
                 className="px-2 py-1 rounded-md text-[11px] font-mono text-slate-300 hover:text-slate-100 bg-slate-950 hover:bg-slate-800 border border-slate-800 whitespace-nowrap transition-colors cursor-pointer"
               >
-                Clear
+                {lang === 'fr' ? 'Effacer' : 'Clear'}
               </button>
             </>
           )}
         </div>
       </div>
+
+      {/* Black Ops Active Defense, MITRE Engage Deception & Covert Sinkhole Console */}
+      {showBlackOpsHud && (
+        <BlackOpsDefensiveHud
+          allIocs={iocs}
+          filteredIocs={filteredIocs}
+          shadowSinkholedIds={shadowSinkholedIds}
+          onToggleShadowSinkhole={handleToggleShadowSinkhole}
+          onBatchSinkholeCriticalHigh={handleBatchSinkholeCriticalHigh}
+          onClearAllSinkholes={handleClearAllSinkholes}
+          onTriggerDeceptionIoc={handleTriggerDeceptionIoc}
+          onClose={() => setShowBlackOpsHud(false)}
+        />
+      )}
 
       {/* Top Header */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -2708,6 +3867,159 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
               })}
           </div>
 
+          {/* Quick-Action Source ASN Filter Pill directly in ThreatIntelFeed Header */}
+          <div ref={headerAsnPillRef} className="relative">
+            <div
+              className={`inline-flex items-center rounded-full border text-xs font-mono transition-colors ${
+                asnFilterInput.trim()
+                  ? 'bg-indigo-950/80 border-indigo-500/80 text-indigo-100 shadow-sm shadow-indigo-500/20'
+                  : 'bg-slate-900 border-slate-700/90 text-slate-200 hover:border-indigo-500/60'
+              }`}
+            >
+              <button
+                type="button"
+                data-testid="header-quick-asn-filter-pill"
+                aria-haspopup="listbox"
+                aria-expanded={isHeaderAsnPillOpen}
+                onClick={() => setIsHeaderAsnPillOpen((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 pl-3 pr-2.5 py-1.5 whitespace-nowrap cursor-pointer tabular-nums"
+                title="Quick-action filter: isolate threat indicators by Source Autonomous System Number (ASN)"
+              >
+                <Network className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                <span className="text-slate-400">Source ASN:</span>
+                <span className="font-semibold text-indigo-200">
+                  {asnFilterInput.trim()
+                    ? asnFilterInput.trim().toUpperCase()
+                    : `All ASNs (${availableSourceAsns.length})`}
+                </span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform duration-150 ${
+                    isHeaderAsnPillOpen ? 'rotate-180 text-indigo-300' : ''
+                  }`}
+                />
+              </button>
+              {asnFilterInput.trim() && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setAsnFilterInput('');
+                    setHeaderAsnSearch('');
+                  }}
+                  aria-label="Clear source ASN filter"
+                  className="pr-2.5 pl-1 py-1.5 text-indigo-300 hover:text-white transition-colors cursor-pointer"
+                  title="Clear active ASN filter"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+
+            {isHeaderAsnPillOpen && (
+              <div
+                role="listbox"
+                aria-label="Filter indicators by Source ASN"
+                className="absolute left-0 mt-2 w-80 max-w-[92vw] z-50 rounded-xl border border-indigo-700/80 bg-slate-950/98 backdrop-blur-md shadow-2xl shadow-black/70 overflow-hidden"
+              >
+                <div className="p-2.5 border-b border-slate-800 space-y-2">
+                  <div className="flex items-center justify-between text-[11px] font-mono">
+                    <span className="text-indigo-300 font-bold uppercase tracking-wider flex items-center gap-1.5">
+                      <Network className="w-3.5 h-3.5" />
+                      Quick Source ASN Filter
+                    </span>
+                    <span className="text-slate-400 tabular-nums">
+                      {availableSourceAsns.length} active ASNs
+                    </span>
+                  </div>
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={headerAsnSearch}
+                      onChange={(e) => setHeaderAsnSearch(e.target.value)}
+                      placeholder="Search AS24940, AS49505, Hetzner..."
+                      className="w-full pl-8 pr-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs font-mono text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                    />
+                  </div>
+                </div>
+
+                <div className="max-h-72 overflow-y-auto divide-y divide-slate-800/70">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAsnFilterInput('');
+                      setIsHeaderAsnPillOpen(false);
+                    }}
+                    className={`w-full px-3 py-2 text-left text-xs font-mono flex items-center justify-between transition-colors cursor-pointer ${
+                      !asnFilterInput.trim()
+                        ? 'bg-indigo-950/60 text-indigo-200 font-semibold'
+                        : 'text-slate-300 hover:bg-slate-900'
+                    }`}
+                  >
+                    <span>All Source ASNs (Reset)</span>
+                    <span className="text-[11px] text-slate-400 tabular-nums">{iocs.length} IOCs</span>
+                  </button>
+
+                  {availableSourceAsns
+                    .filter((entry) => {
+                      const q = headerAsnSearch.trim().toLowerCase();
+                      if (!q) return true;
+                      return (
+                        entry.asnCode.toLowerCase().includes(q) ||
+                        entry.orgName.toLowerCase().includes(q) ||
+                        entry.country.toLowerCase().includes(q)
+                      );
+                    })
+                    .map((entry) => {
+                      const isSelected =
+                        asnFilterInput.trim().toUpperCase() === entry.asnCode;
+                      return (
+                        <button
+                          key={entry.asnCode}
+                          type="button"
+                          onClick={() => {
+                            setAsnFilterInput(isSelected ? '' : entry.asnCode);
+                            setIsHeaderAsnPillOpen(false);
+                          }}
+                          className={`w-full px-3 py-2 text-left text-xs font-mono flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                            isSelected
+                              ? 'bg-indigo-900/50 text-white'
+                              : 'text-slate-200 hover:bg-slate-900/90'
+                          }`}
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-bold text-indigo-300">{entry.asnCode}</span>
+                              <span className="text-[10px] text-slate-400 truncate">
+                                {entry.orgName}
+                              </span>
+                            </div>
+                            <div className="text-[10px] text-slate-500 flex items-center gap-2 mt-0.5 tabular-nums">
+                              <span>{entry.country}</span>
+                              <span aria-hidden="true">·</span>
+                              <span className={entry.scoreTextClass}>
+                                Rep {entry.reputationScore}/100
+                              </span>
+                            </div>
+                          </div>
+                          <div className="shrink-0 text-right tabular-nums">
+                            <div className="text-[11px] font-bold text-slate-100">
+                              {entry.count} IOC{entry.count === 1 ? '' : 's'}
+                            </div>
+                            {entry.criticalHighCount > 0 && (
+                              <div className="text-[10px] text-rose-400">
+                                {entry.criticalHighCount} crit/high
+                              </div>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
+                </div>
+              </div>
+            )}
+          </div>
+
           <button
             type="button"
             onClick={() => void handleRefreshFeeds(true)}
@@ -2746,23 +4058,44 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
             {liveFeedMeta ? ` · ${liveFeedMeta.otxMode === 'live' ? 'LIVE' : 'SYNC'}` : ''}
           </button>
 
-          <button
-            type="button"
-            data-testid="export-threat-intel-csv-btn"
-            onClick={() => void handleExportCsvComplianceLog()}
-            disabled={filteredIocs.length === 0}
-            className="px-3 py-1.5 text-xs font-mono font-semibold text-emerald-300 bg-emerald-950/60 hover:bg-emerald-900/70 disabled:opacity-40 border border-emerald-800 rounded-lg flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
-            title="Export currently filtered Threat Intelligence IOCs as a SHA-256 verified CSV compliance log for incident reporting"
-          >
-            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-            <span className="tabular-nums">
-              {csvExportNotice
-                ? csvExportNotice
-                : selectedTheater === 'all'
-                  ? `Export CSV Compliance Log (${filteredIocs.length})`
-                  : `Export CSV Log · ${selectedTheater} (${filteredIocs.length})`}
-            </span>
-          </button>
+          {/* SOC Operator Audit Header + Audited CSV Export Control Group */}
+          <div className="inline-flex items-stretch rounded-lg border border-emerald-800/90 bg-emerald-950/60 overflow-hidden text-xs font-mono">
+            <label
+              htmlFor="soc-operator-audit-input"
+              className="inline-flex items-center gap-1.5 px-2 py-1.5 bg-slate-950/90 border-r border-emerald-800/70 text-[11px] text-emerald-300"
+              title="SOC Operator Identity embedded inside the timestamped CSV audit metadata header"
+            >
+              <UserCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              <span className="hidden sm:inline text-slate-400">SOC Op:</span>
+              <input
+                id="soc-operator-audit-input"
+                data-testid="soc-operator-audit-input"
+                type="text"
+                value={socAuditOperatorId}
+                onChange={(e) => setSocAuditOperatorId(e.target.value)}
+                placeholder={resolvedSocOperator.displayName.slice(0, 18)}
+                aria-label="SOC Operator identity for CSV audit metadata header"
+                className="w-28 bg-transparent text-emerald-200 placeholder-slate-500 focus:outline-none text-[11px]"
+              />
+            </label>
+            <button
+              type="button"
+              data-testid="export-threat-intel-csv-btn"
+              onClick={() => void handleExportCsvComplianceLog()}
+              disabled={filteredIocs.length === 0}
+              className="px-3 py-1.5 text-xs font-mono font-semibold text-emerald-300 hover:bg-emerald-900/70 disabled:opacity-40 flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
+              title="Export filtered Threat Intelligence IOCs as a SHA-256 verified CSV report with a timestamped SOC Operator Audit Metadata Header"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              <span className="tabular-nums">
+                {csvExportNotice
+                  ? csvExportNotice
+                  : selectedTheater === 'all'
+                    ? `Export Audited CSV (${filteredIocs.length})`
+                    : `Export CSV · ${selectedTheater} (${filteredIocs.length})`}
+              </span>
+            </button>
+          </div>
 
           <div className="inline-flex items-stretch rounded-lg border border-indigo-700/80 bg-indigo-950/70 overflow-hidden text-xs font-mono">
             <select
@@ -2843,6 +4176,51 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
 
           <button
             type="button"
+            role="switch"
+            aria-checked={isAllHighRiskRegionsBanned}
+            data-testid="instant-high-risk-asn-ban-toggle"
+            onClick={handleToggleAllHighRiskAsnBan}
+            className={`px-3 py-1.5 rounded-lg border text-xs font-mono font-semibold inline-flex items-center gap-2 whitespace-nowrap transition-colors cursor-pointer ${
+              isAllHighRiskRegionsBanned
+                ? 'bg-rose-600 hover:bg-rose-500 border-rose-400 text-white shadow-sm'
+                : isAnyHighRiskRegionBanned
+                  ? 'bg-amber-950/80 hover:bg-amber-900/80 border-amber-600 text-amber-200'
+                  : 'bg-slate-900 hover:bg-slate-800 border-rose-700/80 text-rose-200'
+            }`}
+            title="One-click toggle to instantly ban or unban high-risk Autonomous System Numbers (ASNs) from Eastern Europe and Southeast Asia across all perimeter firewalls"
+          >
+            <Ban className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              {isAllHighRiskRegionsBanned
+                ? `High-Risk ASNs Banned (${blockedGeofenceAsns.length})`
+                : isAnyHighRiskRegionBanned
+                  ? `Partial Region Ban (${blockedGeofenceAsns.length} ASNs)`
+                  : 'Instant Ban High-Risk ASNs'}
+            </span>
+            <span
+              aria-hidden="true"
+              className={`w-7 h-4 rounded-full p-0.5 flex items-center transition-colors shrink-0 ${
+                isAllHighRiskRegionsBanned
+                  ? 'bg-rose-950/70 justify-end'
+                  : isAnyHighRiskRegionBanned
+                    ? 'bg-amber-700/60 justify-center'
+                    : 'bg-slate-800 justify-start'
+              }`}
+            >
+              <span
+                className={`w-3 h-3 rounded-full ${
+                  isAllHighRiskRegionsBanned
+                    ? 'bg-white'
+                    : isAnyHighRiskRegionBanned
+                      ? 'bg-amber-300'
+                      : 'bg-slate-400'
+                }`}
+              />
+            </span>
+          </button>
+
+          <button
+            type="button"
             onClick={handleExportJson}
             className="px-3.5 py-1.5 text-xs font-mono font-bold text-slate-950 bg-cyan-400 hover:bg-cyan-300 rounded-lg shadow-sm flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
           >
@@ -2852,12 +4230,133 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
         </div>
       </div>
 
+      {/* Live Severity Breakdown Recharts Donut Chart & Dedicated Originating ASN Filter */}
+      <ThreatSeverityDonutAndAsnFilterBar
+        allIocs={iocs}
+        filteredIocs={filteredIocs}
+        selectedSeverity={selectedSeverity}
+        onSelectSeverity={(nextSev) => handleSeverityFilterChange(nextSev, false)}
+        asnFilterInput={asnFilterInput}
+        onAsnFilterInputChange={setAsnFilterInput}
+        newlyIngestedCount={newlyIngestedIds.size}
+        ingestWave={ingestWave}
+        onJumpToFeed={() =>
+          feedTableRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        }
+        onEnforceAsnTargets={(targets, asnSummary) => {
+          targets.forEach((ioc) => {
+            handleFallbackAddDeny({
+              indicator: ioc.indicatorValue,
+              type: 'IPv4',
+              severity: ioc.severity === 'low' ? 'medium' : ioc.severity,
+              reason: `ZeroTrustBSD CE openbgpd/PF ASN Filter (${asnSummary}): ${ioc.threatActor}`,
+            });
+          });
+        }}
+      />
+
+      {/* Red Team, Purple Team & Blue Team Adversarial Graphics Studio */}
+      <TriTeamAdversarialGraphicsStudio
+        iocs={filteredIocs}
+        syncedBriefCount={triTeamBriefs.length}
+        activeAsnLabel={
+          asnFilterInput.trim() ||
+          (selectedAsnGeofence !== 'all' ? selectedAsnGeofence : undefined)
+        }
+      />
+
+      {/* Quick-Action High-Risk Region ASN Instant Ban Control Strip */}
+      <div
+        className={`rounded-xl border px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3 transition-colors ${
+          isAnyHighRiskRegionBanned
+            ? 'bg-rose-950/30 border-rose-700/80'
+            : 'bg-slate-900 border-slate-800'
+        }`}
+      >
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+          <div className="inline-flex items-center gap-2 font-semibold text-slate-100">
+            <Ban className={`w-4 h-4 shrink-0 ${isAnyHighRiskRegionBanned ? 'text-rose-400' : 'text-slate-400'}`} />
+            <span>High-Risk Region ASN Quick-Ban</span>
+          </div>
+          <span className="text-slate-600" aria-hidden="true">·</span>
+          <span className="font-mono text-[11px] text-slate-300 tabular-nums">
+            {isAnyHighRiskRegionBanned
+              ? `ACTIVE: ${blockedGeofenceAsns.length} ASNs (${blockedGeofenceAsns.reduce((s, a) => s + a.samplePrefixes.length, 0)} CIDR prefixes) enforced on ${Math.max(1, firewalls.length)} perimeter firewalls`
+              : `STANDBY: ${INITIAL_HIGH_RISK_EE_SEA_ASNS.length} high-risk ASNs armed for instant BGP RTBH / firewall drop`}
+          </span>
+          {instantAsnBanBanner && (
+            <>
+              <span className="text-slate-600" aria-hidden="true">·</span>
+              <span className="font-mono text-[11px] text-cyan-300 tabular-nums">
+                Last sync {instantAsnBanBanner.timestampUtc} ({instantAsnBanBanner.regionsLabel})
+              </span>
+            </>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] shrink-0">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={highRiskRegionBan.EASTERN_EUROPE}
+            data-testid="quick-ban-eastern-europe-asns"
+            onClick={() => handleToggleSingleRegionAsnBan('EASTERN_EUROPE')}
+            className={`px-2.5 py-1.5 rounded-lg border inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
+              highRiskRegionBan.EASTERN_EUROPE
+                ? 'bg-rose-600/90 border-rose-400 text-white font-semibold'
+                : 'bg-slate-950 hover:bg-slate-800 border-slate-700 text-slate-300'
+            }`}
+          >
+            <span>
+              Eastern Europe ({INITIAL_HIGH_RISK_EE_SEA_ASNS.filter((a) => a.region === 'EASTERN_EUROPE').length} ASNs)
+            </span>
+            <span className="text-[10px] opacity-90">
+              {highRiskRegionBan.EASTERN_EUROPE ? 'BANNED' : 'OFF'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={highRiskRegionBan.SOUTHEAST_ASIA}
+            data-testid="quick-ban-southeast-asia-asns"
+            onClick={() => handleToggleSingleRegionAsnBan('SOUTHEAST_ASIA')}
+            className={`px-2.5 py-1.5 rounded-lg border inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
+              highRiskRegionBan.SOUTHEAST_ASIA
+                ? 'bg-amber-600/90 border-amber-400 text-slate-950 font-semibold'
+                : 'bg-slate-950 hover:bg-slate-800 border-slate-700 text-slate-300'
+            }`}
+          >
+            <span>
+              Southeast Asia ({INITIAL_HIGH_RISK_EE_SEA_ASNS.filter((a) => a.region === 'SOUTHEAST_ASIA').length} ASNs)
+            </span>
+            <span className="text-[10px] opacity-90">
+              {highRiskRegionBan.SOUTHEAST_ASIA ? 'BANNED' : 'OFF'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleToggleAllHighRiskAsnBan}
+            className={`px-3 py-1.5 rounded-lg border font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+              isAllHighRiskRegionsBanned
+                ? 'bg-slate-950 hover:bg-slate-800 border-slate-700 text-slate-200'
+                : 'bg-rose-500 hover:bg-rose-400 border-rose-400 text-slate-950'
+            }`}
+          >
+            {isAllHighRiskRegionsBanned ? 'Lift All Region Bans' : 'Ban All High-Risk ASNs'}
+          </button>
+        </div>
+      </div>
+
       {/* BlackOps Graphic-First ASN Geofencing & Threat Intel Telemetry HUD */}
       {(() => {
         const eeBlocked = blockedGeofenceAsns.filter((a) => a.region === 'EASTERN_EUROPE');
         const seaBlocked = blockedGeofenceAsns.filter((a) => a.region === 'SOUTHEAST_ASIA');
         const totalCidrs = blockedGeofenceAsns.reduce((s, a) => s + a.samplePrefixes.length, 0);
-        const topRiskAsns = [...blockedGeofenceAsns].sort((a, b) => b.abuseScore - a.abuseScore).slice(0, 4);
+        const topRiskSource =
+          blockedGeofenceAsns.length > 0 ? blockedGeofenceAsns : INITIAL_HIGH_RISK_EE_SEA_ASNS;
+        const topRiskAsns = [...topRiskSource].sort((a, b) => b.abuseScore - a.abuseScore).slice(0, 4);
 
         const sourceCounts = [
           { label: 'MISP', count: iocs.filter((i) => i.feedSource === 'MISP CIRCL').length, color: '#22d3ee' },
@@ -2944,7 +4443,13 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
             <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col justify-between gap-2">
               <div className="flex items-center justify-between text-[11px]">
                 <span className="font-sans text-slate-400">Peak Abuse ASNs</span>
-                <span className="text-rose-400 font-semibold tabular-nums">Auto-Drop</span>
+                <span
+                  className={`font-semibold tabular-nums ${
+                    isAnyHighRiskRegionBanned ? 'text-rose-400' : 'text-slate-400'
+                  }`}
+                >
+                  {isAnyHighRiskRegionBanned ? 'Auto-Drop' : 'Armed'}
+                </span>
               </div>
               <div className="space-y-1.5">
                 {topRiskAsns.map((asn) => (
@@ -3238,7 +4743,19 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-300 tabular-nums">
             <span className="inline-flex items-center gap-1.5 text-emerald-400 font-semibold">
               <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-              <span>Incident Compliance CSV Generated</span>
+              <span>SOC Audited CSV Generated</span>
+            </span>
+            <span className="text-slate-600" aria-hidden="true">·</span>
+            <span>
+              Operator: <strong className="text-emerald-200">{csvExportReceipt.operatorIdentity}</strong>
+            </span>
+            <span className="text-slate-600" aria-hidden="true">·</span>
+            <span>
+              UTC: <strong className="text-slate-100">{csvExportReceipt.exportedAtUtc.replace('T', ' ').slice(0, 19)}Z</strong>
+            </span>
+            <span className="text-slate-600" aria-hidden="true">·</span>
+            <span>
+              ASN Scope: <strong className="text-indigo-300">{csvExportReceipt.activeAsnScope}</strong>
             </span>
             <span className="text-slate-600" aria-hidden="true">·</span>
             <span>
@@ -3249,7 +4766,7 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
               Records: <strong className="text-emerald-300">{csvExportReceipt.count} IOCs</strong>
             </span>
             <span className="text-slate-600" aria-hidden="true">·</span>
-            <span>
+            <span title={csvExportReceipt.sha256Full}>
               SHA-256: <strong className="text-cyan-300">{csvExportReceipt.sha256Short}</strong>
             </span>
           </div>
@@ -3374,6 +4891,18 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
           </span>
         </div>
       )}
+
+      {/* INTERACTIVE D3 GEODESIC ARC VISUALIZER: SOURCE ASNs -> DESTINATION OPENBSD/FREEBSD FIREWALLS */}
+      <ThreatAsnToBsdArcVisualizerD3
+        filteredIocs={filteredIocs}
+        firewalls={firewalls}
+        activeAsnFilter={asnFilterInput}
+        onSelectAsnFilter={(asn) => {
+          setAsnFilterInput(asn);
+          setSelectedAsnGeofence('all');
+        }}
+        onQuarantineIp={onQuarantineIp}
+      />
 
       {/* FACTUAL GLOBAL THREAT MAP, ATTACK VECTOR ARCS & VISUAL TELEMETRY GRAPHICS */}
       <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-sm space-y-4">
@@ -4439,6 +5968,7 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
                 <option value="critical">Critical</option>
                 <option value="high">High</option>
                 <option value="medium">Medium</option>
+                <option value="low">Low</option>
               </select>
             </div>
 
@@ -4508,18 +6038,30 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
                 Sort:
               </span>
               <select
-                aria-label="Sort active IOCs by region, severity, or confidence"
+                aria-label="Sort active IOCs by AS Number, country, region, severity, or confidence"
                 value={regionSortOrder}
                 onChange={(e) =>
                   setRegionSortOrder(
-                    e.target.value as 'region_asc' | 'region_desc' | 'severity' | 'confidence'
+                    e.target.value as
+                      | 'region_asc'
+                      | 'region_desc'
+                      | 'asn_asc'
+                      | 'asn_desc'
+                      | 'country_asc'
+                      | 'country_desc'
+                      | 'severity'
+                      | 'confidence'
                   )
                 }
                 className="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-cyan-500 font-mono cursor-pointer"
               >
+                <option value="severity">Severity (Critical First)</option>
+                <option value="asn_asc">AS Number (Low → High)</option>
+                <option value="asn_desc">AS Number (High → Low)</option>
+                <option value="country_asc">Origin Country (A → Z)</option>
+                <option value="country_desc">Origin Country (Z → A)</option>
                 <option value="region_asc">Region / Theater (A → Z)</option>
                 <option value="region_desc">Region / Theater (Z → A)</option>
-                <option value="severity">Severity (Critical First)</option>
                 <option value="confidence">Confidence Score (High → Low)</option>
               </select>
             </div>
@@ -4531,7 +6073,7 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
-                placeholder="Search IP, ASN, threat actor, CVE, city..."
+                placeholder="Search IP, threat actor, CVE, city..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-9 pr-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500"
@@ -4542,8 +6084,11 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
               selectedSeverity !== 'all' ||
               selectedTheater !== 'all' ||
               selectedCountries.length > 0 ||
+              selectedAsnGeofence !== 'all' ||
               isolateHighCritical ||
               selectedClassification !== 'all' ||
+              asnFilterInput.trim() !== '' ||
+              asnCountryQuickFilter.trim() !== '' ||
               searchTerm.trim() !== '') && (
               <button
                 type="button"
@@ -4552,8 +6097,11 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
                   setSelectedSeverity('all');
                   setSelectedTheater('all');
                   setSelectedCountries([]);
+                  setSelectedAsnGeofence('all');
                   setIsolateHighCritical(false);
                   setSelectedClassification('all');
+                  setAsnFilterInput('');
+                  setAsnCountryQuickFilter('');
                   setSearchTerm('');
                 }}
                 className="px-2.5 py-1.5 text-xs font-mono text-slate-300 hover:text-slate-100 bg-slate-950 hover:bg-slate-800 border border-slate-800 rounded-lg whitespace-nowrap transition-colors cursor-pointer"
@@ -4567,11 +6115,11 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
               onClick={() => void handleExportCsvComplianceLog()}
               disabled={filteredIocs.length === 0}
               className="px-3 py-1.5 text-xs font-mono font-semibold text-emerald-300 bg-emerald-950/60 hover:bg-emerald-900/70 disabled:opacity-40 border border-emerald-800 rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
-              title="Download filtered ThreatIntelFeed items as a CSV compliance log for incident reporting"
+              title={`Download filtered ThreatIntelFeed items as a CSV compliance report signed by ${resolvedSocOperator.displayName} with a timestamped SOC operator audit metadata header`}
             >
               <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
               <span className="tabular-nums">
-                {csvExportNotice ? csvExportNotice : `Export CSV Log (${filteredIocs.length})`}
+                {csvExportNotice ? csvExportNotice : `Export Audited CSV (${filteredIocs.length})`}
               </span>
             </button>
 
@@ -4591,6 +6139,513 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
             </button>
           </div>
         </div>
+
+        {/* Saved Threat Watchlists & Shift Export Presets (JSON / CEF / STIX 2.1) */}
+        <SavedThreatWatchlistPresetsBar
+          allIocs={watchlistComparableIocs}
+          currentAsnCountryFilter={asnCountryQuickFilter}
+          currentSearchTerm={searchTerm}
+          currentSeverity={selectedSeverity}
+          onApplyPreset={(preset) => {
+            setSelectedSeverity(preset.severity);
+            setAsnCountryQuickFilter(preset.asnCountryFilter);
+            setSearchTerm(preset.searchTerm);
+          }}
+        />
+
+        {/* Automated SOAR Response Playbook Live Trigger (eBPF XDP + OpenBSD PF + Netcool/Splunk/CISO Assistant) */}
+        <AutomatedSoarResponsePlaybookPanel
+          compact
+          externalTriggerIoc={latestAutoSoarCandidate}
+          onQuarantineIp={onQuarantineIp}
+          onBlockPerimeterFirewall={(entry) =>
+            onAddToGlobalDenyList?.({
+              indicator: entry.indicator,
+              type: 'IPv4',
+              severity: entry.severity,
+              reason: entry.reason,
+            })
+          }
+        />
+
+        {/* Quick-Action ASN Rate-Limiting Rule Builder (OpenBSD PF & Linux nftables) */}
+        <AsnFirewallRateLimitRuleBuilder
+          feedAsns={feedAsnCandidates}
+          onPushToDenyList={onAddToGlobalDenyList}
+        />
+
+        {/* Dedicated Quick-Search & Instant Sort Bar for AS Number & Originating Country */}
+        <div className="pt-3 border-t border-slate-800/80 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+            {/* Dedicated Autonomous System Number (ASN) Filter Input */}
+            <div className="relative min-w-[210px] max-w-[260px] flex-1">
+              <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[10px] font-mono font-bold text-cyan-300 bg-cyan-950/80 border border-cyan-800/80 px-1.5 py-0.5 rounded pointer-events-none">
+                ASN
+              </span>
+              <input
+                type="text"
+                data-testid="toolbar-asn-filter-input"
+                aria-label={
+                  lang === 'fr'
+                    ? 'Filtrer par Numéro de Système Autonome (ASN)'
+                    : 'Filter by Autonomous System Number (ASN)'
+                }
+                placeholder={lang === 'fr' ? 'ex. AS24940, 16509...' : 'e.g. AS24940, 16509...'}
+                value={asnFilterInput}
+                onChange={(e) => setAsnFilterInput(e.target.value)}
+                className={`w-full bg-slate-950 border rounded-lg pl-12 pr-8 py-1.5 text-xs font-mono text-slate-100 placeholder-slate-500 focus:outline-none transition-colors ${
+                  asnFilterInput.trim()
+                    ? 'border-cyan-400 ring-1 ring-cyan-500/35'
+                    : 'border-cyan-800/70 focus:border-cyan-400'
+                }`}
+              />
+              {asnFilterInput && (
+                <button
+                  type="button"
+                  onClick={() => setAsnFilterInput('')}
+                  aria-label={lang === 'fr' ? 'Effacer le filtre ASN' : 'Clear ASN filter'}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            <div className="relative flex-1 min-w-[230px] max-w-sm">
+              <Network className="w-3.5 h-3.5 text-cyan-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                data-testid="asn-country-quick-search-input"
+                aria-label={t.threatCard.quickSearchPlaceholder}
+                placeholder={t.threatCard.quickSearchPlaceholder}
+                value={asnCountryQuickFilter}
+                onChange={(e) => setAsnCountryQuickFilter(e.target.value)}
+                className="w-full bg-slate-950 border border-cyan-800/70 focus:border-cyan-400 rounded-lg pl-9 pr-8 py-1.5 text-xs font-mono text-slate-100 placeholder-slate-500 focus:outline-none transition-colors"
+              />
+              {asnCountryQuickFilter && (
+                <button
+                  type="button"
+                  onClick={() => setAsnCountryQuickFilter('')}
+                  aria-label="Clear ASN and country quick filter"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            {/* Dedicated ZeroTrustBSD Severity Filter Dropdown */}
+            <ZeroTrustBsdSeverityDropdown
+              testId="severity-filter-dropdown"
+              align="left"
+              value={selectedSeverity}
+              onChange={(nextSev) => handleSeverityFilterChange(nextSev, false)}
+              iocs={iocs}
+              isolatedIocs={filteredIocs}
+              onEnforceIsolatedBatch={
+                onAddToGlobalDenyList
+                  ? (targets) => {
+                      targets.forEach((ioc) => {
+                        onAddToGlobalDenyList({
+                          indicator: ioc.indicatorValue,
+                          type: 'IPv4',
+                          severity: ioc.severity === 'low' ? 'medium' : ioc.severity,
+                          reason: `ZeroTrustBSD Severity Isolation (${ioc.severity.toUpperCase()}): ${ioc.threatActor}`,
+                        });
+                      });
+                    }
+                  : undefined
+              }
+            />
+
+            {/* Quick-Action ASN Geofencing Filter Dropdown */}
+            <div
+              className={`inline-flex items-center gap-1.5 bg-slate-950 border rounded-lg px-2.5 py-1 font-mono text-xs shrink-0 transition-colors ${
+                selectedAsnGeofence !== 'all'
+                  ? 'border-amber-500/80 ring-1 ring-amber-500/30'
+                  : 'border-amber-800/70'
+              }`}
+            >
+              <Ban className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <select
+                data-testid="asn-geofencing-filter-dropdown"
+                aria-label={t.threatCard.asnAll}
+                value={selectedAsnGeofence}
+                onChange={(e) => setSelectedAsnGeofence(e.target.value)}
+                className="bg-transparent text-slate-100 focus:outline-none cursor-pointer pr-1 max-w-[255px]"
+              >
+                <option value="all" className="bg-slate-950">
+                  {t.threatCard.asnAll} ({iocs.length})
+                </option>
+                <option value="ALL_HIGH_RISK" className="bg-slate-950">
+                  {t.threatCard.asnHighRiskOnly} ({asnGeofenceDropdownOptions.highRiskTotal})
+                </option>
+                <option value="REGION_EASTERN_EUROPE" className="bg-slate-950">
+                  {lang === 'fr' ? 'ASN Haut Risque Europe de l’Est' : 'Eastern Europe High-Risk ASNs'} ({asnGeofenceDropdownOptions.easternEuropeTotal})
+                </option>
+                <option value="REGION_SOUTHEAST_ASIA" className="bg-slate-950">
+                  {lang === 'fr' ? 'ASN Haut Risque Asie du Sud-Est' : 'Southeast Asia High-Risk ASNs'} ({asnGeofenceDropdownOptions.southeastAsiaTotal})
+                </option>
+                <optgroup
+                  label={lang === 'fr' ? 'ASN Haut Risque Europe de l’Est' : 'Eastern Europe High-Risk ASNs'}
+                  className="bg-slate-950 text-rose-300"
+                >
+                  {asnGeofenceDropdownOptions.easternEuropeOptions.map((opt) => (
+                    <option key={opt.asn} value={opt.asn} className="bg-slate-950 text-slate-100">
+                      {opt.label} ({opt.count})
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup
+                  label={lang === 'fr' ? 'ASN Haut Risque Asie du Sud-Est' : 'Southeast Asia High-Risk ASNs'}
+                  className="bg-slate-950 text-amber-300"
+                >
+                  {asnGeofenceDropdownOptions.southeastAsiaOptions.map((opt) => (
+                    <option key={opt.asn} value={opt.asn} className="bg-slate-950 text-slate-100">
+                      {opt.label} ({opt.count})
+                    </option>
+                  ))}
+                </optgroup>
+                {asnGeofenceDropdownOptions.extraLiveAsns.length > 0 && (
+                  <optgroup
+                    label={lang === 'fr' ? 'Autres ASN observés dans le flux' : 'Other Observed Feed ASNs'}
+                    className="bg-slate-950 text-cyan-300"
+                  >
+                    {asnGeofenceDropdownOptions.extraLiveAsns.map((opt) => (
+                      <option key={opt.asn} value={opt.asn} className="bg-slate-950 text-slate-100">
+                        {opt.label} ({opt.count})
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+              </select>
+              {selectedAsnGeofence !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedAsnGeofence('all')}
+                  aria-label={lang === 'fr' ? 'Réinitialiser le filtre géofencing ASN' : 'Clear ASN geofencing filter'}
+                  className="text-amber-300 hover:text-amber-100 cursor-pointer"
+                  title={lang === 'fr' ? 'Réinitialiser le filtre géofencing ASN' : 'Clear ASN geofencing filter'}
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+
+            <div className="inline-flex items-center gap-1 p-0.5 bg-slate-950 border border-slate-800 rounded-lg font-mono text-[11px]">
+              <button
+                type="button"
+                onClick={() =>
+                  setRegionSortOrder((prev) => (prev === 'asn_asc' ? 'asn_desc' : 'asn_asc'))
+                }
+                className={`px-2.5 py-1 rounded-md inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
+                  regionSortOrder === 'asn_asc' || regionSortOrder === 'asn_desc'
+                    ? 'bg-cyan-500/20 text-cyan-300 font-semibold border border-cyan-500/40'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <ArrowUpDown className="w-3 h-3" />
+                <span>ASN {regionSortOrder === 'asn_desc' ? 'Z→A' : 'A→Z'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setRegionSortOrder((prev) => (prev === 'country_asc' ? 'country_desc' : 'country_asc'))
+                }
+                className={`px-2.5 py-1 rounded-md inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
+                  regionSortOrder === 'country_asc' || regionSortOrder === 'country_desc'
+                    ? 'bg-cyan-500/20 text-cyan-300 font-semibold border border-cyan-500/40'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <Flag className="w-3 h-3" />
+                <span>{t.threatCard.countrySortLabel} {regionSortOrder === 'country_desc' ? 'Z→A' : 'A→Z'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setRegionSortOrder('severity')}
+                className={`px-2.5 py-1 rounded-md whitespace-nowrap transition-colors cursor-pointer ${
+                  regionSortOrder === 'severity'
+                    ? 'bg-rose-500/20 text-rose-300 font-semibold border border-rose-500/40'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {t.threatCard.severitySortLabel}
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] shrink-0">
+            <button
+              type="button"
+              data-testid="quick-generate-asn-pf-nft-btn"
+              onClick={() => setShowAsnRuleModal(true)}
+              className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-rose-600/90 to-amber-600/90 hover:from-rose-500 hover:to-amber-500 border border-amber-400/60 text-white font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer shadow-sm"
+              title="One-click BGP Route-Based RTBH (65535:666) + OpenBSD pf table generator for all indicators belonging to the currently selected ASN filter"
+            >
+              <Zap className="w-3.5 h-3.5 text-amber-200 shrink-0" />
+              <span>
+                {asnFilterInput.trim()
+                  ? `BGP RTBH + PF (${asnFilterInput.trim().toUpperCase()})`
+                  : selectedAsnGeofence !== 'all'
+                    ? `BGP RTBH + PF (${selectedAsnGeofence})`
+                    : lang === 'fr'
+                      ? 'Générer BGP RTBH + PF'
+                      : 'Generate BGP RTBH + OpenBSD PF'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="quick-export-filtered-iocs-csv-btn"
+              onClick={() => void handleExportCsvComplianceLog()}
+              disabled={filteredIocs.length === 0}
+              className="px-3 py-1.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 disabled:opacity-40 text-slate-950 font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer tabular-nums"
+              title={
+                lang === 'fr'
+                  ? 'Télécharger un rapport CSV complet des indicateurs filtrés avec empreinte SHA-256 pour audit SOC hors ligne'
+                  : 'Download a SHA-256 attested CSV audit report of all currently filtered Threat Intelligence indicators for offline SOC auditing'
+              }
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
+              <span>
+                {csvExportNotice
+                  ? csvExportNotice
+                  : lang === 'fr'
+                    ? `Exporter Rapport CSV (${filteredIocs.length})`
+                    : `Export CSV Report (${filteredIocs.length})`}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="quick-export-filtered-iocs-json-btn"
+              onClick={() => void handleQuickExportFilteredIocsJson()}
+              disabled={filteredIocs.length === 0}
+              className="px-3 py-1.5 rounded-lg bg-cyan-400 hover:bg-cyan-300 disabled:opacity-40 text-slate-950 font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer tabular-nums"
+              title="Package all currently filtered threat intelligence indicators directly into a downloadable JSON payload"
+            >
+              <FileJson className="w-3.5 h-3.5 shrink-0" />
+              <span>
+                {quickJsonExportNotice
+                  ? quickJsonExportNotice
+                  : lang === 'fr'
+                    ? `Export Rapide JSON (${filteredIocs.length})`
+                    : `Quick Export JSON (${filteredIocs.length})`}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="broadcast-filtered-iocs-tri-team-btn"
+              onClick={() => {
+                const payload = filteredIocs.slice(0, 12).map((item) => {
+                  const origin = getIocThreatActorOrigin(item);
+                  return buildTriTeamBriefFromIoc(item, {
+                    autoSynced: false,
+                    countryLabel: item.geolocation?.country || origin.country,
+                    countryCode: item.geolocation?.countryCode || origin.countryCode,
+                    asnLabel: item.geolocation?.asn || t.threatCard.unattributedAsn,
+                  });
+                });
+                syncBatchToTriTeams(payload);
+                setTriTeamBroadcastNotice(`${payload.length} → R/B/P`);
+                setTimeout(() => setTriTeamBroadcastNotice(null), 2400);
+              }}
+              disabled={filteredIocs.length === 0}
+              className="px-2.5 py-1.5 rounded-lg bg-purple-950/70 hover:bg-purple-900/80 disabled:opacity-40 border border-purple-700/80 text-purple-200 font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer tabular-nums"
+              title={t.threatCard.broadcastTeamsBtn}
+            >
+              <Radio className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+              <span>
+                {triTeamBroadcastNotice
+                  ? `${t.threatCard.teamsSyncedBtn} (${triTeamBroadcastNotice})`
+                  : `${t.threatCard.broadcastTeamsBtn} (${Math.min(filteredIocs.length, 12)})`}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="toggle-auto-sync-tri-teams-btn"
+              onClick={() => setAutoSyncTriTeams((prev) => !prev)}
+              className={`px-2.5 py-1.5 rounded-lg border font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer tabular-nums ${
+                autoSyncTriTeams
+                  ? 'bg-emerald-950/60 border-emerald-700/80 text-emerald-300'
+                  : 'bg-slate-950 border-slate-700 text-slate-400 hover:text-slate-200'
+              }`}
+              title={`${triTeamBriefs.length} ${t.threatCard.triTeamLiveCountLabel}`}
+            >
+              <Activity className="w-3.5 h-3.5 shrink-0" />
+              <span>
+                {t.threatCard.autoSyncTeamsLabel} ({triTeamBriefs.length})
+              </span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="simulate-high-sev-arrival-btn"
+              onClick={handleSimulateHighSeverityArrival}
+              className="px-2.5 py-1.5 rounded-lg bg-rose-950/70 hover:bg-rose-900/80 border border-rose-700/80 text-rose-200 font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
+              title={
+                lang === 'fr'
+                  ? 'Simuler l’arrivée en direct d’un indicateur Critique/Élevé pour prévisualiser l’animation'
+                  : 'Simulate a live incoming critical/high severity indicator to preview smooth entrance and border pulse'
+              }
+            >
+              <ShieldAlert className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+              <span>{lang === 'fr' ? 'Simuler Alerte Critique' : 'Simulate High-Sev Arrival'}</span>
+            </button>
+
+            <div className="inline-flex items-center p-0.5 bg-slate-950 border border-slate-800 rounded-lg">
+              <button
+                type="button"
+                onClick={() => setFeedDisplayMode('cards')}
+                className={`px-2.5 py-1 rounded-md whitespace-nowrap transition-colors cursor-pointer ${
+                  feedDisplayMode === 'cards'
+                    ? 'bg-slate-800 text-cyan-300 font-semibold'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {lang === 'fr' ? `Cartes Flux (${filteredIocs.length})` : `Feed Cards (${filteredIocs.length})`}
+              </button>
+              <button
+                type="button"
+                onClick={() => setFeedDisplayMode('table')}
+                className={`px-2.5 py-1 rounded-md whitespace-nowrap transition-colors cursor-pointer ${
+                  feedDisplayMode === 'table'
+                    ? 'bg-slate-800 text-cyan-300 font-semibold'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {lang === 'fr' ? 'Vue Tableau' : 'Table View'}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Active Quick-Action ASN Geofencing Isolation Strip */}
+        {selectedAsnGeofence !== 'all' && (
+          <div
+            data-testid="active-asn-geofence-strip"
+            className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pt-2.5 border-t border-amber-900/50 text-xs font-mono"
+          >
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <span
+                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border text-[10px] font-bold uppercase ${
+                  activeHighRiskAsnMeta?.riskLevel === 'CRITICAL' ||
+                  selectedAsnGeofence === 'ALL_HIGH_RISK'
+                    ? 'bg-rose-950/90 text-rose-100 border-rose-400 ioc-severity-badge-critical-updated'
+                    : 'bg-amber-950/80 text-amber-200 border-amber-500/80 ioc-severity-badge-high-updated'
+                }`}
+              >
+                <Ban className="w-3 h-3 shrink-0" />
+                <span>
+                  {activeHighRiskAsnMeta
+                    ? `${activeHighRiskAsnMeta.asn} · ${activeHighRiskAsnMeta.riskLevel} (${lang === 'fr' ? 'Abus' : 'Abuse'} ${activeHighRiskAsnMeta.abuseScore}/100)`
+                    : selectedAsnGeofence === 'ALL_HIGH_RISK'
+                      ? lang === 'fr'
+                        ? 'TOUS LES ASN HAUT RISQUE (EE + ASE)'
+                        : 'ALL HIGH-RISK ASNs (EE + SEA)'
+                      : selectedAsnGeofence === 'REGION_EASTERN_EUROPE'
+                        ? lang === 'fr'
+                          ? 'ASN HAUT RISQUE EUROPE DE L’EST'
+                          : 'EASTERN EUROPE HIGH-RISK ASNs'
+                        : selectedAsnGeofence === 'REGION_SOUTHEAST_ASIA'
+                          ? lang === 'fr'
+                            ? 'ASN HAUT RISQUE ASIE DU SUD-EST'
+                            : 'SOUTHEAST ASIA HIGH-RISK ASNs'
+                          : lang === 'fr'
+                            ? `${selectedAsnGeofence} ISOLÉ`
+                            : `${selectedAsnGeofence} ISOLATED`}
+                </span>
+              </span>
+              <span className="text-slate-300 tabular-nums">
+                {lang === 'fr'
+                  ? `${filteredIocs.length} indicateur${filteredIocs.length > 1 ? 's' : ''} isolé${filteredIocs.length > 1 ? 's' : ''}`
+                  : `${filteredIocs.length} indicator${filteredIocs.length === 1 ? '' : 's'} isolated`}
+              </span>
+              {activeHighRiskAsnMeta && (
+                <span className="text-slate-400 font-sans truncate">
+                  — {activeHighRiskAsnMeta.org} ({activeHighRiskAsnMeta.country}): {activeHighRiskAsnMeta.threatProfile}
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                data-testid="copy-asn-geofence-drop-rule-btn"
+                onClick={() => {
+                  const prefixes = activeHighRiskAsnMeta?.samplePrefixes || [];
+                  const ips = filteredIocs
+                    .filter((i) => i.type === 'IPv4' || i.type === 'CIDR')
+                    .map((i) => i.indicatorValue);
+                  const targets = Array.from(new Set([...prefixes, ...ips])).slice(0, 12);
+                  const ruleSnippet = `# AegisCore ASN Geofence Drop (${selectedAsnGeofence})\n# OpenBSD PF:\npfctl -t aegis_asn_block -T add ${targets.join(' ') || '0.0.0.0/32'}\n# Linux nftables:\nnft add element inet aegis asn_geofence_drop { ${targets.join(', ') || '185.220.101.0/24'} }`;
+                  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                    void navigator.clipboard.writeText(ruleSnippet).catch(() => {});
+                  }
+                  setAsnRuleCopiedNotice(selectedAsnGeofence);
+                  setTimeout(() => setAsnRuleCopiedNotice(null), 2200);
+                }}
+                className="px-2.5 py-1 rounded-md bg-slate-950 hover:bg-slate-800 border border-cyan-800/80 text-cyan-300 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors"
+              >
+                {asnRuleCopiedNotice ? (
+                  <Check className="w-3 h-3 text-emerald-400" />
+                ) : (
+                  <Copy className="w-3 h-3" />
+                )}
+                <span>
+                  {asnRuleCopiedNotice
+                    ? lang === 'fr'
+                      ? 'PF / nftables copié'
+                      : 'PF / nftables Copied'
+                    : lang === 'fr'
+                      ? 'Copier Drop PF / nftables'
+                      : 'Copy PF / nftables Drop'}
+                </span>
+              </button>
+
+              {filteredIocs.length > 0 && (
+                <button
+                  type="button"
+                  data-testid="block-all-isolated-asn-iocs-btn"
+                  onClick={() => {
+                    filteredIocs.forEach((item) => {
+                      handleFallbackAddDeny({
+                        indicator: item.indicatorValue,
+                        type: item.type === 'SHA-256' ? 'SHA256' : 'IPv4',
+                        severity: item.severity === 'low' ? 'medium' : item.severity,
+                        reason: `ASN Geofence (${selectedAsnGeofence}) · ${item.threatActor}`,
+                      });
+                    });
+                    setAsnBulkBlockedNotice(
+                      lang === 'fr' ? `${filteredIocs.length} bloqués` : `${filteredIocs.length} Blocked`
+                    );
+                    setTimeout(() => setAsnBulkBlockedNotice(null), 2400);
+                  }}
+                  className="px-2.5 py-1 rounded-md bg-rose-950/75 hover:bg-rose-900/85 border border-rose-700/80 text-rose-200 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors"
+                >
+                  <ShieldAlert className="w-3 h-3 text-rose-400" />
+                  <span>
+                    {asnBulkBlockedNotice ||
+                      (lang === 'fr'
+                        ? `Bloquer isolés (${filteredIocs.length})`
+                        : `Block Isolated (${filteredIocs.length})`)}
+                  </span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setSelectedAsnGeofence('all')}
+                className="px-2 py-1 rounded-md bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-300 text-[11px] cursor-pointer transition-colors"
+              >
+                {lang === 'fr' ? 'Effacer Géofence' : 'Clear Geofence'}
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Active Selected Countries of Origin Strip */}
         {selectedCountries.length > 0 && (
@@ -4625,11 +6680,892 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
         )}
       </div>
 
+      {/* Live Pulsing Critical/High Threat Metrics, ASN Concentration Chart & BGP RTBH / OpenBSD pf Visual Diagram */}
+      <ThreatMetricsVisualDiagram
+        iocs={iocs}
+        filteredIocs={filteredIocs}
+        asnFilterInput={asnFilterInput}
+        selectedAsnGeofence={selectedAsnGeofence}
+        onSelectAsn={(asn) => setAsnFilterInput(asn)}
+        onOpenRtbhPfModal={() => setShowAsnRuleModal(true)}
+        newlyIngestedCount={newlyIngestedIds.size}
+      />
+
+      {/* Interactive Threat Telemetry Charts, Severity Distribution & Tactical ASN Geofencing Visuals */}
+      <ThreatIntelVisualAnalyticsPanel
+        allIocs={iocs}
+        filteredIocs={filteredIocs}
+        selectedAsnGeofence={selectedAsnGeofence}
+        onSelectAsnGeofence={setSelectedAsnGeofence}
+        newlyIngestedCount={newlyIngestedIds.size}
+        ingestWave={ingestWave}
+        selectedSeverity={selectedSeverity}
+        onSelectSeverity={(nextSev) => handleSeverityFilterChange(nextSev, false)}
+      />
+
+      {/* Animated Threat Intelligence Feed Cards Grid (Smooth Entrance + High-Severity Arrival Border Pulse) */}
+      {feedDisplayMode === 'cards' && (
+        <div
+          ref={feedTableRef}
+          className="scroll-mt-4"
+        >
+          {filteredIocs.length === 0 ? (
+            <div className="bg-slate-900 border border-slate-800 rounded-xl p-8 text-center">
+              <div className="text-sm font-semibold text-slate-200">
+                No active indicators match the current ASN, country, or feed filters
+              </div>
+              <p className="text-xs text-slate-400 mt-1">
+                Clear the ASN geofence / Country quick-search or reset filters to view all {iocs.length} active indicators.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedSource('all');
+                  setSelectedSeverity('all');
+                  setSelectedTheater('all');
+                  setSelectedCountries([]);
+                  setSelectedAsnGeofence('all');
+                  setIsolateHighCritical(false);
+                  setSelectedClassification('all');
+                  setAsnFilterInput('');
+                  setAsnCountryQuickFilter('');
+                  setSearchTerm('');
+                }}
+                className="mt-3 px-3 py-1.5 text-xs font-mono font-medium text-cyan-300 bg-slate-950 hover:bg-slate-800 border border-slate-700 rounded-lg transition-colors cursor-pointer"
+              >
+                Reset All Filters
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              {filteredIocs.map((ioc, idx) => {
+                const isCrit = ioc.severity === 'critical';
+                const isHigh = ioc.severity === 'high';
+                const isNewlyIngested = newlyIngestedIds.has(ioc.id);
+                const minsMatch = ioc.lastUpdated.match(/^(\d+)\s*min/i);
+                const isRecentlyUpdated =
+                  isNewlyIngested ||
+                  /just now|live|synced|à l['’]instant|en direct|synchronis/i.test(ioc.lastUpdated) ||
+                  (minsMatch !== null && Number(minsMatch[1]) <= 15);
+                const isExpanded = expandedIocIds.has(ioc.id);
+                const theater = getIocTheater(ioc);
+                const actorOrigin = getIocThreatActorOrigin(ioc);
+                const asnLabel = ioc.geolocation?.asn || t.threatCard.unattributedAsn;
+                const extractedAsn = asnLabel.match(/AS\d+/i)?.[0] || 'AS-UNKNOWN';
+                const asnRep = resolveAsnReputationProfile(ioc, iocs);
+                const countryLabel = ioc.geolocation?.country || actorOrigin.country;
+                const countryCode = ioc.geolocation?.countryCode || actorOrigin.countryCode;
+                const isDenied = effectiveDenyList.some(
+                  (d) => d.indicator.toLowerCase() === ioc.indicatorValue.toLowerCase()
+                );
+
+                const toggleExpandCard = () => {
+                  setExpandedIocIds((prev) => {
+                    const next = new Set(prev);
+                    if (next.has(ioc.id)) {
+                      next.delete(ioc.id);
+                    } else {
+                      next.add(ioc.id);
+                    }
+                    return next;
+                  });
+                };
+
+                const syncedBrief = triTeamBriefsById.get(ioc.id);
+                const computedTriTeamBrief =
+                  syncedBrief ||
+                  buildTriTeamBriefFromIoc(ioc, {
+                    autoSynced: false,
+                    countryLabel,
+                    countryCode,
+                    asnLabel,
+                  });
+                const localizedCrosswalk = resolveFrameworkCrosswalk(
+                  ioc.mitreTactic || computedTriTeamBrief.mitreId,
+                  ioc.targetSector || '',
+                  ioc.type,
+                  lang === 'fr' ? 'fr' : 'en'
+                );
+
+                const handleSyncSingleIocToTeams = (e: React.MouseEvent) => {
+                  e.stopPropagation();
+                  syncIocToTriTeams(
+                    buildTriTeamBriefFromIoc(ioc, {
+                      autoSynced: false,
+                      countryLabel,
+                      countryCode,
+                      asnLabel,
+                    })
+                  );
+                };
+
+                const handleShareCardJson = (e: React.MouseEvent) => {
+                  e.stopPropagation();
+                  const jsonSummary = {
+                    schema: 'aegiscore.threat-ioc-summary.v1',
+                    exportedAtUtc: new Date().toISOString(),
+                    id: ioc.id,
+                    telemetryFingerprint: computedTriTeamBrief.telemetryFingerprint,
+                    indicator: {
+                      value: ioc.indicatorValue,
+                      type: ioc.type,
+                      severity: ioc.severity,
+                      confidenceScore: ioc.confidenceScore,
+                      feedSource: ioc.feedSource,
+                      firstSeenUtc: ioc.firstSeen,
+                      lastUpdated: ioc.lastUpdated,
+                    },
+                    attribution: {
+                      threatActor: ioc.threatActor,
+                      originCountry: actorOrigin.country,
+                      originCountryCode: actorOrigin.countryCode,
+                      attributionBasis: actorOrigin.basis,
+                      targetSector: ioc.targetSector,
+                    },
+                    networkGeolocation: {
+                      asn: asnLabel,
+                      asnCode: extractedAsn,
+                      city: ioc.geolocation?.city || 'Unknown',
+                      country: countryLabel,
+                      countryCode,
+                      theater: theater.label,
+                      coordinates: ioc.geolocation
+                        ? {
+                            lat: ioc.geolocation.lat,
+                            lng: ioc.geolocation.lng,
+                            elevationMeters: ioc.geolocation.elevationMeters ?? 0,
+                          }
+                        : null,
+                    },
+                    forensics: {
+                      mitreTactic: ioc.mitreTactic,
+                      cveReferences: ioc.cveReferences,
+                      telemetryNotes: computedTriTeamBrief.forensicTelemetryNotes,
+                      perimeterStatus: isDenied ? 'BLOCKED_GLOBAL_DENY_LIST' : 'ACTIVE_MONITORING',
+                      recommendedDropCommand: computedTriTeamBrief.blueBrief.containmentCommand,
+                    },
+                    triTeamAlignment: {
+                      synced: Boolean(syncedBrief),
+                      redTeam: computedTriTeamBrief.redBrief,
+                      blueTeam: computedTriTeamBrief.blueBrief,
+                      purpleTeam: computedTriTeamBrief.purpleBrief,
+                    },
+                    frameworkCrosswalk: localizedCrosswalk,
+                  };
+                  const formatted = JSON.stringify(jsonSummary, null, 2);
+                  try {
+                    const blob = new Blob([formatted], { type: 'application/json;charset=utf-8' });
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement('a');
+                    const safeId = ioc.id.replace(/[^a-zA-Z0-9_-]/g, '_');
+                    link.href = url;
+                    link.download = `aegiscore-ioc-${safeId}-summary.json`;
+                    link.click();
+                    URL.revokeObjectURL(url);
+                  } catch {
+                    // Fallback to clipboard copy if download is blocked
+                  }
+                  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                    void navigator.clipboard.writeText(formatted).catch(() => {});
+                  }
+                  setSharedJsonIocId(ioc.id);
+                  setTimeout(() => {
+                    setSharedJsonIocId((curr) => (curr === ioc.id ? null : curr));
+                  }, 2200);
+                };
+
+                const cardAnimClass =
+                  isNewlyIngested && isCrit
+                    ? 'ioc-feed-card-arrival-critical border-rose-500/80'
+                    : isNewlyIngested && isHigh
+                      ? 'ioc-feed-card-arrival-high border-amber-500/80'
+                      : isNewlyIngested
+                        ? 'ioc-feed-card-arrival-new border-cyan-500/80'
+                        : isCrit
+                          ? 'ioc-feed-card-enter border-rose-900/80 hover:border-rose-600/70'
+                          : isHigh
+                            ? 'ioc-feed-card-enter border-amber-900/70 hover:border-amber-600/60'
+                            : 'ioc-feed-card-enter border-slate-800 hover:border-cyan-700/60';
+
+                return (
+                  <article
+                    key={`${ioc.id}-${filterTransitionKey}-${isNewlyIngested ? ingestWave : 0}`}
+                    data-testid="threat-intel-feed-card"
+                    data-newly-ingested={isNewlyIngested ? 'true' : 'false'}
+                    role="button"
+                    tabIndex={0}
+                    aria-expanded={isExpanded}
+                    onClick={toggleExpandCard}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        toggleExpandCard();
+                      }
+                    }}
+                    style={{ animationDelay: isNewlyIngested ? '0ms' : `${Math.min(idx * 35, 320)}ms` }}
+                    className={`bg-slate-900 border rounded-xl p-4 flex flex-col justify-between space-y-3.5 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70 ${cardAnimClass} ${
+                      isExpanded ? 'ring-1 ring-cyan-500/40' : ''
+                    }`}
+                  >
+                    <div className="space-y-2.5">
+                      {/* Animated Severity Badge & Metadata Line */}
+                      <div className="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            data-testid="feed-card-severity-badge"
+                            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border text-[10px] font-bold uppercase tracking-wider shrink-0 transition-shadow ${
+                              isCrit && isRecentlyUpdated
+                                ? 'bg-rose-950/95 text-rose-100 border-rose-400 ioc-severity-badge-critical-updated'
+                                : isCrit
+                                  ? 'bg-rose-950/75 text-rose-300 border-rose-700/80 ioc-severity-badge-critical'
+                                  : isHigh && isRecentlyUpdated
+                                    ? 'bg-amber-950/85 text-amber-200 border-amber-400 ioc-severity-badge-high-updated'
+                                    : isHigh
+                                      ? 'bg-amber-950/60 text-amber-300 border-amber-800/80 ioc-severity-badge-high'
+                                      : ioc.severity === 'low'
+                                        ? 'bg-emerald-950/60 text-emerald-300 border-emerald-800/70'
+                                        : 'bg-sky-950/60 text-sky-300 border-sky-800/70'
+                            }`}
+                          >
+                            <ThreatSeveritySvgIcon
+                              severity={ioc.severity}
+                              updated={isRecentlyUpdated}
+                            />
+                            {(isCrit || isHigh) && (
+                              <span
+                                aria-hidden="true"
+                                className={`w-1.5 h-1.5 rounded-full shrink-0 ioc-severity-dot-pulse ${
+                                  isCrit ? 'bg-rose-400' : 'bg-amber-400'
+                                }`}
+                              />
+                            )}
+                            <span>{ioc.severity}</span>
+                          </span>
+                          {isNewlyIngested && (
+                            <span
+                              data-testid="feed-card-new-badge"
+                              className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold uppercase tracking-wider bg-cyan-950/85 text-cyan-200 border border-cyan-500/80 shrink-0 ioc-counter-badge-pulse"
+                            >
+                              {lang === 'fr' ? 'Nouveau' : 'New'}
+                            </span>
+                          )}
+                          <span className="text-slate-300 truncate">{ioc.feedSource}</span>
+                          {isRecentlyUpdated && (
+                            <span className="inline-flex items-center gap-1 text-cyan-300 font-semibold shrink-0">
+                              <span
+                                className={`w-1.5 h-1.5 rounded-full ioc-severity-dot-pulse ${
+                                  isCrit ? 'bg-rose-400' : 'bg-cyan-400'
+                                }`}
+                                aria-hidden="true"
+                              />
+                              <span>{t.threatCard.updatedTag}</span>
+                            </span>
+                          )}
+                          {syncedBrief && (
+                            <span
+                              className="text-purple-300 font-semibold shrink-0"
+                              title={t.threatCard.teamsSyncedBtn}
+                            >
+                              · R/B/P
+                            </span>
+                          )}
+                          {shadowSinkholedIds.has(ioc.id) && (
+                            <span
+                              className="text-emerald-300 font-semibold shrink-0"
+                              title={
+                                lang === 'fr'
+                                  ? 'Redirigé silencieusement vers le sinkhole 198.18.0.66'
+                                  : 'Silently diverted to honey-sinkhole 198.18.0.66'
+                              }
+                            >
+                              · SINKHOLE
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span className="text-slate-400">
+                            {ioc.confidenceScore}
+                            {t.threatCard.confidenceSuffix}
+                          </span>
+                          {isExpanded ? (
+                            <ChevronUp className="w-3.5 h-3.5 text-cyan-400" aria-hidden="true" />
+                          ) : (
+                            <ChevronDown className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Primary Indicator Value + Copy */}
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-mono text-sm font-bold text-cyan-300 break-all leading-snug">
+                            {ioc.indicatorValue}
+                          </div>
+                          <div className="text-xs font-semibold text-slate-100 mt-0.5 truncate">
+                            {ioc.threatActor}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleCopyText(ioc.indicatorValue, ioc.id);
+                          }}
+                          className="p-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-400 hover:text-slate-200 shrink-0 cursor-pointer"
+                          title={t.incidentControls.copyToClipboard}
+                        >
+                          {copiedId === ioc.id ? (
+                            <Check className="w-3.5 h-3.5 text-emerald-400" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                      </div>
+
+                      {/* ASN, Originating Country, Automated Reputation Bar & Abuse Contact Lookup */}
+                      <div className="p-2.5 rounded-lg bg-slate-950 border border-slate-800/90 font-mono text-[11px] space-y-2">
+                        <div className="grid grid-cols-2 gap-2">
+                          <div className="min-w-0">
+                            <span className="text-[10px] text-slate-500 block">{t.threatCard.asNumberLabel}</span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setAsnFilterInput(
+                                  asnLabel.match(/AS\d+/i)?.[0] || asnLabel
+                                );
+                              }}
+                              className="text-cyan-300 hover:text-cyan-200 font-semibold truncate block max-w-full text-left cursor-pointer"
+                              title={`${t.threatCard.filterByPrefix} ${asnLabel}`}
+                            >
+                              {asnLabel}
+                            </button>
+                          </div>
+                          <div className="min-w-0">
+                            <span className="text-[10px] text-slate-500 block">{t.threatCard.originCountryLabel}</span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setAsnCountryQuickFilter(countryLabel);
+                              }}
+                              className="text-amber-300 hover:text-amber-200 font-semibold truncate block max-w-full text-left cursor-pointer"
+                              title={`${t.threatCard.filterByPrefix} ${countryLabel}`}
+                            >
+                              {countryCode} · {countryLabel}
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Automated ASN Reputation Score Bar */}
+                        <div
+                          data-testid="card-asn-reputation-bar"
+                          className="pt-2 border-t border-slate-800/80 space-y-1"
+                        >
+                          <div className="flex items-center justify-between gap-2 text-[10px]">
+                            <span className="text-slate-400">
+                              {lang === 'fr' ? 'Réputation ASN' : 'ASN Reputation'} ({asnRep.rir})
+                            </span>
+                            <span className={`font-bold tabular-nums ${asnRep.scoreTextClass}`}>
+                              {asnRep.reputationScore}/100 · {lang === 'fr' ? asnRep.tierLabelFr : asnRep.tierLabelEn}
+                            </span>
+                          </div>
+                          <div
+                            className="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden"
+                            role="progressbar"
+                            aria-label={`ASN reputation score ${asnRep.reputationScore} out of 100`}
+                            aria-valuenow={asnRep.reputationScore}
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                          >
+                            <div
+                              className={`h-full rounded-full transition-all duration-500 ${asnRep.barFillClass}`}
+                              style={{ width: `${asnRep.reputationScore}%` }}
+                            />
+                          </div>
+                          <div className="flex items-center justify-between gap-2 pt-0.5 text-[10px]">
+                            <span className="text-slate-400 inline-flex items-center gap-1 truncate min-w-0">
+                              <Mail className="w-2.5 h-2.5 text-slate-500 shrink-0" />
+                              <span className="truncate">{asnRep.abuseEmail}</span>
+                            </span>
+                            <a
+                              href={asnRep.abuseLookupUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              data-testid="card-abuse-contact-lookup"
+                              onClick={(e) => e.stopPropagation()}
+                              className="inline-flex items-center gap-1 text-cyan-400 hover:text-cyan-300 font-semibold shrink-0 whitespace-nowrap transition-colors"
+                              title={`Open authoritative ${asnRep.rir} abuse contact lookup for ${asnRep.asnCode}`}
+                            >
+                              <span>{lang === 'fr' ? asnRep.abuseLookupLabelFr : asnRep.abuseLookupLabelEn}</span>
+                              <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                            </a>
+                          </div>
+                        </div>
+                      </div>
+
+                      <p
+                        className={`text-xs text-slate-400 leading-relaxed ${
+                          isExpanded ? '' : 'line-clamp-2'
+                        }`}
+                      >
+                        {ioc.description}
+                      </p>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-400">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+                          <span className="text-slate-300">{ioc.mitreTactic}</span>
+                          {ioc.cveReferences[0] && (
+                            <>
+                              <span className="text-slate-600" aria-hidden="true">·</span>
+                              <span className="text-rose-300">{ioc.cveReferences[0]}</span>
+                            </>
+                          )}
+                        </div>
+                        <span className="text-[10px] text-cyan-400/90 shrink-0">
+                          {isExpanded ? t.threatCard.collapseForensics : t.threatCard.expandForensics}
+                        </span>
+                      </div>
+
+                      {/* Expandable Deeper Forensic IOC Telemetry Notes & Red/Blue/Purple Live Sync Drawer */}
+                      {isExpanded && (
+                        <div
+                          data-testid="threat-card-forensic-notes"
+                          onClick={(e) => e.stopPropagation()}
+                          className="mt-2 p-3 rounded-lg bg-slate-950/95 border border-cyan-900/60 space-y-3 text-[11px] font-mono"
+                        >
+                          <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-800/90">
+                            <span className="text-cyan-300 font-semibold">
+                              {t.threatCard.forensicNotesTitle}
+                            </span>
+                            <span className="text-[10px] text-slate-400">
+                              {ioc.type} · ID {ioc.id}
+                            </span>
+                          </div>
+
+                          <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-[10px]">
+                            <div>
+                              <dt className="text-slate-500">{t.threatCard.firstSeenLabel}</dt>
+                              <dd className="text-slate-200 tabular-nums mt-0.5 break-all">
+                                {ioc.firstSeen}
+                              </dd>
+                            </div>
+                            <div>
+                              <dt className="text-slate-500">{t.threatCard.lastUpdatedLabel}</dt>
+                              <dd className="text-slate-200 mt-0.5">{ioc.lastUpdated}</dd>
+                            </div>
+                            <div>
+                              <dt className="text-slate-500">{t.threatCard.targetSectorLabel}</dt>
+                              <dd className="text-slate-200 font-sans mt-0.5">{ioc.targetSector}</dd>
+                            </div>
+                            <div>
+                              <dt className="text-slate-500">{t.threatCard.attributionLabel}</dt>
+                              <dd className="text-amber-300 mt-0.5">
+                                {actorOrigin.countryCode} · {actorOrigin.basis}
+                              </dd>
+                            </div>
+                            <div className="col-span-2">
+                              <dt className="text-slate-500">{t.threatCard.telemetryFingerprintLabel}</dt>
+                              <dd className="text-cyan-200 tabular-nums mt-0.5">
+                                {computedTriTeamBrief.telemetryFingerprint} · {computedTriTeamBrief.mitreId} ({computedTriTeamBrief.tactic})
+                              </dd>
+                            </div>
+                            {ioc.geolocation && (
+                              <div className="col-span-2">
+                                <dt className="text-slate-500">{t.threatCard.coordinatesLabel}</dt>
+                                <dd className="text-slate-300 tabular-nums mt-0.5">
+                                  {ioc.geolocation.city}, {ioc.geolocation.country} ({ioc.geolocation.lat.toFixed(4)}°,{' '}
+                                  {ioc.geolocation.lng.toFixed(4)}°) · {theater.label}
+                                </dd>
+                              </div>
+                            )}
+                            {ioc.cveReferences.length > 0 && (
+                              <div className="col-span-2">
+                                <dt className="text-slate-500">{t.threatCard.allCvesLabel}</dt>
+                                <dd className="text-rose-300 mt-0.5">
+                                  {ioc.cveReferences.join(' · ')}
+                                </dd>
+                              </div>
+                            )}
+                          </dl>
+
+                          <div className="pt-2 border-t border-slate-800/80 space-y-1">
+                            <div className="text-[10px] text-emerald-400 font-semibold">
+                              {t.threatCard.containmentHintLabel}
+                            </div>
+                            <code className="block p-2 rounded bg-slate-900 border border-slate-800 text-[10px] text-cyan-200 break-all leading-relaxed">
+                              {computedTriTeamBrief.blueBrief.containmentCommand}
+                            </code>
+                          </div>
+
+                          {/* Coherent MITRE ATT&CK × NIST CSF 2.0 × NIST SP 800-53 × ANSSI EBIOS-RM Crosswalk */}
+                          <div
+                            data-testid="threat-card-framework-crosswalk"
+                            className="pt-2 border-t border-slate-800/80 space-y-1.5 text-[10px]"
+                          >
+                            <div className="text-sky-300 font-bold uppercase tracking-wider">
+                              {t.threatCard.frameworkCrosswalkTitle}
+                            </div>
+                            <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5">
+                              <div>
+                                <dt className="text-slate-500">{t.threatCard.mitreMatrixLabel}</dt>
+                                <dd className="text-cyan-300 font-semibold mt-0.5">
+                                  {localizedCrosswalk.mitreMatrix} · {localizedCrosswalk.mitreTacticId} ({localizedCrosswalk.mitreTacticName})
+                                </dd>
+                              </div>
+                              <div>
+                                <dt className="text-slate-500">{t.threatCard.nistCsfLabel}</dt>
+                                <dd className="text-sky-300 font-semibold mt-0.5">
+                                  {localizedCrosswalk.nistCsfFunction} · {localizedCrosswalk.nistCsfCategory}
+                                </dd>
+                              </div>
+                              <div>
+                                <dt className="text-slate-500">{t.threatCard.nist80053Label}</dt>
+                                <dd className="text-emerald-300 mt-0.5">
+                                  {localizedCrosswalk.nist80053Controls.join(' · ')}
+                                </dd>
+                              </div>
+                              <div>
+                                <dt className="text-slate-500">{t.threatCard.ebiosRmLabel}</dt>
+                                <dd className="text-amber-300 mt-0.5">
+                                  {localizedCrosswalk.ebiosRmWorkshop}
+                                </dd>
+                              </div>
+                            </dl>
+                          </div>
+
+                          {/* Live Red / Blue / Purple Team Tactical Alignment & One-Click Sync */}
+                          <div className="pt-2.5 border-t border-slate-800/80 space-y-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-purple-300">
+                                {t.threatCard.triTeamAlignmentTitle}
+                              </span>
+                              <button
+                                type="button"
+                                data-testid="sync-ioc-to-teams-btn"
+                                onClick={handleSyncSingleIocToTeams}
+                                className={`px-2 py-1 rounded border text-[10px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                                  syncedBrief
+                                    ? 'bg-emerald-950/70 border-emerald-700/80 text-emerald-300 hover:bg-emerald-900/70'
+                                    : 'bg-purple-950/70 border-purple-700/80 text-purple-200 hover:bg-purple-900/80'
+                                }`}
+                              >
+                                {syncedBrief ? (
+                                  <CheckCircle2 className="w-3 h-3 shrink-0" />
+                                ) : (
+                                  <Radio className="w-3 h-3 shrink-0" />
+                                )}
+                                <span>
+                                  {syncedBrief
+                                    ? t.threatCard.teamsSyncedBtn
+                                    : t.threatCard.syncTeamsBtn}
+                                </span>
+                              </button>
+                            </div>
+
+                            <div className="space-y-1.5 text-[10px]">
+                              <div className="p-2 rounded bg-slate-900/90 border border-rose-900/50 space-y-0.5">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-rose-400 font-bold">
+                                    RED · {t.threatCard.redTeamActionLabel}
+                                  </span>
+                                  <span
+                                    className={
+                                      computedTriTeamBrief.redBrief.status === 'EMULATED'
+                                        ? 'text-emerald-400 font-bold'
+                                        : 'text-slate-400'
+                                    }
+                                  >
+                                    {computedTriTeamBrief.redBrief.status === 'EMULATED'
+                                      ? t.threatCard.triTeamStatusEmulated
+                                      : t.threatCard.triTeamStatusPending}
+                                  </span>
+                                </div>
+                                <code className="block text-slate-300 break-all">
+                                  {computedTriTeamBrief.redBrief.emulationCommand}
+                                </code>
+                              </div>
+
+                              <div className="p-2 rounded bg-slate-900/90 border border-sky-900/50 space-y-0.5">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-sky-400 font-bold">
+                                    BLUE · {t.threatCard.blueTeamActionLabel}
+                                  </span>
+                                  <span
+                                    className={
+                                      computedTriTeamBrief.blueBrief.status === 'CONTAINED'
+                                        ? 'text-emerald-400 font-bold'
+                                        : computedTriTeamBrief.blueBrief.status === 'DETECTED'
+                                          ? 'text-sky-300 font-bold'
+                                          : 'text-slate-400'
+                                    }
+                                  >
+                                    {computedTriTeamBrief.blueBrief.status === 'CONTAINED'
+                                      ? t.threatCard.triTeamStatusContained
+                                      : computedTriTeamBrief.blueBrief.status}
+                                  </span>
+                                </div>
+                                <div className="text-slate-300 break-words">
+                                  {computedTriTeamBrief.blueBrief.detectionRule}
+                                </div>
+                              </div>
+
+                              <div className="p-2 rounded bg-slate-900/90 border border-purple-900/50 space-y-0.5">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-purple-400 font-bold">
+                                    PURPLE · {t.threatCard.purpleTeamActionLabel}
+                                  </span>
+                                  <span
+                                    className={
+                                      computedTriTeamBrief.purpleBrief.status === 'GAP_CLOSED'
+                                        ? 'text-emerald-400 font-bold'
+                                        : 'text-amber-300'
+                                    }
+                                  >
+                                    {computedTriTeamBrief.purpleBrief.status === 'GAP_CLOSED'
+                                      ? t.threatCard.triTeamStatusVerified
+                                      : 'OPEN'}
+                                  </span>
+                                </div>
+                                <div className="text-slate-300 font-sans leading-snug">
+                                  {computedTriTeamBrief.purpleBrief.gapHypothesis}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Card Footer Actions */}
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      className="pt-3 border-t border-slate-800/90 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]"
+                    >
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDpiInspectedIoc(ioc);
+                          }}
+                          className="px-2 py-1 rounded-md bg-slate-950 hover:bg-slate-800 border border-indigo-800/80 text-indigo-200 inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer"
+                        >
+                          <Terminal className="w-3 h-3 text-cyan-300" />
+                          <span>DPI L7</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setInspectedIoc(ioc);
+                          }}
+                          className="px-2 py-1 rounded-md bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer"
+                        >
+                          <Eye className="w-3 h-3" />
+                          <span>{t.threatCard.inspectBtn}</span>
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="share-ioc-json-btn"
+                          onClick={handleShareCardJson}
+                          className="px-2 py-1 rounded-md bg-slate-950 hover:bg-slate-800 border border-cyan-800/80 text-cyan-300 inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer"
+                          title={t.threatCard.shareJsonTooltip}
+                        >
+                          {sharedJsonIocId === ioc.id ? (
+                            <Check className="w-3 h-3 text-emerald-400" />
+                          ) : (
+                            <Share2 className="w-3 h-3" />
+                          )}
+                          <span>
+                            {sharedJsonIocId === ioc.id
+                              ? t.threatCard.sharedJson
+                              : t.threatCard.shareJson}
+                          </span>
+                        </button>
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          data-testid="card-shadow-sinkhole-btn"
+                          aria-pressed={shadowSinkholedIds.has(ioc.id)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleToggleShadowSinkhole(ioc);
+                          }}
+                          className={`px-2 py-1 rounded-md border inline-flex items-center gap-1 font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                            shadowSinkholedIds.has(ioc.id)
+                              ? 'bg-emerald-950/75 hover:bg-emerald-900/75 border-emerald-600/80 text-emerald-200'
+                              : 'bg-slate-950 hover:bg-slate-800 border-emerald-900/80 text-emerald-300'
+                          }`}
+                          title={
+                            lang === 'fr'
+                              ? 'Détourner silencieusement vers le sinkhole Black Ops (198.18.0.66)'
+                              : 'Silently divert to Black Ops honey-sinkhole (198.18.0.66)'
+                          }
+                        >
+                          <EyeOff className="w-3 h-3" />
+                          <span>
+                            {shadowSinkholedIds.has(ioc.id)
+                              ? lang === 'fr'
+                                ? 'Sinkholé'
+                                : 'Sinkholed'
+                              : 'Sinkhole'}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (isDenied) {
+                              handleFallbackRemoveDeny(ioc.indicatorValue);
+                            } else {
+                              handleFallbackAddDeny({
+                                indicator: ioc.indicatorValue,
+                                type: ioc.type === 'SHA-256' ? 'SHA256' : 'IPv4',
+                                severity: ioc.severity === 'low' ? 'medium' : ioc.severity,
+                                reason: `${ioc.threatActor} (${asnLabel} · ${countryLabel})`,
+                              });
+                            }
+                          }}
+                          className={`px-2.5 py-1 rounded-md border font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                            isDenied
+                              ? 'bg-emerald-950/60 hover:bg-emerald-900/60 border-emerald-700 text-emerald-300'
+                              : 'bg-rose-950/70 hover:bg-rose-900/80 border-rose-700/80 text-rose-200'
+                          }`}
+                        >
+                          {isDenied ? t.threatCard.blocked : t.threatCard.blockIoc}
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Main IoC Table */}
+      {feedDisplayMode === 'table' && (
       <div
         ref={feedTableRef}
         className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-sm scroll-mt-4"
       >
+        {/* Dedicated Autonomous System Number (ASN) Filter Bar directly above the ThreatIntelFeed table */}
+        <div
+          data-testid="table-asn-filter-bar"
+          className="px-4 py-3 bg-slate-950/90 border-b border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+        >
+          <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
+            <label
+              htmlFor="threat-table-asn-filter-input"
+              className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold text-cyan-300 uppercase tracking-wide shrink-0"
+            >
+              <Network className="w-3.5 h-3.5 text-cyan-400" />
+              <span>{lang === 'fr' ? 'Filtre Réseau ASN' : 'Origin ASN Filter'}</span>
+            </label>
+
+            <div className="relative flex-1 min-w-[220px] max-w-md">
+              <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[10px] font-mono font-bold text-cyan-300 bg-cyan-950/90 border border-cyan-800/80 px-1.5 py-0.5 rounded pointer-events-none">
+                ASN
+              </span>
+              <input
+                id="threat-table-asn-filter-input"
+                type="text"
+                data-testid="table-asn-filter-input"
+                aria-label={
+                  lang === 'fr'
+                    ? 'Isoler les indicateurs du tableau par Numéro de Système Autonome (ASN)'
+                    : 'Isolate table threat indicators by Autonomous System Number (ASN)'
+                }
+                placeholder={
+                  lang === 'fr'
+                    ? 'Isoler par ASN (ex. AS24940, 16509, !AS13335)...'
+                    : 'Isolate by ASN (e.g. AS24940, 16509, !AS13335)...'
+                }
+                value={asnFilterInput}
+                onChange={(e) => setAsnFilterInput(e.target.value)}
+                className={`w-full bg-slate-900 border rounded-lg pl-12 pr-8 py-1.5 text-xs font-mono text-slate-100 placeholder-slate-500 focus:outline-none transition-colors ${
+                  asnFilterInput.trim()
+                    ? 'border-cyan-400 ring-1 ring-cyan-500/35'
+                    : 'border-slate-700 focus:border-cyan-400'
+                }`}
+              />
+              {asnFilterInput && (
+                <button
+                  type="button"
+                  onClick={() => setAsnFilterInput('')}
+                  aria-label={lang === 'fr' ? 'Effacer le filtre ASN du tableau' : 'Clear table ASN filter'}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            <span className="text-[11px] font-mono text-slate-400 tabular-nums shrink-0">
+              {filteredIocs.length}/{iocs.length}{' '}
+              {lang === 'fr' ? 'indicateurs' : 'indicators'}
+            </span>
+
+            {/* One-Click BGP RTBH (RFC 7999) + OpenBSD pf Table Generator for Current ASN Filter */}
+            <button
+              type="button"
+              data-testid="table-one-click-bgp-rtbh-pf-btn"
+              onClick={() => setShowAsnRuleModal(true)}
+              disabled={filteredIocs.length === 0}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 disabled:opacity-40 text-white text-[11px] font-mono font-extrabold tracking-wide shadow-sm shadow-rose-950/50 transition-all cursor-pointer shrink-0"
+              title={
+                lang === 'fr'
+                  ? 'Générer en un clic le blackhole BGP RTBH (65535:666) et la table OpenBSD pf pour tous les indicateurs de l’ASN sélectionné'
+                  : 'Instantly generate BGP Route-Based RTBH (65535:666) and OpenBSD pf table entry for all indicators matching the current ASN filter'
+              }
+            >
+              <Zap className="w-3.5 h-3.5 text-amber-200 shrink-0" />
+              <span>
+                {asnFilterInput.trim()
+                  ? lang === 'fr'
+                    ? `BGP RTBH + OpenBSD PF (${asnFilterInput.trim().toUpperCase()} · ${filteredIocs.length})`
+                    : `BGP RTBH + OpenBSD PF (${asnFilterInput.trim().toUpperCase()} · ${filteredIocs.length})`
+                  : selectedAsnGeofence !== 'all'
+                    ? `BGP RTBH + OpenBSD PF (${selectedAsnGeofence} · ${filteredIocs.length})`
+                    : lang === 'fr'
+                      ? `1-Clic BGP RTBH + OpenBSD PF (${filteredIocs.length})`
+                      : `1-Click BGP RTBH + OpenBSD PF (${filteredIocs.length})`}
+              </span>
+            </button>
+          </div>
+
+          {/* Quick-Select Originating ASN Chips */}
+          {allOriginatingAsns.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+              <span className="text-[10px] font-mono text-slate-500 uppercase mr-0.5">
+                {lang === 'fr' ? 'Réseaux actifs :' : 'Active ASNs:'}
+              </span>
+              {allOriginatingAsns.slice(0, 6).map((item) => {
+                const isSelected = asnFilterInput.trim().toUpperCase() === item.asn;
+                return (
+                  <button
+                    key={item.asn}
+                    type="button"
+                    onClick={() => setAsnFilterInput(isSelected ? '' : item.asn)}
+                    title={item.org ? `${item.asn} — ${item.org}` : item.asn}
+                    className={`px-2 py-0.5 rounded-md border text-[10.5px] font-mono tabular-nums transition-colors cursor-pointer ${
+                      isSelected
+                        ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200 font-bold'
+                        : 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-300 hover:text-cyan-300'
+                    }`}
+                  >
+                    {item.asn} <span className="text-slate-500">({item.count})</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-950/80 border-b border-slate-800 text-slate-400 font-mono">
@@ -4661,10 +7597,10 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
                 <tr>
                   <td colSpan={6} className="py-8 px-4 text-center">
                     <div className="text-sm font-sans font-semibold text-slate-200">
-                      No active IOCs match the current regional, origin nation, and feed filters
+                      No active IOCs match the current regional, origin nation, ASN, and feed filters
                     </div>
                     <p className="text-xs font-sans text-slate-400 mt-1">
-                      Adjust your selected countries of origin or reset filters to view all {iocs.length} active indicators.
+                      Adjust your ASN filter or selected countries of origin to view all {iocs.length} active indicators.
                     </p>
                     <button
                       type="button"
@@ -4673,8 +7609,11 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
                         setSelectedSeverity('all');
                         setSelectedTheater('all');
                         setSelectedCountries([]);
+                        setSelectedAsnGeofence('all');
                         setIsolateHighCritical(false);
                         setSelectedClassification('all');
+                        setAsnFilterInput('');
+                        setAsnCountryQuickFilter('');
                         setSearchTerm('');
                       }}
                       className="mt-3 px-3 py-1.5 text-xs font-mono font-medium text-cyan-300 bg-slate-950 hover:bg-slate-800 border border-slate-700 rounded-lg transition-colors cursor-pointer"
@@ -4687,16 +7626,23 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
                 const isCrit = ioc.severity === 'critical';
                 const isHigh = ioc.severity === 'high';
                 const isNewlyIngested = newlyIngestedIds.has(ioc.id);
+                const tableMinsMatch = ioc.lastUpdated.match(/^(\d+)\s*min/i);
+                const isRecentlyUpdated =
+                  isNewlyIngested ||
+                  /just now|live|synced|à l['’]instant|en direct|synchronis/i.test(ioc.lastUpdated) ||
+                  (tableMinsMatch !== null && Number(tableMinsMatch[1]) <= 15);
                 const theater = getIocTheater(ioc);
                 const actorOrigin = getIocThreatActorOrigin(ioc);
+                const asnRep = resolveAsnReputationProfile(ioc, iocs);
                 return (
                   <tr
                     key={`${ioc.id}-${filterTransitionKey}-${isNewlyIngested ? ingestWave : 0}`}
+                    data-newly-ingested={isNewlyIngested ? 'true' : 'false'}
                     className={`hover:bg-slate-850/60 transition-colors ${
-                      isNewlyIngested ? 'threat-feed-item-fade-in' : 'threat-feed-row-stagger'
+                      isNewlyIngested ? 'threat-feed-row-slide-in-new' : 'threat-feed-row-stagger'
                     }`}
                     style={{
-                      animationDelay: `${Math.min(rowIdx * 32, 360)}ms`,
+                      animationDelay: isNewlyIngested ? '0ms' : `${Math.min(rowIdx * 32, 360)}ms`,
                     }}
                   >
                     {/* Indicator Value */}
@@ -4707,7 +7653,19 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
                         </span>
                         {isNewlyIngested && (
                           <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold uppercase tracking-wide bg-cyan-950/80 text-cyan-300 border border-cyan-800/80 shrink-0">
-                            New
+                            {lang === 'fr' ? 'Nouveau' : 'New'}
+                          </span>
+                        )}
+                        {shadowSinkholedIds.has(ioc.id) && (
+                          <span
+                            className="px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold uppercase tracking-wide bg-emerald-950/80 text-emerald-300 border border-emerald-700/80 shrink-0"
+                            title={
+                              lang === 'fr'
+                                ? 'Redirigé silencieusement vers le sinkhole 198.18.0.66'
+                                : 'Silently diverted to honey-sinkhole 198.18.0.66'
+                            }
+                          >
+                            SINKHOLE
                           </span>
                         )}
                         <button
@@ -4759,17 +7717,34 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
                           {ioc.feedSource}
                         </span>
                         <span
-                          className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                            isCrit && isNewlyIngested
-                              ? 'risk-score-badge risk-score-badge-critical-ingested border'
+                          data-testid="feed-table-severity-badge"
+                          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-bold uppercase border ${
+                            isCrit && isRecentlyUpdated
+                              ? 'bg-rose-950/95 text-rose-100 border-rose-400 ioc-severity-badge-critical-updated'
                               : isCrit
-                                ? 'bg-red-950 text-red-300 border border-red-800'
-                                : isHigh
-                                  ? 'bg-amber-950 text-amber-300 border border-amber-800'
-                                  : 'bg-slate-800 text-slate-300 border border-slate-700'
+                                ? 'bg-rose-950/80 text-rose-300 border-rose-700/80 ioc-severity-badge-critical'
+                                : isHigh && isRecentlyUpdated
+                                  ? 'bg-amber-950/90 text-amber-200 border-amber-400 ioc-severity-badge-high-updated'
+                                  : isHigh
+                                    ? 'bg-amber-950 text-amber-300 border-amber-800 ioc-severity-badge-high'
+                                    : ioc.severity === 'low'
+                                      ? 'bg-emerald-950/60 text-emerald-300 border-emerald-800/70'
+                                      : 'bg-slate-800 text-slate-300 border-slate-700'
                           }`}
                         >
-                          {ioc.severity} · {ioc.confidenceScore}
+                          <ThreatSeveritySvgIcon
+                            severity={ioc.severity}
+                            updated={isRecentlyUpdated}
+                          />
+                          {(isCrit || isHigh) && (
+                            <span
+                              aria-hidden="true"
+                              className={`w-1.5 h-1.5 rounded-full shrink-0 ioc-severity-dot-pulse ${
+                                isCrit ? 'bg-rose-400' : 'bg-amber-400'
+                              }`}
+                            />
+                          )}
+                          <span>{ioc.severity} · {ioc.confidenceScore}</span>
                         </span>
                       </div>
                       <div className="text-[10px] text-slate-500 mt-1">
@@ -4791,48 +7766,92 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
                       </div>
                     </td>
 
-                    {/* Physical Geo & Google Earth Satellite */}
+                    {/* Physical Geo, ASN Reputation Bar & Abuse Contact Lookup */}
                     <td className="py-3.5 px-4">
-                      {ioc.geolocation ? (
-                        <div>
-                          <div className="text-slate-200 flex items-center gap-1">
-                            <MapPin className="w-3 h-3 text-cyan-400 shrink-0" />
-                            <span>{ioc.geolocation.city}, {ioc.geolocation.countryCode}</span>
+                      <div className="space-y-1.5 min-w-[205px]">
+                        {ioc.geolocation ? (
+                          <div>
+                            <div className="text-slate-200 flex items-center gap-1">
+                              <MapPin className="w-3 h-3 text-cyan-400 shrink-0" />
+                              <span>{ioc.geolocation.city}, {ioc.geolocation.countryCode}</span>
+                            </div>
+                            <div className="text-[10px] text-cyan-400/90 mt-0.5">
+                              {theater.label}
+                            </div>
+                            <div className="text-[10px] text-slate-500 mt-0.5 tabular-nums">
+                              {ioc.geolocation.lat.toFixed(4)}°, {ioc.geolocation.lng.toFixed(4)}°
+                            </div>
                           </div>
-                          <div className="text-[10px] text-cyan-400/90 mt-0.5">
-                            {theater.label}
+                        ) : (
+                          <span className="text-slate-500 block">Unspecified</span>
+                        )}
+
+                        {/* Automated ASN Reputation Score Bar */}
+                        <div data-testid="table-asn-reputation-bar" className="space-y-1 pt-1 border-t border-slate-800/80">
+                          <div className="flex items-center justify-between gap-2 text-[10px]">
+                            <span className="text-slate-400 truncate">
+                              {asnRep.asnCode} · {asnRep.rir}
+                            </span>
+                            <span className={`font-bold tabular-nums shrink-0 ${asnRep.scoreTextClass}`}>
+                              {asnRep.reputationScore}/100
+                            </span>
                           </div>
-                          <div className="text-[10px] text-slate-500 mt-0.5 tabular-nums">
-                            {ioc.geolocation.lat.toFixed(4)}°, {ioc.geolocation.lng.toFixed(4)}°
+                          <div
+                            className="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden"
+                            role="progressbar"
+                            aria-label={`ASN reputation score ${asnRep.reputationScore} out of 100`}
+                            aria-valuenow={asnRep.reputationScore}
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                          >
+                            <div
+                              className={`h-full rounded-full transition-all duration-500 ${asnRep.barFillClass}`}
+                              style={{ width: `${asnRep.reputationScore}%` }}
+                            />
                           </div>
-                          {(ioc.type === 'IPv4' ||
-                            ioc.type === 'CIDR' ||
-                            /AS\d+/i.test(ioc.geolocation.asn || '')) && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const asnMatch = ioc.geolocation?.asn?.match(/AS\d+/i);
-                                const target =
-                                  ioc.type === 'IPv4' || ioc.type === 'CIDR'
-                                    ? ioc.indicatorValue
-                                    : asnMatch
-                                      ? asnMatch[0].toUpperCase()
-                                      : ioc.indicatorValue;
-                                handleTriggerAsnLookup(target);
-                              }}
-                              className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-950 hover:bg-slate-800 border border-slate-700/90 text-[10px] font-mono text-cyan-300 hover:text-cyan-200 transition-colors cursor-pointer whitespace-nowrap"
-                              title="Query instant BGP routing origin & upstream carrier telemetry for this indicator"
-                            >
-                              <Network className="w-2.5 h-2.5 text-cyan-400 shrink-0" />
-                              <span>
-                                {ioc.geolocation.asn.match(/AS\d+/i)?.[0].toUpperCase() || 'BGP'} Lookup
-                              </span>
-                            </button>
-                          )}
                         </div>
-                      ) : (
-                        <span className="text-slate-500">Unspecified</span>
-                      )}
+
+                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                          {ioc.geolocation &&
+                            (ioc.type === 'IPv4' ||
+                              ioc.type === 'CIDR' ||
+                              /AS\d+/i.test(ioc.geolocation.asn || '')) && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const asnMatch = ioc.geolocation?.asn?.match(/AS\d+/i);
+                                  const target =
+                                    ioc.type === 'IPv4' || ioc.type === 'CIDR'
+                                      ? ioc.indicatorValue
+                                      : asnMatch
+                                        ? asnMatch[0].toUpperCase()
+                                        : ioc.indicatorValue;
+                                  handleTriggerAsnLookup(target);
+                                }}
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-950 hover:bg-slate-800 border border-slate-700/90 text-[10px] font-mono text-cyan-300 hover:text-cyan-200 transition-colors cursor-pointer whitespace-nowrap"
+                                title="Query instant BGP routing origin & upstream carrier telemetry for this indicator"
+                              >
+                                <Network className="w-2.5 h-2.5 text-cyan-400 shrink-0" />
+                                <span>
+                                  {ioc.geolocation.asn.match(/AS\d+/i)?.[0].toUpperCase() || 'BGP'} Lookup
+                                </span>
+                              </button>
+                            )}
+
+                          <a
+                            href={asnRep.abuseLookupUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            data-testid="table-abuse-contact-lookup"
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-950 hover:bg-slate-800 border border-slate-700/90 text-[10px] font-mono text-amber-300 hover:text-amber-200 transition-colors whitespace-nowrap"
+                            title={`${asnRep.abuseEmail} — Open authoritative ${asnRep.rir} abuse contact lookup`}
+                          >
+                            <Mail className="w-2.5 h-2.5 shrink-0" />
+                            <span>{lang === 'fr' ? 'Abus RIR' : 'Abuse Lookup'}</span>
+                            <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                          </a>
+                        </div>
+                      </div>
                     </td>
 
                     {/* Actions */}
@@ -4864,11 +7883,37 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
 
                         <button
                           type="button"
+                          data-testid="table-shadow-sinkhole-btn"
+                          aria-pressed={shadowSinkholedIds.has(ioc.id)}
+                          onClick={() => handleToggleShadowSinkhole(ioc)}
+                          className={`px-2 py-1 text-[11px] rounded border flex items-center gap-1 whitespace-nowrap font-semibold transition-colors cursor-pointer ${
+                            shadowSinkholedIds.has(ioc.id)
+                              ? 'bg-emerald-950/75 hover:bg-emerald-900/75 border-emerald-600/80 text-emerald-200'
+                              : 'bg-slate-950 hover:bg-slate-800 border-emerald-800/80 text-emerald-300'
+                          }`}
+                          title={
+                            lang === 'fr'
+                              ? 'Détourner silencieusement vers le sinkhole Black Ops (198.18.0.66)'
+                              : 'Silently divert to Black Ops honey-sinkhole (198.18.0.66)'
+                          }
+                        >
+                          <EyeOff className="w-3 h-3" />
+                          <span>
+                            {shadowSinkholedIds.has(ioc.id)
+                              ? lang === 'fr'
+                                ? 'Sinkholé'
+                                : 'Sinkholed'
+                              : 'Sinkhole'}
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
                           onClick={() => setInspectedIoc(ioc)}
                           className="px-2.5 py-1 text-[11px] rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer"
                         >
                           <Eye className="w-3 h-3" />
-                          <span>Inspect</span>
+                          <span>{lang === 'fr' ? 'Inspecter' : 'Inspect'}</span>
                         </button>
 
                         {onQuarantineIp && (
@@ -4890,9 +7935,12 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
           </table>
         </div>
       </div>
+      )}
 
       {/* GOOGLE EARTH SATELLITE THREAT NEXUS INSPECTOR MODAL */}
-      {inspectedIoc && inspectedIoc.geolocation && (
+      {inspectedIoc && inspectedIoc.geolocation && (() => {
+        const modalAsnRep = resolveAsnReputationProfile(inspectedIoc, iocs);
+        return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto shadow-2xl p-6 space-y-5 font-mono">
             {/* Header */}
@@ -4902,10 +7950,22 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
                   <Globe className="w-6 h-6 animate-pulse" />
                 </div>
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <h3 className="text-base font-bold text-slate-100 font-sans">
                       Geospatial Threat Nexus & Satellite Orbital Telemetry
                     </h3>
+                    <span
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold uppercase border ${
+                        inspectedIoc.severity === 'critical'
+                          ? 'bg-rose-950/90 text-rose-100 border-rose-500 ioc-severity-badge-critical'
+                          : inspectedIoc.severity === 'high'
+                            ? 'bg-amber-950/85 text-amber-200 border-amber-500 ioc-severity-badge-high'
+                            : 'bg-sky-950/60 text-sky-300 border-sky-800/70'
+                      }`}
+                    >
+                      <ThreatSeveritySvgIcon severity={inspectedIoc.severity} />
+                      <span>{inspectedIoc.severity}</span>
+                    </span>
                     <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-cyan-950 text-cyan-300 border border-cyan-800">
                       GOOGLE EARTH INTEGRATED
                     </span>
@@ -4941,6 +8001,39 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
               <div>
                 <span className="text-[10px] text-slate-500 block uppercase">Transit Backbone</span>
                 <span className="font-bold text-slate-200 truncate block">{inspectedIoc.geolocation.asn}</span>
+              </div>
+            </div>
+
+            {/* Automated ASN Reputation Score Bar & Abuse Contact Lookup */}
+            <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-2 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[10px] text-slate-400 uppercase font-bold">
+                  {lang === 'fr' ? 'Score de Réputation ASN Automatisé' : 'Automated ASN Reputation Score'} · {modalAsnRep.asnCode} ({modalAsnRep.rir})
+                </span>
+                <span className={`font-bold tabular-nums ${modalAsnRep.scoreTextClass}`}>
+                  {modalAsnRep.reputationScore}/100 · {lang === 'fr' ? modalAsnRep.tierLabelFr : modalAsnRep.tierLabelEn}
+                </span>
+              </div>
+              <div className="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all duration-500 ${modalAsnRep.barFillClass}`}
+                  style={{ width: `${modalAsnRep.reputationScore}%` }}
+                />
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px]">
+                <span className="text-slate-300 inline-flex items-center gap-1.5">
+                  <Mail className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  <span>{modalAsnRep.abuseEmail}</span>
+                </span>
+                <a
+                  href={modalAsnRep.abuseLookupUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-cyan-300 hover:text-cyan-200 font-semibold transition-colors"
+                >
+                  <span>{lang === 'fr' ? modalAsnRep.abuseLookupLabelFr : modalAsnRep.abuseLookupLabelEn}</span>
+                  <ExternalLink className="w-3 h-3 shrink-0" />
+                </a>
               </div>
             </div>
 
@@ -5041,7 +8134,8 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* DEEP-PACKET INSPECTION (DPI) LAYER 7 SIGNATURE DETAIL MODAL */}
       {dpiInspectedIoc && (
@@ -5062,7 +8156,7 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
               handleFallbackAddDeny({
                 indicator: targetIoc.indicatorValue,
                 type: targetIoc.type === 'SHA-256' ? 'SHA256' : 'IPv4',
-                severity: targetIoc.severity,
+                severity: targetIoc.severity === 'low' ? 'medium' : targetIoc.severity,
                 reason: `DPI L7 Signature Block (${targetIoc.feedSource} · ${targetIoc.threatActor})`,
               });
             }
@@ -5204,6 +8298,32 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
           </div>
         </div>
       )}
+
+      {/* One-Click BGP Route-Based RTBH (65535:666) & OpenBSD PF Persistent Table ASN Generator Modal */}
+      <AsnPersistentFirewallRuleModal
+        isOpen={showAsnRuleModal}
+        onClose={() => setShowAsnRuleModal(false)}
+        initialAsn={
+          asnFilterInput.trim() ||
+          (selectedAsnGeofence !== 'all' ? selectedAsnGeofence : selectedMapAsn || '')
+        }
+        initialTab="rtbh_pf"
+        allIocs={iocs}
+        filteredIocs={filteredIocs}
+        onEnforceIps={(ips, asn) => {
+          ips.forEach((ip) => {
+            if (onQuarantineIp) onQuarantineIp(ip);
+            if (onAddToGlobalDenyList) {
+              onAddToGlobalDenyList({
+                indicator: ip,
+                type: 'IPv4',
+                severity: 'critical',
+                reason: `BGP RTBH (65535:666) & OpenBSD pf Persistent Table Drop (${asn})`,
+              });
+            }
+          });
+        }}
+      />
     </div>
   );
 };

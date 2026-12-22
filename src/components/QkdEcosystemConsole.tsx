@@ -101,6 +101,30 @@ const QKD_ECOSYSTEM_CATALOG: QkdSolutionEntry[] = [
     bestUseCase: 'Zero-overhead Dark Fiber DCI encryption between Paris PA4 & Frankfurt FR5',
   },
   {
+    id: 'qkd-eagle1-euroqci',
+    name: 'EAGLE-1 LEO Space-Segment QKD & EuroQCI OGS',
+    organization: 'ESA / SES / European Commission (EuroQCI)',
+    origin: 'Luxembourg / EU',
+    category: 'COMMERCIAL_VENDOR',
+    protocolFamily: 'Free-Space LEO Satellite DV-QKD + Optical Ground Station Relay',
+    maxDistanceOrScope: 'Transcontinental & Overseas EU Territories (>1,200 km)',
+    keyRateOrCapability: 'Orbital pass quantum key replenishment into terrestrial KME vaults',
+    standardSupport: 'ETSI GS QKD 014 / 020 · EuroQCI Space Segment · ITU-T Y.3800',
+    bestUseCase: 'Bridging Paris, Guadeloupe subsea CLS, maritime vessels, and isolated diplomatic enclaves',
+  },
+  {
+    id: 'qkd-veriqloud-sdn',
+    name: 'QNode / QKD-SDN Multi-Vendor Key Orchestrator',
+    organization: 'VeriQloud / EuroQCI Consortium',
+    origin: 'France (EU)',
+    category: 'COMMERCIAL_VENDOR',
+    protocolFamily: 'ETSI GS QKD 020 SDN Key-Relay & CatKDF Hybrid PQC/QKD',
+    maxDistanceOrScope: 'Multi-hop National & Pan-European Trusted-Node Rings',
+    keyRateOrCapability: 'Dynamic SDN path rerouting & automatic ML-KEM-1024 failover',
+    standardSupport: 'ETSI GS QKD 014 / 015 / 020 · ANSSI / BSI Hybrid Combiner',
+    bestUseCase: 'Unifying heterogeneous IDQ, LuxQuanta, and Toshiba QKD hardware into one sovereign SDN mesh',
+  },
+  {
     id: 'oss-etsi014-sim',
     name: 'ETSI GS QKD 014 Open KME / SAE Simulators',
     organization: 'Open-Source Community (Python / Rust / Docker)',
@@ -164,14 +188,49 @@ const QKD_ECOSYSTEM_CATALOG: QkdSolutionEntry[] = [
 
 export const QkdEcosystemConsole: React.FC = () => {
   const [filterMode, setFilterMode] = useState<'ALL' | 'COMMERCIAL_VENDOR' | 'OPEN_SOURCE'>('ALL');
+  const [linkProfile, setLinkProfile] = useState<'metro_dv' | 'longhaul_tf' | 'leo_eagle1'>('metro_dv');
   const [isEavesdropperActive, setIsEavesdropperActive] = useState<boolean>(false);
   const [keyGenerationEpoch, setKeyGenerationEpoch] = useState<number>(4182);
   const [copiedPayload, setCopiedPayload] = useState<boolean>(false);
 
-  const qberPct = isEavesdropperActive ? 14.62 : 1.84;
+  const linkMeta = useMemo(() => {
+    if (linkProfile === 'longhaul_tf') {
+      return {
+        label: 'PA4 ↔ FR5 (Twin-Field TF-QKD · 480 km)',
+        span: 'PA4-LYO-FR5 Ultra-Low-Loss 1550nm TF-QKD Fiber',
+        nominalQber: 2.38,
+        nominalRate: 148.4,
+        nominalPool: 196608,
+        kmeHost: 'kme-tfqkd-pa4.aegiscore.eu',
+        saeId: 'sae-fra-fr5-tfqkd',
+      };
+    }
+    if (linkProfile === 'leo_eagle1') {
+      return {
+        label: 'ESA EAGLE-1 LEO Pass ↔ OGS Paris / Guadeloupe',
+        span: 'EAGLE-1 550km LEO Optical Downlink -> OGS-PAR-01',
+        nominalQber: 2.74,
+        nominalRate: 84.6,
+        nominalPool: 131072,
+        kmeHost: 'kme-ogs-eagle1.aegiscore.eu',
+        saeId: 'sae-cls-guadeloupe-01',
+      };
+    }
+    return {
+      label: 'PA4 ↔ ZH4 (Decoy-State DV-QKD · 92 km)',
+      span: 'PA4-ZH4 Dark Fiber 1310nm Quantum Channel',
+      nominalQber: 1.84,
+      nominalRate: 412.8,
+      nominalPool: 262144,
+      kmeHost: 'kme-par-pa4.aegiscore.eu',
+      saeId: 'sae-fra-fr5',
+    };
+  }, [linkProfile]);
+
+  const qberPct = isEavesdropperActive ? 14.62 : linkMeta.nominalQber;
   const qberThresholdPct = 11.0;
-  const secureKeyRateKbps = isEavesdropperActive ? 0 : 412.8;
-  const keyPoolBytes = isEavesdropperActive ? 16384 : 262144;
+  const secureKeyRateKbps = isEavesdropperActive ? 0 : linkMeta.nominalRate;
+  const keyPoolBytes = isEavesdropperActive ? 16384 : linkMeta.nominalPool;
 
   const filteredCatalog = useMemo(() => {
     if (filterMode === 'ALL') return QKD_ECOSYSTEM_CATALOG;
@@ -182,14 +241,15 @@ export const QkdEcosystemConsole: React.FC = () => {
     if (isEavesdropperActive) {
       return JSON.stringify(
         {
-          standard: 'ETSI GS QKD 014 v1.1.1',
-          endpoint: 'GET https://kme-par-pa4.aegiscore.eu/api/v1/keys/sae-fra-fr5/enc_keys',
+          standard: 'ETSI GS QKD 014 v1.3.1 / QKD 020 SDN',
+          endpoint: `GET https://${linkMeta.kmeHost}/api/v1/keys/${linkMeta.saeId}/enc_keys`,
           http_status: 503,
           error_code: 'QKD_QBER_THRESHOLD_EXCEEDED',
           measured_qber_pct: qberPct,
           max_allowed_qber_pct: qberThresholdPct,
-          optical_span: 'PA4-ZH4-FR5 Dark Fiber 1310nm Quantum Channel',
+          optical_span: linkMeta.span,
           failover_action: 'ABORTED_QKD_INGESTION -> FALLBACK_TO_FIPS_203_ML_KEM_1024_HYBRID',
+          backup_kem_standby: 'NIST_IR_8545_HQC_192',
           epoch: keyGenerationEpoch,
         },
         null,
@@ -198,16 +258,17 @@ export const QkdEcosystemConsole: React.FC = () => {
     }
     return JSON.stringify(
       {
-        standard: 'ETSI GS QKD 014 v1.1.1',
-        endpoint: 'GET https://kme-par-pa4.aegiscore.eu/api/v1/keys/sae-fra-fr5/enc_keys?number=1&size=256',
+        standard: 'ETSI GS QKD 014 v1.3.1 / QKD 020 SDN',
+        endpoint: `GET https://${linkMeta.kmeHost}/api/v1/keys/${linkMeta.saeId}/enc_keys?number=1&size=256`,
         http_status: 200,
+        optical_span: linkMeta.span,
         measured_qber_pct: qberPct,
         secure_key_rate_kbps: secureKeyRateKbps,
         keys: [
           {
             key_ID: `aegiscore-qkd-epoch-${keyGenerationEpoch}-9f3a`,
             key_size_bits: 256,
-            combiner: 'HKDF-SHA384(QKD_PSK || ML_KEM_1024_SS)',
+            combiner: 'BSI_CatKDF_HKDF-SHA384(X25519 || ML_KEM_1024_SS || QKD_PSK)',
             consumer_sae: 'adva-fsp3000-l1-encryptor-fr5',
           },
         ],
@@ -215,7 +276,7 @@ export const QkdEcosystemConsole: React.FC = () => {
       null,
       2
     );
-  }, [isEavesdropperActive, keyGenerationEpoch, qberPct, secureKeyRateKbps]);
+  }, [isEavesdropperActive, keyGenerationEpoch, linkMeta, qberPct, secureKeyRateKbps]);
 
   const handleCopyPayload = () => {
     void navigator.clipboard?.writeText(etsi014JsonPayload);
@@ -277,9 +338,9 @@ export const QkdEcosystemConsole: React.FC = () => {
       {/* Live QKD Optical Channel Telemetry & ETSI GS QKD 014 Inspector */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
         <div className="xl:col-span-5 bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
             <span className="text-xs font-bold text-slate-100">
-              Live Quantum Channel Telemetry (PA4 ↔ ZH4)
+              {linkMeta.label}
             </span>
             <span
               className={`text-[11px] font-mono font-semibold ${
@@ -288,6 +349,29 @@ export const QkdEcosystemConsole: React.FC = () => {
             >
               {isEavesdropperActive ? 'TAP DETECTED · ABORTED' : 'QUANTUM LOCK NOMINAL'}
             </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-900 border border-slate-800 rounded-lg font-mono text-[11px]">
+            {(
+              [
+                { id: 'metro_dv', label: 'Metro DV-QKD' },
+                { id: 'longhaul_tf', label: 'Twin-Field 480km' },
+                { id: 'leo_eagle1', label: 'EAGLE-1 LEO' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setLinkProfile(opt.id)}
+                className={`px-2.5 py-1 rounded transition-colors cursor-pointer whitespace-nowrap ${
+                  linkProfile === opt.id
+                    ? 'bg-purple-500/20 text-purple-200 font-semibold border border-purple-500/40'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
           </div>
 
           <div className="grid grid-cols-2 gap-3 font-mono tabular-nums">

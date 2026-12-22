@@ -322,6 +322,39 @@ export async function upsertUserNsxPolicy(input: {
   try {
     const userRow = await getOrCreateSqlUser(input.uid, input.email, input.displayName);
     return await db.transaction(async (tx) => {
+      const existing = await tx
+        .select({ id: nsxMicrosegPolicies.id, userId: nsxMicrosegPolicies.userId })
+        .from(nsxMicrosegPolicies)
+        .where(eq(nsxMicrosegPolicies.policyCode, input.policyCode))
+        .limit(1);
+
+      if (existing.length > 0) {
+        if (existing[0].userId !== userRow.id) {
+          throw new Error('OWNERSHIP_CONFLICT: Policy code belongs to another operator.');
+        }
+        const updated = await tx
+          .update(nsxMicrosegPolicies)
+          .set({
+            platformTier: input.platformTier,
+            policyName: input.policyName,
+            enforcementAction: input.enforcementAction,
+            segmentScope: input.segmentScope,
+            securityGroupTag: input.securityGroupTag,
+            serviceProtocol: input.serviceProtocol,
+            status: input.status,
+            revisionNumber: input.revisionNumber,
+            updatedAt: new Date(),
+          })
+          .where(
+            and(
+              eq(nsxMicrosegPolicies.id, existing[0].id),
+              eq(nsxMicrosegPolicies.userId, userRow.id)
+            )
+          )
+          .returning();
+        return updated[0];
+      }
+
       const saved = await tx
         .insert(nsxMicrosegPolicies)
         .values({
@@ -336,20 +369,13 @@ export async function upsertUserNsxPolicy(input: {
           status: input.status,
           revisionNumber: input.revisionNumber,
         })
-        .onConflictDoUpdate({
-          target: nsxMicrosegPolicies.policyCode,
-          set: {
-            enforcementAction: input.enforcementAction,
-            segmentScope: input.segmentScope,
-            status: input.status,
-            revisionNumber: input.revisionNumber,
-            updatedAt: new Date(),
-          },
-        })
         .returning();
       return saved[0];
     });
   } catch (error) {
+    if (error instanceof Error && error.message.startsWith('OWNERSHIP_CONFLICT:')) {
+      throw error;
+    }
     console.error('Failed to upsert NSX policy:', error);
     throw new Error('Unable to persist NSX policy revision.', { cause: error });
   }
@@ -460,6 +486,39 @@ export async function upsertUserRelationalAsset(input: {
   try {
     const userRow = await getOrCreateSqlUser(input.uid, input.email, input.displayName);
     return await db.transaction(async (tx) => {
+      const existing = await tx
+        .select({ id: relationalAssets.id, userId: relationalAssets.userId })
+        .from(relationalAssets)
+        .where(eq(relationalAssets.assetCode, input.assetCode))
+        .limit(1);
+
+      if (existing.length > 0) {
+        if (existing[0].userId !== userRow.id) {
+          throw new Error('OWNERSHIP_CONFLICT: Asset code belongs to another operator.');
+        }
+        const updated = await tx
+          .update(relationalAssets)
+          .set({
+            hostname: input.hostname,
+            ipAddress: input.ipAddress,
+            assetTier: input.assetTier,
+            osPlatform: input.osPlatform,
+            criticality: input.criticality,
+            ownerTeam: input.ownerTeam,
+            vulnerabilityCount: input.vulnerabilityCount,
+            edrCoverage: input.edrCoverage,
+            lastAuditedAt: new Date(),
+          })
+          .where(
+            and(
+              eq(relationalAssets.id, existing[0].id),
+              eq(relationalAssets.userId, userRow.id)
+            )
+          )
+          .returning();
+        return updated[0];
+      }
+
       const saved = await tx
         .insert(relationalAssets)
         .values({
@@ -474,19 +533,13 @@ export async function upsertUserRelationalAsset(input: {
           vulnerabilityCount: input.vulnerabilityCount,
           edrCoverage: input.edrCoverage,
         })
-        .onConflictDoUpdate({
-          target: relationalAssets.assetCode,
-          set: {
-            criticality: input.criticality,
-            vulnerabilityCount: input.vulnerabilityCount,
-            edrCoverage: input.edrCoverage,
-            lastAuditedAt: new Date(),
-          },
-        })
         .returning();
       return saved[0];
     });
   } catch (error) {
+    if (error instanceof Error && error.message.startsWith('OWNERSHIP_CONFLICT:')) {
+      throw error;
+    }
     console.error('Failed to upsert relational asset:', error);
     throw new Error('Unable to register relational infrastructure asset.', { cause: error });
   }
@@ -1019,75 +1072,45 @@ export async function getRelationalForensicAssetJoins(params: {
   const baseline = buildBaselineJoinRecords();
 
   try {
-    // Execute a genuine multi-table SQL LEFT JOIN across relational_assets, users,
-    // forensic_ledger_entries, threat_chain_snapshots, nsx_microseg_policies, and red_team_exercises
-    const joinedQuery = params.uid
-      ? sql`
-          SELECT
-            a.asset_code,
-            a.hostname,
-            a.ip_address,
-            a.asset_tier,
-            a.os_platform,
-            a.criticality,
-            a.owner_team,
-            a.vulnerability_count,
-            a.edr_coverage,
-            a.last_audited_at,
-            COUNT(DISTINCT fl.id)::int AS forensic_event_count,
-            COUNT(DISTINCT tc.id)::int AS threat_chain_count,
-            COUNT(DISTINCT nsx.id)::int AS nsx_policy_count,
-            COUNT(DISTINCT rt.id)::int AS red_team_count,
-            MAX(fl.incident_id) AS latest_incident_id,
-            MAX(fl.summary) AS latest_forensic_summary
-          FROM public.relational_assets a
-          INNER JOIN public.users u ON a.user_id = u.id
-          LEFT JOIN public.forensic_ledger_entries fl ON fl.user_id = u.id
-          LEFT JOIN public.threat_chain_snapshots tc ON tc.user_id = u.id
-          LEFT JOIN public.nsx_microseg_policies nsx ON nsx.user_id = u.id
-          LEFT JOIN public.red_team_exercises rt ON rt.user_id = u.id
-          WHERE u.uid = ${params.uid}
-          GROUP BY
-            a.id, a.asset_code, a.hostname, a.ip_address, a.asset_tier,
-            a.os_platform, a.criticality, a.owner_team, a.vulnerability_count,
-            a.edr_coverage, a.last_audited_at
-          ORDER BY a.vulnerability_count DESC, a.id DESC
-          LIMIT 30
-        `
-      : sql`
-          SELECT
-            a.asset_code,
-            a.hostname,
-            a.ip_address,
-            a.asset_tier,
-            a.os_platform,
-            a.criticality,
-            a.owner_team,
-            a.vulnerability_count,
-            a.edr_coverage,
-            a.last_audited_at,
-            COUNT(DISTINCT fl.id)::int AS forensic_event_count,
-            COUNT(DISTINCT tc.id)::int AS threat_chain_count,
-            COUNT(DISTINCT nsx.id)::int AS nsx_policy_count,
-            COUNT(DISTINCT rt.id)::int AS red_team_count,
-            MAX(fl.incident_id) AS latest_incident_id,
-            MAX(fl.summary) AS latest_forensic_summary
-          FROM public.relational_assets a
-          INNER JOIN public.users u ON a.user_id = u.id
-          LEFT JOIN public.forensic_ledger_entries fl ON fl.user_id = u.id
-          LEFT JOIN public.threat_chain_snapshots tc ON tc.user_id = u.id
-          LEFT JOIN public.nsx_microseg_policies nsx ON nsx.user_id = u.id
-          LEFT JOIN public.red_team_exercises rt ON rt.user_id = u.id
-          GROUP BY
-            a.id, a.asset_code, a.hostname, a.ip_address, a.asset_tier,
-            a.os_platform, a.criticality, a.owner_team, a.vulnerability_count,
-            a.edr_coverage, a.last_audited_at
-          ORDER BY a.vulnerability_count DESC, a.id DESC
-          LIMIT 30
-        `;
-
-    const res = await db.execute(joinedQuery);
-    const liveRows = (res.rows || []) as Array<Record<string, unknown>>;
+    // Only query live tenant rows when the caller is authenticated (params.uid present).
+    // Unauthenticated callers receive strictly the sanitized public baseline catalog.
+    let liveRows: Array<Record<string, unknown>> = [];
+    if (params.uid) {
+      const joinedQuery = sql`
+        SELECT
+          a.asset_code,
+          a.hostname,
+          a.ip_address,
+          a.asset_tier,
+          a.os_platform,
+          a.criticality,
+          a.owner_team,
+          a.vulnerability_count,
+          a.edr_coverage,
+          a.last_audited_at,
+          COUNT(DISTINCT fl.id)::int AS forensic_event_count,
+          COUNT(DISTINCT tc.id)::int AS threat_chain_count,
+          COUNT(DISTINCT nsx.id)::int AS nsx_policy_count,
+          COUNT(DISTINCT rt.id)::int AS red_team_count,
+          MAX(fl.incident_id) AS latest_incident_id,
+          MAX(fl.summary) AS latest_forensic_summary
+        FROM public.relational_assets a
+        INNER JOIN public.users u ON a.user_id = u.id
+        LEFT JOIN public.forensic_ledger_entries fl ON fl.user_id = u.id
+        LEFT JOIN public.threat_chain_snapshots tc ON tc.user_id = u.id
+        LEFT JOIN public.nsx_microseg_policies nsx ON nsx.user_id = u.id
+        LEFT JOIN public.red_team_exercises rt ON rt.user_id = u.id
+        WHERE u.uid = ${params.uid}
+        GROUP BY
+          a.id, a.asset_code, a.hostname, a.ip_address, a.asset_tier,
+          a.os_platform, a.criticality, a.owner_team, a.vulnerability_count,
+          a.edr_coverage, a.last_audited_at
+        ORDER BY a.vulnerability_count DESC, a.id DESC
+        LIMIT 30
+      `;
+      const res = await db.execute(joinedQuery);
+      liveRows = (res.rows || []) as Array<Record<string, unknown>>;
+    }
 
     // If user has live rows, pull their latest forensic/threat/NSX/RedTeam state transitions for drill-down
     let liveEvents: AssetStateChangeEvent[] = [];

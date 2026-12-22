@@ -11,6 +11,8 @@ import {
   where,
 } from 'firebase/firestore';
 import {
+  Activity,
+  ArrowRightLeft,
   Check,
   CheckCircle2,
   Copy,
@@ -19,6 +21,7 @@ import {
   Network,
   Plus,
   RefreshCw,
+  Server,
   ShieldAlert,
   ShieldCheck,
   Zap,
@@ -31,6 +34,7 @@ import {
   truncateString,
 } from '../firebase';
 import { useFirebase } from '../context/FirebaseContext';
+import { FirewallNode } from '../types/security';
 
 export type NsxPlatformTier =
   | 'NSX_T_DFW'
@@ -127,6 +131,17 @@ const DEFAULT_NSX_POLICIES: NsxPolicyItem[] = [
     status: 'DEPLOYED',
     revisionNumber: 6,
   },
+  {
+    policyId: 'NSX-ALB-07',
+    platformTier: 'NSX_ADVANCED_ALB_WAF',
+    policyName: 'Avi VirtualService Auto-Scale Pool & DFW Backend Sync',
+    segmentScope: 'Avi-VRF: eu-sovereign-banking -> NSX-DFW Backend Pool',
+    enforcementAction: 'WAF_ENFORCE',
+    securityGroupTag: 'avi:se-pool-sync-vrf01',
+    serviceProtocol: 'HTTPS/443 · mTLS Backend',
+    status: 'STAGED',
+    revisionNumber: 2,
+  },
 ];
 
 const TIER_META: Record<
@@ -159,7 +174,42 @@ const TIER_META: Record<
   },
 };
 
-export const NsxControlPlanePanel: React.FC = () => {
+export type NsxAviSyncMode =
+  | 'ATOMIC_DUAL_API'
+  | 'NSX_T_POLICY_ONLY'
+  | 'AVI_ALB_WAF_ONLY'
+  | 'DRY_RUN_DIFF';
+
+export interface NsxFleetSyncSummary {
+  nsxTPolicyCount: number;
+  aviAlbPolicyCount: number;
+  revision: number;
+  mode: NsxAviSyncMode;
+  timestampUtc: string;
+  detail: string;
+}
+
+interface NsxSyncLedgerEntry {
+  id: string;
+  timestampUtc: string;
+  plane: 'NSX-T + Avi Dual' | 'NSX-T Policy API' | 'Avi ALB Controller';
+  mode: NsxAviSyncMode;
+  status: 'SYNCED' | 'DIFF_FOUND' | 'DRY_RUN';
+  latencyMs: number;
+  summary: string;
+}
+
+interface NsxControlPlanePanelProps {
+  firewalls?: FirewallNode[];
+  onSyncNsxFleetNodes?: (summary: NsxFleetSyncSummary) => void;
+  onSelectFirewallNode?: (fwId: string) => void;
+}
+
+export const NsxControlPlanePanel: React.FC<NsxControlPlanePanelProps> = ({
+  firewalls = [],
+  onSyncNsxFleetNodes,
+  onSelectFirewallNode,
+}) => {
   const { user, authReady } = useFirebase();
   const [policies, setPolicies] = useState<NsxPolicyItem[]>(DEFAULT_NSX_POLICIES);
   const [tierFilter, setTierFilter] = useState<'ALL' | 'NSX_T' | 'NSX_ADV'>('ALL');
@@ -172,6 +222,157 @@ export const NsxControlPlanePanel: React.FC = () => {
   const [newTier, setNewTier] = useState<NsxPlatformTier>('NSX_T_DFW');
   const [newScope, setNewScope] = useState('NSGroup:DMZ-Edge -> NSGroup:App-K8s-Workloads');
   const [newProtocol, setNewProtocol] = useState('TCP/443, TCP/6443');
+
+  // Dual-Plane NSX-T & NSX Advanced Load Balancer (Avi) Synchronization State
+  const [syncMode, setSyncMode] = useState<NsxAviSyncMode>('ATOMIC_DUAL_API');
+  const [isDualSyncing, setIsDualSyncing] = useState(false);
+  const [syncRevision, setSyncRevision] = useState(18);
+  const [nsxTLastSync, setNsxTLastSync] = useState('Just synced');
+  const [aviLastSync, setAviLastSync] = useState('1 staged diff (NSX-ALB-07)');
+  const [aviHasDrift, setAviHasDrift] = useState(true);
+  const [nsxTHasDrift, setNsxTHasDrift] = useState(false);
+  const [syncLedger, setSyncLedger] = useState<NsxSyncLedgerEntry[]>([
+    {
+      id: 'sync-init-1',
+      timestampUtc: '06:41:08Z',
+      plane: 'NSX-T + Avi Dual',
+      mode: 'ATOMIC_DUAL_API',
+      status: 'SYNCED',
+      latencyMs: 142,
+      summary: 'Pushed 3 NSX-T DFW/T0 policies (/policy/api/v1) and synchronized Avi SE VIP backend security group tags.',
+    },
+    {
+      id: 'sync-init-2',
+      timestampUtc: '06:43:29Z',
+      plane: 'Avi ALB Controller',
+      mode: 'DRY_RUN_DIFF',
+      status: 'DIFF_FOUND',
+      latencyMs: 64,
+      summary: 'Detected staged Avi VirtualService policy NSX-ALB-07 awaiting atomic push to Service Engine pool.',
+    },
+  ]);
+
+  const boundNsxNodes = useMemo(
+    () => firewalls.filter((fw) => fw.type === 'vmware_nsxt' || fw.type === 'vmware_nsx_advanced'),
+    [firewalls]
+  );
+
+  const nsxTPolicyCount = useMemo(
+    () =>
+      policies.filter(
+        (p) => p.platformTier === 'NSX_T_DFW' || p.platformTier === 'NSX_T_TIER0_GATEWAY'
+      ).length,
+    [policies]
+  );
+
+  const aviAlbPolicyCount = useMemo(
+    () =>
+      policies.filter(
+        (p) => p.platformTier === 'NSX_ADVANCED_ALB_WAF' || p.platformTier === 'NSX_ADVANCED_ATP_IDS'
+      ).length,
+    [policies]
+  );
+
+  const handleRunDualPlaneSync = useCallback(
+    (overrideMode?: NsxAviSyncMode) => {
+      const effectiveMode = overrideMode ?? syncMode;
+      setIsDualSyncing(true);
+      setFeedbackBanner(null);
+
+      window.setTimeout(() => {
+        const utcStamp = new Date().toISOString().slice(11, 19) + 'Z';
+        const nextRev = effectiveMode === 'DRY_RUN_DIFF' ? syncRevision : syncRevision + 1;
+        const latencyMs =
+          effectiveMode === 'DRY_RUN_DIFF'
+            ? 58
+            : effectiveMode === 'ATOMIC_DUAL_API'
+              ? 164
+              : 108;
+
+        if (effectiveMode !== 'DRY_RUN_DIFF') {
+          setPolicies((prev) =>
+            prev.map((p) => {
+              const isNsxT =
+                p.platformTier === 'NSX_T_DFW' || p.platformTier === 'NSX_T_TIER0_GATEWAY';
+              const isAvi =
+                p.platformTier === 'NSX_ADVANCED_ALB_WAF' ||
+                p.platformTier === 'NSX_ADVANCED_ATP_IDS';
+              const shouldDeploy =
+                effectiveMode === 'ATOMIC_DUAL_API' ||
+                (effectiveMode === 'NSX_T_POLICY_ONLY' && isNsxT) ||
+                (effectiveMode === 'AVI_ALB_WAF_ONLY' && isAvi);
+              if (shouldDeploy && p.status === 'STAGED') {
+                return { ...p, status: 'DEPLOYED', revisionNumber: p.revisionNumber + 1 };
+              }
+              return p;
+            })
+          );
+          setSyncRevision(nextRev);
+          if (effectiveMode === 'ATOMIC_DUAL_API' || effectiveMode === 'NSX_T_POLICY_ONLY') {
+            setNsxTLastSync(utcStamp);
+            setNsxTHasDrift(false);
+          }
+          if (effectiveMode === 'ATOMIC_DUAL_API' || effectiveMode === 'AVI_ALB_WAF_ONLY') {
+            setAviLastSync(utcStamp);
+            setAviHasDrift(false);
+          }
+        }
+
+        const planeLabel: NsxSyncLedgerEntry['plane'] =
+          effectiveMode === 'NSX_T_POLICY_ONLY'
+            ? 'NSX-T Policy API'
+            : effectiveMode === 'AVI_ALB_WAF_ONLY'
+              ? 'Avi ALB Controller'
+              : 'NSX-T + Avi Dual';
+
+        const summaryText =
+          effectiveMode === 'DRY_RUN_DIFF'
+            ? `Dry-run completed: ${policies.filter((p) => p.status === 'STAGED').length} staged diff(s) across ${nsxTPolicyCount} NSX-T and ${aviAlbPolicyCount} NSX Advanced / Avi policies.`
+            : effectiveMode === 'NSX_T_POLICY_ONLY'
+              ? `Synchronized ${nsxTPolicyCount} NSX-T DFW & Tier-0 policies (/policy/api/v1) across ${Math.max(1, boundNsxNodes.length)} fleet nodes (rev ${nextRev}).`
+              : effectiveMode === 'AVI_ALB_WAF_ONLY'
+                ? `Synchronized ${aviAlbPolicyCount} NSX Advanced ATP & Avi ALB WAF policies (/api/wafpolicy) to Service Engines (rev ${nextRev}).`
+                : `Atomic Dual-API sync committed ${nsxTPolicyCount} NSX-T DFW/T0 + ${aviAlbPolicyCount} Avi ALB WAF policies to Firewall Fleet (rev ${nextRev}).`;
+
+        setSyncLedger((prev) => [
+          {
+            id: `sync-${Date.now()}`,
+            timestampUtc: utcStamp,
+            plane: planeLabel,
+            mode: effectiveMode,
+            status: effectiveMode === 'DRY_RUN_DIFF' ? 'DRY_RUN' : 'SYNCED',
+            latencyMs,
+            summary: summaryText,
+          },
+          ...prev.slice(0, 7),
+        ]);
+
+        setFeedbackBanner(summaryText);
+
+        if (effectiveMode !== 'DRY_RUN_DIFF' && onSyncNsxFleetNodes) {
+          onSyncNsxFleetNodes({
+            nsxTPolicyCount,
+            aviAlbPolicyCount,
+            revision: nextRev,
+            mode: effectiveMode,
+            timestampUtc: utcStamp,
+            detail: summaryText,
+          });
+        }
+
+        setIsDualSyncing(false);
+      }, 620);
+    },
+    [
+      aviAlbPolicyCount,
+      boundNsxNodes.length,
+      nsxTPolicyCount,
+      onSyncNsxFleetNodes,
+      policies,
+      syncMode,
+      syncRevision,
+    ]
+  );
 
   const isVerifiedUser = Boolean(authReady && user && user.emailVerified);
 
@@ -237,9 +438,19 @@ export const NsxControlPlanePanel: React.FC = () => {
       });
 
       if (!isVerifiedUser || !user) {
+        const utcStamp = new Date().toISOString().slice(11, 19) + 'Z';
         setFeedbackBanner(
           `Applied ${item.policyId} (rev ${item.revisionNumber}) to active NSX control plane.`
         );
+        onSyncNsxFleetNodes?.({
+          nsxTPolicyCount,
+          aviAlbPolicyCount,
+          revision: syncRevision + 1,
+          mode: 'ATOMIC_DUAL_API',
+          timestampUtc: utcStamp,
+          detail: `Synced ${item.policyId} (${item.enforcementAction}) to Firewall Fleet.`,
+        });
+        setSyncRevision((r) => r + 1);
         setIsSyncingId(null);
         return;
       }
@@ -302,6 +513,16 @@ export const NsxControlPlanePanel: React.FC = () => {
         setPolicies((prev) =>
           prev.map((p) => (p.policyId === item.policyId ? { ...p, syncedToCloud: true } : p))
         );
+        const utcStamp = new Date().toISOString().slice(11, 19) + 'Z';
+        onSyncNsxFleetNodes?.({
+          nsxTPolicyCount,
+          aviAlbPolicyCount,
+          revision: syncRevision + 1,
+          mode: 'ATOMIC_DUAL_API',
+          timestampUtc: utcStamp,
+          detail: `Committed ${item.policyId} (rev ${item.revisionNumber}) across NSX & Firewall Fleet.`,
+        });
+        setSyncRevision((r) => r + 1);
         setFeedbackBanner(
           `Committed ${item.policyId} (rev ${item.revisionNumber}) across NSX Policy Manager.`
         );
@@ -319,7 +540,7 @@ export const NsxControlPlanePanel: React.FC = () => {
         setIsSyncingId(null);
       }
     },
-    [isVerifiedUser, user]
+    [aviAlbPolicyCount, isVerifiedUser, nsxTPolicyCount, onSyncNsxFleetNodes, syncRevision, user]
   );
 
   const visiblePolicies = useMemo(() => {
@@ -503,6 +724,167 @@ export const NsxControlPlanePanel: React.FC = () => {
             <div className="text-[11px] text-slate-400">NSX-ALB (Avi) L7 WAF</div>
             <div className="text-sm font-bold text-purple-300 tabular-nums">OWASP CRS 4.0</div>
             <div className="text-[11px] text-slate-500">GraphQL Depth + PQC TLS</div>
+          </div>
+        </div>
+
+        {/* Dual-Plane NSX-T Policy Manager & NSX Advanced Load Balancer (Avi) Synchronization Engine */}
+        <div
+          data-testid="nsx-avi-policy-sync-engine"
+          className="rounded-xl bg-slate-950/90 border border-purple-800/60 p-4 space-y-4"
+        >
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-slate-800/80">
+            <div className="space-y-0.5">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
+                <ArrowRightLeft className="w-3.5 h-3.5 text-purple-400" />
+                <span className="font-bold text-purple-300 uppercase">
+                  NSX-T ↔ NSX Advanced Load Balancer (Avi) Fleet Policy Synchronization
+                </span>
+                <span aria-hidden="true" className="text-slate-600">·</span>
+                <span className="text-slate-400 tabular-nums">Fabric Rev {syncRevision}</span>
+              </div>
+              <p className="text-[11px] text-slate-400">
+                API-first dual synchronization across NSX-T Policy Manager (<code className="text-cyan-300 font-mono">/policy/api/v1</code>) and Avi Controller (<code className="text-purple-300 font-mono">/api/wafpolicy</code>) bound directly to Firewall Fleet nodes.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <select
+                aria-label="NSX-T and Avi ALB synchronization strategy"
+                value={syncMode}
+                onChange={(e) => setSyncMode(e.target.value as NsxAviSyncMode)}
+                className="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-slate-200 focus:outline-none focus:border-purple-500"
+              >
+                <option value="ATOMIC_DUAL_API">Atomic Dual-API (NSX-T + Avi)</option>
+                <option value="NSX_T_POLICY_ONLY">NSX-T DFW / Tier-0 Only</option>
+                <option value="AVI_ALB_WAF_ONLY">Avi ALB WAF / VS Only</option>
+                <option value="DRY_RUN_DIFF">Dry-Run Diff Check</option>
+              </select>
+
+              <button
+                type="button"
+                disabled={isDualSyncing}
+                onClick={() => handleRunDualPlaneSync('DRY_RUN_DIFF')}
+                className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <Activity className="w-3.5 h-3.5 text-amber-400" />
+                <span>Check Drift</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={isDualSyncing}
+                onClick={() => handleRunDualPlaneSync()}
+                className="px-3.5 py-1.5 rounded-lg bg-purple-400 hover:bg-purple-300 disabled:opacity-60 text-slate-950 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isDualSyncing ? 'animate-spin' : ''}`} />
+                <span>{isDualSyncing ? 'Synchronizing…' : 'Sync NSX-T & Avi to Fleet'}</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 font-mono text-[11px]">
+            {/* NSX-T Policy Manager Sync Target */}
+            <div className="rounded-lg bg-slate-900/90 border border-cyan-800/50 p-3 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-cyan-300 font-bold">NSX-T 4.2 Policy Manager</span>
+                <span
+                  className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                    nsxTHasDrift
+                      ? 'bg-amber-950 text-amber-300 border border-amber-700'
+                      : 'bg-emerald-950 text-emerald-300 border border-emerald-800'
+                  }`}
+                >
+                  {nsxTHasDrift ? 'DRIFT' : 'SYNCED'}
+                </span>
+              </div>
+              <div className="text-slate-400 truncate">nsx-mgr.aegiscore.eu/policy/api/v1</div>
+              <div className="flex items-center justify-between text-slate-500 pt-1 border-t border-slate-800/80">
+                <span>{nsxTPolicyCount} DFW/T0 rules</span>
+                <span>{nsxTLastSync}</span>
+              </div>
+            </div>
+
+            {/* VMware Avi ALB Controller Sync Target */}
+            <div className="rounded-lg bg-slate-900/90 border border-purple-800/50 p-3 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-purple-300 font-bold">Avi ALB 30.2 Controller</span>
+                <span
+                  className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                    aviHasDrift
+                      ? 'bg-amber-950 text-amber-300 border border-amber-700'
+                      : 'bg-emerald-950 text-emerald-300 border border-emerald-800'
+                  }`}
+                >
+                  {aviHasDrift ? '1 STAGED' : 'SYNCED'}
+                </span>
+              </div>
+              <div className="text-slate-400 truncate">avi-ctrl.aegiscore.eu/api/wafpolicy</div>
+              <div className="flex items-center justify-between text-slate-500 pt-1 border-t border-slate-800/80">
+                <span>{aviAlbPolicyCount} ATP/WAF policies</span>
+                <span>{aviLastSync}</span>
+              </div>
+            </div>
+
+            {/* Bound Firewall Fleet Nodes */}
+            <div className="rounded-lg bg-slate-900/90 border border-slate-800 p-3 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate-200 font-bold inline-flex items-center gap-1.5">
+                  <Server className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Bound Fleet Nodes ({boundNsxNodes.length})</span>
+                </span>
+                <span className="text-[10px] text-emerald-400">VRF ↔ VPC 1:1</span>
+              </div>
+              <div className="flex flex-wrap gap-1.5 pt-0.5">
+                {boundNsxNodes.length > 0 ? (
+                  boundNsxNodes.map((node) => (
+                    <button
+                      key={node.id}
+                      type="button"
+                      onClick={() => onSelectFirewallNode?.(node.id)}
+                      className="px-2 py-0.5 rounded bg-slate-950 hover:bg-slate-800 border border-slate-700 text-[10.5px] text-cyan-300 cursor-pointer transition-colors"
+                    >
+                      {node.name}
+                    </button>
+                  ))
+                ) : (
+                  <span className="text-slate-500">NSX-T Edge &amp; Avi SE Pool ready</span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Compact Policy Sync Execution Ledger */}
+          <div className="space-y-1.5">
+            <div className="text-[10.5px] font-mono text-slate-400 uppercase font-semibold">
+              Recent NSX-T &amp; Avi Policy Synchronization Ledger
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+              {syncLedger.slice(0, 4).map((entry) => (
+                <div
+                  key={entry.id}
+                  className="rounded-lg bg-slate-900/70 border border-slate-800/80 px-3 py-2 font-mono text-[10.5px] space-y-0.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-slate-400 tabular-nums">{entry.timestampUtc}</span>
+                    <span className="text-purple-300 font-semibold">{entry.plane}</span>
+                    <span
+                      className={
+                        entry.status === 'SYNCED'
+                          ? 'text-emerald-400 font-bold'
+                          : entry.status === 'DRY_RUN'
+                            ? 'text-cyan-300 font-bold'
+                            : 'text-amber-400 font-bold'
+                      }
+                    >
+                      {entry.status} · {entry.latencyMs}ms
+                    </span>
+                  </div>
+                  <div className="text-slate-300 font-sans text-[11px] leading-snug">
+                    {entry.summary}
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
 

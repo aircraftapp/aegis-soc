@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import * as d3 from 'd3';
 import {
   BellOff,
@@ -10,6 +10,8 @@ import {
 } from 'lucide-react';
 import { factualCountryBorders, factualWorldLand } from '../utils/geoCartography';
 import togafArchGraphic from '../assets/images/togaf_security_architecture_1796567767692.jpg';
+import { DiagramExportButtons } from './DiagramExportButtons';
+import { ArchimateModelSpec } from '../utils/diagramExporters';
 
 type TogafLayerId = 'ALL' | 'BUSINESS' | 'DATA' | 'APPLICATION' | 'TECHNOLOGY';
 type FatigueMode = 'CALM_ACTIONABLE' | 'CORRELATED' | 'RAW_STREAM';
@@ -246,6 +248,8 @@ export const TogafSocArchitectureMapPanel: React.FC = () => {
     setAcknowledgedIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
   };
 
+  const socMapSvgRef = useRef<SVGSVGElement | null>(null);
+
   const handleResetDemoAlerts = () => {
     setAcknowledgedIds([]);
   };
@@ -405,17 +409,101 @@ export const TogafSocArchitectureMapPanel: React.FC = () => {
                 Live Sovereign SOC Corridor Map ({selectedLayer === 'ALL' ? 'All TOGAF Tiers' : `${selectedLayer} Tier`})
               </span>
             </span>
-            <span className="text-slate-400 tabular-nums">
-              {fatigueMode === 'CALM_ACTIONABLE'
-                ? 'Quiet Mode: Non-actionable chatter visually muted'
-                : fatigueMode === 'CORRELATED'
-                ? 'Showing correlated backbone corridors'
-                : 'Displaying full raw sensor volume per site'}
-            </span>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="text-slate-400 tabular-nums">
+                {fatigueMode === 'CALM_ACTIONABLE'
+                  ? 'Quiet Mode: Non-actionable chatter visually muted'
+                  : fatigueMode === 'CORRELATED'
+                  ? 'Showing correlated backbone corridors'
+                  : 'Displaying full raw sensor volume per site'}
+              </span>
+              <DiagramExportButtons
+                svgRef={socMapSvgRef}
+                filenameBase="aegiscore_togaf_sovereign_soc_corridor_map"
+                svgBackground="#040b18"
+                svgTitle="TOGAF 10 Sovereign SOC Global Corridor Map"
+                compact
+                testIdPrefix="togaf-soc-map-export"
+                getArchimateModel={(): ArchimateModelSpec => ({
+                  modelId: 'aegiscore-togaf-sabsa-soc-architecture',
+                  modelName: 'AegisCore TOGAF 10 / SABSA Sovereign SOC Architecture',
+                  documentation:
+                    'Multi-layer TOGAF 10 and SABSA enterprise security architecture spanning European, Middle East, and Indian sovereign SOC datacenters.',
+                  viewName: 'TOGAF 10 Tiers & Sovereign SOC Corridors',
+                  nodes: [
+                    ...TOGAF_LAYERS.map((layer, idx) => ({
+                      id: `togaf-${layer.id.toLowerCase()}`,
+                      name: `${layer.admPhase}: ${layer.title}`,
+                      type:
+                        layer.id === 'BUSINESS'
+                          ? ('BusinessActor' as const)
+                          : layer.id === 'DATA'
+                            ? ('Artifact' as const)
+                            : layer.id === 'APPLICATION'
+                              ? ('ApplicationComponent' as const)
+                              : ('Node' as const),
+                      documentation: `${layer.sabsaTier} — Controls: ${layer.controls}. Outcome: ${layer.outcome}.`,
+                      x: 40,
+                      y: 40 + idx * 105,
+                      w: 320,
+                      h: 82,
+                      fillRgb: [224, 242, 254] as [number, number, number],
+                      lineRgb: [2, 132, 199] as [number, number, number],
+                      properties: {
+                        ADMPhase: layer.admPhase,
+                        SABSATier: layer.sabsaTier,
+                        HealthPct: `${layer.healthPct}%`,
+                      },
+                    })),
+                    ...sites.map((site, idx) => ({
+                      id: `soc-${site.id}`,
+                      name: `${site.name} (${site.region})`,
+                      type: 'Node' as const,
+                      documentation: `TOGAF Layer: ${site.togafLayer}. Hardened ${site.hardenedPct}%. Finding: ${site.finding}`,
+                      x: 450 + (idx % 2) * 260,
+                      y: 40 + Math.floor(idx / 2) * 110,
+                      w: 230,
+                      h: 82,
+                      fillRgb:
+                        site.effectiveStatus === 'ACTION_REQUIRED'
+                          ? ([254, 243, 199] as [number, number, number])
+                          : ([209, 250, 229] as [number, number, number]),
+                      lineRgb:
+                        site.effectiveStatus === 'ACTION_REQUIRED'
+                          ? ([217, 119, 6] as [number, number, number])
+                          : ([16, 185, 129] as [number, number, number]),
+                      properties: {
+                        Region: site.region,
+                        TogafLayer: site.togafLayer,
+                        HardenedPct: `${site.hardenedPct}%`,
+                        Status: site.effectiveStatus,
+                      },
+                    })),
+                  ],
+                  relationships: [
+                    ...sites.map((site) => ({
+                      id: `realize-${site.id}`,
+                      type: 'Realization' as const,
+                      sourceId: `soc-${site.id}`,
+                      targetId: `togaf-${site.togafLayer.toLowerCase()}`,
+                      name: `${site.hardenedPct}% assured`,
+                    })),
+                    ...CORRIDOR_PAIRS.map(([fromId, toId], idx) => ({
+                      id: `corridor-${idx}-${fromId}-${toId}`,
+                      type: 'Flow' as const,
+                      sourceId: `soc-${fromId}`,
+                      targetId: `soc-${toId}`,
+                      name: 'PQC Sovereign Backbone',
+                    })),
+                  ],
+                })}
+              />
+            </div>
           </div>
 
           <div className="rounded-lg overflow-hidden border border-slate-800/90 bg-[#040b18]">
             <svg
+              ref={socMapSvgRef}
               viewBox={`0 0 ${mapGeometry.width} ${mapGeometry.height}`}
               className="w-full h-auto block"
               role="img"

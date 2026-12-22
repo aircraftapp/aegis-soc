@@ -19,6 +19,10 @@ import {
 } from 'lucide-react';
 import { AppNavTab } from './TopNav';
 import { FirewallNode } from '../types/security';
+import { BgpHijackRpkiReplaySimulator } from './BgpHijackRpkiReplaySimulator';
+import { MplsL3VpnLdpMonitorOverlay } from './MplsL3VpnLdpMonitorOverlay';
+import { ZeroTrustBsdCeProfilePanel } from './ZeroTrustBsdCeProfilePanel';
+import { NetworkEngineeringLabPanel } from './NetworkEngineeringLabPanel';
 import {
   ROUTER_PROTOCOLS,
   PROTOCOL_CATEGORY_LABELS,
@@ -49,6 +53,10 @@ interface RoutingProtocolsEcmpHubProps {
 
 type HubSection =
   | 'all_protocols'
+  | 'mpls_l3vpn_ldp'
+  | 'zerotrustbsd_ce'
+  | 'neteng_lab'
+  | 'bgp_hijack_sim'
   | 'ecmp_lab'
   | 'isis_deep_dive'
   | 'routing_security'
@@ -470,16 +478,16 @@ export const RoutingProtocolsEcmpHub: React.FC<RoutingProtocolsEcmpHubProps> = (
               <span aria-hidden="true">·</span>
               <span>RFC 2991 / 2992 ECMP</span>
               <span aria-hidden="true">·</span>
-              <span>ISO 10589 IS-IS</span>
+              <span>MPLS L3VPN & LDP (RFC 5036)</span>
               <span aria-hidden="true">·</span>
-              <span>18 Standardized Protocols</span>
+              <span>ISO 10589 IS-IS</span>
             </div>
             <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-100">
-              Routing Protocols, ECMP & IS-IS Engineering Hub
+              Routing Protocols, BGP/ECMP, MPLS L3VPN & IS-IS Hub
             </h1>
             <p className="text-sm text-slate-400 leading-relaxed">
               Complete technical reference and interactive simulation lab covering Equal-Cost & Dynamic Load Balancing
-              (ECMP, Resilient Hashing, WCMP/UCMP, DLB), IS-IS (L1/L2, NSAP/NET, TLVs, Segment Routing, TI-LFA), and
+              (ECMP, Resilient Hashing, WCMP/UCMP, DLB), MPLS L3VPN Path Tracing & LDP Health Monitoring, IS-IS (L1/L2, NSAP/NET, TLVs, Segment Routing, TI-LFA), and
               all Interior, Exterior, MPLS/SRv6, Redundancy, and Multicast routing protocols.
             </p>
           </div>
@@ -555,6 +563,10 @@ export const RoutingProtocolsEcmpHub: React.FC<RoutingProtocolsEcmpHubProps> = (
         {(
           [
             { id: 'all_protocols', label: `All Protocols (${ROUTER_PROTOCOLS.length})`, icon: Layers },
+            { id: 'mpls_l3vpn_ldp', label: 'MPLS L3VPN & LDP Monitor', icon: Zap },
+            { id: 'zerotrustbsd_ce', label: 'ZeroTrustBSD CE', icon: ShieldCheck },
+            { id: 'neteng_lab', label: 'NetEng Lab (CIDR · SRv6 · MTU · QoS · DNS)', icon: Terminal },
+            { id: 'bgp_hijack_sim', label: 'BGP Hijack & RPKI Replay', icon: AlertTriangle },
             { id: 'ecmp_lab', label: 'ECMP · WCMP · DLB Lab', icon: GitFork },
             { id: 'isis_deep_dive', label: 'IS-IS & OSPF Deep Dive', icon: Network },
             { id: 'routing_security', label: 'Control-Plane Security', icon: ShieldCheck },
@@ -821,6 +833,23 @@ export const RoutingProtocolsEcmpHub: React.FC<RoutingProtocolsEcmpHubProps> = (
           </div>
         </div>
       )}
+
+      {/* ===================================================================== */}
+      {/* TAB 1B: MPLS L3VPN PATH TRACER & LDP HEALTH MONITORING OVERLAY        */}
+      {/* ===================================================================== */}
+      {activeSection === 'mpls_l3vpn_ldp' && <MplsL3VpnLdpMonitorOverlay />}
+
+      {/* ===================================================================== */}
+      {/* TAB 1C: ZEROTRUSTBSD CE SOVEREIGN EDGE & BGP/RPKI WORKBENCH           */}
+      {/* ===================================================================== */}
+      {activeSection === 'zerotrustbsd_ce' && (
+        <ZeroTrustBsdCeProfilePanel firewalls={firewalls} />
+      )}
+
+      {/* ===================================================================== */}
+      {/* TAB 1D: NETWORK ENGINEERING LAB (CIDR, SRv6, MTU/MSS, QoS & DNSSEC)  */}
+      {/* ===================================================================== */}
+      {activeSection === 'neteng_lab' && <NetworkEngineeringLabPanel />}
 
       {/* ===================================================================== */}
       {/* TAB 2: INTERACTIVE ECMP, WCMP/UCMP & DLB FLOWLET LAB                  */}
@@ -1849,6 +1878,9 @@ export const RoutingProtocolsEcmpHub: React.FC<RoutingProtocolsEcmpHubProps> = (
           </div>
         </div>
       )}
+
+      {/* Interactive BGP Hijack & RPKI ROA Replay Simulator */}
+      {activeSection === 'bgp_hijack_sim' && <BgpHijackRpkiReplaySimulator />}
     </div>
   );
 };

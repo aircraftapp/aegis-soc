@@ -5,6 +5,7 @@ interface ErrorBoundaryState {
   hasError: boolean;
   message: string;
   isPermissionError: boolean;
+  isChunkLoadError: boolean;
 }
 
 export class FirestoreErrorBoundary extends React.Component<
@@ -13,13 +14,18 @@ export class FirestoreErrorBoundary extends React.Component<
 > {
   constructor(props: { children: React.ReactNode }) {
     super(props);
-    this.state = { hasError: false, message: '', isPermissionError: false };
+    this.state = { hasError: false, message: '', isPermissionError: false, isChunkLoadError: false };
   }
 
   static getDerivedStateFromError(error: Error): ErrorBoundaryState {
     const raw = error?.message || 'Unexpected application error.';
     let friendly = raw;
     let isPerm = false;
+    const isChunk =
+      raw.includes('Failed to fetch dynamically imported module') ||
+      raw.includes('Importing a module script failed') ||
+      raw.includes('Loading chunk') ||
+      raw.includes('Outdated Optimize Dep');
     try {
       const parsed = JSON.parse(raw);
       if (parsed && parsed.operationType && parsed.error) {
@@ -33,6 +39,7 @@ export class FirestoreErrorBoundary extends React.Component<
       hasError: true,
       message: friendly,
       isPermissionError: isPerm,
+      isChunkLoadError: isChunk,
     };
   }
 
@@ -50,20 +57,35 @@ export class FirestoreErrorBoundary extends React.Component<
               <h2 className="text-sm font-bold text-slate-100">
                 {this.state.isPermissionError
                   ? 'Firestore Security Policy Notice'
+                  : this.state.isChunkLoadError
+                  ? 'Module Refresh Required'
                   : 'Workspace Recovery Triggered'}
               </h2>
             </div>
             <p className="text-xs font-mono text-slate-300 leading-relaxed break-words bg-slate-950 border border-slate-800 rounded-lg p-3">
               {this.state.message}
             </p>
-            <button
-              type="button"
-              onClick={() => this.setState({ hasError: false, message: '', isPermissionError: false })}
-              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-slate-950 bg-cyan-400 hover:bg-cyan-300 rounded-lg transition-colors"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Resume Workspace</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (this.state.isChunkLoadError && typeof window !== 'undefined') {
+                    window.location.reload();
+                    return;
+                  }
+                  this.setState({
+                    hasError: false,
+                    message: '',
+                    isPermissionError: false,
+                    isChunkLoadError: false,
+                  });
+                }}
+                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-slate-950 bg-cyan-400 hover:bg-cyan-300 rounded-lg transition-colors cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>{this.state.isChunkLoadError ? 'Reload Module' : 'Resume Workspace'}</span>
+              </button>
+            </div>
           </div>
         </div>
       );

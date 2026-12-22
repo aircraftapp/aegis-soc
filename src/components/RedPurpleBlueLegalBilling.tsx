@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import {
   FileCheck2,
   ShieldAlert,
@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { useI18n } from '../i18n/translations';
 
 export type SecurityTeamDiscipline = 'RED_TEAM' | 'PURPLE_TEAM' | 'BLUE_TEAM';
 
@@ -346,7 +347,14 @@ export const RedPurpleBlueLegalBilling: React.FC<RedPurpleBlueLegalBillingProps>
   supplierAddress,
   supplierRcs,
 }) => {
-  const [selectedLang, setSelectedLang] = useState<EuInvoiceLang>('fr');
+  const { lang } = useI18n();
+  const isFr = lang === 'fr';
+  const mapAppLangToEu = (l: string): EuInvoiceLang =>
+    l === 'fr' || l === 'en' || l === 'de' || l === 'es' ? l : 'en';
+  const [selectedLang, setSelectedLang] = useState<EuInvoiceLang>(() => mapAppLangToEu(lang));
+  useEffect(() => {
+    setSelectedLang(mapAppLangToEu(lang));
+  }, [lang]);
   const [traces, setTraces] = useState<LegalEvidenceRecord[]>(INITIAL_TRACES);
   const [selectedTraceId, setSelectedTraceId] = useState<string>(INITIAL_TRACES[0].traceId);
 
@@ -377,12 +385,18 @@ export const RedPurpleBlueLegalBilling: React.FC<RedPurpleBlueLegalBillingProps>
 
     if (!roeAuthorized) {
       setSealError(
-        'Une autorisation écrite (Rules of Engagement / mandat d’intervention) est légalement obligatoire avant de sceller une trace Red/Purple/Blue Team.'
+        isFr
+          ? 'Une autorisation écrite (Rules of Engagement / mandat d’intervention) est légalement obligatoire avant de sceller une trace Red/Purple/Blue Team.'
+          : 'Written authorization (signed Rules of Engagement / service contract) is legally required before sealing a Red/Purple/Blue Team trace.'
       );
       return;
     }
     if (clientOrganization.trim().length < 2 || scopeSummary.trim().length < 8) {
-      setSealError('Renseignez le nom du client et le périmètre précis de la prestation / preuve documentaire.');
+      setSealError(
+        isFr
+          ? 'Renseignez le nom du client et le périmètre précis de la prestation / preuve documentaire.'
+          : 'Please enter the client name and detailed engagement scope / documentary evidence summary.'
+      );
       return;
     }
 
@@ -564,10 +578,16 @@ export const RedPurpleBlueLegalBilling: React.FC<RedPurpleBlueLegalBillingProps>
         <div className="space-y-1">
           <div className="flex items-center gap-2 text-xs font-semibold text-cyan-300">
             <Languages className="w-4 h-4 shrink-0" />
-            <span>Facturation UE Multilingue (8 langues) &amp; Preuves Documentaires Red / Purple / Blue Team</span>
+            <span>
+              {isFr
+                ? 'Facturation UE Multilingue (8 langues) & Preuves Documentaires Red / Purple / Blue Team'
+                : 'Multilingual EU Invoicing (8 Languages) & Red / Purple / Blue Team Documentary Evidence'}
+            </span>
           </div>
           <p className="text-xs text-slate-400 leading-relaxed">
-            Scellez vos preuves d’intervention (RoE signé, SHA-256, ML-DSA-65) et émettez instantanément des factures et procès-verbaux de réception conformes à la TVA européenne (autoliquidation B2B Art. 196 ou TVA FR 20 %) dans la langue officielle du client UE.
+            {isFr
+              ? 'Scellez vos preuves d’intervention (RoE signé, SHA-256, ML-DSA-65) et émettez instantanément des factures et procès-verbaux de réception conformes à la TVA européenne (autoliquidation B2B Art. 196 ou TVA FR 20 %) dans la langue officielle du client UE.'
+              : 'Seal engagement evidence (signed RoE, SHA-256, ML-DSA-65) and instantly issue EU VAT-compliant invoices and service acceptance dossiers (B2B Reverse Charge Art. 196 or domestic 20% VAT) in the client’s official EU language.'}
           </p>
         </div>
 
@@ -602,10 +622,16 @@ export const RedPurpleBlueLegalBilling: React.FC<RedPurpleBlueLegalBillingProps>
           <div className="space-y-1 border-b border-slate-800 pb-3">
             <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
               <Lock className="w-4 h-4 text-cyan-400" />
-              <span>Sceller une Preuve Légale &amp; Prestation Facturable</span>
+              <span>
+                {isFr
+                  ? 'Sceller une Preuve Légale & Prestation Facturable'
+                  : 'Seal Legal Evidence & Billable Engagement'}
+              </span>
             </h3>
             <p className="text-[11px] text-slate-400">
-              Empreinte SHA-256 calculée côté serveur + sceau ML-DSA-65 pour traçabilité judiciaire (RFC 3227 / DORA Art. 26).
+              {isFr
+                ? 'Empreinte SHA-256 calculée côté serveur + sceau ML-DSA-65 pour traçabilité judiciaire (RFC 3227 / DORA Art. 26).'
+                : 'Server-computed SHA-256 digest + ML-DSA-65 PQC seal for forensic admissibility (RFC 3227 / DORA Art. 26).'}
             </p>
           </div>
 
@@ -638,17 +664,21 @@ export const RedPurpleBlueLegalBilling: React.FC<RedPurpleBlueLegalBillingProps>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
             <div className="space-y-1">
-              <label className="text-slate-300 font-medium block">Client / Entité UE</label>
+              <label className="text-slate-300 font-medium block">
+                {isFr ? 'Client / Entité UE' : 'EU Client / Contracting Entity'}
+              </label>
               <input
                 type="text"
                 value={clientOrganization}
                 onChange={(e) => setClientOrganization(e.target.value)}
-                placeholder="Ex. EuroClear Logistics GmbH"
+                placeholder="e.g. EuroClear Logistics GmbH"
                 className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-100 focus:outline-none focus:border-cyan-500"
               />
             </div>
             <div className="space-y-1">
-              <label className="text-slate-300 font-medium block">Pays &amp; N° TVA Client</label>
+              <label className="text-slate-300 font-medium block">
+                {isFr ? 'Pays & N° TVA Client' : 'Client Country & VAT ID'}
+              </label>
               <div className="flex gap-2">
                 <input
                   type="text"
@@ -667,7 +697,9 @@ export const RedPurpleBlueLegalBilling: React.FC<RedPurpleBlueLegalBillingProps>
               </div>
             </div>
             <div className="space-y-1">
-              <label className="text-slate-300 font-medium block">Réf. Mandat / RoE</label>
+              <label className="text-slate-300 font-medium block">
+                {isFr ? 'Réf. Mandat / RoE' : 'RoE / Engagement Ref'}
+              </label>
               <input
                 type="text"
                 value={engagementRef}
@@ -677,7 +709,9 @@ export const RedPurpleBlueLegalBilling: React.FC<RedPurpleBlueLegalBillingProps>
               />
             </div>
             <div className="space-y-1">
-              <label className="text-slate-300 font-medium block">Honoraires HT (EUR)</label>
+              <label className="text-slate-300 font-medium block">
+                {isFr ? 'Honoraires HT (EUR)' : 'Net Engagement Fee (EUR)'}
+              </label>
               <input
                 type="number"
                 min={100}
@@ -690,41 +724,57 @@ export const RedPurpleBlueLegalBilling: React.FC<RedPurpleBlueLegalBillingProps>
           </div>
 
           <div className="space-y-1 text-xs">
-            <label className="text-slate-300 font-medium block">Régime TVA Européen</label>
+            <label className="text-slate-300 font-medium block">
+              {isFr ? 'Régime TVA Européen' : 'European VAT Regime'}
+            </label>
             <select
               value={vatRegime}
               onChange={(e) => setVatRegime(e.target.value as 'EU_REVERSE_CHARGE_0' | 'FRANCE_VAT_20')}
               className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-100"
             >
-              <option value="FRANCE_VAT_20">Client France — TVA 20 % (Art. 278 CGI)</option>
+              <option value="FRANCE_VAT_20">
+                {isFr
+                  ? 'Client France — TVA 20 % (Art. 278 CGI)'
+                  : 'Domestic France Client — 20% VAT (Art. 278 CGI)'}
+              </option>
               <option value="EU_REVERSE_CHARGE_0">
-                Client UE B2B hors France — Autoliquidation 0 % (Dir. 2006/112/CE Art. 196)
+                {isFr
+                  ? 'Client UE B2B hors France — Autoliquidation 0 % (Dir. 2006/112/CE Art. 196)'
+                  : 'Cross-Border EU B2B Client — 0% Reverse Charge (Dir. 2006/112/EC Art. 196)'}
               </option>
             </select>
           </div>
 
           <div className="space-y-1 text-xs">
             <label className="text-slate-300 font-medium block">
-              Périmètre d’intervention &amp; livrables (preuve de service rendu)
+              {isFr
+                ? 'Périmètre d’intervention & livrables (preuve de service rendu)'
+                : 'Engagement scope & deliverables (proof of service rendered)'}
             </label>
             <textarea
               rows={2}
               value={scopeSummary}
               onChange={(e) => setScopeSummary(e.target.value)}
-              placeholder="Ex. Simulation Red Team autorisée sur passerelles API/TLS, rapport de remédiation et session de restitution CISO."
+              placeholder={
+                isFr
+                  ? 'Ex. Simulation Red Team autorisée sur passerelles API/TLS, rapport de remédiation et session de restitution CISO.'
+                  : 'e.g. Authorized Red Team exercise on API/TLS gateways, remediation report, and CISO executive debrief.'
+              }
               className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-100 focus:outline-none focus:border-cyan-500"
             />
           </div>
 
           <div className="space-y-1 text-xs">
             <label className="text-slate-300 font-medium block">
-              Artefacts de preuve référencés (PCAP, journaux eBPF, rapport PDF, captures)
+              {isFr
+                ? 'Artefacts de preuve référencés (PCAP, journaux eBPF, rapport PDF, captures)'
+                : 'Referenced evidence artifacts (PCAP, eBPF logs, PDF report, captures)'}
             </label>
             <input
               type="text"
               value={artifactHashInput}
               onChange={(e) => setArtifactHashInput(e.target.value)}
-              placeholder="Ex. capture_wireshark.pcapng + rapport_redteam_v1.pdf + roe_signe.pdf"
+              placeholder="e.g. capture_wireshark.pcapng + redteam_report_v1.pdf + signed_roe.pdf"
               className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 font-mono text-slate-100"
             />
           </div>
@@ -737,7 +787,9 @@ export const RedPurpleBlueLegalBilling: React.FC<RedPurpleBlueLegalBillingProps>
               className="mt-0.5 rounded border-slate-700 bg-slate-900"
             />
             <span>
-              Je confirme détenir une autorisation écrite signée (Rules of Engagement / contrat de service) couvrant ce périmètre (Art. 323-1 C. pénal).
+              {isFr
+                ? 'Je confirme détenir une autorisation écrite signée (Rules of Engagement / contrat de service) couvrant ce périmètre (Art. 323-1 C. pénal).'
+                : 'I confirm holding signed written authorization (Rules of Engagement / service agreement) covering this engagement scope.'}
             </span>
           </label>
 
@@ -749,7 +801,15 @@ export const RedPurpleBlueLegalBilling: React.FC<RedPurpleBlueLegalBillingProps>
             className="w-full px-4 py-2.5 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-slate-950 text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>{isSealing ? 'Scellement SHA-256 en cours...' : 'Sceller la Preuve & Générer le Dossier de Facturation'}</span>
+            <span>
+              {isSealing
+                ? isFr
+                  ? 'Scellement SHA-256 en cours...'
+                  : 'Sealing SHA-256 digest...'
+                : isFr
+                  ? 'Sceller la Preuve & Générer le Dossier de Facturation'
+                  : 'Seal Evidence & Generate Billing Dossier'}
+            </span>
           </button>
         </form>
 
@@ -769,7 +829,7 @@ export const RedPurpleBlueLegalBilling: React.FC<RedPurpleBlueLegalBillingProps>
                 className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap"
               >
                 <FileCheck2 className="w-3.5 h-3.5 text-emerald-400" />
-                <span>JSON Preuve</span>
+                <span>{isFr ? 'JSON Preuve' : 'Evidence JSON'}</span>
               </button>
               <button
                 type="button"
@@ -777,7 +837,11 @@ export const RedPurpleBlueLegalBilling: React.FC<RedPurpleBlueLegalBillingProps>
                 className="px-3.5 py-1.5 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-slate-950 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
               >
                 <Download className="w-3.5 h-3.5" />
-                <span>Exporter Facture + Preuve PDF ({selectedLang.toUpperCase()})</span>
+                <span>
+                  {isFr
+                    ? `Exporter Facture + Preuve PDF (${selectedLang.toUpperCase()})`
+                    : `Export Invoice + Evidence PDF (${selectedLang.toUpperCase()})`}
+                </span>
               </button>
             </div>
           </div>
@@ -788,13 +852,18 @@ export const RedPurpleBlueLegalBilling: React.FC<RedPurpleBlueLegalBillingProps>
               <div className="space-y-1">
                 <div className="text-[11px] font-mono text-slate-400">{tpl.supplierLabel}</div>
                 <div className="font-semibold text-slate-100">
-                  {supplierName || `[À compléter — ${supplierLegalForm} dans l’onglet 3]`}
+                  {supplierName ||
+                    (isFr
+                      ? `[À compléter — ${supplierLegalForm} dans l’onglet 3]`
+                      : `[Pending — configure ${supplierLegalForm} in Tab 3]`)}
                 </div>
                 <div className="text-[11px] font-mono text-slate-400">
-                  SIREN : {supplierSiren || 'Non renseigné'} · TVA : {supplierVat || 'Non renseigné'}
+                  SIREN: {supplierSiren || (isFr ? 'Non renseigné' : 'Not set')} ·{' '}
+                  {isFr ? 'TVA' : 'VAT'}: {supplierVat || (isFr ? 'Non renseigné' : 'Not set')}
                 </div>
                 <div className="text-[11px] text-slate-400">
-                  {supplierRcs || 'RCS à renseigner'} · {supplierAddress || 'Siège social à renseigner'}
+                  {supplierRcs || (isFr ? 'RCS à renseigner' : 'Company registry pending')} ·{' '}
+                  {supplierAddress || (isFr ? 'Siège social à renseigner' : 'Registered address pending')}
                 </div>
               </div>
               <div className="space-y-1">
@@ -849,7 +918,9 @@ export const RedPurpleBlueLegalBilling: React.FC<RedPurpleBlueLegalBillingProps>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-emerald-400 inline-flex items-center gap-1.5 font-semibold">
                   <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>Trace scellée : {selectedTrace.traceId}</span>
+                  <span>
+                    {isFr ? 'Trace scellée :' : 'Sealed trace:'} {selectedTrace.traceId}
+                  </span>
                 </span>
                 <button
                   type="button"
@@ -861,12 +932,20 @@ export const RedPurpleBlueLegalBilling: React.FC<RedPurpleBlueLegalBillingProps>
                   ) : (
                     <Copy className="w-3 h-3" />
                   )}
-                  <span>{copiedId === selectedTrace.traceId ? 'Copié' : 'Copier empreinte'}</span>
+                  <span>
+                    {copiedId === selectedTrace.traceId
+                      ? isFr
+                        ? 'Copié'
+                        : 'Copied'
+                      : isFr
+                        ? 'Copier empreinte'
+                        : 'Copy digest'}
+                  </span>
                 </button>
               </div>
-              <div className="text-slate-300 break-all">SHA-256 : {selectedTrace.sha256Digest}</div>
+              <div className="text-slate-300 break-all">SHA-256: {selectedTrace.sha256Digest}</div>
               <div className="text-slate-400 break-all">
-                PQC Seal : {selectedTrace.pqcSeal} · UTC : {selectedTrace.sealedAtUtc}
+                PQC Seal: {selectedTrace.pqcSeal} · UTC: {selectedTrace.sealedAtUtc}
               </div>
             </div>
           </div>
@@ -878,10 +957,16 @@ export const RedPurpleBlueLegalBilling: React.FC<RedPurpleBlueLegalBillingProps>
         <div className="flex items-center justify-between">
           <h3 className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
             <ShieldAlert className="w-4 h-4 text-cyan-400" />
-            <span>Registre des Preuves Documentaires &amp; Prestations Scellées ({traces.length})</span>
+            <span>
+              {isFr
+                ? `Registre des Preuves Documentaires & Prestations Scellées (${traces.length})`
+                : `Sealed Documentary Evidence & Engagements Registry (${traces.length})`}
+            </span>
           </h3>
           <span className="text-[11px] font-mono text-slate-400">
-            Cliquez une ligne pour prévisualiser &amp; exporter la facture UE dans les 8 langues
+            {isFr
+              ? 'Cliquez une ligne pour prévisualiser & exporter la facture UE dans les 8 langues'
+              : 'Click any row to preview & export the EU invoice across all 8 languages'}
           </span>
         </div>
 
@@ -889,12 +974,12 @@ export const RedPurpleBlueLegalBilling: React.FC<RedPurpleBlueLegalBillingProps>
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="bg-slate-950 border-b border-slate-800 text-slate-400 font-mono">
-                <th className="py-2.5 px-3">ID Trace</th>
-                <th className="py-2.5 px-3">Équipe</th>
-                <th className="py-2.5 px-3">Client &amp; Pays</th>
-                <th className="py-2.5 px-3">Réf. RoE &amp; Périmètre</th>
-                <th className="py-2.5 px-3 text-right">Montant HT</th>
-                <th className="py-2.5 px-3">Empreinte SHA-256</th>
+                <th className="py-2.5 px-3">{isFr ? 'ID Trace' : 'Trace ID'}</th>
+                <th className="py-2.5 px-3">{isFr ? 'Équipe' : 'Team'}</th>
+                <th className="py-2.5 px-3">{isFr ? 'Client & Pays' : 'Client & Country'}</th>
+                <th className="py-2.5 px-3">{isFr ? 'Réf. RoE & Périmètre' : 'RoE Ref & Scope'}</th>
+                <th className="py-2.5 px-3 text-right">{isFr ? 'Montant HT' : 'Net Amount'}</th>
+                <th className="py-2.5 px-3">{isFr ? 'Empreinte SHA-256' : 'SHA-256 Digest'}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/80">

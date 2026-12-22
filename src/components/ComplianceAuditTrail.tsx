@@ -11,7 +11,9 @@ import {
   Wrench,
   ShieldCheck,
   Cloud,
+  FileCheck2,
 } from 'lucide-react';
+import type { CertifiedAuditCustodyPdfReceipt } from '../utils/exportCertifiedAuditCustodyPdf';
 import {
   collection,
   doc,
@@ -562,6 +564,53 @@ export const ComplianceAuditTrail: React.FC<ComplianceAuditTrailProps> = ({
     URL.revokeObjectURL(url);
   };
 
+  const [isExportingCertifiedPdf, setIsExportingCertifiedPdf] = useState(false);
+  const [certifiedPdfReceipt, setCertifiedPdfReceipt] = useState<CertifiedAuditCustodyPdfReceipt | null>(null);
+
+  const handleExportCertifiedPdf = async () => {
+    setIsExportingCertifiedPdf(true);
+    try {
+      const { exportCertifiedAuditAndCustodyPdf } = await import('../utils/exportCertifiedAuditCustodyPdf');
+      const custodyBlocks = entries.map((e, idx) => ({
+        stageIndex: idx + 1,
+        phaseLabel: e.trigger,
+        timestampUtc: e.timestamp,
+        custodian: user?.email || 'AegisCore Automated Compliance Scanner',
+        systemRef: e.frameworks.join(' · '),
+        actionSummary: `${e.status} (${e.controlsPassed}/${e.controlsTotal} controls) — ${e.summary}`,
+        artifactRef: e.id,
+        prevHash: e.previousHash,
+        blockHash: e.chainHash,
+        linkValid: true,
+      }));
+      const mappedAuditLogs = entries.map((e) => ({
+        id: e.id,
+        timestampUtc: e.timestamp,
+        actionType: 'PLAYBOOK_EXECUTION' as const,
+        actorType: 'AI_AGENT' as const,
+        actorId: e.id,
+        actorName: e.trigger,
+        targetAsset: `${e.assetsScanned} Fleet Assets (${e.frameworks[0] || 'DORA'})`,
+        complianceRef: e.traceabilityArticles.join(' · '),
+        outcome: e.status === 'PASS' ? ('VERIFIED' as const) : ('REVERTED' as const),
+        summary: e.summary,
+      }));
+      const receipt = await exportCertifiedAuditAndCustodyPdf({
+        reportTitle: 'Certified Compliance Audit Log & Chain of Custody Report',
+        incidentId: entries[0]?.id || 'AUDIT-TRAIL-LEDGER',
+        incidentTitle: `DORA / PCI-DSS / NIS2 Automated Audit Trail (${entries.length} Scans)`,
+        jurisdiction: 'EU / France ANSSI · DORA · PCI-DSS v4.0.1 · NIS2 · ISO/IEC 27037',
+        chainIntact: true,
+        custodyBlocks,
+        auditLogEntries: mappedAuditLogs,
+        generatedBy: user?.email || 'AegisCore Automated Compliance Auditor',
+      });
+      setCertifiedPdfReceipt(receipt);
+    } finally {
+      setIsExportingCertifiedPdf(false);
+    }
+  };
+
   const remediatedParentIds = useMemo(
     () => new Set(entries.map((e) => e.linkedScanId).filter(Boolean)),
     [entries]
@@ -614,6 +663,17 @@ export const ComplianceAuditTrail: React.FC<ComplianceAuditTrailProps> = ({
 
           <button
             type="button"
+            data-testid="audit-trail-export-certified-pdf-btn"
+            disabled={isExportingCertifiedPdf || entries.length === 0}
+            onClick={() => void handleExportCertifiedPdf()}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-mono font-bold text-slate-950 bg-emerald-400 hover:bg-emerald-300 disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <FileCheck2 className="w-3.5 h-3.5" />
+            <span>{isExportingCertifiedPdf ? 'Certifying PDF...' : 'Export Certified PDF'}</span>
+          </button>
+
+          <button
+            type="button"
             onClick={handleExportCsv}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono font-medium text-slate-200 bg-slate-950 hover:bg-slate-800 border border-slate-800 rounded-lg transition-colors whitespace-nowrap"
           >
@@ -631,6 +691,18 @@ export const ComplianceAuditTrail: React.FC<ComplianceAuditTrailProps> = ({
           </button>
         </div>
       </div>
+
+      {certifiedPdfReceipt && (
+        <div className="px-3.5 py-2 rounded-lg bg-emerald-950/40 border border-emerald-500/40 text-xs font-mono text-emerald-200 flex flex-wrap items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span>
+              Certified PDF exported: <strong>{certifiedPdfReceipt.filename}</strong> · Cert {certifiedPdfReceipt.certificateId}
+            </span>
+          </span>
+          <span className="text-[10px] text-emerald-300">SHA-256: {certifiedPdfReceipt.sha256Digest.slice(0, 20)}...</span>
+        </div>
+      )}
 
       {/* Compact Audit Summary Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono text-xs">

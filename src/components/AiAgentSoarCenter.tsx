@@ -1,36 +1,24 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { 
-  Bot, 
-  Sparkles, 
-  Play, 
-  RotateCcw, 
-  CheckCircle2, 
-  ShieldAlert, 
-  Terminal, 
-  Activity, 
+import {
+  Bot,
+  Sparkles,
+  CheckCircle2,
+  ShieldAlert,
+  Terminal,
   Zap,
   ArrowRight,
   Layers,
-  Pause,
   AlertCircle,
-  ToggleLeft,
-  ToggleRight,
   ShieldCheck,
   Check,
-  FileText,
   Download,
   Copy,
   FileJson,
-  Search,
   Flame,
   Clock,
   Lock,
   Server,
-  Cpu,
-  Radio,
-  ExternalLink,
   ChevronDown,
-  ChevronUp,
   ClipboardList,
   Loader2,
   RefreshCw,
@@ -41,12 +29,13 @@ import {
   Workflow,
   BarChart3,
   FileSpreadsheet,
+  Crosshair,
+  Search,
 } from 'lucide-react';
-import { 
-  AiAgentStatus, 
-  SoarPlaybook, 
-  SoarPlaybookStep, 
-  IncidentAnalysisResult, 
+import {
+  AiAgentStatus,
+  SoarPlaybook,
+  IncidentAnalysisResult,
   TelemetryEvent,
   FirewallNode,
   EdrSensor,
@@ -61,6 +50,8 @@ import { PlaybookWorkflowArchitect } from './PlaybookWorkflowArchitect';
 import { PlaybookPerformanceTrendChart } from './PlaybookPerformanceTrendChart';
 import { SocMonthlyExecutiveSummaryPanel } from './SocMonthlyExecutiveSummaryPanel';
 import { DarktraceAiAnalystCard } from './DarktraceAiAnalystCard';
+import { AutomatedSoarResponsePlaybookPanel } from './AutomatedSoarResponsePlaybookPanel';
+import { AiAgentThreatHuntRuleEngine } from './AiAgentThreatHuntRuleEngine';
 import {
   computeSoarEfficacyDataset,
   exportSoarEfficacyCsv,
@@ -110,6 +101,9 @@ interface AiAgentSoarCenterProps {
     reason: string;
     sourceSystem: string;
   }) => void;
+  seedHuntEvent?: TelemetryEvent | null;
+  onClearSeedHuntEvent?: () => void;
+  onEmitHuntTelemetryEvent?: (event: TelemetryEvent) => void;
 }
 
 export const AiAgentSoarCenter: React.FC<AiAgentSoarCenterProps> = ({
@@ -131,12 +125,22 @@ export const AiAgentSoarCenter: React.FC<AiAgentSoarCenterProps> = ({
   edrSensors = [],
   onQuarantineIp,
   onBlockPerimeterFirewall,
+  seedHuntEvent,
+  onClearSeedHuntEvent,
+  onEmitHuntTelemetryEvent,
 }) => {
   const { lang, t } = useI18n();
   const { user, signInWithGoogle, savedBriefings, saveIncidentBriefing, supportTickets } = useFirebase();
-  const [soarTab, setSoarTab] = useState<'playbooks' | 'workflow_architect' | 'artex_repository' | 'executive_summary' | 'incident_briefing' | 'forensic_summary' | 'timeline' | 'support_tickets' | 'red_purple_blue'>('playbooks');
-  const [customScenarioInput, setCustomScenarioInput] = useState('');
-  const [selectedAgentId, setSelectedAgentId] = useState<string>(agents[0].id);
+  const [soarTab, setSoarTab] = useState<'playbooks' | 'threat_hunt_engine' | 'workflow_architect' | 'artex_repository' | 'executive_summary' | 'incident_briefing' | 'forensic_summary' | 'timeline' | 'support_tickets' | 'red_purple_blue'>('playbooks');
+  const [playbookDomainFilter, setPlaybookDomainFilter] = useState<string>('ALL');
+  const [playbookSearchQuery, setPlaybookSearchQuery] = useState<string>('');
+
+  useEffect(() => {
+    if (seedHuntEvent) {
+      setSoarTab('threat_hunt_engine');
+    }
+  }, [seedHuntEvent]);
+  const [selectedAgentId, setSelectedAgentId] = useState<string>(agents[0]?.id ?? '');
   const [copiedJson, setCopiedJson] = useState(false);
   const [copiedCmdKey, setCopiedCmdKey] = useState<string | null>(null);
   const [downloadNotice, setDownloadNotice] = useState<string | null>(null);
@@ -863,6 +867,19 @@ export const AiAgentSoarCenter: React.FC<AiAgentSoarCenterProps> = ({
 
         <button
           type="button"
+          onClick={() => setSoarTab('threat_hunt_engine')}
+          className={`px-3.5 py-2 rounded-lg font-semibold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap ${
+            soarTab === 'threat_hunt_engine'
+              ? 'bg-amber-400 text-slate-950 shadow-sm font-bold'
+              : 'text-amber-300 hover:text-amber-200 hover:bg-slate-900 border border-amber-800/50'
+          }`}
+        >
+          <Crosshair className="w-4 h-4" />
+          <span>AI Threat Hunt Rule Engine</span>
+        </button>
+
+        <button
+          type="button"
           onClick={() => setSoarTab('workflow_architect')}
           className={`px-3.5 py-2 rounded-lg font-semibold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap ${
             soarTab === 'workflow_architect'
@@ -966,60 +983,261 @@ export const AiAgentSoarCenter: React.FC<AiAgentSoarCenterProps> = ({
         </button>
       </div>
 
+      {/* TAB 0: AI AGENT AUTOMATED MULTI-OS THREAT-HUNTING RULE ENGINE */}
+      {soarTab === 'threat_hunt_engine' && (
+        <AiAgentThreatHuntRuleEngine
+          agents={agents}
+          telemetryEvents={telemetryEvents}
+          firewalls={firewalls}
+          edrSensors={edrSensors}
+          isAutonomousMode={isAutonomousMode}
+          seedEvent={seedHuntEvent}
+          onClearSeedEvent={onClearSeedHuntEvent}
+          onQuarantineIp={onQuarantineIp}
+          onBlockPerimeterFirewall={onBlockPerimeterFirewall}
+          onEmitHuntTelemetryEvent={onEmitHuntTelemetryEvent}
+          onTriggerPlaybookExecution={openFullPlaybookForecast}
+        />
+      )}
+
       {/* TAB 1: PLAYBOOK ORCHESTRATION */}
       {soarTab === 'playbooks' && (
         <div className="space-y-6">
-          {/* Three Distinct Automated Playbooks Selector */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-sm font-bold text-slate-100 flex items-center gap-2">
-                  <Layers className="w-4 h-4 text-cyan-400" />
-                  Automated Incident Response Playbooks (Multi-Firewall & EDR Predefined Actions)
-                </h2>
-                <p className="text-xs text-slate-400">
-                  Each playbook dynamically updates OpenBSD PF, FreeBSD IPFW, Linux nftables/eBPF, Palo Alto DAGs, and isolates infected endpoints
-                </p>
-              </div>
-              <span className="text-xs font-mono text-cyan-400">{playbooks.length} Predefined Playbooks</span>
-            </div>
+          {/* Automated Critical IOC -> eBPF XDP / OpenBSD PF -> Netcool / Splunk / CISO Assistant Playbook */}
+          <AutomatedSoarResponsePlaybookPanel
+            onBlockPerimeterFirewall={onBlockPerimeterFirewall}
+            onQuarantineIp={onQuarantineIp}
+          />
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              {playbooks.map((pb) => {
-                const isSelected = pb.playbookId === activePlaybook.playbookId;
-                const stepCount = pb.steps.length;
-                const completedCount = pb.steps.filter(s => s.status === 'completed').length;
-
-                return (
-                  <div
-                    key={pb.playbookId}
-                    onClick={() => handleSelectPlaybookWithForecast(pb.playbookId)}
-                    className={`p-4 rounded-xl border cursor-pointer transition-all flex flex-col justify-between space-y-3 ${
-                      isSelected
-                        ? 'bg-slate-850 border-cyan-500/80 shadow-md ring-1 ring-cyan-500/40'
-                        : 'bg-slate-900 border-slate-800 hover:border-slate-700'
-                    }`}
-                  >
-                    <div>
-                      <div className="flex items-center justify-between text-xs font-mono mb-1">
-                        <span className="text-cyan-400 font-bold">{pb.playbookId}</span>
-                        <span className="text-slate-400 tabular-nums">Auto-trigger: &ge;{pb.autoExecuteOnScore}σ</span>
-                      </div>
-                      <h3 className="text-sm font-bold text-slate-100">{pb.title}</h3>
-                      <p className="text-xs text-slate-400 mt-1 leading-relaxed line-clamp-2">
-                        {pb.objective}
-                      </p>
-                    </div>
-
-                    <div className="pt-2 border-t border-slate-800 text-xs font-mono flex items-center justify-between">
-                      <span className="text-slate-400">Steps: <strong className="text-slate-200">{completedCount}/{stepCount} completed</strong></span>
-                      <span className="text-emerald-400">{pb.estimatedContainmentSeconds}s SLA</span>
-                    </div>
+          {/* Featured Multi-OS Ransomware Containment Spotlight (PB-SOAR-13) */}
+          {(() => {
+            const ransomPb = playbooks.find((p) => p.playbookId === 'PB-SOAR-13');
+            if (!ransomPb) return null;
+            const completed = ransomPb.steps.filter((s) => s.status === 'completed').length;
+            return (
+              <div className="bg-slate-900 border border-rose-500/50 rounded-xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="space-y-1.5 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
+                    <span className="text-rose-300 font-bold">{ransomPb.playbookId}</span>
+                    <span className="text-slate-500" aria-hidden="true">·</span>
+                    <span className="text-slate-200 font-sans font-semibold">Featured Multi-OS Firewall Isolation</span>
+                    <span className="text-slate-500" aria-hidden="true">·</span>
+                    <span className="text-emerald-300 tabular-nums">{ransomPb.estimatedContainmentSeconds}s SLA</span>
+                    <span className="text-slate-500" aria-hidden="true">·</span>
+                    <span className="text-slate-300 tabular-nums">{completed}/{ransomPb.steps.length} Steps Enforced</span>
                   </div>
-                );
-              })}
-            </div>
-          </div>
+                  <h3 className="text-base font-bold text-white leading-snug">
+                    {ransomPb.title}
+                  </h3>
+                  <p className="text-xs text-slate-300 max-w-3xl leading-relaxed">
+                    Synchronizes automated containment across OpenBSD 7.8 PF, FreeBSD 15.0 IPFW, Linux nftables/eBPF XDP, Windows Defender WFP, macOS PF anchors, Palo Alto PAN-OS, VMware NSX-T DFW, and OpenZFS WORM snapshots.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => onSelectPlaybook(ransomPb.playbookId)}
+                    className="px-3.5 py-2 rounded-lg bg-slate-850 hover:bg-slate-800 border border-slate-700 text-slate-100 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    Inspect 8 Multi-OS Steps
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isExecutingPlaybook}
+                    onClick={() => handleSelectPlaybookWithForecast(ransomPb.playbookId)}
+                    className="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                  >
+                    <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+                    <span>Forecast &amp; Run Isolation</span>
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* Automated Playbooks Selector (Expanded Catalog with Domain Filter & Search) */}
+          {(() => {
+            const domainFilters: Array<{ id: string; label: string; matches: (pb: SoarPlaybook) => boolean }> = [
+              { id: 'ALL', label: 'All Domains', matches: () => true },
+              {
+                id: 'NETWORK_BGP',
+                label: 'Perimeter & BGP/DNS',
+                matches: (pb) => pb.scenarioType === 'syn_flood_ddos' || pb.scenarioType === 'dns_exfil_bgp',
+              },
+              {
+                id: 'C2_RANSOM',
+                label: 'C2 & Ransomware',
+                matches: (pb) => pb.scenarioType === 'c2_beaconing' || pb.scenarioType === 'ransomware_lateral',
+              },
+              {
+                id: 'PAM_NHI',
+                label: 'PAM & Agentic NHI',
+                matches: (pb) => pb.scenarioType === 'identity_pam_nhi',
+              },
+              {
+                id: 'CLOUD_MICROSEG',
+                label: 'NSX-T / Illumio / K8s',
+                matches: (pb) => pb.scenarioType === 'cloud_k8s_microseg',
+              },
+              {
+                id: 'HSM_FIRMWARE',
+                label: 'HSM & Firmware',
+                matches: (pb) => pb.scenarioType === 'hsm_pqc_crypto',
+              },
+              {
+                id: 'CRA_NIS2',
+                label: 'EU CRA & NIS2',
+                matches: (pb) => pb.scenarioType === 'compliance_cra_nis2',
+              },
+            ];
+
+            const domainLabelMap: Record<SoarPlaybook['scenarioType'], string> = {
+              c2_beaconing: 'C2 & Exfiltration',
+              syn_flood_ddos: 'Perimeter DDoS',
+              ransomware_lateral: 'Ransomware Lateral',
+              identity_pam_nhi: 'PAM & Agentic NHI',
+              cloud_k8s_microseg: 'NSX-T / K8s Microseg',
+              hsm_pqc_crypto: 'HSM & TPM Custody',
+              dns_exfil_bgp: 'BGP / RPKI / DNS',
+              compliance_cra_nis2: 'EU CRA / NIS2',
+            };
+
+            const activeFilterDef = domainFilters.find((f) => f.id === playbookDomainFilter) || domainFilters[0];
+            const q = playbookSearchQuery.trim().toLowerCase();
+            const filteredPlaybooks = playbooks.filter((pb) => {
+              if (!activeFilterDef.matches(pb)) return false;
+              if (!q) return true;
+              const haystack = `${pb.playbookId} ${pb.title} ${pb.objective} ${pb.mitreCoverage.join(' ')} ${pb.steps
+                .map((s) => s.targetPlatform)
+                .join(' ')}`.toLowerCase();
+              return haystack.includes(q);
+            });
+
+            return (
+              <div className="space-y-3">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-bold text-slate-100 flex items-center gap-2">
+                      <Layers className="w-4 h-4 text-cyan-400" />
+                      Automated Incident Response Playbooks (Multi-Firewall, PAM, Cloud &amp; Sovereign Custody)
+                    </h2>
+                    <p className="text-xs text-slate-400">
+                      Each playbook orchestrates OpenBSD PF, FreeBSD IPFW, Linux eBPF/nftables, NSX-T, Illumio, CyberArk/WALLIX, Thales Luna HSM, and EDR sensors
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2.5 shrink-0">
+                    <div className="relative">
+                      <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-2" />
+                      <input
+                        type="text"
+                        value={playbookSearchQuery}
+                        onChange={(e) => setPlaybookSearchQuery(e.target.value)}
+                        placeholder="Filter ID, platform, MITRE..."
+                        aria-label="Filter SOAR playbooks"
+                        className="pl-8 pr-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500 w-52"
+                      />
+                    </div>
+                    <span className="text-xs font-mono text-cyan-400 tabular-nums whitespace-nowrap">
+                      {filteredPlaybooks.length}/{playbooks.length} Playbooks
+                    </span>
+                  </div>
+                </div>
+
+                {/* Domain Filter Bar */}
+                <div
+                  role="tablist"
+                  aria-label="Filter SOAR playbooks by operational domain"
+                  className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-950 border border-slate-800 rounded-lg text-xs"
+                >
+                  {domainFilters.map((df) => {
+                    const count = playbooks.filter(df.matches).length;
+                    const isActive = playbookDomainFilter === df.id;
+                    return (
+                      <button
+                        key={df.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={isActive}
+                        onClick={() => setPlaybookDomainFilter(df.id)}
+                        className={`px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
+                          isActive
+                            ? 'bg-slate-800 text-cyan-300 font-semibold'
+                            : 'text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        <span>{df.label}</span>
+                        <span className="font-mono text-[10px] text-slate-500 tabular-nums">({count})</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {filteredPlaybooks.length === 0 ? (
+                  <div className="p-6 text-center rounded-xl bg-slate-900 border border-slate-800 space-y-2">
+                    <p className="text-xs font-mono text-slate-400">
+                      No SOAR playbooks match the current domain filter and search query.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPlaybookDomainFilter('ALL');
+                        setPlaybookSearchQuery('');
+                      }}
+                      className="px-3 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-cyan-300 font-semibold cursor-pointer"
+                    >
+                      Show All Playbooks
+                    </button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                    {filteredPlaybooks.map((pb) => {
+                      const isSelected = pb.playbookId === activePlaybook.playbookId;
+                      const stepCount = pb.steps.length;
+                      const completedCount = pb.steps.filter((s) => s.status === 'completed').length;
+                      const domainLabel = domainLabelMap[pb.scenarioType] || 'SOAR Automated';
+
+                      return (
+                        <div
+                          key={pb.playbookId}
+                          onClick={() => handleSelectPlaybookWithForecast(pb.playbookId)}
+                          className={`p-4 rounded-xl border cursor-pointer transition-all flex flex-col justify-between space-y-3 ${
+                            isSelected
+                              ? 'bg-slate-850 border-cyan-500/80 shadow-md ring-1 ring-cyan-500/40'
+                              : 'bg-slate-900 border-slate-800 hover:border-slate-700'
+                          }`}
+                        >
+                          <div>
+                            <div className="flex items-center justify-between gap-2 text-xs font-mono mb-1">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span className="text-cyan-400 font-bold shrink-0">{pb.playbookId}</span>
+                                <span className="text-slate-600" aria-hidden="true">·</span>
+                                <span className="text-emerald-300/90 font-sans font-medium truncate">{domainLabel}</span>
+                              </div>
+                              <span className="text-slate-400 tabular-nums shrink-0">&ge;{pb.autoExecuteOnScore}σ</span>
+                            </div>
+                            <h3 className="text-sm font-bold text-slate-100 leading-snug">{pb.title}</h3>
+                            <p className="text-xs text-slate-400 mt-1 leading-relaxed line-clamp-2">
+                              {pb.objective}
+                            </p>
+                          </div>
+
+                          <div className="pt-2 border-t border-slate-800 text-xs font-mono flex items-center justify-between gap-2">
+                            <span className="text-slate-400 truncate">
+                              Steps: <strong className="text-slate-200 tabular-nums">{completedCount}/{stepCount}</strong>
+                              <span className="mx-1.5 text-slate-600" aria-hidden="true">·</span>
+                              <span className="text-slate-500">{pb.mitreCoverage.slice(0, 2).join(', ')}</span>
+                            </span>
+                            <span className="text-emerald-400 tabular-nums shrink-0">{pb.estimatedContainmentSeconds}s SLA</span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           {/* Active Selected Playbook Execution Stepper */}
           <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-5">

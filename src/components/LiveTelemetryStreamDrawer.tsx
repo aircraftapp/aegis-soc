@@ -11,6 +11,7 @@ import {
   Zap,
   AlertTriangle,
   Clock,
+  EyeOff,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -27,6 +28,10 @@ import {
 import { TelemetryEvent } from '../types/security';
 import { useI18n } from '../i18n/translations';
 import { normalizeToZuluStamp, useZuluClock } from '../utils/zuluTime';
+import {
+  BlackOpsDropRecord,
+  BlackOpsSecureDropPanel,
+} from './BlackOpsSecureDropPanel';
 
 interface LiveTelemetryStreamDrawerProps {
   events: TelemetryEvent[];
@@ -35,7 +40,102 @@ interface LiveTelemetryStreamDrawerProps {
   onClearEvents: () => void;
   speed: number;
   onChangeSpeed: (speed: number) => void;
+  onCreateHuntRuleFromEvent?: (event: TelemetryEvent) => void;
 }
+
+const TelemetryStreamNodeIcon: React.FC<{
+  platform: TelemetryEvent['platform'];
+  severity: TelemetryEvent['severity'];
+  isActiveSignal: boolean;
+}> = ({ platform, severity, isActiveSignal }) => {
+  const isCritical = severity === 'critical';
+  const isHigh = severity === 'high';
+  const isHsm = platform === 'ThalesHSM';
+
+  const glowClass = isCritical
+    ? 'telemetry-node-svg-critical text-rose-400'
+    : isHigh
+    ? 'telemetry-node-svg-high text-amber-300'
+    : isHsm
+    ? 'telemetry-node-svg-purple text-purple-300'
+    : severity === 'medium'
+    ? 'telemetry-node-svg-cyan text-cyan-400'
+    : 'telemetry-node-svg-nominal text-emerald-400';
+
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      width="18"
+      height="18"
+      fill="none"
+      aria-hidden="true"
+      className={`shrink-0 ${glowClass}`}
+    >
+      {isActiveSignal && (
+        <circle
+          cx="10"
+          cy="10"
+          r="7.2"
+          stroke="currentColor"
+          strokeWidth="1.15"
+          strokeOpacity="0.65"
+          className="telemetry-node-svg-ring"
+        />
+      )}
+      {isHsm ? (
+        <>
+          <path
+            d="M10 2.5L16.2 5.4V10.1C16.2 13.7 13.5 16.4 10 17.6C6.5 16.4 3.8 13.7 3.8 10.1V5.4L10 2.5Z"
+            stroke="currentColor"
+            strokeWidth="1.4"
+            strokeLinejoin="round"
+          />
+          <circle cx="10" cy="9.2" r="1.8" fill="currentColor" />
+          <path d="M10 11V13.4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+        </>
+      ) : platform === 'EDR' ? (
+        <>
+          <polygon
+            points="10,2.6 16.4,6.3 16.4,13.7 10,17.4 3.6,13.7 3.6,6.3"
+            stroke="currentColor"
+            strokeWidth="1.4"
+            strokeLinejoin="round"
+          />
+          <circle cx="10" cy="10" r="2.2" fill="currentColor" />
+        </>
+      ) : platform === 'PaloAlto' || platform === 'Fortinet' || platform === 'Cisco' ? (
+        <>
+          <rect
+            x="3.2"
+            y="3.8"
+            width="13.6"
+            height="12.4"
+            rx="2.6"
+            stroke="currentColor"
+            strokeWidth="1.4"
+          />
+          <path
+            d="M6.4 10H13.6M10 6.8V13.2"
+            stroke="currentColor"
+            strokeWidth="1.35"
+            strokeLinecap="round"
+          />
+        </>
+      ) : (
+        <>
+          <circle cx="10" cy="10" r="6.2" stroke="currentColor" strokeWidth="1.35" strokeOpacity="0.82" />
+          <circle cx="10" cy="10" r="2.4" fill="currentColor" />
+          <path
+            d="M10 2.2V4.2M10 15.8V17.8M2.2 10H4.2M15.8 10H17.8"
+            stroke="currentColor"
+            strokeWidth="1.3"
+            strokeLinecap="round"
+          />
+        </>
+      )}
+    </svg>
+  );
+};
 
 interface DensityBucket {
   id: number;
@@ -88,10 +188,14 @@ export const LiveTelemetryStreamDrawer: React.FC<LiveTelemetryStreamDrawerProps>
   onClearEvents,
   speed,
   onChangeSpeed,
+  onCreateHuntRuleFromEvent,
 }) => {
   const { t } = useI18n();
   const zuluClock = useZuluClock();
   const [isExpanded, setIsExpanded] = useState(false);
+  const [drawerChannel, setDrawerChannel] = useState<'soc_telemetry' | 'blackops_drop'>('soc_telemetry');
+  const [blackOpsDropCount, setBlackOpsDropCount] = useState<number>(6);
+  const [blackOpsClearTrigger, setBlackOpsClearTrigger] = useState<number>(0);
   const [selectedPlatform, setSelectedPlatform] = useState<string>('all');
   const [selectedSeverity, setSelectedSeverity] = useState<string>('all');
   const [selectedEvent, setSelectedEvent] = useState<TelemetryEvent | null>(null);
@@ -233,6 +337,7 @@ export const LiveTelemetryStreamDrawer: React.FC<LiveTelemetryStreamDrawerProps>
 
   const handleClearWithDensity = () => {
     onClearEvents();
+    setBlackOpsClearTrigger((c) => c + 1);
     const nowSec = Math.floor(Date.now() / 1000);
     setDensityBuckets(
       Array.from({ length: WINDOW_SECONDS }, (_, idx) => {
@@ -247,6 +352,30 @@ export const LiveTelemetryStreamDrawer: React.FC<LiveTelemetryStreamDrawerProps>
         };
       })
     );
+  };
+
+  const handleEscalateBlackOpsDrop = (rec: BlackOpsDropRecord) => {
+    if (!onCreateHuntRuleFromEvent) return;
+    const ipMatch = rec.originVector.match(/\b(?:\d{1,3}\.){3}\d{1,3}\b/);
+    const syntheticEvent: TelemetryEvent = {
+      id: rec.id,
+      timestamp: rec.timestampZ,
+      platform: 'OpenBSD',
+      device: rec.assetCodename,
+      severity: rec.severity,
+      action: 'BLOCK',
+      srcIp: ipMatch ? ipMatch[0] : '198.51.100.66',
+      srcPort: 443,
+      dstIp: '198.18.0.66',
+      dstPort: 2222,
+      proto: 'TLS',
+      message: `[BLACK OPS ${rec.channel} · ${rec.securityClassification.toUpperCase()}] ${rec.decryptedPayload} (${rec.cipherSuite} · SHA-256 ${rec.sha256Digest.slice(0, 12)})`,
+      mitreTechnique: rec.mitreRef,
+      mitreTactic: rec.emconTag,
+      anomalyDelta: 4.8,
+    };
+    onCreateHuntRuleFromEvent(syntheticEvent);
+    setIsExpanded(false);
   };
 
   const filteredEvents = useMemo(
@@ -305,7 +434,7 @@ export const LiveTelemetryStreamDrawer: React.FC<LiveTelemetryStreamDrawerProps>
           >
             <Radio
               className={`w-3.5 h-3.5 shrink-0 ${
-                isStreaming ? 'text-cyan-400 animate-pulse' : 'text-slate-500'
+                isStreaming ? 'text-cyan-400 telemetry-node-svg-cyan' : 'text-slate-500'
               }`}
             />
             <span>{t.telemetryDrawer.streamTitle}</span>
@@ -350,6 +479,30 @@ export const LiveTelemetryStreamDrawer: React.FC<LiveTelemetryStreamDrawerProps>
               <Trash2 className="w-3 h-3" />
             </button>
           </div>
+
+          {/* Direct Toggle to Specialized Black Ops Secure Drop Panel */}
+          <button
+            type="button"
+            data-testid="drawer-blackops-drop-toggle"
+            onClick={() => {
+              if (isExpanded && drawerChannel === 'blackops_drop') {
+                setDrawerChannel('soc_telemetry');
+              } else {
+                setDrawerChannel('blackops_drop');
+                setIsExpanded(true);
+              }
+            }}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded border text-[11px] font-mono transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              isExpanded && drawerChannel === 'blackops_drop'
+                ? 'bg-emerald-950 border-emerald-500/80 text-emerald-200 font-bold'
+                : 'bg-slate-900 hover:bg-emerald-950/60 border-emerald-800/70 text-emerald-300'
+            }`}
+            title="Open encrypted Black Ops Secure Drop panel (covert asset logs & silent recon feeds)"
+          >
+            <EyeOff className="w-3 h-3 shrink-0" />
+            <span>Black Ops Drop</span>
+            <span className="tabular-nums text-emerald-400">({blackOpsDropCount})</span>
+          </button>
         </div>
 
         {/* Inline 60-Second Telemetry Density Mini-Chart (Visible at a Glance) */}
@@ -376,7 +529,7 @@ export const LiveTelemetryStreamDrawer: React.FC<LiveTelemetryStreamDrawerProps>
           </div>
 
           <div className="w-32 lg:w-44 h-7 shrink-0">
-            <ResponsiveContainer width="100%" height="100%">
+            <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={28} initialDimension={{ width: 160, height: 28 }}>
               <AreaChart data={densityBuckets} margin={{ top: 2, right: 2, left: 2, bottom: 0 }}>
                 <defs>
                   <linearGradient id="miniDensityFill" x1="0" y1="0" x2="0" y2="1">
@@ -458,11 +611,57 @@ export const LiveTelemetryStreamDrawer: React.FC<LiveTelemetryStreamDrawerProps>
         </div>
       </div>
 
-      {/* Expanded Telemetry Density Mini-Chart, GPU Offload Strip & Events Inspector */}
+      {/* Expanded Telemetry Density Mini-Chart, GPU Offload Strip & Events / Black Ops Secure Drop */}
       {isExpanded && (
-        <div className="p-4 space-y-3 bg-slate-950 max-h-[30rem] flex flex-col">
-          {/* 60-Second Telemetry Density & GPU Stream Offload Panel */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 pb-3 border-b border-slate-800/90 shrink-0">
+        <div className="p-4 space-y-3 bg-slate-950 max-h-[32rem] flex flex-col">
+          {/* Dual Channel Switcher Strip inside Expanded Drawer */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800/90 shrink-0 font-mono text-[11px]">
+            <div className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-slate-900 border border-slate-800">
+              <button
+                type="button"
+                onClick={() => setDrawerChannel('soc_telemetry')}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md cursor-pointer transition-colors whitespace-nowrap ${
+                  drawerChannel === 'soc_telemetry'
+                    ? 'bg-cyan-950 text-cyan-200 border border-cyan-700/70 font-semibold'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <Radio className="w-3 h-3 shrink-0" />
+                <span>Live SOC Telemetry ({filteredEvents.length})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setDrawerChannel('blackops_drop')}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md cursor-pointer transition-colors whitespace-nowrap ${
+                  drawerChannel === 'blackops_drop'
+                    ? 'bg-emerald-950 text-emerald-200 border border-emerald-600/70 font-semibold'
+                    : 'text-slate-400 hover:text-emerald-200'
+                }`}
+              >
+                <EyeOff className="w-3 h-3 shrink-0" />
+                <span>Black Ops Secure Drop ({blackOpsDropCount})</span>
+              </button>
+            </div>
+
+            <span className="text-[10.5px] text-slate-500">
+              {drawerChannel === 'blackops_drop'
+                ? 'PQC Encrypted Covert Asset Logs · Zero-Emission Silent Reconnaissance'
+                : 'Multi-OS Firewall, EDR & Thales HSM Real-Time Telemetry Stream'}
+            </span>
+          </div>
+
+          {drawerChannel === 'blackops_drop' ? (
+            <BlackOpsSecureDropPanel
+              isStreaming={isStreaming}
+              speed={speed}
+              clearTrigger={blackOpsClearTrigger}
+              onDropCountChange={setBlackOpsDropCount}
+              onEscalateToHunt={onCreateHuntRuleFromEvent ? handleEscalateBlackOpsDrop : undefined}
+            />
+          ) : (
+            <>
+              {/* 60-Second Telemetry Density & GPU Stream Offload Panel */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 pb-3 border-b border-slate-800/90 shrink-0">
             {/* Recharts 60-Second Event Volume & Burst Spike Chart */}
             <div className="lg:col-span-8 bg-slate-900/80 border border-slate-800 rounded-lg p-3">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
@@ -499,7 +698,7 @@ export const LiveTelemetryStreamDrawer: React.FC<LiveTelemetryStreamDrawerProps>
               </div>
 
               <div className="h-24 w-full">
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={96} initialDimension={{ width: 520, height: 96 }}>
                   <ComposedChart
                     data={densityBuckets}
                     margin={{ top: 4, right: 6, left: -24, bottom: 0 }}
@@ -670,7 +869,9 @@ export const LiveTelemetryStreamDrawer: React.FC<LiveTelemetryStreamDrawerProps>
               const isFreshPulse = freshAlertIds.has(evt.id);
               const shouldPulse =
                 (isCritical || isHigh) && (isFreshPulse || idx < 6);
-              const slideClass = isIncoming ? 'telemetry-event-slide-in' : '';
+              const entranceClass = isIncoming
+                ? 'telemetry-stream-node-fresh'
+                : 'telemetry-stream-node-enter';
               const cardClasses = isCritical
                 ? `bg-red-950/30 border-red-800/75 hover:bg-red-950/45 ${
                     shouldPulse ? 'telemetry-card-pulse-critical' : ''
@@ -695,9 +896,19 @@ export const LiveTelemetryStreamDrawer: React.FC<LiveTelemetryStreamDrawerProps>
                       setSelectedEvent(evt);
                     }
                   }}
-                  className={`rounded-lg border px-3 py-2 cursor-pointer transition-colors grid grid-cols-1 lg:grid-cols-12 items-center gap-1.5 lg:gap-2 ${slideClass} ${cardClasses}`}
+                  style={
+                    !isIncoming
+                      ? ({ '--node-enter-delay': `${Math.min(idx * 24, 210)}ms` } as React.CSSProperties)
+                      : undefined
+                  }
+                  className={`rounded-lg border px-3 py-2 cursor-pointer transition-colors grid grid-cols-1 lg:grid-cols-12 items-center gap-1.5 lg:gap-2 ${entranceClass} ${cardClasses}`}
                 >
                   <div className="lg:col-span-3 flex items-center gap-2 min-w-0">
+                    <TelemetryStreamNodeIcon
+                      platform={evt.platform}
+                      severity={evt.severity}
+                      isActiveSignal={isIncoming || isFreshPulse || isCritical}
+                    />
                     <span className="text-slate-400 whitespace-nowrap tabular-nums text-[11px]">
                       {normalizeToZuluStamp(evt.timestamp)}
                     </span>
@@ -758,17 +969,36 @@ export const LiveTelemetryStreamDrawer: React.FC<LiveTelemetryStreamDrawerProps>
           {/* Event Inspector Modal if clicked */}
           {selectedEvent && (
             <div className="p-3 bg-slate-900 border border-slate-800 rounded-lg space-y-2 text-xs font-mono shrink-0">
-              <div className="flex items-center justify-between pb-1 border-b border-slate-800">
-                <span className="font-bold text-slate-100">
-                  Packet &amp; Event Detail: {selectedEvent.id}
+              <div className="flex items-center justify-between gap-2 pb-1 border-b border-slate-800">
+                <span className="font-bold text-slate-100 flex items-center gap-2">
+                  <TelemetryStreamNodeIcon
+                    platform={selectedEvent.platform}
+                    severity={selectedEvent.severity}
+                    isActiveSignal={true}
+                  />
+                  <span>Packet &amp; Event Detail: {selectedEvent.id}</span>
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setSelectedEvent(null)}
-                  className="text-slate-400 hover:text-slate-200"
-                >
-                  Close
-                </button>
+                <div className="flex items-center gap-3">
+                  {onCreateHuntRuleFromEvent && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onCreateHuntRuleFromEvent(selectedEvent);
+                        setIsExpanded(false);
+                      }}
+                      className="px-2.5 py-1 rounded bg-cyan-950 hover:bg-cyan-900 border border-cyan-700 text-cyan-300 font-semibold text-[11px] transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      Build AI Hunt Rule
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setSelectedEvent(null)}
+                    className="text-slate-400 hover:text-slate-200 cursor-pointer"
+                  >
+                    Close
+                  </button>
+                </div>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] text-slate-300">
                 <div>
@@ -796,6 +1026,8 @@ export const LiveTelemetryStreamDrawer: React.FC<LiveTelemetryStreamDrawerProps>
                 </div>
               )}
             </div>
+          )}
+            </>
           )}
         </div>
       )}

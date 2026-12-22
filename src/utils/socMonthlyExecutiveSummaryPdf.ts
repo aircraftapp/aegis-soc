@@ -153,26 +153,36 @@ export function aggregateSocMonthlyExecutiveData(params: {
     const completedSteps = pb.steps.filter((s) => s.status === 'completed').length;
     const automatedRatioPct =
       pb.steps.length > 0 ? Math.round((automatedSteps / pb.steps.length) * 100) : 100;
-    const efficacyBase =
-      pb.scenarioType === 'ransomware_lateral'
-        ? 97.6
-        : pb.scenarioType === 'syn_flood_ddos'
-        ? 98.9
-        : 96.4;
+    const efficacyBaseMap: Record<SoarPlaybook['scenarioType'], number> = {
+      syn_flood_ddos: 98.9,
+      dns_exfil_bgp: 98.4,
+      hsm_pqc_crypto: 98.7,
+      identity_pam_nhi: 98.2,
+      cloud_k8s_microseg: 97.9,
+      ransomware_lateral: 97.6,
+      compliance_cra_nis2: 97.4,
+      c2_beaconing: 96.4,
+    };
+    const scenarioLabelMap: Record<SoarPlaybook['scenarioType'], string> = {
+      syn_flood_ddos: 'Boundary / DDoS',
+      dns_exfil_bgp: 'BGP / RPKI / DNS',
+      ransomware_lateral: 'Runtime / Lateral',
+      identity_pam_nhi: 'PAM / Agentic NHI',
+      cloud_k8s_microseg: 'NSX-T / K8s Microseg',
+      hsm_pqc_crypto: 'HSM / TPM Custody',
+      compliance_cra_nis2: 'EU CRA / NIS2',
+      c2_beaconing: 'C2 / Exfiltration',
+    };
+    const efficacyBase = efficacyBaseMap[pb.scenarioType] ?? 96.4;
     const bonus = completedSteps > 0 ? 0.6 : 0;
     const efficacyPct = Number(
-      Math.min(99.8, efficacyBase + bonus - idx * 0.4).toFixed(1)
+      Math.min(99.8, Math.max(91.5, efficacyBase + bonus - (idx % 4) * 0.35)).toFixed(1)
     );
     const executionsCount = Math.max(
       14,
-      Math.round((46 - idx * 7 + completedSteps * 3) * profile.volumeMultiplier)
+      Math.round((46 - (idx % 6) * 5 + completedSteps * 3) * profile.volumeMultiplier)
     );
-    const scenarioLabel =
-      pb.scenarioType === 'syn_flood_ddos'
-        ? 'Boundary / DDoS'
-        : pb.scenarioType === 'ransomware_lateral'
-        ? 'Runtime / Lateral'
-        : 'C2 / Exfiltration';
+    const scenarioLabel = scenarioLabelMap[pb.scenarioType] ?? 'C2 / Exfiltration';
 
     return {
       playbookId: pb.playbookId,

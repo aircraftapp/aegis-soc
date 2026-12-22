@@ -275,6 +275,42 @@ const STARTER_BLUEPRINTS: StarterBlueprint[] = [
     autoScore: 90,
     templateIds: ['artex-dc-02', 'artex-dc-04', 'prim-ipfw-dummynet', 'prim-ram-forensics'],
   },
+  {
+    id: 'bp-agentic-nhi-pam',
+    name: 'Agentic MCP Rug-Pull & PAM NHI Revocation',
+    description: 'ARTEX-DC-05 ZTNA/NHI SVID revoke → ARTEX-DC-03 C2/API sinkhole → Forensic RAM capture',
+    scenarioType: 'identity_pam_nhi',
+    triggerCondition: 'MCP SHA-256 tool-manifest drift OR CyberArk/WALLIX privileged session anomaly >= 86',
+    autoScore: 86,
+    templateIds: ['artex-dc-05', 'artex-dc-03', 'prim-ram-forensics'],
+  },
+  {
+    id: 'bp-nsx-illumio-ringfence',
+    name: 'NSX-T DFW & Illumio VEN Microsegment Ring-Fence',
+    description: 'ARTEX-DC-05 east-west default-deny → eBPF XDP line-rate drop → YARA fleet sweep',
+    scenarioType: 'cloud_k8s_microseg',
+    triggerCondition: 'NSX-T IDS/IPS critical lateral alert OR Illumio VEN policy violation burst > 25/min',
+    autoScore: 84,
+    templateIds: ['artex-dc-05', 'prim-xdp-drop', 'prim-edr-yara-sweep'],
+  },
+  {
+    id: 'bp-cra-enisa-zeroday',
+    name: 'EU CRA Art. 14 Zero-Day Shield & 24h Intake',
+    description: 'ARTEX-DC-01 PF virtual patch → ARTEX-DC-03 RPZ sinkhole → Forensic capture & ENISA SRP staging',
+    scenarioType: 'compliance_cra_nis2',
+    triggerCondition: 'Actively exploited CISA KEV / CVE matched in CycloneDX 1.6 SBOM inventory',
+    autoScore: 83,
+    templateIds: ['artex-dc-01', 'artex-dc-03', 'prim-ram-forensics'],
+  },
+  {
+    id: 'bp-ransomware-multios-isolation',
+    name: 'Ransomware Multi-OS Firewall Isolation',
+    description: 'ARTEX-DC-01 OpenBSD PF lock → FreeBSD IPFW drop → Linux eBPF XDP drop → ARTEX-DC-02 EDR freeze & RAM capture',
+    scenarioType: 'ransomware_lateral',
+    triggerCondition: 'Canary file entropy > 7.90 bits/byte OR VSS shadow deletion + lateral SMB/WinRM spread',
+    autoScore: 84,
+    templateIds: ['artex-dc-01', 'prim-ipfw-dummynet', 'prim-xdp-drop', 'artex-dc-02', 'prim-ram-forensics'],
+  },
 ];
 
 function createNodeFromTemplate(tpl: WorkflowPaletteBlock): ChainedWorkflowNode {
@@ -924,8 +960,13 @@ export const PlaybookWorkflowArchitect: React.FC<PlaybookWorkflowArchitectProps>
                     className="w-full px-2.5 py-1.5 rounded-md bg-slate-950 border border-slate-800 text-slate-200 text-xs font-mono cursor-pointer"
                   >
                     <option value="c2_beaconing">C2 &amp; Exfiltration</option>
-                    <option value="syn_flood_ddos">Boundary / DDoS / RPKI</option>
-                    <option value="ransomware_lateral">Runtime / Lateral / HSM</option>
+                    <option value="syn_flood_ddos">Boundary / DDoS</option>
+                    <option value="ransomware_lateral">Ransomware / Lateral</option>
+                    <option value="identity_pam_nhi">PAM &amp; Agentic NHI</option>
+                    <option value="cloud_k8s_microseg">NSX-T / Illumio / K8s</option>
+                    <option value="hsm_pqc_crypto">HSM / PQC / Firmware</option>
+                    <option value="dns_exfil_bgp">BGP / RPKI / DNS</option>
+                    <option value="compliance_cra_nis2">EU CRA Art. 14 / NIS2</option>
                   </select>
                 </div>
 

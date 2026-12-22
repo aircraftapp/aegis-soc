@@ -15,6 +15,8 @@ import {
   Link2,
 } from 'lucide-react';
 import { FirewallNode, EdrSensor } from '../types/security';
+import { DiagramExportButtons } from './DiagramExportButtons';
+import { ArchimateModelSpec } from '../utils/diagramExporters';
 
 interface SystemArchitectureForceTopologyD3Props {
   firewalls: FirewallNode[];
@@ -820,6 +822,85 @@ export const SystemArchitectureForceTopologyD3: React.FC<
               <span>Reset</span>
             </button>
           </div>
+
+          {/* Export Live Force Topology as SVG or ArchiMate 3.1 Open Exchange XML */}
+          <DiagramExportButtons
+            svgRef={svgRef}
+            filenameBase="aegiscore_system_architecture_force_topology"
+            svgBackground="#020617"
+            svgTitle="AegisCore System Architecture Force-Directed Topology"
+            testIdPrefix="force-topology-export"
+            getArchimateModel={(): ArchimateModelSpec => {
+              const tierCounters = { firewall: 0, dmz_gateway: 0, edr_node: 0 };
+              return {
+                modelId: 'aegiscore-system-architecture-topology',
+                modelName: 'AegisCore System Architecture Network & EDR Topology',
+                documentation: `Live 3-tier security topology spanning ${allNodes.length} nodes (Perimeter Firewalls, Internal DMZ Gateways, EDR Sensors) and ${allLinks.length} mTLS/BGP/eBPF telemetry links (${linkStats.totalThroughputGbps} Gbps).`,
+                viewName: 'Perimeter Firewalls -> DMZ Gateways -> EDR Sensors',
+                nodes: allNodes.map((n) => {
+                  const rowIdx = tierCounters[n.tier]++;
+                  const x = n.tier === 'firewall' ? 40 : n.tier === 'dmz_gateway' ? 370 : 700;
+                  const y = 40 + rowIdx * 98;
+                  const archType =
+                    n.tier === 'firewall'
+                      ? ('Device' as const)
+                      : n.tier === 'dmz_gateway'
+                        ? ('SystemSoftware' as const)
+                        : ('Node' as const);
+                  const fillRgb: [number, number, number] =
+                    n.status === 'critical'
+                      ? [255, 228, 230]
+                      : n.status === 'warning'
+                        ? [254, 243, 199]
+                        : n.tier === 'firewall'
+                          ? [207, 250, 254]
+                          : n.tier === 'dmz_gateway'
+                            ? [237, 233, 254]
+                            : [209, 250, 229];
+                  const lineRgb: [number, number, number] =
+                    n.status === 'critical'
+                      ? [225, 29, 72]
+                      : n.status === 'warning'
+                        ? [217, 119, 6]
+                        : n.tier === 'firewall'
+                          ? [8, 145, 178]
+                          : n.tier === 'dmz_gateway'
+                            ? [124, 58, 237]
+                            : [16, 185, 129];
+                  return {
+                    id: n.id,
+                    name: `${n.label} (${n.ip})`,
+                    type: archType,
+                    documentation: `${n.sublabel} — Engine: ${n.metrics.engine}. ${n.metrics.primaryLabel}: ${n.metrics.primaryValue}, ${n.metrics.secondaryLabel}: ${n.metrics.secondaryValue}.`,
+                    x,
+                    y,
+                    w: 240,
+                    h: 76,
+                    fillRgb,
+                    lineRgb,
+                    properties: {
+                      Tier: n.tier,
+                      IP: n.ip,
+                      Status: n.status,
+                      Engine: n.metrics.engine,
+                    },
+                  };
+                }),
+                relationships: allLinks.map((l) => {
+                  const srcId = typeof l.source === 'string' ? l.source : l.source.id;
+                  const tgtId = typeof l.target === 'string' ? l.target : l.target.id;
+                  return {
+                    id: l.id,
+                    type: l.state === 'isolated' ? ('Association' as const) : ('Flow' as const),
+                    sourceId: srcId,
+                    targetId: tgtId,
+                    name: `${l.protocol} (${l.state.toUpperCase()} · ${l.throughputMbps} Mbps)`,
+                    documentation: `Latency ${l.latencyMs}ms, Loss ${l.packetLossPct}%`,
+                  };
+                }),
+              };
+            }}
+          />
         </div>
       </div>
 

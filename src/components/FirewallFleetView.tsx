@@ -27,11 +27,13 @@ import {
   Globe,
 } from 'lucide-react';
 import { FirewallNode, FirewallType, EdrSensor, AdaptiveFirewallRule } from '../types/security';
-import { NsxControlPlanePanel } from './NsxControlPlanePanel';
+import { NsxControlPlanePanel, NsxFleetSyncSummary } from './NsxControlPlanePanel';
 import { AsnGeofencingPolicyPanel } from './AsnGeofencingPolicyPanel';
 import { EbpfBsdOpenBgpdReplacementHub } from './EbpfBsdOpenBgpdReplacementHub';
 import { RpkiRouteMapRejectionRequest } from './RpkiHijackAlertCenter';
 import { FirewallRuleUsageChart, RuleSyncStatus } from './FirewallRuleUsageChart';
+import { OpenBsdCarpHaPanel } from './OpenBsdCarpHaPanel';
+import { Bsd2026FleetTemplatesPanel } from './Bsd2026FleetTemplatesPanel';
 import { useI18n } from '../i18n/translations';
 
 interface FirewallFleetViewProps {
@@ -58,8 +60,10 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
   onRemoveRpkiRouteMapRejection,
 }) => {
   const { t } = useI18n();
-  // View mode switcher: 'nodes' | 'asn_geofencing' | 'oss_ebpf_bsd' | 'adaptive' | 'nsx'
-  const [viewMode, setViewMode] = useState<'nodes' | 'asn_geofencing' | 'oss_ebpf_bsd' | 'adaptive' | 'nsx'>('nodes');
+  // View mode switcher: 'nodes' | 'asn_geofencing' | 'oss_ebpf_bsd' | 'bsd_2026_templates' | 'adaptive' | 'nsx'
+  const [viewMode, setViewMode] = useState<
+    'nodes' | 'asn_geofencing' | 'oss_ebpf_bsd' | 'bsd_2026_templates' | 'adaptive' | 'nsx'
+  >('nodes');
   const [filterType, setFilterType] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [newIpInput, setNewIpInput] = useState('198.51.100.187');
@@ -140,17 +144,88 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
     }, 760);
   }, []);
 
+  // Unified VMware NSX-T & NSX Advanced Load Balancer (Avi) Fleet Policy Synchronization State
+  const [nsxAviSyncState, setNsxAviSyncState] = useState<{
+    status: 'synced' | 'syncing' | 'drift';
+    lastSyncedUtc: string;
+    nsxTPolicyCount: number;
+    aviAlbPolicyCount: number;
+    revision: number;
+    detail: string;
+  }>({
+    status: 'drift',
+    lastSyncedUtc: '1 staged Avi ALB diff',
+    nsxTPolicyCount: 3,
+    aviAlbPolicyCount: 4,
+    revision: 18,
+    detail: 'NSX-T 4.2 DFW/T0 synced · NSX-ALB-07 VirtualService backend pool staged for fleet push',
+  });
+
+  const nsxFleetNodes = useMemo(
+    () => firewalls.filter((fw) => fw.type === 'vmware_nsxt' || fw.type === 'vmware_nsx_advanced'),
+    [firewalls]
+  );
+
+  const handleNsxControlPlaneSynced = useCallback(
+    (summary: NsxFleetSyncSummary) => {
+      nsxFleetNodes.forEach((fw) => triggerNodeRuleSync(fw.id));
+      setNsxAviSyncState({
+        status: 'synced',
+        lastSyncedUtc: summary.timestampUtc,
+        nsxTPolicyCount: summary.nsxTPolicyCount,
+        aviAlbPolicyCount: summary.aviAlbPolicyCount,
+        revision: summary.revision,
+        detail: summary.detail,
+      });
+    },
+    [nsxFleetNodes, triggerNodeRuleSync]
+  );
+
+  const triggerNsxAndAviSync = useCallback(() => {
+    setNsxAviSyncState((prev) => ({
+      ...prev,
+      status: 'syncing',
+      detail: 'Synchronizing NSX-T /policy/api/v1 & Avi ALB /api/wafpolicy across fleet nodes…',
+    }));
+    nsxFleetNodes.forEach((fw) => triggerNodeRuleSync(fw.id));
+
+    const timerId = window.setTimeout(() => {
+      const utcStamp = new Date().toISOString().slice(11, 19) + 'Z';
+      setNsxAviSyncState((prev) => {
+        const nextRev = prev.revision + 1;
+        return {
+          status: 'synced',
+          lastSyncedUtc: utcStamp,
+          nsxTPolicyCount: prev.nsxTPolicyCount,
+          aviAlbPolicyCount: prev.aviAlbPolicyCount,
+          revision: nextRev,
+          detail: `Dual-API sync committed (${prev.nsxTPolicyCount} NSX-T DFW/T0 + ${prev.aviAlbPolicyCount} Avi ALB WAF policies · rev ${nextRev})`,
+        };
+      });
+      setCliOutput(
+        `[NSX-T & AVI ALB POLICY SYNC · ${utcStamp}]\n` +
+          `PATCH https://nsx-mgr.aegiscore.eu/policy/api/v1/infra/domains/default/security-policies -> 200 OK (3 DFW/T0 policies synced)\n` +
+          `POST  https://avi-ctrl.aegiscore.eu/api/wafpolicy + /api/virtualservice -> 200 OK (4 ATP/Avi WAF policies synced)\n` +
+          `Bound Firewall Fleet Nodes Updated: ${nsxFleetNodes.map((n) => `${n.name} (${n.ip})`).join(', ') || 'NSX-T Edge & Avi SE Pool'}`
+      );
+    }, 680);
+    syncTimersRef.current['nsx-avi-dual'] = timerId;
+  }, [nsxFleetNodes, triggerNodeRuleSync]);
+
   const triggerFleetRuleSync = useCallback(() => {
     firewalls.forEach((fw, index) => {
       window.setTimeout(() => {
         triggerNodeRuleSync(fw.id);
       }, index * 70);
     });
-  }, [firewalls, triggerNodeRuleSync]);
+    triggerNsxAndAviSync();
+  }, [firewalls, triggerNodeRuleSync, triggerNsxAndAviSync]);
 
   const isAnyNodeSyncing = useMemo(
-    () => Object.values(nodeSyncStates).some((s) => s.state === 'syncing'),
-    [nodeSyncStates]
+    () =>
+      Object.values(nodeSyncStates).some((s) => s.state === 'syncing') ||
+      nsxAviSyncState.status === 'syncing',
+    [nodeSyncStates, nsxAviSyncState.status]
   );
 
   // Simulated local sensor overrides for testing EDR anomaly spikes
@@ -527,6 +602,18 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
             >
               <Cpu className="w-3.5 h-3.5 text-emerald-400" />
               <span>{t.ebpfBsdHub.tabLabel}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('bsd_2026_templates')}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                viewMode === 'bsd_2026_templates'
+                  ? 'bg-slate-800 text-emerald-300 shadow-sm'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Server className="w-3.5 h-3.5 text-emerald-400" />
+              <span>OpenBSD 7.8 &amp; FreeBSD 15</span>
             </button>
             <button
               type="button"
@@ -964,9 +1051,20 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
       ) : viewMode === 'oss_ebpf_bsd' ? (
         /* EBPF/XDP, UBUNTU, DEBIAN, OPENBSD (PF + OPENBGPD) & FREEBSD COMMERCIAL REPLACEMENT HUB */
         <EbpfBsdOpenBgpdReplacementHub />
+      ) : viewMode === 'bsd_2026_templates' ? (
+        /* OPENBSD 7.8 (PARALLEL TCP, AMD SEV-ES) & FREEBSD 15.0 (PKGBASE, 800G KTLS, PQC) FLEET TEMPLATES */
+        <Bsd2026FleetTemplatesPanel />
       ) : viewMode === 'nsx' ? (
         /* VMWARE NSX-T 4.2 & NSX ADVANCED (ATP + AVI ALB WAF) CONTROL PLANE */
-        <NsxControlPlanePanel />
+        <NsxControlPlanePanel
+          firewalls={firewalls}
+          onSyncNsxFleetNodes={handleNsxControlPlaneSynced}
+          onSelectFirewallNode={(fwId) => {
+            onSelectFw(fwId);
+            setFilterType('nsx_sdn');
+            setViewMode('nodes');
+          }}
+        />
       ) : (
         /* STANDARD FLEET NODES & TABLES VIEW */
         <>
@@ -1085,6 +1183,87 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isAnyNodeSyncing ? 'animate-spin text-cyan-400' : ''}`} />
                 <span>{isAnyNodeSyncing ? 'Syncing Fleet…' : 'Sync All Rules'}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Integrated VMware NSX-T & NSX Advanced Load Balancer (Avi) Fleet Policy Synchronization Strip */}
+          <div
+            data-testid="fleet-nsx-avi-sync-strip"
+            className="bg-slate-900 border border-purple-800/60 rounded-xl p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4"
+          >
+            <div className="space-y-1.5 min-w-0">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
+                <Network className="w-4 h-4 text-purple-400 shrink-0" />
+                <span className="font-bold text-purple-300 uppercase">
+                  VMware NSX-T &amp; NSX Advanced Load Balancer (Avi) Policy Sync
+                </span>
+                <span
+                  className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                    nsxAviSyncState.status === 'synced'
+                      ? 'bg-emerald-950 text-emerald-300 border border-emerald-800'
+                      : nsxAviSyncState.status === 'syncing'
+                        ? 'bg-cyan-950 text-cyan-300 border border-cyan-700'
+                        : 'bg-amber-950 text-amber-300 border border-amber-700'
+                  }`}
+                >
+                  {nsxAviSyncState.status === 'synced'
+                    ? `SYNCED · REV ${nsxAviSyncState.revision}`
+                    : nsxAviSyncState.status === 'syncing'
+                      ? 'SYNCING DUAL-API…'
+                      : '1 STAGED DIFF'}
+                </span>
+                <span className="text-slate-400 tabular-nums">
+                  {nsxAviSyncState.nsxTPolicyCount} NSX-T DFW/T0 · {nsxAviSyncState.aviAlbPolicyCount} Avi ALB WAF
+                </span>
+                <span aria-hidden="true" className="text-slate-600">·</span>
+                <span className="text-slate-500 tabular-nums">{nsxAviSyncState.lastSyncedUtc}</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
+                <span>{nsxAviSyncState.detail}</span>
+                {nsxFleetNodes.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {nsxFleetNodes.map((node) => (
+                      <button
+                        key={node.id}
+                        type="button"
+                        onClick={() => {
+                          setFilterType('nsx_sdn');
+                          onSelectFw(node.id);
+                        }}
+                        className="px-2 py-0.5 rounded bg-slate-950 hover:bg-slate-800 border border-slate-700 text-[10.5px] font-mono text-cyan-300 cursor-pointer transition-colors"
+                      >
+                        {node.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                disabled={nsxAviSyncState.status === 'syncing'}
+                onClick={triggerNsxAndAviSync}
+                className="px-3 py-1.5 rounded-lg bg-purple-400 hover:bg-purple-300 disabled:opacity-60 text-slate-950 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${nsxAviSyncState.status === 'syncing' ? 'animate-spin' : ''}`}
+                />
+                <span>
+                  {nsxAviSyncState.status === 'syncing'
+                    ? 'Syncing NSX-T & Avi…'
+                    : 'Sync NSX-T & Avi Policies'}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('nsx')}
+                className="px-3 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-purple-700/70 text-purple-300 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+              >
+                <Layers className="w-3.5 h-3.5" />
+                <span>Manage NSX &amp; Avi Plane</span>
               </button>
             </div>
           </div>
@@ -1280,6 +1459,15 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
                   </div>
                 );
               })()}
+
+              {/* OpenBSD CARP Virtual IP Sync & Master/Backup Failover Controls */}
+              {activeFw.type === 'openbsd_pf' && (
+                <OpenBsdCarpHaPanel
+                  firewall={activeFw}
+                  onEmitCliOutput={(output) => setCliOutput(output)}
+                  onTriggerRuleSync={triggerNodeRuleSync}
+                />
+              )}
 
               {/* Dynamic Tables & IP Blacklist Ingestion */}
               <div className="space-y-3">

@@ -1,23 +1,26 @@
-import React, { useState, useMemo } from 'react';
-import { 
-  ShieldAlert, 
-  Cpu, 
-  Activity, 
-  Zap, 
-  Server, 
-  CheckCircle2, 
+import React, { useState, useMemo, useEffect } from 'react';
+import {
+  ShieldAlert,
+  Activity,
   AlertTriangle,
   Play,
+  Pause,
   ArrowRight,
-  ExternalLink,
-  Maximize2,
-  ShieldCheck,
-  Lock,
   Copy,
   Check,
   Search,
-  X
+  X,
 } from 'lucide-react';
+import {
+  ResponsiveContainer,
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ReferenceLine,
+} from 'recharts';
 import {
   FirewallNode,
   EdrSensor,
@@ -43,8 +46,11 @@ import { SocGraphqlTelemetryBar } from './SocGraphqlTelemetryBar';
 import { ForensicDatabaseHealthPanel } from './ForensicDatabaseHealthPanel';
 import { SocThreatPath3D } from './SocThreatPath3D';
 import { SocActiveThreatFeedPanel } from './SocActiveThreatFeedPanel';
+import { DefenseInDepthQualitiesConsole } from './DefenseInDepthQualitiesConsole';
 import { SocChronologicalThreatTimelineChart } from './SocChronologicalThreatTimelineChart';
 import { SocMonthlyExecutiveSummaryPanel } from './SocMonthlyExecutiveSummaryPanel';
+import { SovereignGraphicsCommandSuite } from './SovereignGraphicsCommandSuite';
+import { VimanaSovereignSuitePanel } from './VimanaSovereignSuitePanel';
 import { useI18n } from '../i18n/translations';
 
 interface SocOverviewProps {
@@ -86,9 +92,118 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
   const [radarDomainMode, setRadarDomainMode] = useState<'SPLIT' | 'IT_ONLY' | 'OT_ONLY'>('SPLIT');
   const [copiedRemediationKey, setCopiedRemediationKey] = useState<string | null>(null);
   const [fleetSearchQuery, setFleetSearchQuery] = useState('');
+  const [areaSeverityFilter, setAreaSeverityFilter] = useState<
+    'all' | 'critical' | 'high' | 'medium' | 'info'
+  >('all');
+  const [areaStackedMode, setAreaStackedMode] = useState<boolean>(true);
+  const [isTelemetryStreamLive, setIsTelemetryStreamLive] = useState<boolean>(true);
+  const [liveTickDelta, setLiveTickDelta] = useState<{
+    critical: number;
+    high: number;
+    medium: number;
+    info: number;
+    updatedUtc: string;
+  }>(() => ({
+    critical: 0,
+    high: 0,
+    medium: 0,
+    info: 0,
+    updatedUtc: new Date().toISOString().slice(11, 19),
+  }));
+
+  useEffect(() => {
+    if (!isTelemetryStreamLive) return;
+    const timer = window.setInterval(() => {
+      setLiveTickDelta((prev) => ({
+        critical: Math.max(0, Math.min(48, prev.critical + Math.round((Math.random() - 0.35) * 4))),
+        high: Math.max(0, Math.min(95, prev.high + Math.round((Math.random() - 0.3) * 8))),
+        medium: Math.max(0, Math.min(140, prev.medium + Math.round((Math.random() - 0.35) * 12))),
+        info: Math.max(0, Math.min(180, prev.info + Math.round((Math.random() - 0.35) * 15))),
+        updatedUtc: new Date().toISOString().slice(11, 19),
+      }));
+    }, 3500);
+    return () => window.clearInterval(timer);
+  }, [isTelemetryStreamLive]);
+
   const totalBlocked = firewalls.reduce((acc, f) => acc + f.blockedToday, 0);
   const totalThroughput = firewalls.reduce((acc, f) => acc + f.throughputMbps, 0);
   const criticalEventsCount = telemetryEvents.filter(e => e.severity === 'critical').length;
+
+  // Live 24-hour Real-Time Threat Telemetry Volume & Severity Breakdown series for Recharts AreaChart
+  const threatTelemetry24hSeries = useMemo(() => {
+    const now = new Date();
+    const currentHour = now.getUTCHours();
+    const liveCritical = telemetryEvents.filter((e) => e.severity === 'critical').length;
+    const liveHigh = telemetryEvents.filter((e) => e.severity === 'high').length;
+    const liveMedium = telemetryEvents.filter((e) => e.severity === 'medium').length;
+    const liveInfo = telemetryEvents.filter((e) => e.severity === 'info').length;
+    const fleetScale = Math.max(1, Math.round(totalBlocked / 28000));
+
+    return Array.from({ length: 24 }, (_, idx) => {
+      const hourVal = (currentHour - (23 - idx) + 24) % 24;
+      const hourLabel = idx === 23 ? `${String(hourVal).padStart(2, '0')}:00 (Now)` : `${String(hourVal).padStart(2, '0')}:00`;
+      const waveA = Math.sin((idx / 23) * Math.PI * 2.4 + 0.6) * 0.5 + 0.5;
+      const waveB = Math.cos((idx / 23) * Math.PI * 3.8) * 0.5 + 0.5;
+      const spike = idx === 19 || idx === 22 ? 1.55 : idx === 11 ? 1.32 : 1;
+      const isLiveTail = idx >= 21;
+      const isCurrentBucket = idx === 23;
+
+      const critical = Math.round(
+        (8 + waveA * 22 * spike + (isLiveTail ? liveCritical * (isCurrentBucket ? 3 : 1.4) : 0)) *
+          (0.75 + fleetScale * 0.08) +
+          (isCurrentBucket ? liveTickDelta.critical : 0)
+      );
+      const high = Math.round(
+        (26 + waveB * 48 * spike + (isLiveTail ? liveHigh * (isCurrentBucket ? 4 : 1.8) : 0)) *
+          (0.8 + fleetScale * 0.1) +
+          (isCurrentBucket ? liveTickDelta.high : 0)
+      );
+      const medium = Math.round(
+        (58 + (waveA * 0.6 + waveB * 0.4) * 74 + (isLiveTail ? liveMedium * 3 : 0)) *
+          (0.85 + fleetScale * 0.12) +
+          (isCurrentBucket ? liveTickDelta.medium : 0)
+      );
+      const info = Math.round(
+        (95 + waveB * 85 + (isLiveTail ? liveInfo * 4 : 0)) * (0.9 + fleetScale * 0.1) +
+          (isCurrentBucket ? liveTickDelta.info : 0)
+      );
+
+      return {
+        hour: hourLabel,
+        critical,
+        high,
+        medium,
+        info,
+        total: critical + high + medium + info,
+      };
+    });
+  }, [telemetryEvents, totalBlocked, liveTickDelta]);
+
+  const telemetry24hSummary = useMemo(() => {
+    const total24h = threatTelemetry24hSeries.reduce((s, p) => s + p.total, 0);
+    const crit24h = threatTelemetry24hSeries.reduce((s, p) => s + p.critical, 0);
+    const high24h = threatTelemetry24hSeries.reduce((s, p) => s + p.high, 0);
+    const med24h = threatTelemetry24hSeries.reduce((s, p) => s + p.medium, 0);
+    const info24h = threatTelemetry24hSeries.reduce((s, p) => s + p.info, 0);
+    const peakPoint = threatTelemetry24hSeries.reduce(
+      (best, cur) => (cur.total > best.total ? cur : best),
+      threatTelemetry24hSeries[0]
+    );
+    const pct = (val: number) => (total24h > 0 ? ((val / total24h) * 100).toFixed(1) : '0.0');
+    return {
+      total24h,
+      crit24h,
+      high24h,
+      med24h,
+      info24h,
+      peakHour: peakPoint?.hour || '23:00',
+      peakVolume: peakPoint?.total || 0,
+      critSharePct: pct(crit24h),
+      highSharePct: pct(high24h),
+      medSharePct: pct(med24h),
+      infoSharePct: pct(info24h),
+    };
+  }, [threatTelemetry24hSeries]);
 
   const filteredOverviewFirewalls = useMemo(() => {
     const q = fleetSearchQuery.trim().toLowerCase();
@@ -172,94 +287,87 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
             </p>
 
             {/* Quick Scenario Injector */}
-            <div className="pt-2">
-              <div className="text-xs font-semibold text-slate-300 mb-2 flex items-center gap-1.5">
-                <Play className="w-3.5 h-3.5 text-amber-400" />
+            <div className="pt-2 space-y-2">
+              <div className="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
+                <Play className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                 <span>Simulate Real-World Attack Ingress:</span>
               </div>
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  onClick={() => onInjectScenario('scenario-c2-lateral')}
-                  className="px-3 py-1.5 text-xs font-medium bg-slate-800 hover:bg-slate-700/80 text-amber-300 border border-amber-500/30 rounded-lg transition-colors whitespace-nowrap"
+                  onClick={() => onInjectScenario('scenario-ransomware')}
+                  className="px-3 py-1.5 text-xs font-semibold bg-rose-950/80 hover:bg-rose-900/80 text-rose-100 border border-rose-500/60 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
                 >
-                  C2 Beaconing & Lateral Spool
+                  Ransomware Multi-OS Containment
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onInjectScenario('scenario-c2-lateral')}
+                  className="px-3 py-1.5 text-xs font-medium bg-slate-850 hover:bg-slate-800 text-amber-200 border border-amber-500/45 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  C2 Beaconing &amp; Lateral Spool
                 </button>
                 <button
                   type="button"
                   onClick={() => onInjectScenario('scenario-syn-flood')}
-                  className="px-3 py-1.5 text-xs font-medium bg-slate-800 hover:bg-slate-700/80 text-red-300 border border-red-500/30 rounded-lg transition-colors whitespace-nowrap"
+                  className="px-3 py-1.5 text-xs font-medium bg-slate-850 hover:bg-slate-800 text-red-200 border border-red-500/45 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
                 >
-                  OpenBSD State Table Exhaustion (SYN Flood)
+                  OpenBSD State Table Exhaustion
                 </button>
                 <button
                   type="button"
                   onClick={() => onInjectScenario('scenario-dns-tunnel')}
-                  className="px-3 py-1.5 text-xs font-medium bg-slate-800 hover:bg-slate-700/80 text-cyan-300 border border-cyan-500/30 rounded-lg transition-colors whitespace-nowrap"
+                  className="px-3 py-1.5 text-xs font-medium bg-slate-850 hover:bg-slate-800 text-cyan-200 border border-cyan-500/45 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
                 >
                   DNS Tunneling Exfiltration
                 </button>
                 <button
                   type="button"
-                  onClick={() => onInjectScenario('scenario-ssh-spray')}
-                  className="px-3 py-1.5 text-xs font-medium bg-slate-800 hover:bg-slate-700/80 text-purple-300 border border-purple-500/30 rounded-lg transition-colors whitespace-nowrap"
-                >
-                  Multi-OS SSH Key Spray
-                </button>
-                <button
-                  type="button"
                   onClick={() => onInjectScenario('scenario-luna-hsm-fault')}
-                  className="px-3 py-1.5 text-xs font-medium bg-slate-800 hover:bg-slate-700/80 text-rose-300 border border-rose-500/30 rounded-lg transition-colors whitespace-nowrap"
+                  className="px-3 py-1.5 text-xs font-medium bg-slate-850 hover:bg-slate-800 text-rose-200 border border-rose-500/45 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
                 >
-                  Thales Luna HSM 7 Tamper &amp; PKCS#11 Fault
+                  Thales Luna HSM 7 Tamper
                 </button>
               </div>
             </div>
           </div>
 
-          <div className="pt-4 border-t border-slate-800/80 mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400">
+          <div className="pt-4 border-t border-slate-800 mt-4 flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => onNavigateTab('architecture')}
-                className="text-slate-950 bg-cyan-400 hover:bg-cyan-300 px-2.5 py-1 rounded-md font-mono text-[11px] transition-colors flex items-center gap-1 font-bold"
+                onClick={() => onNavigateTab('soar')}
+                className="text-slate-950 bg-cyan-400 hover:bg-cyan-300 px-3 py-1.5 rounded-lg text-xs transition-colors font-bold whitespace-nowrap cursor-pointer"
               >
-                System Architecture [D3 HA &amp; eBPF]
+                SOAR Playbooks &amp; Quarantine
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigateTab('architecture')}
+                className="text-slate-100 hover:text-cyan-200 bg-slate-850 hover:bg-slate-800 px-2.5 py-1.5 rounded-lg border border-slate-700 text-xs transition-colors font-medium whitespace-nowrap cursor-pointer"
+              >
+                PQC &amp; QKD Architecture
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigateTab('pam_microseg_hub')}
+                className="text-slate-100 hover:text-cyan-200 bg-slate-850 hover:bg-slate-800 px-2.5 py-1.5 rounded-lg border border-slate-700 text-xs transition-colors font-medium whitespace-nowrap cursor-pointer"
+              >
+                PAM &amp; Agentic NHI
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigateTab('nis2_recyf')}
+                className="text-slate-100 hover:text-emerald-200 bg-slate-850 hover:bg-slate-800 px-2.5 py-1.5 rounded-lg border border-slate-700 text-xs transition-colors font-medium whitespace-nowrap cursor-pointer"
+              >
+                NIS2 &amp; EU CRA Art. 14
               </button>
               <button
                 type="button"
                 onClick={() => onNavigateTab('cti_maps')}
-                className="text-cyan-300 hover:text-cyan-200 bg-cyan-950/70 hover:bg-cyan-900/80 px-2.5 py-1 rounded-md border border-cyan-800/80 font-mono text-[11px] transition-colors flex items-center gap-1 font-semibold"
+                className="text-slate-100 hover:text-cyan-200 bg-slate-850 hover:bg-slate-800 px-2.5 py-1.5 rounded-lg border border-slate-700 text-xs transition-colors font-medium whitespace-nowrap cursor-pointer"
               >
-                CTI Threat Maps [2D/3D]
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigateTab('telemetry_matrix')}
-                className="text-cyan-300 hover:text-cyan-200 bg-cyan-950/70 hover:bg-cyan-900/80 px-2.5 py-1 rounded-md border border-cyan-800/80 font-mono text-[11px] transition-colors flex items-center gap-1 font-semibold"
-              >
-                Surface Health Matrix
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigateTab('file_gateway')}
-                className="text-purple-300 hover:text-purple-200 bg-purple-950/70 hover:bg-purple-900/80 px-2.5 py-1 rounded-md border border-purple-800/80 font-mono text-[11px] transition-colors flex items-center gap-1 font-semibold"
-              >
-                OT/IT PQC Gateway
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigateTab('soar')}
-                className="text-amber-300 hover:text-amber-200 bg-amber-950/70 hover:bg-amber-900/80 px-2.5 py-1 rounded-md border border-amber-800/80 font-mono text-[11px] transition-colors flex items-center gap-1 font-semibold"
-              >
-                SOAR & Forensic Dossier
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigateTab('topology')}
-                className="text-slate-300 hover:text-cyan-300 bg-slate-800/80 hover:bg-slate-750 px-2.5 py-1 rounded-md border border-slate-700/60 font-mono text-[11px] transition-colors whitespace-nowrap"
-              >
-                Global Topology
+                CTI Threat Maps
               </button>
               <button
                 type="button"
@@ -268,78 +376,22 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
                     ? onOpenVxlanGeneveRfc()
                     : onNavigateTab('topology')
                 }
-                className="text-purple-300 hover:text-purple-200 bg-purple-950/70 hover:bg-purple-900/80 px-2.5 py-1 rounded-md border border-purple-800/80 font-mono text-[11px] transition-colors font-semibold whitespace-nowrap"
+                className="text-slate-100 hover:text-cyan-200 bg-slate-850 hover:bg-slate-800 px-2.5 py-1.5 rounded-lg border border-slate-700 text-xs transition-colors font-medium whitespace-nowrap cursor-pointer"
               >
-                VXLAN &amp; GENEVE [RFC 7348·8926]
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigateTab('discovery')}
-                className="text-slate-300 hover:text-cyan-300 bg-slate-800/80 hover:bg-slate-750 px-2.5 py-1 rounded-md border border-slate-700/60 font-mono text-[11px] transition-colors"
-              >
-                ARP/SNMP Discovery
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigateTab('sandbox')}
-                className="text-slate-300 hover:text-cyan-300 bg-slate-800/80 hover:bg-slate-750 px-2.5 py-1 rounded-md border border-slate-700/60 font-mono text-[11px] transition-colors"
-              >
-                Virtual Sandbox
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigateTab('red_team')}
-                className="text-red-300 hover:text-red-200 bg-red-950/70 hover:bg-red-900/80 px-2.5 py-1 rounded-md border border-red-800/80 font-mono text-[11px] transition-colors font-semibold"
-              >
-                Red Team Ops [ATT&amp;CK]
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigateTab('lifecycle')}
-                className="text-slate-300 hover:text-cyan-300 bg-slate-800/80 hover:bg-slate-750 px-2.5 py-1 rounded-md border border-slate-700/60 font-mono text-[11px] transition-colors"
-              >
-                Asset Lifecycle
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigateTab('hardware_audit')}
-                className="text-emerald-300 hover:text-emerald-200 bg-emerald-950/70 hover:bg-emerald-900/80 px-2.5 py-1 rounded-md border border-emerald-800/80 font-mono text-[11px] transition-colors font-semibold"
-              >
-                Physical Hardware Audit [SBOM]
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigateTab('oss_sbom')}
-                className="text-cyan-300 hover:text-cyan-200 bg-cyan-950/70 hover:bg-cyan-900/80 px-2.5 py-1 rounded-md border border-cyan-800/80 font-mono text-[11px] transition-colors font-semibold"
-              >
-                OSS Stack [BSD·MIT·Apache]
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigateTab('nis2_recyf')}
-                className="text-emerald-300 hover:text-emerald-200 bg-emerald-950/70 hover:bg-emerald-900/80 px-2.5 py-1 rounded-md border border-emerald-800/80 font-mono text-[11px] transition-colors font-semibold whitespace-nowrap"
-              >
-                NIS2 &amp; RéCyF SI [Proxmox·Veeam·FortiGate]
+                Global Topology
               </button>
               <button
                 type="button"
                 onClick={() => onNavigateTab('siem_hub')}
-                className="text-cyan-300 hover:text-cyan-200 bg-cyan-950/70 hover:bg-cyan-900/80 px-2.5 py-1 rounded-md border border-cyan-800/80 font-mono text-[11px] transition-colors font-semibold whitespace-nowrap"
+                className="text-slate-100 hover:text-cyan-200 bg-slate-850 hover:bg-slate-800 px-2.5 py-1.5 rounded-lg border border-slate-700 text-xs transition-colors font-medium whitespace-nowrap cursor-pointer"
               >
-                SIEM Hub [Splunk·QRadar·Wazuh·ELK]
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigateTab('telecom_carrier')}
-                className="text-sky-300 hover:text-sky-200 bg-sky-950/70 hover:bg-sky-900/80 px-2.5 py-1 rounded-md border border-sky-800/80 font-mono text-[11px] transition-colors font-semibold whitespace-nowrap"
-              >
-                Telecom Carrier SOC [5G·SS7·LI·O-RAN]
+                SIEM Hub
               </button>
             </div>
             <button
               type="button"
               onClick={() => onNavigateTab('predictive')}
-              className="text-cyan-400 hover:text-cyan-300 flex items-center gap-1 font-medium whitespace-nowrap"
+              className="text-cyan-300 hover:text-cyan-200 flex items-center gap-1 font-semibold whitespace-nowrap cursor-pointer"
             >
               Predictive Model Graph <ArrowRight className="w-3.5 h-3.5" />
             </button>
@@ -357,14 +409,14 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
             onNavigateTab={onNavigateTab}
           />
 
-          <div className="p-4 space-y-3 bg-slate-900">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-300">Active Anomaly Vector</span>
-              <span className="text-xs font-mono tabular-nums px-2 py-0.5 rounded bg-red-950/60 border border-red-800 text-red-300">
-                Z-Score: +4.82σ (Critical)
+          <div className="p-4 space-y-3 bg-slate-900 border-t border-slate-800">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-slate-200">Active Anomaly Vector</span>
+              <span className="text-xs font-mono font-bold tabular-nums text-rose-300">
+                Z-Score: +4.82σ · Critical
               </span>
             </div>
-            <p className="text-xs text-slate-400 leading-relaxed">
+            <p className="text-xs text-slate-300 leading-relaxed">
               Automated behavioral agent detected synchronized beaconing originating from internal FreeBSD core router with memory-injection spikes on Linux worker-node-09.
             </p>
             <div className="flex items-center gap-2 pt-1">
@@ -372,10 +424,10 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
                 type="button"
                 onClick={onExecuteSoarRemediation}
                 disabled={isSoarExecuting}
-                className="w-full py-2 px-3 text-xs font-semibold text-white bg-red-600 hover:bg-red-500 active:bg-red-700 rounded-lg shadow-sm transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+                className="w-full py-2.5 px-3 text-xs font-bold text-white bg-red-600 hover:bg-red-500 active:bg-red-700 rounded-lg shadow-sm transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
               >
-                <ShieldAlert className="w-4 h-4" />
-                {isSoarExecuting ? 'Applying Synchronized Quarantine...' : 'Dispatch Multi-Firewall SOAR Quarantine'}
+                <ShieldAlert className="w-4 h-4 shrink-0" />
+                <span>{isSoarExecuting ? 'Applying Synchronized Quarantine...' : 'Dispatch Multi-Firewall SOAR Quarantine'}</span>
               </button>
             </div>
           </div>
@@ -388,56 +440,363 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
       {/* Real-Time PostgreSQL Forensic Database Health (Ingestion Rate · Storage · Query Latency) */}
       <ForensicDatabaseHealthPanel compact />
 
-      {/* KPI Numerical Strip (Tabular Figures) */}
+      {/* KPI Numerical Strip (High-Contrast Tabular Figures & Clear Hierarchy) */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
-          <div className="text-[11px] font-medium text-slate-400 mb-1">Total Fleet Dropped</div>
-          <div className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-slate-100">
+        <div className="scc-kpi-card bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-1.5">
+          <div className="text-xs font-semibold text-slate-300">Total Fleet Dropped</div>
+          <div className="text-2xl font-extrabold font-mono tabular-nums text-white tracking-tight">
             {totalBlocked.toLocaleString()}
           </div>
-          <div className="text-[11px] text-emerald-400 mt-1 font-mono">Packets rejected today</div>
+          <div className="text-[11px] text-emerald-300 font-mono">Packets rejected today</div>
         </div>
 
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
-          <div className="text-[11px] font-medium text-slate-400 mb-1">Enforcing Firewalls</div>
-          <div className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-cyan-400">
+        <div className="scc-kpi-card bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-1.5">
+          <div className="text-xs font-semibold text-slate-300">Enforcing Firewalls</div>
+          <div className="text-2xl font-extrabold font-mono tabular-nums text-cyan-300 tracking-tight">
             {firewalls.filter(f => f.status === 'enforcing').length} / {firewalls.length}
           </div>
-          <div className="text-[11px] text-slate-400 mt-1">BSD · Linux · Commercial</div>
+          <div className="text-[11px] text-slate-400">BSD · Linux · Commercial</div>
         </div>
 
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
-          <div className="text-[11px] font-medium text-slate-400 mb-1">EDR / XDR Sensors</div>
-          <div className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-indigo-400">
+        <div className="scc-kpi-card bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-1.5">
+          <div className="text-xs font-semibold text-slate-300">EDR / XDR Sensors</div>
+          <div className="text-2xl font-extrabold font-mono tabular-nums text-indigo-300 tracking-tight">
             {edrSensors.length} Nodes
           </div>
-          <div className="text-[11px] text-slate-400 mt-1">eBPF · Capsicum · Audit</div>
+          <div className="text-[11px] text-slate-400">eBPF · Capsicum · Audit</div>
         </div>
 
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
-          <div className="text-[11px] font-medium text-slate-400 mb-1">Fleet Throughput</div>
-          <div className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-slate-100">
-            {(totalThroughput / 1000).toFixed(1)} <span className="text-sm font-normal text-slate-400">Gbps</span>
+        <div className="scc-kpi-card bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-1.5">
+          <div className="text-xs font-semibold text-slate-300">Fleet Throughput</div>
+          <div className="text-2xl font-extrabold font-mono tabular-nums text-white tracking-tight">
+            {(totalThroughput / 1000).toFixed(1)} <span className="text-sm font-semibold text-slate-300">Gbps</span>
           </div>
-          <div className="text-[11px] text-slate-400 mt-1 font-mono">Aggregated bandwidth</div>
+          <div className="text-[11px] text-slate-400 font-mono">Aggregated bandwidth</div>
         </div>
 
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
-          <div className="text-[11px] font-medium text-slate-400 mb-1">Critical Threat Flags</div>
-          <div className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-red-400">
+        <div className="scc-kpi-card bg-slate-900 border border-rose-500/45 rounded-xl p-4 space-y-1.5">
+          <div className="text-xs font-semibold text-rose-200">Critical Threat Flags</div>
+          <div className="text-2xl font-extrabold font-mono tabular-nums text-rose-300 tracking-tight">
             {criticalEventsCount}
           </div>
-          <div className="text-[11px] text-red-400/80 mt-1 font-mono">Immediate containment</div>
+          <div className="text-[11px] text-rose-300 font-mono font-medium">Immediate containment</div>
         </div>
 
-        <div className="bg-slate-900 border border-slate-800 rounded-xl p-4">
-          <div className="text-[11px] font-medium text-slate-400 mb-1">AI Autonomous Agents</div>
-          <div className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-cyan-300">
-            4 / 4 Active
+        <div className="scc-kpi-card bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-1.5">
+          <div className="text-xs font-semibold text-slate-300">SOAR Playbooks Ready</div>
+          <div className="text-2xl font-extrabold font-mono tabular-nums text-emerald-300 tracking-tight">
+            {playbooks.length || 13} Active
           </div>
-          <div className="text-[11px] text-slate-400 mt-1">Ingest · Model · Hunt · SOAR</div>
+          <div className="text-[11px] text-slate-400">Multi-OS · PAM · ENISA</div>
         </div>
       </div>
+
+      {/* 24-Hour Real-Time Threat Telemetry Volume & Severity Breakdown (Recharts AreaChart) */}
+      <section className="bg-slate-900 border border-slate-800 rounded-xl p-5 sm:p-6 space-y-4">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-slate-400">
+              <span className="text-cyan-400 font-semibold">Real-Time Threat Telemetry · Last 24 Hours</span>
+              <span aria-hidden="true">·</span>
+              <span className="tabular-nums">24h Volume: {telemetry24hSummary.total24h.toLocaleString()}</span>
+              <span aria-hidden="true">·</span>
+              <span className="tabular-nums">Peak {telemetry24hSummary.peakHour} UTC ({telemetry24hSummary.peakVolume.toLocaleString()})</span>
+              <span aria-hidden="true">·</span>
+              <span className="text-rose-400 font-semibold tabular-nums">{telemetry24hSummary.critSharePct}% Critical</span>
+            </div>
+            <h2 className="text-base sm:text-lg font-bold text-slate-100 flex items-center gap-2">
+              <Activity className="w-5 h-5 text-cyan-400 shrink-0" />
+              <span>24-Hour Threat Telemetry Volume &amp; Severity Breakdown</span>
+            </h2>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] shrink-0">
+            <div className="inline-flex items-center p-0.5 rounded-lg bg-slate-950 border border-slate-800">
+              {(
+                [
+                  { id: 'all', label: 'All Severities' },
+                  { id: 'critical', label: 'Critical' },
+                  { id: 'high', label: 'High' },
+                  { id: 'medium', label: 'Medium' },
+                  { id: 'info', label: 'Info' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setAreaSeverityFilter(opt.id)}
+                  className={`px-2.5 py-1 rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                    areaSeverityFilter === opt.id
+                      ? 'bg-slate-800 text-cyan-300 font-semibold'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setAreaStackedMode((v) => !v)}
+              className="px-2.5 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-300 whitespace-nowrap transition-colors cursor-pointer"
+            >
+              {areaStackedMode ? 'Mode: Stacked Area' : 'Mode: Layered Area'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsTelemetryStreamLive((v) => !v)}
+              className={`px-2.5 py-1.5 rounded-lg border inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
+                isTelemetryStreamLive
+                  ? 'bg-emerald-950/60 hover:bg-emerald-900/60 border-emerald-700/80 text-emerald-300'
+                  : 'bg-slate-950 hover:bg-slate-800 border-slate-800 text-slate-400'
+              }`}
+            >
+              {isTelemetryStreamLive ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+              <span>{isTelemetryStreamLive ? `Live (${liveTickDelta.updatedUtc} UTC)` : 'Paused'}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Clickable 24-Hour Severity Breakdown Strip */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 font-mono tabular-nums">
+          {(
+            [
+              {
+                id: 'critical' as const,
+                label: 'Critical (24h)',
+                count: telemetry24hSummary.crit24h,
+                share: telemetry24hSummary.critSharePct,
+                textClass: 'text-rose-400',
+                barClass: 'bg-rose-500',
+                borderActive: 'border-rose-500/70 bg-rose-950/25',
+              },
+              {
+                id: 'high' as const,
+                label: 'High (24h)',
+                count: telemetry24hSummary.high24h,
+                share: telemetry24hSummary.highSharePct,
+                textClass: 'text-amber-400',
+                barClass: 'bg-amber-500',
+                borderActive: 'border-amber-500/70 bg-amber-950/25',
+              },
+              {
+                id: 'medium' as const,
+                label: 'Medium (24h)',
+                count: telemetry24hSummary.med24h,
+                share: telemetry24hSummary.medSharePct,
+                textClass: 'text-sky-400',
+                barClass: 'bg-sky-400',
+                borderActive: 'border-sky-500/70 bg-sky-950/25',
+              },
+              {
+                id: 'info' as const,
+                label: 'Info / Baseline (24h)',
+                count: telemetry24hSummary.info24h,
+                share: telemetry24hSummary.infoSharePct,
+                textClass: 'text-emerald-400',
+                barClass: 'bg-emerald-500',
+                borderActive: 'border-emerald-500/70 bg-emerald-950/25',
+              },
+            ]
+          ).map((card) => {
+            const isSelected = areaSeverityFilter === card.id;
+            return (
+              <button
+                key={card.id}
+                type="button"
+                onClick={() => setAreaSeverityFilter(isSelected ? 'all' : card.id)}
+                className={`text-left p-3 rounded-lg border transition-colors cursor-pointer space-y-1.5 ${
+                  isSelected
+                    ? card.borderActive
+                    : 'bg-slate-950/80 border-slate-800 hover:border-slate-700'
+                }`}
+              >
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="text-slate-400 font-sans">{card.label}</span>
+                  <span className={`${card.textClass} font-semibold`}>{card.share}%</span>
+                </div>
+                <div className={`text-lg font-bold ${card.textClass} leading-none`}>
+                  {card.count.toLocaleString()}
+                </div>
+                <div className="h-1.5 w-full rounded-full bg-slate-900 overflow-hidden">
+                  <div
+                    className={`h-full ${card.barClass}`}
+                    style={{ width: `${Math.min(100, Number(card.share) * 1.4)}%` }}
+                  />
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="h-[300px] w-full">
+          <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={180} initialDimension={{ width: 640, height: 220 }}>
+            <AreaChart
+              data={threatTelemetry24hSeries}
+              margin={{ top: 14, right: 16, left: 0, bottom: 4 }}
+            >
+              <defs>
+                <linearGradient id="socAreaCrit" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#f43f5e" stopOpacity={0.62} />
+                  <stop offset="95%" stopColor="#f43f5e" stopOpacity={0.04} />
+                </linearGradient>
+                <linearGradient id="socAreaHigh" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.52} />
+                  <stop offset="95%" stopColor="#f59e0b" stopOpacity={0.04} />
+                </linearGradient>
+                <linearGradient id="socAreaMed" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#38bdf8" stopOpacity={0.44} />
+                  <stop offset="95%" stopColor="#38bdf8" stopOpacity={0.03} />
+                </linearGradient>
+                <linearGradient id="socAreaInfo" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#10b981" stopOpacity={0.34} />
+                  <stop offset="95%" stopColor="#10b981" stopOpacity={0.02} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" vertical={false} />
+              <XAxis
+                dataKey="hour"
+                stroke="#64748b"
+                tick={{ fill: '#94a3b8', fontSize: 11, fontFamily: 'JetBrains Mono, monospace' }}
+                tickLine={false}
+                interval={2}
+              />
+              <YAxis
+                stroke="#64748b"
+                tick={{ fill: '#94a3b8', fontSize: 11, fontFamily: 'JetBrains Mono, monospace' }}
+                tickLine={false}
+                axisLine={false}
+              />
+              <ReferenceLine
+                x={telemetry24hSummary.peakHour}
+                stroke="#f43f5e"
+                strokeDasharray="4 4"
+                label={{
+                  value: `Peak (${telemetry24hSummary.peakVolume.toLocaleString()})`,
+                  fill: '#fda4af',
+                  fontSize: 10,
+                  position: 'insideTopRight',
+                }}
+              />
+              <Tooltip
+                content={({ active, payload, label }) => {
+                  if (!active || !payload || payload.length === 0) return null;
+                  const row = payload[0]?.payload as {
+                    critical: number;
+                    high: number;
+                    medium: number;
+                    info: number;
+                    total: number;
+                  };
+                  return (
+                    <div className="bg-slate-950/95 border border-slate-700 rounded-lg p-3 font-mono text-[11px] shadow-xl space-y-1.5 tabular-nums">
+                      <div className="text-cyan-300 font-bold border-b border-slate-800 pb-1 flex items-center justify-between gap-4">
+                        <span>{label} UTC</span>
+                        <span className="text-slate-200">{row.total.toLocaleString()} events</span>
+                      </div>
+                      <div className="space-y-1">
+                        <div className="flex justify-between gap-4 text-rose-400">
+                          <span>Critical</span>
+                          <span className="font-semibold">{row.critical.toLocaleString()}</span>
+                        </div>
+                        <div className="flex justify-between gap-4 text-amber-400">
+                          <span>High</span>
+                          <span className="font-semibold">{row.high.toLocaleString()}</span>
+                        </div>
+                        <div className="flex justify-between gap-4 text-sky-400">
+                          <span>Medium</span>
+                          <span className="font-semibold">{row.medium.toLocaleString()}</span>
+                        </div>
+                        <div className="flex justify-between gap-4 text-emerald-400">
+                          <span>Info / Baseline</span>
+                          <span className="font-semibold">{row.info.toLocaleString()}</span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                }}
+              />
+              {(areaSeverityFilter === 'all' || areaSeverityFilter === 'info') && (
+                <Area
+                  type="monotone"
+                  dataKey="info"
+                  name="Info / Baseline"
+                  stackId={areaStackedMode ? 'sev' : undefined}
+                  stroke="#10b981"
+                  strokeWidth={1.6}
+                  fill="url(#socAreaInfo)"
+                />
+              )}
+              {(areaSeverityFilter === 'all' || areaSeverityFilter === 'medium') && (
+                <Area
+                  type="monotone"
+                  dataKey="medium"
+                  name="Medium"
+                  stackId={areaStackedMode ? 'sev' : undefined}
+                  stroke="#38bdf8"
+                  strokeWidth={1.8}
+                  fill="url(#socAreaMed)"
+                />
+              )}
+              {(areaSeverityFilter === 'all' || areaSeverityFilter === 'high') && (
+                <Area
+                  type="monotone"
+                  dataKey="high"
+                  name="High"
+                  stackId={areaStackedMode ? 'sev' : undefined}
+                  stroke="#f59e0b"
+                  strokeWidth={2}
+                  fill="url(#socAreaHigh)"
+                />
+              )}
+              {(areaSeverityFilter === 'all' || areaSeverityFilter === 'critical') && (
+                <Area
+                  type="monotone"
+                  dataKey="critical"
+                  name="Critical"
+                  stackId={areaStackedMode ? 'sev' : undefined}
+                  stroke="#f43f5e"
+                  strokeWidth={2.2}
+                  fill="url(#socAreaCrit)"
+                />
+              )}
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/80 text-[11px] font-mono text-slate-400 tabular-nums">
+          <div className="flex flex-wrap items-center gap-4">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-sm bg-rose-500" />
+              <span>Critical ({telemetry24hSummary.crit24h.toLocaleString()})</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-sm bg-amber-500" />
+              <span>High ({telemetry24hSummary.high24h.toLocaleString()})</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-sm bg-sky-400" />
+              <span>Medium ({telemetry24hSummary.med24h.toLocaleString()})</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500" />
+              <span>Info / Baseline ({telemetry24hSummary.info24h.toLocaleString()})</span>
+            </span>
+          </div>
+          <span>Click any severity card to isolate · Live stream ticks every 3.5s</span>
+        </div>
+      </section>
+
+      {/* Real-Time Sovereign Graphics & Visual Telemetry Studio (3D WebGL · 60fps Canvas · D3 Chord · Spectral Waterfall · Sunburst) */}
+      <SovereignGraphicsCommandSuite
+        firewalls={firewalls}
+        telemetryEvents={telemetryEvents}
+      />
+
+      {/* Vimana Sovereign Security Suite: Post-Quantum HSMaaS · Bidirectional OT↔IT Protocol Rupture · PQC Messenger & OS PAM */}
+      <VimanaSovereignSuitePanel />
 
       {/* Chronological Threat Timeline — Hourly Telemetry Volume & Alert Spikes (Recharts) */}
       <SocChronologicalThreatTimelineChart
@@ -890,6 +1249,9 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
           ))}
         </div>
       </div>
+
+      {/* Enhanced 8-Layer Defense-in-Depth Architecture & 12 Resilience Qualities Console */}
+      <DefenseInDepthQualitiesConsole />
     </div>
   );
 };

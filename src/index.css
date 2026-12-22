@@ -1,18 +1,45 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+@theme {
+  --color-slate-850: #162033;
+  --color-slate-750: #243247;
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   body {
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1, h2, h3 {
+    text-wrap: balance;
+    letter-spacing: -0.015em;
   }
 
   code, pre, .font-mono {
     font-family: 'JetBrains Mono', monospace;
     font-variant-numeric: tabular-nums;
+  }
+
+  table {
+    font-variant-numeric: tabular-nums;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [role="tab"]:focus-visible {
+    outline: 2px solid #38bdf8;
+    outline-offset: 2px;
   }
 }
 
@@ -969,6 +996,7 @@ html.soc-light .bg-slate-900,
 html.soc-light .bg-slate-900\/95,
 html.soc-light .bg-slate-900\/90,
 html.soc-light .bg-slate-900\/80,
+html.soc-light .bg-slate-900\/75,
 html.soc-light .bg-slate-900\/70,
 html.soc-light .bg-slate-900\/60,
 html.soc-light .bg-slate-900\/50 {
@@ -1044,6 +1072,7 @@ html.soc-light .hover\:text-slate-200:hover {
 /* High-Contrast Semantic Accent Ink (Optimized for Forensic Alert Parsing) */
 html.soc-light .text-cyan-400,
 html.soc-light .text-cyan-300,
+html.soc-light .text-cyan-300\/90,
 html.soc-light .text-cyan-200,
 html.soc-light .text-sky-400,
 html.soc-light .text-sky-300 {
@@ -1052,19 +1081,23 @@ html.soc-light .text-sky-300 {
 
 html.soc-light .text-emerald-400,
 html.soc-light .text-emerald-300,
-html.soc-light .text-emerald-200 {
+html.soc-light .text-emerald-300\/95,
+html.soc-light .text-emerald-200,
+html.soc-light .text-emerald-100 {
   color: #047857 !important;
 }
 
 html.soc-light .text-amber-400,
 html.soc-light .text-amber-300,
-html.soc-light .text-amber-200 {
+html.soc-light .text-amber-200,
+html.soc-light .text-amber-100 {
   color: #b45309 !important;
 }
 
 html.soc-light .text-rose-400,
 html.soc-light .text-rose-300,
 html.soc-light .text-rose-200,
+html.soc-light .text-rose-100,
 html.soc-light .text-red-400,
 html.soc-light .text-red-300 {
   color: #be123c !important;
@@ -1079,6 +1112,7 @@ html.soc-light .text-purple-200 {
 /* Semantic Status Tints & Active Selection States */
 html.soc-light .bg-cyan-950,
 html.soc-light .bg-cyan-950\/80,
+html.soc-light .bg-cyan-950\/70,
 html.soc-light .bg-cyan-950\/50,
 html.soc-light .bg-cyan-950\/40,
 html.soc-light .bg-cyan-500\/15,
@@ -1087,6 +1121,10 @@ html.soc-light .bg-cyan-500\/12 {
 }
 
 html.soc-light .bg-emerald-950,
+html.soc-light .bg-emerald-950\/90,
+html.soc-light .bg-emerald-950\/80,
+html.soc-light .bg-emerald-950\/75,
+html.soc-light .bg-emerald-950\/60,
 html.soc-light .bg-emerald-950\/50,
 html.soc-light .bg-emerald-950\/40,
 html.soc-light .bg-emerald-950\/30,
@@ -1096,6 +1134,9 @@ html.soc-light .bg-emerald-500\/12 {
 }
 
 html.soc-light .bg-amber-950,
+html.soc-light .bg-amber-950\/90,
+html.soc-light .bg-amber-950\/85,
+html.soc-light .bg-amber-950\/80,
 html.soc-light .bg-amber-950\/60,
 html.soc-light .bg-amber-950\/40,
 html.soc-light .bg-amber-500\/12 {
@@ -1103,6 +1144,12 @@ html.soc-light .bg-amber-500\/12 {
 }
 
 html.soc-light .bg-rose-950,
+html.soc-light .bg-rose-950\/95,
+html.soc-light .bg-rose-950\/90,
+html.soc-light .bg-rose-950\/80,
+html.soc-light .bg-rose-950\/75,
+html.soc-light .bg-rose-950\/70,
+html.soc-light .bg-rose-950\/60,
 html.soc-light .bg-rose-950\/45,
 html.soc-light .bg-rose-950\/30,
 html.soc-light .bg-rose-950\/25,
@@ -1111,6 +1158,7 @@ html.soc-light .bg-rose-950\/20 {
 }
 
 html.soc-light .bg-purple-950,
+html.soc-light .bg-purple-950\/70,
 html.soc-light .bg-purple-500\/12 {
   background-color: #f3e8ff !important;
 }
@@ -1124,16 +1172,22 @@ html.soc-light .border-cyan-600 {
 
 html.soc-light .border-emerald-800,
 html.soc-light .border-emerald-800\/80,
-html.soc-light .border-emerald-700 {
+html.soc-light .border-emerald-800\/70,
+html.soc-light .border-emerald-700,
+html.soc-light .border-emerald-700\/80,
+html.soc-light .border-emerald-600\/80,
+html.soc-light .border-emerald-600\/85 {
   border-color: #059669 !important;
 }
 
+html.soc-light .border-rose-900\/60,
 html.soc-light .border-rose-800,
 html.soc-light .border-rose-700,
 html.soc-light .border-rose-700\/80 {
   border-color: #e11d48 !important;
 }
 
+html.soc-light .border-amber-800\/60,
 html.soc-light .border-amber-700,
 html.soc-light .border-amber-700\/70 {
   border-color: #d97706 !important;
@@ -1219,3 +1273,1002 @@ html.soc-light svg:not([data-theme-aware="true"]) rect[fill="#0f172a"] {
   fill: #f8fafc !important;
   stroke: #64748b !important;
 }
+
+/* Threat Intelligence Feed Cards: Smooth Slide-In Arrival & High-Severity Border Glow */
+@keyframes iocCardSmoothEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes iocIngestSlideIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(-24px, -8px, 0) scale(0.982);
+  }
+  72% {
+    opacity: 1;
+    transform: translate3d(2px, 0, 0) scale(1.003);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes iocRowIngestSlideIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(-28px, -4px, 0) scale(0.985);
+    filter: brightness(1.35);
+  }
+  68% {
+    opacity: 1;
+    transform: translate3d(3px, 0, 0) scale(1.003);
+    filter: brightness(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: brightness(1);
+  }
+}
+
+@keyframes iocCardCriticalBorderGlow {
+  0%, 100% {
+    border-color: rgba(244, 63, 94, 0.85);
+    box-shadow: 0 0 0 1px rgba(244, 63, 94, 0.35), 0 0 18px rgba(244, 63, 94, 0.22);
+  }
+  50% {
+    border-color: rgba(251, 113, 133, 1);
+    box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.28), 0 0 30px rgba(244, 63, 94, 0.5);
+  }
+}
+
+@keyframes iocCardHighBorderGlow {
+  0%, 100% {
+    border-color: rgba(245, 158, 11, 0.8);
+    box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.3), 0 0 16px rgba(245, 158, 11, 0.2);
+  }
+  50% {
+    border-color: rgba(251, 191, 36, 1);
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.24), 0 0 26px rgba(245, 158, 11, 0.44);
+  }
+}
+
+@keyframes iocCardFreshBorderGlow {
+  0% {
+    border-color: rgba(34, 211, 238, 0.96);
+    box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.42), 0 0 24px rgba(34, 211, 238, 0.34);
+  }
+  55% {
+    border-color: rgba(56, 189, 248, 0.78);
+    box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.22), 0 0 14px rgba(56, 189, 248, 0.18);
+  }
+  100% {
+    border-color: rgba(51, 65, 85, 0.95);
+    box-shadow: 0 0 0 0 rgba(34, 211, 238, 0);
+  }
+}
+
+@keyframes iocCounterBadgePulse {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+    box-shadow:
+      0 0 0 0 rgba(34, 211, 238, 0.78),
+      0 0 12px rgba(34, 211, 238, 0.48),
+      inset 0 0 8px rgba(34, 211, 238, 0.28);
+  }
+  42% {
+    transform: translate3d(0, 0, 0) scale(1.1);
+    box-shadow:
+      0 0 0 7px rgba(34, 211, 238, 0.18),
+      0 0 26px rgba(16, 185, 129, 0.55),
+      inset 0 0 12px rgba(34, 211, 238, 0.42);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    box-shadow:
+      0 0 0 13px rgba(34, 211, 238, 0),
+      0 0 10px rgba(34, 211, 238, 0.22),
+      inset 0 0 0 rgba(34, 211, 238, 0);
+  }
+}
+
+@keyframes iocCounterBadgeAmbient {
+  0%, 100% {
+    box-shadow:
+      0 0 0 1px rgba(34, 211, 238, 0.44),
+      0 0 12px rgba(34, 211, 238, 0.26);
+  }
+  50% {
+    box-shadow:
+      0 0 0 3px rgba(34, 211, 238, 0.26),
+      0 0 22px rgba(34, 211, 238, 0.58),
+      0 0 32px rgba(16, 185, 129, 0.24);
+  }
+}
+
+.ioc-feed-card-enter {
+  animation: iocCardSmoothEnter 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.ioc-feed-card-arrival-critical {
+  animation:
+    iocRowIngestSlideIn 440ms cubic-bezier(0.16, 1, 0.3, 1) both,
+    iocCardCriticalBorderGlow 1.9s cubic-bezier(0.4, 0, 0.6, 1) 420ms infinite;
+  will-change: transform, opacity, box-shadow;
+}
+
+.ioc-feed-card-arrival-high {
+  animation:
+    iocRowIngestSlideIn 440ms cubic-bezier(0.16, 1, 0.3, 1) both,
+    iocCardHighBorderGlow 2.2s cubic-bezier(0.4, 0, 0.6, 1) 420ms infinite;
+  will-change: transform, opacity, box-shadow;
+}
+
+.ioc-feed-card-arrival-new {
+  animation:
+    iocRowIngestSlideIn 440ms cubic-bezier(0.16, 1, 0.3, 1) both,
+    iocCardFreshBorderGlow 2.4s cubic-bezier(0.16, 1, 0.3, 1) 200ms both;
+  will-change: transform, opacity, box-shadow;
+}
+
+.threat-feed-row-slide-in-new {
+  animation:
+    iocRowIngestSlideIn 420ms cubic-bezier(0.16, 1, 0.3, 1) both,
+    threatFeedIngestPulse 2.6s cubic-bezier(0.4, 0, 0.2, 1) both;
+  will-change: transform, opacity;
+}
+
+html.soc-light .threat-feed-row-slide-in-new {
+  animation:
+    iocRowIngestSlideIn 420ms cubic-bezier(0.16, 1, 0.3, 1) both,
+    threatFeedIngestPulseLight 2.6s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+.ioc-counter-badge-pulse {
+  animation:
+    iocCounterBadgePulse 760ms cubic-bezier(0.16, 1, 0.3, 1) 2,
+    iocCounterBadgeAmbient 2.2s cubic-bezier(0.4, 0, 0.6, 1) 1.5s infinite;
+  will-change: transform, box-shadow;
+}
+
+.ioc-counter-badge-live {
+  animation:
+    iocCounterBadgePulse 760ms cubic-bezier(0.16, 1, 0.3, 1) 2,
+    iocCounterBadgeAmbient 2.1s cubic-bezier(0.4, 0, 0.6, 1) 1.5s infinite;
+  will-change: transform, box-shadow;
+}
+
+html.soc-light .ioc-counter-badge-live {
+  border-color: #0284c7 !important;
+}
+
+/* Smooth Pulsing CSS Keyframe Animations specifically for Critical & High Severity Indicator Badges */
+@keyframes iocSeverityCriticalGlow {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    box-shadow:
+      0 0 0 1px rgba(244, 63, 94, 0.56),
+      0 0 10px rgba(244, 63, 94, 0.34);
+    border-color: rgba(244, 63, 94, 0.82);
+  }
+  50% {
+    transform: translate3d(0, 0, 0) scale(1.04);
+    box-shadow:
+      0 0 0 4px rgba(244, 63, 94, 0.24),
+      0 0 24px rgba(244, 63, 94, 0.72);
+    border-color: rgba(251, 113, 133, 1);
+  }
+}
+
+@keyframes iocSeverityCriticalUpdatedBurst {
+  0%, 100% {
+    box-shadow:
+      0 0 0 1.5px rgba(251, 113, 133, 0.88),
+      0 0 14px rgba(244, 63, 94, 0.54),
+      inset 0 0 8px rgba(244, 63, 94, 0.24);
+    border-color: rgba(251, 113, 133, 0.96);
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    box-shadow:
+      0 0 0 5px rgba(244, 63, 94, 0.28),
+      0 0 28px rgba(244, 63, 94, 0.88),
+      inset 0 0 12px rgba(251, 113, 133, 0.36);
+    border-color: rgba(254, 205, 211, 1);
+    transform: translate3d(0, 0, 0) scale(1.05);
+  }
+}
+
+@keyframes iocSeverityCriticalHaloRing {
+  0% {
+    opacity: 0.82;
+    transform: scale(1, 1);
+  }
+  72% {
+    opacity: 0;
+    transform: scale(1.24, 1.58);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.24, 1.58);
+  }
+}
+
+@keyframes iocSeverityHighHaloRing {
+  0% {
+    opacity: 0.68;
+    transform: scale(1, 1);
+  }
+  75% {
+    opacity: 0;
+    transform: scale(1.2, 1.48);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.2, 1.48);
+  }
+}
+
+@keyframes iocSeverityCriticalShimmerSweep {
+  0% {
+    transform: translate3d(-135%, 0, 0) skewX(-18deg);
+  }
+  55%, 100% {
+    transform: translate3d(235%, 0, 0) skewX(-18deg);
+  }
+}
+
+@keyframes iocSeverityHighGlow {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    box-shadow:
+      0 0 0 1px rgba(245, 158, 11, 0.48),
+      0 0 9px rgba(245, 158, 11, 0.26);
+    border-color: rgba(217, 119, 6, 0.82);
+  }
+  50% {
+    transform: translate3d(0, 0, 0) scale(1.032);
+    box-shadow:
+      0 0 0 3.5px rgba(245, 158, 11, 0.22),
+      0 0 20px rgba(245, 158, 11, 0.56);
+    border-color: rgba(251, 191, 36, 0.98);
+  }
+}
+
+@keyframes iocSeverityHighUpdatedGlow {
+  0%, 100% {
+    box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.6), 0 0 12px rgba(245, 158, 11, 0.38);
+    border-color: rgba(251, 191, 36, 0.9);
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    box-shadow: 0 0 0 4.5px rgba(245, 158, 11, 0.26), 0 0 24px rgba(245, 158, 11, 0.7);
+    border-color: rgba(253, 230, 138, 0.98);
+    transform: translate3d(0, 0, 0) scale(1.04);
+  }
+}
+
+@keyframes iocSeverityDotPulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.38;
+    transform: scale(1.45);
+  }
+}
+
+.ioc-severity-badge-critical {
+  position: relative;
+  isolation: isolate;
+  overflow: visible;
+  animation: iocSeverityCriticalGlow 2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform, box-shadow, border-color;
+}
+
+.ioc-severity-badge-critical::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  border: 1.5px solid rgba(244, 63, 94, 0.72);
+  pointer-events: none;
+  z-index: -1;
+  animation: iocSeverityCriticalHaloRing 2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.ioc-severity-badge-critical-updated {
+  position: relative;
+  isolation: isolate;
+  overflow: visible;
+  animation: iocSeverityCriticalUpdatedBurst 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: box-shadow, border-color, transform;
+}
+
+.ioc-severity-badge-critical-updated::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  border: 1.5px solid rgba(251, 113, 133, 0.88);
+  pointer-events: none;
+  z-index: -1;
+  animation: iocSeverityCriticalHaloRing 1.85s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.ioc-severity-badge-critical-updated::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 228, 230, 0.26) 50%,
+    transparent 100%
+  );
+  clip-path: inset(0 round 0.375rem);
+  animation: iocSeverityCriticalShimmerSweep 2.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
+.ioc-severity-badge-high {
+  position: relative;
+  isolation: isolate;
+  overflow: visible;
+  animation: iocSeverityHighGlow 2.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform, box-shadow, border-color;
+}
+
+.ioc-severity-badge-high::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  border: 1.5px solid rgba(245, 158, 11, 0.66);
+  pointer-events: none;
+  z-index: -1;
+  animation: iocSeverityHighHaloRing 2.35s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.ioc-severity-badge-high-updated {
+  position: relative;
+  isolation: isolate;
+  overflow: visible;
+  animation: iocSeverityHighUpdatedGlow 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: box-shadow, border-color, transform;
+}
+
+.ioc-severity-badge-high-updated::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  border: 1.5px solid rgba(251, 191, 36, 0.82);
+  pointer-events: none;
+  z-index: -1;
+  animation: iocSeverityHighHaloRing 1.8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.ioc-severity-dot-pulse {
+  animation: iocSeverityDotPulse 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform, opacity;
+}
+
+html.soc-light .ioc-severity-badge-critical,
+html.soc-light .ioc-severity-badge-critical-updated {
+  background-color: #ffe4e6 !important;
+  color: #9f1239 !important;
+  border-color: #e11d48 !important;
+}
+
+html.soc-light .ioc-severity-badge-critical::before,
+html.soc-light .ioc-severity-badge-critical-updated::before {
+  border-color: rgba(225, 29, 72, 0.72);
+}
+
+html.soc-light .ioc-severity-badge-high,
+html.soc-light .ioc-severity-badge-high-updated {
+  background-color: #fef3c7 !important;
+  color: #92400e !important;
+  border-color: #d97706 !important;
+}
+
+html.soc-light .ioc-severity-badge-high::before,
+html.soc-light .ioc-severity-badge-high-updated::before {
+  border-color: rgba(217, 119, 6, 0.65);
+}
+
+/* Subtle Glowing SVG Icon Animations for Threat Feed Severity Hierarchy */
+@keyframes iocSvgCriticalGlow {
+  0%, 100% {
+    filter: drop-shadow(0 0 2px rgba(244, 63, 94, 0.65));
+    transform: scale(1);
+  }
+  50% {
+    filter: drop-shadow(0 0 6px rgba(251, 113, 133, 0.95));
+    transform: scale(1.07);
+  }
+}
+
+@keyframes iocSvgCriticalUpdatedGlow {
+  0%, 100% {
+    filter: drop-shadow(0 0 3px rgba(251, 113, 133, 0.85));
+    transform: scale(1);
+  }
+  50% {
+    filter: drop-shadow(0 0 9px rgba(254, 205, 211, 1));
+    transform: scale(1.13);
+  }
+}
+
+@keyframes iocSvgRingPing {
+  0% {
+    transform: scale(0.78);
+    opacity: 0.78;
+  }
+  70%, 100% {
+    transform: scale(1.48);
+    opacity: 0;
+  }
+}
+
+@keyframes iocSvgHighGlow {
+  0%, 100% {
+    filter: drop-shadow(0 0 1.5px rgba(245, 158, 11, 0.5));
+  }
+  50% {
+    filter: drop-shadow(0 0 5px rgba(251, 191, 36, 0.88));
+  }
+}
+
+@keyframes iocSvgMediumGlow {
+  0%, 100% {
+    filter: drop-shadow(0 0 1px rgba(56, 189, 248, 0.35));
+    opacity: 0.88;
+  }
+  50% {
+    filter: drop-shadow(0 0 4px rgba(125, 211, 252, 0.75));
+    opacity: 1;
+  }
+}
+
+.ioc-sev-svg-critical {
+  animation: iocSvgCriticalGlow 2.2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  transform-origin: center;
+}
+
+.ioc-sev-svg-critical-updated {
+  animation: iocSvgCriticalUpdatedGlow 1.35s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  transform-origin: center;
+}
+
+.ioc-sev-svg-ring-ping {
+  animation: iocSvgRingPing 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+  transform-origin: 12px 12px;
+}
+
+.ioc-sev-svg-high {
+  animation: iocSvgHighGlow 2.6s ease-in-out infinite;
+}
+
+.ioc-sev-svg-medium {
+  animation: iocSvgMediumGlow 3.2s ease-in-out infinite;
+}
+
+/* ============================================================================
+   LIVE TELEMETRY STREAM NODES: SUBTLE GLOWING SVG ICONS & SMOOTH ENTRANCE
+   Compositor-only transform, opacity & filter transitions
+   ============================================================================ */
+@keyframes telemetryNodeSmoothEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(-10px, 8px, 0) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes telemetryNodeFreshSweep {
+  0% {
+    opacity: 0;
+    transform: translate3d(-16px, -4px, 0) scale(0.98);
+  }
+  70% {
+    opacity: 1;
+    transform: translate3d(2px, 0, 0) scale(1.003);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes telemetrySvgGlowCyan {
+  0%, 100% {
+    filter: drop-shadow(0 0 1.5px rgba(34, 211, 238, 0.45));
+    opacity: 0.9;
+  }
+  50% {
+    filter: drop-shadow(0 0 5.5px rgba(56, 189, 248, 0.85));
+    opacity: 1;
+  }
+}
+
+@keyframes telemetrySvgGlowCritical {
+  0%, 100% {
+    filter: drop-shadow(0 0 2px rgba(244, 63, 94, 0.58));
+    transform: scale(1);
+  }
+  50% {
+    filter: drop-shadow(0 0 7px rgba(251, 113, 133, 0.95));
+    transform: scale(1.06);
+  }
+}
+
+@keyframes telemetrySvgGlowHigh {
+  0%, 100% {
+    filter: drop-shadow(0 0 1.5px rgba(245, 158, 11, 0.48));
+    transform: scale(1);
+  }
+  50% {
+    filter: drop-shadow(0 0 6px rgba(251, 191, 36, 0.88));
+    transform: scale(1.04);
+  }
+}
+
+@keyframes telemetrySvgGlowPurple {
+  0%, 100% {
+    filter: drop-shadow(0 0 1.5px rgba(168, 85, 247, 0.48));
+    opacity: 0.92;
+  }
+  50% {
+    filter: drop-shadow(0 0 6px rgba(192, 132, 252, 0.9));
+    opacity: 1;
+  }
+}
+
+@keyframes telemetrySvgGlowNominal {
+  0%, 100% {
+    filter: drop-shadow(0 0 1px rgba(16, 185, 129, 0.35));
+    opacity: 0.88;
+  }
+  50% {
+    filter: drop-shadow(0 0 4.5px rgba(52, 211, 153, 0.72));
+    opacity: 1;
+  }
+}
+
+@keyframes telemetrySvgSignalRing {
+  0% {
+    opacity: 0.72;
+    transform: scale(0.75);
+  }
+  75%, 100% {
+    opacity: 0;
+    transform: scale(1.52);
+  }
+}
+
+.telemetry-stream-node-enter {
+  animation: telemetryNodeSmoothEnter 280ms cubic-bezier(0.16, 1, 0.3, 1) var(--node-enter-delay, 0ms) both;
+  will-change: transform, opacity;
+}
+
+.telemetry-stream-node-fresh {
+  animation: telemetryNodeFreshSweep 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.telemetry-node-svg-cyan {
+  animation: telemetrySvgGlowCyan 2.8s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  transform-origin: center;
+  will-change: filter, opacity;
+}
+
+.telemetry-node-svg-critical {
+  animation: telemetrySvgGlowCritical 1.75s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  transform-origin: center;
+  will-change: filter, transform;
+}
+
+.telemetry-node-svg-high {
+  animation: telemetrySvgGlowHigh 2.25s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  transform-origin: center;
+  will-change: filter, transform;
+}
+
+.telemetry-node-svg-purple {
+  animation: telemetrySvgGlowPurple 2.6s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  transform-origin: center;
+  will-change: filter, opacity;
+}
+
+.telemetry-node-svg-nominal {
+  animation: telemetrySvgGlowNominal 3.2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  transform-origin: center;
+  will-change: filter, opacity;
+}
+
+.telemetry-node-svg-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: telemetrySvgSignalRing 2.1s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  will-change: transform, opacity;
+}
+
+html.soc-light .telemetry-node-svg-cyan {
+  filter: drop-shadow(0 0 2px rgba(2, 132, 199, 0.42));
+}
+
+html.soc-light .telemetry-node-svg-critical {
+  filter: drop-shadow(0 0 2.5px rgba(225, 29, 72, 0.5));
+}
+
+/* ============================================================================
+   BLACK OPS SECURE DROP: ANIMATED CLASSIFICATION BADGE SELECTOR & KEY FINGERPRINT
+   Compositor-only transform, opacity & glow transitions
+   ============================================================================ */
+@keyframes blackOpsBadgeActivate {
+  0% {
+    opacity: 0.72;
+    transform: translate3d(0, 0, 0) scale(0.95);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(0, -1px, 0) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes blackOpsClassGlowSky {
+  0%, 100% {
+    box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.45), 0 0 10px rgba(56, 189, 248, 0.2);
+  }
+  50% {
+    box-shadow: 0 0 0 2.5px rgba(56, 189, 248, 0.25), 0 0 18px rgba(56, 189, 248, 0.45);
+  }
+}
+
+@keyframes blackOpsClassGlowAmber {
+  0%, 100% {
+    box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.48), 0 0 10px rgba(245, 158, 11, 0.22);
+  }
+  50% {
+    box-shadow: 0 0 0 2.5px rgba(245, 158, 11, 0.28), 0 0 18px rgba(245, 158, 11, 0.48);
+  }
+}
+
+@keyframes blackOpsClassGlowRose {
+  0%, 100% {
+    box-shadow: 0 0 0 1px rgba(244, 63, 94, 0.55), 0 0 12px rgba(244, 63, 94, 0.26);
+  }
+  50% {
+    box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.3), 0 0 22px rgba(244, 63, 94, 0.58);
+  }
+}
+
+@keyframes blackOpsClassGlowViolet {
+  0%, 100% {
+    box-shadow: 0 0 0 1px rgba(167, 139, 250, 0.55), 0 0 12px rgba(139, 92, 246, 0.28);
+  }
+  50% {
+    box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.28), 0 0 22px rgba(167, 139, 250, 0.62);
+  }
+}
+
+@keyframes blackOpsClassGlowEmerald {
+  0%, 100% {
+    box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.45), 0 0 10px rgba(16, 185, 129, 0.2);
+  }
+  50% {
+    box-shadow: 0 0 0 2.5px rgba(16, 185, 129, 0.24), 0 0 16px rgba(16, 185, 129, 0.42);
+  }
+}
+
+@keyframes blackOpsFingerprintSweep {
+  0% {
+    opacity: 0.45;
+    transform: translate3d(-12px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes blackOpsFingerprintScanBar {
+  0% {
+    transform: translate3d(-110%, 0, 0);
+  }
+  100% {
+    transform: translate3d(220%, 0, 0);
+  }
+}
+
+.blackops-class-badge {
+  position: relative;
+  transition:
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform, box-shadow;
+}
+
+.blackops-class-badge:hover {
+  transform: translate3d(0, -1px, 0);
+}
+
+.blackops-class-badge:active {
+  transform: translate3d(0, 0, 0) scale(0.97);
+}
+
+.blackops-class-badge-active-all {
+  animation:
+    blackOpsBadgeActivate 220ms cubic-bezier(0.16, 1, 0.3, 1) both,
+    blackOpsClassGlowEmerald 2.6s cubic-bezier(0.4, 0, 0.6, 1) 220ms infinite;
+}
+
+.blackops-class-badge-active-confidential {
+  animation:
+    blackOpsBadgeActivate 220ms cubic-bezier(0.16, 1, 0.3, 1) both,
+    blackOpsClassGlowSky 2.4s cubic-bezier(0.4, 0, 0.6, 1) 220ms infinite;
+}
+
+.blackops-class-badge-active-secret {
+  animation:
+    blackOpsBadgeActivate 220ms cubic-bezier(0.16, 1, 0.3, 1) both,
+    blackOpsClassGlowAmber 2.2s cubic-bezier(0.4, 0, 0.6, 1) 220ms infinite;
+}
+
+.blackops-class-badge-active-top-secret {
+  animation:
+    blackOpsBadgeActivate 220ms cubic-bezier(0.16, 1, 0.3, 1) both,
+    blackOpsClassGlowRose 1.95s cubic-bezier(0.4, 0, 0.6, 1) 220ms infinite;
+}
+
+.blackops-class-badge-active-quantum {
+  animation:
+    blackOpsBadgeActivate 220ms cubic-bezier(0.16, 1, 0.3, 1) both,
+    blackOpsClassGlowViolet 2.1s cubic-bezier(0.4, 0, 0.6, 1) 220ms infinite;
+}
+
+.blackops-fingerprint-rotated {
+  animation: blackOpsFingerprintSweep 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.blackops-fingerprint-bar {
+  position: relative;
+  overflow: hidden;
+}
+
+.blackops-fingerprint-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(34, 211, 238, 0.14) 50%,
+    transparent 100%
+  );
+  animation: blackOpsFingerprintScanBar 4.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ioc-feed-card-enter,
+  .ioc-feed-card-arrival-critical,
+  .ioc-feed-card-arrival-high,
+  .ioc-feed-card-arrival-new,
+  .threat-feed-row-slide-in-new,
+  .ioc-counter-badge-pulse,
+  .ioc-counter-badge-live,
+  .ioc-severity-badge-critical,
+  .ioc-severity-badge-critical::before,
+  .ioc-severity-badge-critical-updated,
+  .ioc-severity-badge-critical-updated::before,
+  .ioc-severity-badge-critical-updated::after,
+  .ioc-severity-badge-high,
+  .ioc-severity-badge-high::before,
+  .ioc-severity-badge-high-updated,
+  .ioc-severity-badge-high-updated::before,
+  .ioc-severity-dot-pulse,
+  .ioc-sev-svg-critical,
+  .ioc-sev-svg-critical-updated,
+  .ioc-sev-svg-ring-ping,
+  .ioc-sev-svg-high,
+  .ioc-sev-svg-medium,
+  .telemetry-stream-node-enter,
+  .telemetry-stream-node-fresh,
+  .telemetry-node-svg-cyan,
+  .telemetry-node-svg-critical,
+  .telemetry-node-svg-high,
+  .telemetry-node-svg-purple,
+  .telemetry-node-svg-nominal,
+  .telemetry-node-svg-ring,
+  .blackops-class-badge-active-all,
+  .blackops-class-badge-active-confidential,
+  .blackops-class-badge-active-secret,
+  .blackops-class-badge-active-top-secret,
+  .blackops-class-badge-active-quantum,
+  .blackops-fingerprint-rotated,
+  .blackops-fingerprint-bar::after {
+    animation: none !important;
+  }
+
+  .blackops-class-badge:hover,
+  .blackops-class-badge:active {
+    transform: none !important;
+  }
+}
+
+/* ============================================================================
+   SECURITY COMMAND CENTER: WCAG AA/AAA CONTRAST & VISUAL HIERARCHY SYSTEM
+   Lifts muted ink, structural borders, table headers, form placeholders,
+   and chart typography across all dark-mode command center views without
+   affecting SOC Light mode or primary semantic CTA buttons.
+   ============================================================================ */
+html:not(.soc-light) {
+  --scc-canvas: #030712;
+  --scc-surface: #0d1526;
+  --scc-surface-elevated: #152136;
+  --scc-border-hairline: #27364f;
+  --scc-border-strong: #3b4f6e;
+  --scc-ink-primary: #f8fafc;
+  --scc-ink-secondary: #dce6f2;
+  --scc-ink-muted: #b8c7dc;
+  --scc-ink-subtle: #96aac4;
+}
+
+html:not(.soc-light) body {
+  background-color: var(--scc-canvas);
+  color: var(--scc-ink-primary);
+}
+
+/* Optical dark-mode contrast lift for muted slate ink (>= 4.5:1 WCAG AA / >= 7:1 AAA on #0d1526) */
+html:not(.soc-light) .text-slate-600 {
+  color: #8499b5;
+}
+
+html:not(.soc-light) .text-slate-500 {
+  color: var(--scc-ink-subtle);
+}
+
+html:not(.soc-light) .text-slate-400 {
+  color: var(--scc-ink-muted);
+}
+
+html:not(.soc-light) .text-slate-300 {
+  color: var(--scc-ink-secondary);
+}
+
+html:not(.soc-light) .text-slate-100 {
+  color: var(--scc-ink-primary);
+}
+
+/* Distinct single-elevation surface separation & crisp architectural borders */
+html:not(.soc-light) .bg-slate-900 {
+  background-color: var(--scc-surface);
+}
+
+html:not(.soc-light) .border-slate-800,
+html:not(.soc-light) .border-slate-800\/90,
+html:not(.soc-light) .border-slate-800\/80 {
+  border-color: var(--scc-border-hairline);
+}
+
+html:not(.soc-light) .border-slate-700,
+html:not(.soc-light) .border-slate-700\/90,
+html:not(.soc-light) .border-slate-700\/80 {
+  border-color: var(--scc-border-strong);
+}
+
+html:not(.soc-light) .divide-slate-800 > :not(:last-child),
+html:not(.soc-light) .divide-slate-800\/80 > :not(:last-child) {
+  border-color: var(--scc-border-hairline);
+}
+
+/* Clear typographic hierarchy for headings & data tables */
+html:not(.soc-light) main h1 {
+  color: #ffffff;
+  letter-spacing: -0.02em;
+}
+
+html:not(.soc-light) main h2 {
+  color: #f8fafc;
+  letter-spacing: -0.015em;
+}
+
+html:not(.soc-light) main h3 {
+  color: #f1f5f9;
+}
+
+html:not(.soc-light) table thead tr {
+  background-color: #111d33;
+  border-bottom: 1px solid var(--scc-border-strong);
+}
+
+html:not(.soc-light) table thead th {
+  color: #dce6f2;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+html:not(.soc-light) table tbody tr {
+  transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html:not(.soc-light) table tbody tr:hover {
+  background-color: rgba(30, 48, 78, 0.48);
+}
+
+/* Input & search placeholder legibility */
+html:not(.soc-light) input::placeholder,
+html:not(.soc-light) textarea::placeholder {
+  color: #93a7c2;
+  opacity: 1;
+}
+
+/* Recharts dark-mode axis, grid, legend, and tooltip contrast */
+html:not(.soc-light) .recharts-cartesian-grid line {
+  stroke: #24344d;
+}
+
+html:not(.soc-light) .recharts-cartesian-axis-tick text,
+html:not(.soc-light) .recharts-legend-item-text {
+  fill: #b8c7dc;
+  color: #b8c7dc;
+}
+
+html:not(.soc-light) .recharts-default-tooltip {
+  background-color: #0b1324 !important;
+  border-color: #3b4f6e !important;
+  color: #f8fafc !important;
+  box-shadow: 0 12px 28px -8px rgba(2, 6, 23, 0.85) !important;
+}
+
+/* Command Center KPI Card Structural Emphasis */
+.scc-kpi-card {
+  position: relative;
+  transition:
+    border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.scc-kpi-card:hover {
+  border-color: rgba(56, 189, 248, 0.55);
+}
+
+html.soc-light .scc-kpi-card:hover {
+  border-color: #0284c7 !important;
+}
+
+
+
+
+

@@ -23,6 +23,7 @@ import {
   verifyComplianceEntryGnuPgp,
   verifyComplianceHistoryChain,
 } from '../utils/firmwareIntegrity';
+import type { CertifiedAuditCustodyPdfReceipt } from '../utils/exportCertifiedAuditCustodyPdf';
 
 interface ComplianceHistoryLogTabProps {
   entries: ComplianceIntegrityLogEntry[];
@@ -298,6 +299,61 @@ export const ComplianceHistoryLogTab: React.FC<ComplianceHistoryLogTabProps> = (
     URL.revokeObjectURL(url);
   };
 
+  const [isExportingCertifiedPdf, setIsExportingCertifiedPdf] = useState(false);
+  const [certifiedPdfReceipt, setCertifiedPdfReceipt] = useState<CertifiedAuditCustodyPdfReceipt | null>(null);
+
+  const handleExportCertifiedPdf = async () => {
+    setIsExportingCertifiedPdf(true);
+    try {
+      const { exportCertifiedAuditAndCustodyPdf } = await import('../utils/exportCertifiedAuditCustodyPdf');
+      const custodyBlocks = entries.map((e) => ({
+        stageIndex: e.sequenceNumber,
+        phaseLabel: EVENT_LABELS[e.eventType] || e.eventType,
+        timestampUtc: e.signedAuthorizationTimestampUtc,
+        custodian: `${e.authorizedBy} (${e.signerRole})`,
+        systemRef: e.targetScope,
+        actionSummary: `${e.verdict} — ${e.summary}`,
+        artifactRef: e.pgpKeyId ? `PGP:${e.pgpKeyId}` : `SEQ-${e.sequenceNumber}`,
+        prevHash: e.previousRecordHash,
+        blockHash: e.recordSha256Hash,
+        linkValid: chainVerification ? chainVerification.valid : true,
+      }));
+      const auditLogEntries = entries.map((e) => ({
+        id: e.id,
+        timestampUtc: e.signedAuthorizationTimestampUtc,
+        actionType:
+          e.eventType === 'QUARANTINE_ISOLATION'
+            ? ('QUARANTINE_ACTION' as const)
+            : ('PLAYBOOK_EXECUTION' as const),
+        actorType: 'SOC_ENGINEER' as const,
+        actorId: e.authorizedBy,
+        actorName: e.signerRole,
+        targetAsset: e.targetScope,
+        complianceRef: e.secNumCloudControlRef,
+        outcome:
+          e.verdict === 'VERIFIED' || e.verdict === 'ATTESTED'
+            ? ('VERIFIED' as const)
+            : e.verdict === 'QUARANTINED'
+              ? ('ENFORCED' as const)
+              : ('REVERTED' as const),
+        summary: e.summary,
+      }));
+      const receipt = await exportCertifiedAuditAndCustodyPdf({
+        reportTitle: 'Certified SecNumCloud Compliance Audit Log & Chain of Custody Report',
+        incidentId: `SECNUMCLOUD-LEDGER-${entries.length}`,
+        incidentTitle: 'Immutable Firmware Integrity & GNU PGP Chain of Custody History',
+        jurisdiction: 'ANSSI SecNumCloud 3.2 · EU eIDAS Art. 41 · ISO/IEC 27037 · DORA',
+        chainIntact: chainVerification ? chainVerification.valid : true,
+        custodyBlocks,
+        auditLogEntries,
+        generatedBy: signerInput.trim() || operatorEmail,
+      });
+      setCertifiedPdfReceipt(receipt);
+    } finally {
+      setIsExportingCertifiedPdf(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* SecNumCloud Archiving Header & GNU PGP Sign Audit Trail Actions */}
@@ -334,6 +390,17 @@ export const ComplianceHistoryLogTab: React.FC<ComplianceHistoryLogTabProps> = (
                 <KeyRound className="w-3.5 h-3.5" />
               )}
               <span>{isSigningAuditTrail ? 'Signing with GNU PGP...' : 'Sign Audit Trail'}</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="history-log-export-certified-pdf-btn"
+              disabled={isExportingCertifiedPdf || entries.length === 0}
+              onClick={() => void handleExportCertifiedPdf()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-purple-400 hover:bg-purple-300 disabled:opacity-60 text-slate-950 text-xs font-bold transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <FileCheck2 className="w-3.5 h-3.5" />
+              <span>{isExportingCertifiedPdf ? 'Certifying PDF...' : 'Export Certified PDF'}</span>
             </button>
 
             <button
@@ -386,6 +453,18 @@ export const ComplianceHistoryLogTab: React.FC<ComplianceHistoryLogTabProps> = (
             </button>
           </div>
         </div>
+
+        {certifiedPdfReceipt && (
+          <div className="p-3 rounded-lg bg-purple-950/35 border border-purple-500/40 text-xs font-mono text-purple-200 flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4 text-purple-300 shrink-0" />
+              <span>
+                Certified PDF exported: <strong>{certifiedPdfReceipt.filename}</strong> · Cert {certifiedPdfReceipt.certificateId}
+              </span>
+            </span>
+            <span className="text-[10px] text-purple-300">SHA-256: {certifiedPdfReceipt.sha256Digest.slice(0, 20)}...</span>
+          </div>
+        )}
 
         {/* Active GNU PGP Auditor Key Banner */}
         {pgpKeyBundle && (

@@ -327,6 +327,30 @@ probes: [baremetal_servers, k8s_kapsule, audit_trail]`,
 qualification_gate: require_anssi_snc32_issued
 streams: [entra_audit, policy_compliance, sentinel_incidents]`,
   },
+  {
+    id: 'oracle-oci-eu-sovereign',
+    providerName: 'Oracle Cloud (OCI EU Sovereign Cloud & Alloy)',
+    qualifiedServiceScope: 'EU Sovereign Realm (eu-frankfurt-2 / eu-madrid-2) · Dedicated Region & Sovereign Alloy',
+    category: 'iaas_paas',
+    categoryLabel: 'Sovereign IaaS / PaaS',
+    frameworks: ['secnumcloud', 'nis2'],
+    secNumCloudStatus: 'Aligned / Trajectory',
+    anssiQualificationOrVisa: 'BSI C5 · ISO 27001 · EU Sovereign Dedicated Realm (Zero US Access)',
+    lpmOivApplicability: 'Sovereign Database, Exadata & Dedicated AI GPU Enclaves under EU Legal Entities',
+    nis2RecyfAlignment: 'ReCyF Obj. 11 (Sovereign Cloud Supply Chain) · Obj. 12 (External HSM / OCI Vault)',
+    jurisdictionAndOwnership: 'EU Legal Entities (Frankfurt / Madrid) · EU-Resident Support & Operations',
+    integrationProtocol: 'OCI REST API (RSA-PSS/SHA-256) · Cloud Guard · Service Connector Hub · OCI Vault HSM',
+    telemetryIngested: 'Cloud Guard posture detectors, OCI Audit logs, VCN Flow Logs, Exadata/GPU enclave telemetry',
+    defaultState: 'connected',
+    officialReferenceUrl: 'https://docs.oracle.com/en-us/iaas/Content/General/Concepts/eusovereigncloud.htm',
+    officialReferenceLabel: 'docs.oracle.com/eusovereigncloud',
+    architectureNote:
+      'Active connector in AegisCore. Operates in an isolated EU commercial realm with separate EU legal entities, EU-resident operations, and sovereign FastConnect interconnects.',
+    connectorConfigSnippet: `connector: oracle_oci_eu_sovereign
+realm: oc19 (eu-frankfurt-2, eu-madrid-2)
+auth: oci_api_key_fips140_3
+streams: [cloud_guard, oci_audit, vcn_flow_logs, vault_hsm]`,
+  },
 
   // =========================================================================
   // 2. SOVEREIGN SaaS & CRISIS COLLABORATION (SecNumCloud 3.2 / CSPN)

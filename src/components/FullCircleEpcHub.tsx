@@ -126,18 +126,18 @@ const EPC_PHASES: EpcCirclePhase[] = [
     accentHex: '#22d3ee',
     accentTextClass: 'text-cyan-400',
     summary:
-      'Produce build-ready 5-tier High-Level & Low-Level Designs covering VXLAN/GENEVE/EVPN multi-tenancy, OT/IT optical diodes, ML-KEM-1024 PQC tunnels, and HA clustering.',
+      'Produce build-ready 6-tier High-Level & Low-Level Designs covering VXLAN/GENEVE/EVPN multi-tenancy, OT/IT optical diodes, FIPS 203–206 + HQC-192 PQC & Optical/EuroQCI QKD tunnels, and HA clustering.',
     fidicMilestone: 'Issued for Construction (IFC) Design Freeze',
     consoleModule: 'architecture',
-    consoleLabel: 'HLD / LLD Architecture',
-    handoffOutput: 'Frozen IFC Blueprints, VLAN/VNI Matrix & Cryptographic LLD',
+    consoleLabel: '6-Tier PQC & QKD HLD/LLD',
+    handoffOutput: 'Frozen IFC Blueprints, VLAN/VNI Matrix & Cryptographic/QKD LLD',
     gates: [
       {
         id: 'g2_1',
         code: 'ENG-01',
-        label: '5-Tier HLD & Port/Daemon/VNI LLD Frozen & Peer-Reviewed',
-        deliverable: 'HLD/LLD Architecture Specification Pack',
-        standard: 'TOGAF / SABSA / RFC 8365',
+        label: '6-Tier PQC & QKD HLD & 10-Segment Port/Daemon/VNI LLD Frozen & Peer-Reviewed',
+        deliverable: '6-Tier HLD/LLD Architecture Specification Pack',
+        standard: 'TOGAF / SABSA / RFC 8365 / ETSI GS QKD 014',
         defaultVerified: true,
       },
       {
@@ -151,9 +151,9 @@ const EPC_PHASES: EpcCirclePhase[] = [
       {
         id: 'g2_3',
         code: 'ENG-03',
-        label: 'Post-Quantum Hybrid Cryptography (ML-KEM-1024 / ML-DSA) Blueprint',
-        deliverable: 'PQC Key Management & Thales HSM 7 Integration Spec',
-        standard: 'NIST FIPS 203 / 204 / SP 800-227',
+        label: 'Triple-Hybrid PQC (ML-KEM-1024 / HQC-192 / ML-DSA) & Optical/EuroQCI QKD Blueprint',
+        deliverable: 'BSI CatKDF Key Management, qg-qkd-kme & Thales HSM 7 Integration Spec',
+        standard: 'NIST FIPS 203–206 / IR 8545 / ETSI GS QKD 014/015',
         defaultVerified: true,
       },
       {
@@ -233,7 +233,7 @@ const EPC_PHASES: EpcCirclePhase[] = [
       {
         id: 'g4_1',
         code: 'CON-01',
-        label: 'Dual-Path Power, Liquid/Air Cooling & Redundant Dark Fiber Installed',
+        label: 'Dual-Path Power, Waterless Zero-WUE Dielectric / Dry-Cooler & Redundant Dark Fiber Installed',
         deliverable: 'TIA-942 / EN 50600 Physical Sign-Off & OTDR Traces',
         standard: 'Uptime Tier IV / EN 50600',
         defaultVerified: true,
@@ -464,6 +464,38 @@ const EPC_PHASES: EpcCirclePhase[] = [
 
 const EPC_PROGRAM_TEMPLATES: EpcProgramTemplate[] = [
   {
+    id: 'gigawatt_waterless_ai_dc',
+    name: '1 GW Waterless Sovereign AI Campus (Zero-WUE Turnkey EPC · Concept/FEL-1)',
+    sector: 'Hyperscale AI Factory (Oracle OCI · Microsoft Azure/Bleu · Google S3NS · EU Cloud)',
+    contractModel: 'Phased FIDIC Silver Book Turnkey EPC (100 MW Modular Skids -> 1 GW Purpose-Built Campus)',
+    capexUsdMillions: 8500,
+    cyberScopePct: 9,
+    durationMonths: 48,
+    targetInsuranceTowerM: 250,
+    targetPue: '1.12 · WUE 0.00 L/kWh (Closed-Loop Dielectric Immersion & Dry Coolers — Zero Water)',
+    circularRecoveryTargetPct: 94,
+    primaryStandards: ['EN 50600', 'Uptime Tier IV', 'SecNumCloud 3.2', 'NIST FIPS 203–206', 'ETSI QKD 014', 'EU DORA / NIS2'],
+    description:
+      'Project-Owner concept & FEL-1/2 turnkey masterplan for a 1 GW waterless AI campus using closed-loop dry heat-rejection and dielectric immersion (zero potable water consumption), phased from rapid containerized 100 MW blocks into permanent multi-hall buildings engineered for Oracle OCI Dedicated Region/Alloy, Microsoft Azure/Bleu, and Google Cloud/S3NS anchor tenants.',
+    boqHighlights: [
+      {
+        item: 'Waterless Closed-Loop Dry Coolers & Two-Phase Dielectric Immersion Pods (WUE 0.00 L/kWh)',
+        quantity: '10 x 100 MW Power/Cooling Blocks',
+        warrantyPosture: 'Turnkey EPC Performance Guarantee (Zero Municipal Water Draw)',
+      },
+      {
+        item: '400 kV / 225 kV Grid Interconnect Substation + Prefabricated Containerized Phase-1 Power Skids',
+        quantity: '1,000 MW Dual-Redundant Feed',
+        warrantyPosture: 'FEL-1/2 Land, Power & Financing Gate Tracked',
+      },
+      {
+        item: 'Multi-OS Firewalls + Thales Luna HSM 7 + PQC (FIPS 203–206) & ETSI QKD 014 Optical Backbone',
+        quantity: '160 HA Pairs + 16 QKD KME Nodes',
+        warrantyPosture: 'Tri-Hyperscaler (Oracle / Microsoft / Google) & SecNumCloud Ready',
+      },
+    ],
+  },
+  {
     id: 'sovereign_ai_dc',
     name: 'Sovereign Tier-IV AI & Cyber Datacenter (50 MW)',
     sector: 'Sovereign Cloud & Hyperscale Infrastructure',
@@ -559,7 +591,7 @@ const FIDIC_MILESTONES = [
     stage: 'Issued-for-Construction (IFC) HLD / LLD Freeze',
     phaseRef: 'Phase 2',
     payoutPct: 15,
-    trigger: 'Owner & Independent Engineer approval of 5-Tier HLD/LLD, VXLAN/GENEVE fabric, and PQC specs.',
+    trigger: 'Owner & Independent Engineer approval of 6-Tier PQC & QKD HLD/LLD, VXLAN/GENEVE fabric, and Zero-WUE cooling specs.',
     cyberCovenant: 'Zero-Void Legacy OEM Warranty integration envelope signed off.',
   },
   {

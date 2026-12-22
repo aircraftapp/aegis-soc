@@ -17,6 +17,9 @@ import {
 import { FirewallNode, EdrSensor } from '../types/security';
 import { SovereignEuDeploymentPanel } from './SovereignEuDeploymentPanel';
 import { SecuritySolutionsFlowMatrix } from './SecuritySolutionsFlowMatrix';
+import { DefenseInDepthQualitiesConsole } from './DefenseInDepthQualitiesConsole';
+import { FrenchEnterpriseArchitectAuthorityConsole } from './FrenchEnterpriseArchitectAuthorityConsole';
+import { EnterpriseNetworkSecurityStackConsole } from './EnterpriseNetworkSecurityStackConsole';
 import { OnPremCloudSecurityConsole } from './OnPremCloudSecurityConsole';
 import { ComputePerformanceProfiler } from './ComputePerformanceProfiler';
 import { DigitalTwinTopologyExplorer } from './DigitalTwinTopologyExplorer';
@@ -43,7 +46,7 @@ interface SystemArchitectureViewProps {
   onNavigateToFirewalls?: () => void;
 }
 
-type DiagramScope = 'all' | 'hld_lld' | 'force_topology' | 'ha_clustering' | 'ztna_gateway' | 'ebpf_offload' | 'sovereign_eu_deploy' | 'compute_profiler' | 'graphql_playground' | 'data_lineage' | 'artex_defense_plane' | 'version_history';
+type DiagramScope = 'all' | 'fr_enterprise_authority' | 'network_dc_referentiel' | 'hld_lld' | 'force_topology' | 'ha_clustering' | 'ztna_gateway' | 'ebpf_offload' | 'sovereign_eu_deploy' | 'compute_profiler' | 'graphql_playground' | 'data_lineage' | 'artex_defense_plane' | 'version_history';
 type FailoverScenario = 'nominal' | 'primary_node_down' | 'control_partition';
 type PacketFlowClass = 'ddos_drop' | 'pqc_tls' | 'wg_oob_psk' | 'edr_lsm_block';
 
@@ -104,15 +107,15 @@ const HA_CLUSTER_NODES: HaNodeSpec[] = [
   {
     id: 'qg-pep-primary',
     label: 'qg-pep-fra-01 (Primary)',
-    sublabel: 'OpenBSD 7.5+ · pf(4) · relayd(8) · pledge(2)',
+    sublabel: 'OpenBSD 7.6+ · pf(4) · CARP · MPLS mpe(4)/ldpd(8)',
     plane: 'Enforcement HA',
-    osRuntime: 'OpenBSD 7.5+ hardened kernel · pledge(2) / unveil(2)',
-    haMechanism: 'CARP VIP Master + encrypted pfsync(4) state replication',
+    osRuntime: 'OpenBSD 7.6+ hardened kernel · pledge(2) / unveil(2) · MPLS rdomain',
+    haMechanism: 'CARP VIP Master + encrypted pfsync(4) state replication + MPLS LDP',
     cryptoSuite: 'Hybrid TLS 1.3 (X25519 + ML-KEM-768) · ML-DSA-65 mTLS',
     latencyBudget: '0.42 ms PQC handshake · 68 µs proxy',
     throughputCeiling: '40 Gbps TLS 1.3 + 28 Mpps pf(4) filtering',
     failoverBehavior:
-      'If Primary halts or NIC drops, CARP demotes skew and Hot-Standby promotes in < 1.2s with full TCP state.',
+      'If Primary halts or NIC drops, CARP demotes skew and Hot-Standby promotes in < 1.2s with full TCP state and synced MPLS L3VPN sessions.',
     complianceRefs: ['NIST FIPS 203/204', 'ANSSI Phase 2', 'DORA Art. 9'],
   },
   {
@@ -132,13 +135,13 @@ const HA_CLUSTER_NODES: HaNodeSpec[] = [
   {
     id: 'qg-pep-regional',
     label: 'qg-pep-par-03 (Regional HA)',
-    sublabel: 'FreeBSD 14.1 · VNET Jail(8) · Capsicum(4)',
+    sublabel: 'FreeBSD 14.1 · CARP · ng_mpls/FRR · VNET Jail(8)',
     plane: 'Enforcement HA',
-    osRuntime: 'FreeBSD 14.1-RELEASE · VNET Jail(8) · Capsicum(4)',
-    haMechanism: 'Cross-Region Anycast Failover + RFC 9370 IKEv2 Mesh',
+    osRuntime: 'FreeBSD 14.1-RELEASE · VNET Jail(8) · ng_mpls · Capsicum(4)',
+    haMechanism: 'CARP VIP + Cross-Region Anycast Failover + SR-MPLS TI-LFA + RFC 9370 Mesh',
     cryptoSuite: 'RFC 9370 IKEv2 AKE (P-384 + ML-KEM-1024) + WireGuard OOB PSK',
     latencyBudget: '0.51 ms regional failover · 95 µs ipfw/dummynet',
-    throughputCeiling: '25 Gbps IPsec/WireGuard multi-tenant enclaves',
+    throughputCeiling: '25 Gbps IPsec/WireGuard & MPLS L3VPN multi-tenant enclaves',
     failoverBehavior:
       'Serves Paris SecNumCloud enclave directly and backs up Frankfurt region under catastrophic site loss.',
     complianceRefs: ['ANSSI SecNumCloud', 'DORA Art. 17', 'IEC 62443'],
@@ -374,10 +377,17 @@ const PACKET_FLOW_META: Record<
 const HA_GUARANTEES_TABLE = [
   {
     subsystem: 'Perimeter ZTNA Gateways (qg-pep)',
-    haTopology: 'Active-Active BGP ECMP + OpenBSD CARP/pfsync',
+    haTopology: 'Active-Active BGP ECMP + OpenBSD/FreeBSD CARP/pfsync',
     rto: '< 1.2s (CARP) / 450ms (BFD)',
     rpo: '0 packets dropped (stateful sync)',
     compliance: 'DORA Art. 11 · NIS2 Art. 21',
+  },
+  {
+    subsystem: 'Sovereign MPLS / SR-MPLS L3VPN Backbone',
+    haTopology: 'OpenBSD ldpd(8)/mpe(4) + FRR SR-MPLS TI-LFA + Linux mpls_router (0x8847 Edge Guard)',
+    rto: '< 50ms TI-LFA path protection',
+    rpo: 'Per-tenant VRF / rdomain isolation (zero label leak)',
+    compliance: 'RFC 5036 · RFC 8660 · ANSSI SecNumCloud',
   },
   {
     subsystem: 'Policy Decision Quorum (qg-pdp)',
@@ -429,7 +439,8 @@ export const SystemArchitectureView: React.FC<SystemArchitectureViewProps> = ({
   onNavigateToZtna,
   onNavigateToFirewalls,
 }) => {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
+  const isFr = lang === 'fr';
   const [diagramScope, setDiagramScope] = useState<DiagramScope>('all');
   const [failoverScenario, setFailoverScenario] = useState<FailoverScenario>('nominal');
   const [packetFlowClass, setPacketFlowClass] = useState<PacketFlowClass>('pqc_tls');
@@ -624,9 +635,13 @@ flowchart TB
     USER -.->|"kTLS AES-256-GCM Hardware Crypto Offload"| PHY
   end
 
+  subgraph OT_IT_QUANTUM_GW["HLD-T7 · Bidirectional OT & IT Quantum Gateway (Purdue L3.5 · ISA 62443 SL-4)"]
+    OTQGW["qg-ot-rupture-qgw (OpenBSD PF/relayd Protocol Break · BSI CatKDF ML-KEM-1024 + ETSI QKD 014 · ML-DSA-87)"]
+  end
+
   subgraph AUDIT_ENCLAVES["Forensic Audit & 4-Domain Dark Enclaves"]
     AUDIT["qg-audit Dual-Region WORM Ledger (60s SLH-DSA-128s Merkle · 180d CERT-In/DORA)"]
-    ENCLAVE["Domains 1-4: Corporate IT · K8s/CDE · L3.5 Optical Diode DMZ · OT/ICS PLCs"]
+    ENCLAVE["Domains 1-4: Corporate IT · K8s/CDE · L3.5 Quantum Protocol Rupture DMZ · OT/ICS PLCs"]
   end
 
   EDGE --> PEP1 & PEP2 & PEP3
@@ -634,7 +649,8 @@ flowchart TB
   PEP2 --> PKI
   PEP3 --> PSK
   PDP --> AUDIT
-  PEP2 & PEP3 --> ENCLAVE
+  PEP1 & PEP2 <-->|"Zero-TCP Protocol Rupture + CatKDF"| OTQGW
+  OTQGW <-->|"Sanitized FC03/04 · M-of-N HSM Maintenance"| ENCLAVE
 `;
     const blob = new Blob([mermaidDoc], { type: 'text/plain;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -666,16 +682,30 @@ flowchart TB
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-cyan-400">
-            <span>QuantumGate v3.0 Investor &amp; Architect Blueprint</span>
+            <span>
+              {isFr
+                ? 'QuantumGate v3.0 · Plans d’Architecture HLD / LLD (PQC & QKD)'
+                : 'QuantumGate v3.0 · Architect & Investor HLD / LLD Blueprints (PQC & QKD)'}
+            </span>
             <span aria-hidden="true">·</span>
-            <span>High-Fidelity Custom Vector SVG Schematics</span>
+            <span>
+              {isFr
+                ? 'NIST FIPS 203–206 · HQC-192 · ETSI GS QKD 014/015 · EuroQCI'
+                : 'NIST FIPS 203–206 · HQC-192 · ETSI GS QKD 014/015 · EuroQCI'}
+            </span>
           </div>
           <h1 className="text-xl font-bold text-slate-100 mt-1 flex items-center gap-2">
             <Layers className="w-5 h-5 text-cyan-400 shrink-0" />
-            <span>System Architecture: HA Clustering, PQC-ZTNA Gateway &amp; eBPF Hardware Offload</span>
+            <span>
+              {isFr
+                ? 'Architecture Système : Clusters HA, PQC-ZTNA, QKD Optique/Spatial & Offload eBPF'
+                : 'System Architecture: HA Clustering, PQC-ZTNA, Optical/Space QKD & eBPF Hardware Offload'}
+            </span>
           </h1>
           <p className="text-xs text-slate-400 mt-1 max-w-3xl">
-            Interactive engineering blueprints mapping high-availability clustering nodes, three-plane post-quantum ZTNA gateways, and nanosecond eBPF-to-SmartNIC hardware offload paths for investor and CISO technical diligence.
+            {isFr
+              ? 'Plans d’ingénierie interactifs détaillant les clusters haute disponibilité, les passerelles ZTNA post-quantiques, la distribution quantique de clés (DV/CV/TF-QKD, ETSI 014/015, EuroQCI, BSI CatKDF) et l’offload matériel eBPF/SmartNIC.'
+              : 'Interactive engineering blueprints mapping high-availability clustering nodes, three-plane post-quantum ZTNA gateways, optical and EuroQCI LEO Quantum Key Distribution (DV/CV/TF-QKD, ETSI 014/015, BSI CatKDF), and nanosecond eBPF-to-SmartNIC hardware offload paths.'}
           </p>
         </div>
 
@@ -683,18 +713,32 @@ flowchart TB
           <div className="inline-flex flex-wrap p-1 bg-slate-900 border border-slate-800 rounded-lg font-mono text-xs">
             {(
               [
-                { id: 'all', label: 'All Blueprints (11)' },
-                { id: 'hld_lld', label: 'HLD & LLD Blueprints' },
-                { id: 'force_topology', label: '00. Live Force Topology (D3)' },
-                { id: 'ha_clustering', label: '01. HA Clustering' },
-                { id: 'ztna_gateway', label: '02. ZTNA Gateway' },
-                { id: 'ebpf_offload', label: '03. eBPF Offload' },
-                { id: 'sovereign_eu_deploy', label: '04. Sovereign EU Deploy (.zip + PQC)' },
+                { id: 'all', label: isFr ? 'Tous les plans (13)' : 'All Blueprints (13)' },
+                {
+                  id: 'fr_enterprise_authority',
+                  label: isFr ? 'Autorité Architecte SI (FR)' : 'Enterprise Security Authority',
+                },
+                {
+                  id: 'network_dc_referentiel',
+                  label: isFr ? 'FW / F5 / LAN DC & Référentiels' : 'FW / F5 / DC LAN & Product Catalog',
+                },
+                {
+                  id: 'hld_lld',
+                  label: isFr ? 'Plans HLD & LLD (PQC + QKD)' : 'HLD & LLD Blueprints (PQC + QKD)',
+                },
+                { id: 'force_topology', label: isFr ? '00. Topologie Force (D3)' : '00. Live Force Topology (D3)' },
+                { id: 'ha_clustering', label: isFr ? '01. Clustering HA' : '01. HA Clustering' },
+                { id: 'ztna_gateway', label: isFr ? '02. Passerelle PQC-ZTNA' : '02. PQC-ZTNA Gateway' },
+                { id: 'ebpf_offload', label: isFr ? '03. Offload eBPF' : '03. eBPF Offload' },
+                {
+                  id: 'sovereign_eu_deploy',
+                  label: isFr ? '04. Déploiement Souverain UE (.zip + PQC)' : '04. Sovereign EU Deploy (.zip + PQC)',
+                },
                 { id: 'compute_profiler', label: t.gpuOps.profilerTabLabel },
-                { id: 'graphql_playground', label: '06. GraphQL Query Architect' },
-                { id: 'data_lineage', label: '07. Data Lineage Graph' },
-                { id: 'artex_defense_plane', label: '08. ARTEX Defense Plane' },
-                { id: 'version_history', label: '09. Version History' },
+                { id: 'graphql_playground', label: isFr ? '06. Architecte GraphQL' : '06. GraphQL Query Architect' },
+                { id: 'data_lineage', label: isFr ? '07. Lignage de données' : '07. Data Lineage Graph' },
+                { id: 'artex_defense_plane', label: isFr ? '08. Plan Défense ARTEX' : '08. ARTEX Defense Plane' },
+                { id: 'version_history', label: isFr ? '09. Historique Versions' : '09. Version History' },
               ] as const
             ).map((opt) => (
               <button
@@ -718,7 +762,7 @@ flowchart TB
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-mono font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>ARTEX Handbook (PDF)</span>
+            <span>{isFr ? 'Manuel ARTEX (PDF)' : 'ARTEX Handbook (PDF)'}</span>
           </button>
 
           <button
@@ -727,7 +771,7 @@ flowchart TB
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-mono font-semibold text-slate-950 bg-cyan-400 hover:bg-cyan-300 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
           >
             <FileCode2 className="w-3.5 h-3.5" />
-            <span>Export Mermaid (.mmd)</span>
+            <span>{isFr ? 'Exporter Mermaid (.mmd)' : 'Export Mermaid (.mmd)'}</span>
           </button>
         </div>
       </div>
@@ -785,6 +829,16 @@ flowchart TB
           <div className="text-[10px] text-slate-500">eBPF LSM · Capsicum · TPM 2.0 attested</div>
         </div>
       </div>
+
+      {/* Autorité Architecture Cybersécurité d'Entreprise Senior (France · Sûreté, Production & Secteurs Stratégiques) */}
+      {(diagramScope === 'all' || diagramScope === 'fr_enterprise_authority') && (
+        <FrenchEnterpriseArchitectAuthorityConsole />
+      )}
+
+      {/* Référentiel Expert Firewall (Palo Alto, Fortinet, Check Point), F5 BIG-IP, LAN DC (Cisco, Arista, OSPF/BGP, VXLAN/EVPN), Docs & Reporting */}
+      {(diagramScope === 'all' || diagramScope === 'network_dc_referentiel') && (
+        <EnterpriseNetworkSecurityStackConsole />
+      )}
 
       {/* High-Level Design (HLD) & Low-Level Design (LLD) Enterprise Architecture Workbench */}
       {(diagramScope === 'all' || diagramScope === 'hld_lld') && (
@@ -2237,6 +2291,9 @@ flowchart TB
 
       {/* Compliance & Digital Twin Reference System Architectures Library (10 D3 Blueprints) */}
       <ComplianceDigitalTwinArchitecturesLibrary />
+
+      {/* Enhanced 8-Layer Defense-in-Depth Architecture & 12 Security Qualities */}
+      <DefenseInDepthQualitiesConsole />
 
       {/* Security Solutions Network Flow & Feature-Set Matrix */}
       <SecuritySolutionsFlowMatrix />

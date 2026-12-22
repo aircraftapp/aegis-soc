@@ -48,28 +48,28 @@ export const EXECUTIVE_SLIDES: PresentationSlide[] = [
       'Autonomous defense across OpenBSD, FreeBSD, Linux eBPF/XDP, and commercial firewalls — unified with post-quantum cryptography, sovereign ANSSI/Atempo recovery, routing resilience, and continuous DORA/NIS2 assurance.',
     highlights: [
       {
-        heading: 'Unified Multi-Vendor Control Plane',
-        detail: 'Orchestrates OpenBSD PF, FreeBSD IPFW, Linux nftables/eBPF, Palo Alto PAN-OS, Fortinet FortiGate, and Cisco Firepower from one deterministic policy engine.',
+        heading: 'Unified Multi-OS Firewall, PAM & Microsegmentation',
+        detail: 'Orchestrates OpenBSD PF, FreeBSD IPFW, Linux nftables/eBPF, VMware NSX-T 4.2 DFW & Avi 30.2 WAF, Palo Alto, Fortinet, Cisco, plus CyberArk, WALLIX (ANSSI/BSI), and Illumio PCE v2.',
       },
       {
-        heading: 'Post-Quantum & Sovereign by Design',
-        detail: 'NIST FIPS 203 ML-KEM-768 hybrid tunnels (<0.4 ms overhead), SecNumCloud 3.2 compliance alignment, and zero vendor lock-in.',
+        heading: '6-Tier PQC, Optical/EuroQCI QKD & 1-Click BGP RTBH',
+        detail: 'NIST FIPS 203–206 + HQC-192 CatKDF tunnels (<0.4 ms), ETSI GS QKD 014/015 links, and instant RFC 7999 BGP RTBH (65535:666 -> Null0) + OpenBSD pf ASN blackholing.',
       },
       {
-        heading: 'Boardroom & Underwriter Proof',
-        detail: 'Cryptographically sealed SHA-256 evidence bundles ready for ANSSI, ACPR/DORA regulators, and cyber-insurance underwriters.',
+        heading: 'ArchiMate 3.1 / SVG Architecture Exports & Board Proof',
+        detail: 'Every topology, RTBH/PF pipeline, TOGAF SOC map, and PAM zero-trust diagram exports natively to Open Group ArchiMate 3.1 XML (.archimate.xml) or vector SVG alongside SHA-256 audit packs.',
       },
     ],
     metrics: [
-      { value: '< 0.4 ms', label: 'ML-KEM-768 PQC Latency', accent: 'cyan' },
+      { value: 'FIPS 203–206', label: 'PQC + HQC-192 & EuroQCI QKD', accent: 'cyan' },
       { value: '< 1.2 s', label: 'Autonomous SOAR Containment', accent: 'emerald' },
-      { value: '26', label: 'Routing & IEEE Protocols Lab', accent: 'amber' },
-      { value: '24/7', label: 'Continuous DORA & NIS2 Audit', accent: 'slate' },
+      { value: '0.00 L/kWh', label: '1 GW Waterless AI Campus WUE', accent: 'amber' },
+      { value: '24/7', label: 'Continuous DORA, NIS2 & PSSI', accent: 'slate' },
     ],
     liveModuleTab: 'overview',
     liveModuleLabel: 'Open Live SOC Overview',
     speakerNotes:
-      'Open with the core thesis: CISOs and critical infrastructure operators are forced to stitch together 15+ disconnected tools across firewalls, EDR, routing, backup, and compliance. AegisCore XDR unifies deterministic security operations with cryptographic auditability.',
+      'Open with the core thesis: CISOs and critical infrastructure operators are forced to stitch together 15+ disconnected tools across firewalls, EDR, PQC/QKD, sovereign hyperscalers, backup, and compliance. AegisCore XDR unifies deterministic security operations with cryptographic auditability.',
   },
   {
     id: 'threat-imperative',
@@ -106,34 +106,34 @@ export const EXECUTIVE_SLIDES: PresentationSlide[] = [
   {
     id: 'architecture',
     number: '03',
-    kicker: 'Platform Core · High-Level & Low-Level Design',
-    title: 'Multi-OS Firewall Orchestration, eBPF/XDP & HLD/LLD Blueprint',
+    kicker: 'Platform Core · 6-Tier PQC & QKD HLD/LLD Blueprint',
+    title: '6-Tier Multi-OS Firewall, eBPF/XDP, PQC & Optical/EuroQCI QKD Architecture',
     subtitle:
-      'Full interactive High-Level Design (HLD) and Low-Level Design (LLD) architecture covering packet fast-path, ZTNA PQC enclaves, optical OT/IT diodes, and HA clustering.',
+      'Full interactive 6-Tier High-Level Design (HLD) and 10-Segment Low-Level Design (LLD) covering packet fast-path, FIPS 203–206 + HQC-192 hybrid PQC, ETSI GS QKD 014/015 optical/satellite key distribution, and BSI CatKDF failover.',
     highlights: [
       {
-        heading: 'Cross-Platform Rule Synthesis',
-        detail: 'Write once and compile validated rules for OpenBSD PF, FreeBSD IPFW, Linux nftables, PAN-OS, FortiOS, and Cisco FTD with pre-flight sandbox simulation.',
+        heading: 'Cross-Platform Synthesis, BGP RTBH & NSX-T / Avi Sync',
+        detail: 'Compile validated rules for OpenBSD PF, FreeBSD IPFW, Linux nftables/eBPF, RFC 7999 BGP RTBH (65535:666), VMware NSX-T 4.2 DFW & Avi WAF, PAN-OS, FortiOS, and Cisco FTD with bidirectional drift reconciliation.',
       },
       {
-        heading: 'Kernel-Level eBPF/XDP & EDR Telemetry',
-        detail: 'Sub-millisecond DDoS drop at NIC driver level combined with process-tree forensics, File Integrity Monitoring, and YARA memory scanning.',
+        heading: 'Tier 6 Quantum Backbone (Optical & EuroQCI QKD)',
+        detail: 'Integrates DV/CV/MDI/TF-QKD dark-fiber links and ESA EAGLE-1 LEO satellite QKD via qg-qkd-kme (ETSI GS QKD 014/015/020), blending quantum keys with X25519 + ML-KEM-1024 + HQC-192 via BSI CatKDF.',
       },
       {
-        heading: 'Air-Gapped OT/IT PQC File Gateway',
-        detail: 'Unidirectional quarantine inspection with ML-KEM-768 key rotation protecting Purdue Level 0–3 industrial ICS/SCADA environments.',
+        heading: 'Open Group ArchiMate 3.1 XML & Vector SVG Blueprints',
+        detail: 'Export live HLD/LLD topologies, PAM/microsegmentation meshes, and BGP RTBH mitigation pipelines directly to ArchiMate 3.1 Open Exchange XML (Archi, Sparx EA, BiZZdesign, ARIS) or standalone SVG.',
       },
     ],
     metrics: [
-      { value: '10+', label: 'Firewall Engines Unified', accent: 'cyan' },
-      { value: 'eBPF/XDP', label: 'Line-Rate Packet Offload', accent: 'emerald' },
-      { value: 'FIPS 203', label: 'ML-KEM-768 ZTNA Enclaves', accent: 'amber' },
-      { value: 'HLD + LLD', label: 'Interactive Blueprint Docs', accent: 'slate' },
+      { value: '6 Tiers', label: 'HLD + 10-Segment LLD Specs', accent: 'cyan' },
+      { value: 'BSI CatKDF', label: 'Triple-Hybrid PQC + QKD', accent: 'emerald' },
+      { value: '< 20 ms', label: 'QBER > 11% Auto-Failover', accent: 'amber' },
+      { value: 'ETSI 014/015', label: 'EuroQCI & Optical QKD API', accent: 'slate' },
     ],
     liveModuleTab: 'architecture',
-    liveModuleLabel: 'Explore HLD / LLD Architecture',
+    liveModuleLabel: 'Explore 6-Tier PQC & QKD HLD/LLD',
     speakerNotes:
-      'Use this slide for CTOs and Security Architects. Click "Explore HLD / LLD Architecture" during live demos to walk through the multi-tier packet flow, HA CARP/pfsync failover, and PostgreSQL 16 ACID ledger design.',
+      'Use this slide for CTOs and Security Architects. Click "Explore 6-Tier PQC & QKD HLD/LLD" during live demos to walk through all 6 HLD tiers including the optical/EuroQCI QKD layer, BSI CatKDF combiner, and HA CARP/pfsync failover.',
   },
   {
     id: 'ai-soar-redteam',
@@ -144,16 +144,16 @@ export const EXECUTIVE_SLIDES: PresentationSlide[] = [
       'Unsupervised anomaly detection (Isolation Forest, GMM, DBSCAN) detects stealthy kill-chain divergence early and forecasts blast radius before executing automated containment.',
     highlights: [
       {
-        heading: 'Pre-Execution Impact Forecasting',
-        detail: 'Every SOAR containment playbook simulates service availability and throughput delta prior to pushing dynamic deny-list blocks fleet-wide.',
+        heading: 'Pulsing Threat Telemetry & 1-Click ASN RTBH / PF Drop',
+        detail: 'Isolate hostile Autonomous Systems from clickable ASN charts or table filters with smooth pulsing critical/high metrics, then generate atomic OpenBGPD/FRR RTBH (65535:666) + OpenBSD pf table drops in one click.',
       },
       {
-        heading: 'DORA TLPT Adversary Emulation',
-        detail: 'Built-in Red, Purple, and Blue Team console mapped directly to MITRE ATT&CK tactics with forensic PCAP/eBPF traceability.',
+        heading: 'Closed-Loop PAM Ringfencing & DORA TLPT',
+        detail: 'Correlate CyberArk, WALLIX Bastion, and Illumio Core PCE v2 to revoke sessions and quarantine workloads in < 420 ms, paired with Red/Purple/Blue Team MITRE ATT&CK emulation.',
       },
       {
-        heading: 'SIEM Interoperability at Scale',
-        detail: 'Native OTLP, CEF, LEEF, ECS, UDM, and KQL forwarders for Splunk, Sentinel, Google SecOps, Sekoia.io, Wazuh, and OpenSearch.',
+        heading: 'SIEM Interoperability & ArchiMate / SVG Reporting',
+        detail: 'Native OTLP, CEF, LEEF, ECS, UDM, and KQL forwarders for Splunk, Sentinel, Google SecOps, Sekoia.io, Wazuh, and OpenSearch—plus one-click SVG and ArchiMate 3.1 XML visual exports.',
       },
     ],
     metrics: [
@@ -266,86 +266,118 @@ export const EXECUTIVE_SLIDES: PresentationSlide[] = [
   {
     id: 'full-circle-epc',
     number: '08',
-    kicker: 'Turnkey Infrastructure · Closed-Loop Delivery',
-    title: 'Full-Circle EPC (360°) Sovereign Infrastructure Lifecycle',
+    kicker: 'Turnkey Infrastructure · 1 GW Waterless AI Campus & Closed-Loop EPC',
+    title: 'Full-Circle EPC (360°): 1 GW Waterless Sovereign AI Campus & Critical Infra',
     subtitle:
-      'End-to-end 8-phase Engineering, Procurement, Construction, Commissioning (FAT/SAT/PAC/FAC), Cyber Operations, and Circular Decommissioning aligned with FIDIC Silver & Yellow Books.',
+      'End-to-end 8-phase Engineering, Procurement, Construction, Commissioning (FAT/SAT/PAC/FAC), Cyber Operations, and Circular Decommissioning aligned with FIDIC Silver & Yellow Books — engineered for zero-water AI factories.',
     highlights: [
       {
-        heading: '8-Phase Interactive Circular Lifecycle & 32 Stage Gates',
-        detail: 'Tracks every deliverable from Pre-FEED & HLD/LLD through Sovereign BoQ/SBOM Procurement, Factory/Site Acceptance Testing, and NIST SP 800-88 Media Sanitization.',
+        heading: '1 GW Waterless (Zero-WUE) AI Campus Blueprint',
+        detail: 'Closed-loop dielectric immersion & dry coolers achieving WUE 0.00 L/kWh (zero municipal potable water draw), phased from 100 MW modular/containerized skids to a 1 GW purpose-built multi-hall campus.',
       },
       {
-        heading: '4 Turnkey Critical Infrastructure Blueprints',
-        detail: 'Pre-engineered templates for Tier-IV Sovereign Data Centers, Subsea Cable Landing Stations, 5G Standalone Carrier Cores, and Nuclear SMR / Port OT Grids.',
+        heading: '5 Turnkey Blueprints & Tri-Hyperscaler Interconnects',
+        detail: 'Covers 1 GW Waterless AI Campuses, Tier-IV Sovereign DCs, Subsea CLS, 5G Cores, and Nuclear SMR/OT Grids — with sovereign interconnects to Oracle OCI EU, Microsoft Azure Bleu, Google S3NS, OUTSCALE, Scaleway & OVHcloud.',
       },
       {
-        heading: 'Bankable FIDIC Milestone & Escrowed Acceptance Proof',
-        detail: 'Links technical completion gates directly to milestone release certificates, project finance DSCR covenants, and SHA-256 acceptance dossiers.',
+        heading: 'Bankable FEL-1/2 Readiness & Escrowed FIDIC Proof',
+        detail: 'Links land/grid/CAPEX approval gates and 6-Tier PQC/QKD HLD/LLD milestones directly to project finance DSCR covenants and SHA-256 acceptance dossiers.',
       },
     ],
     metrics: [
-      { value: '8 Phases', label: 'Closed-Loop 360° Wheel', accent: 'cyan' },
-      { value: '32 Gates', label: 'Mandatory FAT/SAT/FAC Checks', accent: 'emerald' },
-      { value: 'FIDIC', label: 'Silver & Yellow Book Aligned', accent: 'amber' },
-      { value: 'NIST 800-88', label: 'Circular WEEE Decommissioning', accent: 'slate' },
+      { value: '1 GW', label: 'Phased Zero-WUE AI Campus', accent: 'cyan' },
+      { value: '0.00 L/kWh', label: 'Waterless Closed-Loop Cooling', accent: 'emerald' },
+      { value: '8 Phases', label: '32 Mandatory FIDIC Stage Gates', accent: 'amber' },
+      { value: 'Tri-Cloud', label: 'Oracle · Microsoft · Google + EU', accent: 'slate' },
     ],
     liveModuleTab: 'full_circle_epc',
     liveModuleLabel: 'Open Full-Circle EPC Hub',
     speakerNotes:
-      'Ideal for infrastructure funds, EPC prime contractors, and national operators. Show how cybersecurity is embedded from Day 0 FEED engineering all the way through circular decommissioning.',
+      'Ideal for infrastructure funds, gigawatt AI project owners, and EPC prime contractors. Highlight the 1 GW Waterless (WUE 0.00 L/kWh) phased delivery model and multi-cloud sovereign landing zones.',
+  },
+  {
+    id: 'security-policy-ops',
+    number: '09',
+    kicker: 'Operational Governance · PSSI, Level-1 Controls & Technical MCO',
+    title: 'Security Policy Operations, Level-1 Audits, Waivers & Technical MCO Hub',
+    subtitle:
+      'Operationalizes all 14 enterprise cybersecurity engineering and governance mandates in 5 strictly separated languages — from PSSI policy enforcement and waiver adjudication to MCO supervision, technical advisory, and team leadership.',
+    highlights: [
+      {
+        heading: 'PSSI Enforcement, Level-1 Periodic Controls & Waivers',
+        detail: 'Tracks continuous policy compliance controls, risk-scored exception/waiver approvals with expiry timers, internal/external audit findings, and remediation closure SLAs.',
+      },
+      {
+        heading: '24/7 Infrastructure MCO & Innovation Watch',
+        detail: 'Supervises security infrastructure operational maintenance (MCO), incident/problem resolution, deployment guides & standards authoring, and cost/performance innovation proposals.',
+      },
+      {
+        heading: 'Technical Architecture & Multi-Team Leadership',
+        detail: 'Serves as implementation authority across SOC, network, cloud (Oracle/Microsoft/Google/EU), and IAM teams with structured RACI ownership and live tooling inventory.',
+      },
+    ],
+    metrics: [
+      { value: '14 Workflows', label: 'End-to-End PSSI & MCO Scope', accent: 'cyan' },
+      { value: 'Level-1', label: 'Periodic Policy Control Engine', accent: 'emerald' },
+      { value: '5 Languages', label: 'Strict EN · FR · DE · ES · JA', accent: 'amber' },
+      { value: 'Audit-Ready', label: 'Waivers, Guides & RACI Logs', accent: 'slate' },
+    ],
+    liveModuleTab: 'security_policy_ops',
+    liveModuleLabel: 'Open Security Policy & MCO Hub',
+    speakerNotes:
+      'Demonstrates daily operational discipline beyond tools: policy enforcement, Level-1 periodic checks, formal waiver governance, infrastructure MCO, audit closure, standards guides, and technical team leadership.',
   },
   {
     id: 'compliance-esg',
-    number: '09',
-    kicker: 'Regulatory Dominance · Sovereignty & Sustainability',
-    title: 'DORA, NIS2 RéCyF, Forensic Chain of Custody & Green Datacenter ESG',
+    number: '10',
+    kicker: 'Regulatory Dominance · Multi-Cloud Sovereignty & Zero-Water ESG',
+    title: 'DORA, NIS2 RéCyF, Tri-Hyperscaler Sovereignty & Zero-WUE Green DC ESG',
     subtitle:
-      'Unifies European regulatory compliance, court-admissible eIDAS/ISO 27037 forensic evidence, permissive open-source SBOM governance, and real-time carbon-aware PUE telemetry.',
+      'Unifies European regulatory compliance, court-admissible eIDAS/ISO 27037 forensic evidence, permissive open-source SBOM governance, sovereign multi-cloud SLA monitoring, and waterless datacenter ESG telemetry.',
     highlights: [
       {
-        heading: 'DORA (EU 2022/2554) & ANSSI NIS2 RéCyF Native Dashboards',
-        detail: 'Tracks ICT operational resilience, 24h/72h incident clocks, ROSI security budget allocation, and third-party supply-chain risk.',
+        heading: 'Tri-Hyperscaler & EU Sovereign Cloud Governance',
+        detail: 'Unified SLA & sovereignty monitoring across Oracle OCI EU Sovereign/Alloy, Microsoft Azure Cloud for Sovereignty/Bleu, Google Cloud/S3NS, 3DS OUTSCALE, Scaleway, OVHcloud, and IONOS.',
       },
       {
-        heading: 'Court-Admissible Legal Evidence Vault',
-        detail: 'Ed25519 digital signatures, SHA-256/SHA-3 hashing, and immutable incident chain-of-custody compliant with ISO/IEC 27037 and French CPC Art. 202.',
+        heading: 'DORA, ANSSI NIS2 RéCyF & Legal Evidence Vault',
+        detail: 'Automated 24h/72h incident clocks, Ed25519 + ML-DSA-65 digital signatures, and immutable chain-of-custody compliant with ISO/IEC 27037 and French CPC Art. 202.',
       },
       {
-        heading: 'Green Datacenter ESG & Permissive OSS SBOM',
-        detail: 'Tracks PUE, renewable energy mix, CSRD/EU Taxonomy carbon metrics, and CycloneDX/SPDX permissive license verification (BSD/MIT/Apache 2.0).',
+        heading: 'Zero-Water Green DC ESG & Permissive OSS SBOM',
+        detail: 'Tracks PUE (1.10–1.18), WUE 0.00 L/kWh waterless immersion blocks, CSRD/EU Taxonomy carbon intensity, and CycloneDX/SPDX zero-GPL permissive SBOM verification.',
       },
     ],
     metrics: [
       { value: 'NIS2 + DORA', label: 'Dual EU Compliance Ready', accent: 'emerald' },
-      { value: 'ISO 27037', label: 'Forensic Chain of Custody', accent: 'cyan' },
-      { value: '1.18 PUE', label: 'Green DC Telemetry Target', accent: 'amber' },
+      { value: '8 Clouds', label: 'Oracle·MSFT·Google + EU Sov', accent: 'cyan' },
+      { value: '0.00 WUE', label: 'Waterless Green DC Telemetry', accent: 'amber' },
       { value: 'CycloneDX', label: 'Zero-GPL Permissive SBOM', accent: 'slate' },
     ],
     liveModuleTab: 'dora_compliance',
     liveModuleLabel: 'Open DORA & Governance Hub',
     speakerNotes:
-      'Reinforce European digital sovereignty: built on permissive BSD/MIT/Apache open-source foundations with full hardware TPM attestation, SecNumCloud alignment, and ESG reporting.',
+      'Reinforce European digital sovereignty across both French/EU clouds and sovereign hyperscaler enclaves (Oracle OCI EU, Microsoft Bleu, Google S3NS) paired with zero-water ESG telemetry.',
   },
   {
     id: 'commercial-cta',
-    number: '10',
+    number: '11',
     kicker: 'Next Steps · Commercial Deployment & 90-Day Pilot',
     title: 'Fast-Track 90-Day Sovereign Pilot & Enterprise Licensing',
     subtitle:
-      'Deploy AegisCore XDR non-disruptively in shadow telemetry mode within 72 hours, validate ROI and cyber-insurance gap closure in 30 days, and move to full autonomous enforcement by Day 90.',
+      'Deploy AegisCore XDR non-disruptively in shadow telemetry mode within 72 hours, validate ROI, PSSI Level-1 controls, and cyber-insurance gap closure in 30 days, and move to full autonomous enforcement by Day 90.',
     highlights: [
       {
         heading: 'Days 1–30: Non-Disruptive Discovery & Baseline Audit',
-        detail: 'Connect existing firewalls, EDR, Atempo backup telemetry, and BGP/IGP routing feeds to generate your first SHA-256 DORA, NIS2, and Cyber Insurance readiness score.',
+        detail: 'Connect existing firewalls, EDR, multi-cloud enclaves (Oracle/Microsoft/Google/OUTSCALE), and Atempo backups to generate your first SHA-256 DORA, NIS2, and PSSI readiness score.',
       },
       {
         heading: 'Days 31–60: Sandbox Validation & Clean-Room Drill',
-        detail: 'Run pre-flight SOAR containment simulations, verify 5-point Atempo recovery points, and validate resilient ECMP & RPKI ROV routing policies.',
+        detail: 'Run pre-flight SOAR containment simulations, validate 6-Tier PQC/QKD failover policies, verify 5-point Atempo recovery points, and test RPKI ROV routing resilience.',
       },
       {
         heading: 'Days 61–90: Production Enforcement & Board Sign-Off',
-        detail: 'Activate autonomous containment, lock in cyber-insurance renewal credits, and deliver boardroom financial ROI & ESG audit reports.',
+        detail: 'Activate autonomous containment, lock in cyber-insurance renewal credits, and deliver boardroom financial ROI, EPC readiness, and Zero-WUE ESG audit reports.',
       },
     ],
     metrics: [
@@ -357,7 +389,7 @@ export const EXECUTIVE_SLIDES: PresentationSlide[] = [
     liveModuleTab: 'billing',
     liveModuleLabel: 'Open Licensing & Investor Room',
     speakerNotes:
-      'Close with a clear ask: propose the 90-day shadow-to-enforcement pilot on one production perimeter plus one backup vault. Offer to export the 10-slide PDF deck right now and send it to the executive committee.',
+      'Close with a clear ask: propose the 90-day shadow-to-enforcement pilot on one production perimeter plus one sovereign cloud enclave. Offer to export the 11-slide PDF deck right now and send it to the executive committee.',
   },
 ];
 
