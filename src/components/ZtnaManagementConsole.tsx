@@ -48,6 +48,7 @@ import { PqcRechartsTelemetrySuite } from './PqcRechartsTelemetrySuite';
 import { ZtnaTrustPathVisualizerD3 } from './ZtnaTrustPathVisualizerD3';
 import { AutomatedZtnaPolicyAuditor } from './AutomatedZtnaPolicyAuditor';
 import { ZtnaDeviceHealthDrawer } from './ZtnaDeviceHealthDrawer';
+import { ZeroTrustAgentsHub } from './ZeroTrustAgentsHub';
 
 // ZTNA Policy Interface
 export interface ZtnaAccessPolicy {
@@ -442,7 +443,7 @@ export const ZtnaManagementConsole: React.FC<ZtnaManagementConsoleProps> = ({
   onOpenComplianceArtifacts,
 }) => {
   // Navigation sub-tab
-  const [activeSubTab, setActiveSubTab] = useState<'policies' | 'sessions' | 'simulator' | 'connectors' | 'iam_pam' | 'wireguard_pgp_oauth'>('policies');
+  const [activeSubTab, setActiveSubTab] = useState<'policies' | 'sessions' | 'simulator' | 'connectors' | 'iam_pam' | 'wireguard_pgp_oauth' | 'zt_agents'>('policies');
 
   // Policy state
   const [policies, setPolicies] = useState<ZtnaAccessPolicy[]>(INITIAL_ZTNA_POLICIES);
@@ -873,11 +874,11 @@ export const ZtnaManagementConsole: React.FC<ZtnaManagementConsoleProps> = ({
       <ZtnaPqcTelemetrySuite onOpenComplianceArtifacts={onOpenComplianceArtifacts} />
 
       {/* Sub-Tabs Navigation */}
-      <div className="flex items-center gap-2 border-b border-slate-800 pb-2 text-xs font-mono">
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 pb-2 text-xs font-mono">
         <button
           type="button"
           onClick={() => setActiveSubTab('policies')}
-          className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors ${
+          className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors whitespace-nowrap ${
             activeSubTab === 'policies'
               ? 'bg-cyan-950 text-cyan-300 font-bold border border-cyan-800 shadow-sm'
               : 'text-slate-400 hover:text-slate-200'
@@ -889,8 +890,21 @@ export const ZtnaManagementConsole: React.FC<ZtnaManagementConsoleProps> = ({
 
         <button
           type="button"
+          onClick={() => setActiveSubTab('zt_agents')}
+          className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors whitespace-nowrap ${
+            activeSubTab === 'zt_agents'
+              ? 'bg-emerald-950 text-emerald-300 font-bold border border-emerald-700 shadow-sm'
+              : 'text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          <Cpu className="w-3.5 h-3.5" />
+          <span>Zero Trust Agents</span>
+        </button>
+
+        <button
+          type="button"
           onClick={() => setActiveSubTab('sessions')}
-          className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors ${
+          className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors whitespace-nowrap ${
             activeSubTab === 'sessions'
               ? 'bg-cyan-950 text-cyan-300 font-bold border border-cyan-800 shadow-sm'
               : 'text-slate-400 hover:text-slate-200'
@@ -903,7 +917,7 @@ export const ZtnaManagementConsole: React.FC<ZtnaManagementConsoleProps> = ({
         <button
           type="button"
           onClick={() => setActiveSubTab('simulator')}
-          className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors ${
+          className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors whitespace-nowrap ${
             activeSubTab === 'simulator'
               ? 'bg-cyan-950 text-cyan-300 font-bold border border-cyan-800 shadow-sm'
               : 'text-slate-400 hover:text-slate-200'
@@ -916,7 +930,7 @@ export const ZtnaManagementConsole: React.FC<ZtnaManagementConsoleProps> = ({
         <button
           type="button"
           onClick={() => setActiveSubTab('connectors')}
-          className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors ${
+          className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors whitespace-nowrap ${
             activeSubTab === 'connectors'
               ? 'bg-cyan-950 text-cyan-300 font-bold border border-cyan-800 shadow-sm'
               : 'text-slate-400 hover:text-slate-200'
@@ -952,6 +966,18 @@ export const ZtnaManagementConsole: React.FC<ZtnaManagementConsoleProps> = ({
           <span>WireGuard + GnuPG + OAuth</span>
         </button>
       </div>
+
+      {/* SUB-TAB 7: Zero Trust Agents — Continuous Attestation & Local PEP Orchestrator */}
+      {activeSubTab === 'zt_agents' && (
+        <ZeroTrustAgentsHub
+          firewalls={firewalls}
+          edrSensors={edrSensors}
+          onQuarantineNotice={(msg) => {
+            setSessionActionNotification(msg);
+            setTimeout(() => setSessionActionNotification(null), 5000);
+          }}
+        />
+      )}
 
       {/* SUB-TAB 5: IAM & PAM Governance Console */}
       {activeSubTab === 'iam_pam' && <IamPamGovernanceConsole />}

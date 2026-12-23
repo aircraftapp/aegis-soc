@@ -55,9 +55,12 @@ import {
   HardDrive,
   GitFork,
   Presentation,
+  Fingerprint,
 } from 'lucide-react';
 import { useI18n, SUPPORTED_LANGUAGES, LanguageCode } from '../i18n/translations';
 import { useFirebase } from '../context/FirebaseContext';
+import { useAccessControl } from '../context/AccessControlContext';
+import { RBAC_ROLES } from '../lib/accessControl';
 import { useTheme } from '../context/ThemeContext';
 import { ZuluSyncClock } from './ZuluSyncClock';
 import { AegisCoreLogo } from './AegisCoreLogo';
@@ -88,7 +91,9 @@ export type AppNavTab =
   | 'file_gateway'
   | 'pqc_readiness'
   | 'ztna'
+  | 'zero_trust_agents'
   | 'pam_microseg_hub'
+  | 'rbac_abac'
   | 'discovery'
   | 'dora_compliance'
   | 'nis2_recyf'
@@ -181,7 +186,9 @@ const NAV_GROUPS: NavGroupConfig[] = [
       { id: 'topology', icon: Network, iconColor: 'text-purple-400', accent: 'purple', keywords: 'topology threat density heatmap microsegmentation purdue ot ics dmz graph europe caribbean nap americas zoom worldwide attack origins ioc arcs vxlan geneve vni evpn tlv multi-tenancy overlay spine leaf vtep' },
       { id: 'routing_protocols', icon: GitFork, iconColor: 'text-cyan-400', accent: 'cyan', keywords: 'lsr label switching router lsp path loss jitter lfib vpnv4 frr twamp cidr vlsm subnetting supernet mtu mss clamping encapsulation overhead qos diffserv dscp hfsc cake ecn dnssec dot doh doq anycast unbound rpz zerotrustbsd vimanasystems customer edge ce pf.conf anchors openbgpd wireguard ikev2 iked l2tpv3 ipfix suricata zeek nis2 gdpr ecmp wcmp ucmp dlb dynamic load balancing flowlet resilient hashing hrw polarization is-is iso 10589 net nsap dis lsp tlv ti-lfa segment routing sr-mpls srv6 ospf ospfv2 ospfv3 lsa lsdb area dr bdr abr asbr bgp mp-bgp evpn flowspec rpki rov bgpsec tcp-ao gtsm eigrp dual rip ripng babel rift openfabric olsrv2 bgp-ls pcep ieee 802.1aq spb trill 802.1q mstp rstp 802.1ax lacp 802.1ae macsec mpls ldp rsvp-te bfd vrrp hsrp carp pim multicast router protocols glossary doi isbn' },
       { id: 'ztna', icon: Lock, iconColor: 'text-cyan-400', accent: 'cyan', keywords: 'zero trust ztna pqc enclave posture identity ml-kem iam pam jit vault four eyes break glass wireguard gnu pgp gnupg openpgp oauth oidc x25519 presharedkey nist nis2 dora pci-dss lpm anssi iso27001 iec62443 soc2' },
+      { id: 'zero_trust_agents', icon: Fingerprint, iconColor: 'text-emerald-400', accent: 'emerald', keywords: 'zero trust agents pep continuous attestation spiffe svid tpm 2.0 ebpf nftables openbsd pf freebsd capsicum ipfw windows wfp macos endpointsecurity kubernetes ambient mesh ot ics industrial sdp ai mcp proxy ml-kem-768 nist sp 800-207 quarantine yaml provisioner' },
       { id: 'pam_microseg_hub', icon: KeyRound, iconColor: 'text-amber-400', accent: 'amber', keywords: 'cyberark privilege cloud conjur wallix bastion anssi cspn bsi bsz illumio core pce ven vmware nsx nsx-t nsx 4.x dfw distributed firewall vrf vpc avi networks nsx advanced load balancer waf pam microsegmentation zero trust soar api synthesizer' },
+      { id: 'rbac_abac', icon: ShieldCheck, iconColor: 'text-purple-400', accent: 'purple', keywords: 'rbac abac role based attribute access control policy decision point pdp xacml opa rego nist 800-162 permissions clearance tenant zone governance' },
       { id: 'file_gateway', icon: ArrowRightLeft, iconColor: 'text-purple-400', accent: 'purple', keywords: 'ot it quantum gateway diode air-gap file gateway quarantine pqc ml-kem-768 ml-kem-1024 qkd protocol rupture tunnel lifespan emergency rekey transatlantic gcf scf nap' },
       { id: 'pqc_readiness', icon: KeyRound, iconColor: 'text-purple-400', accent: 'purple', keywords: 'pqc readiness scorecard nist sp 800-227 fips 203 ml-kem ml-dsa quantum resistance encrypted tunnels migration hndl rsa ecdh anssi hybrid' },
     ],
@@ -282,6 +289,7 @@ export const TopNav: React.FC<TopNavProps> = ({
 }) => {
   const { lang, setLang, t } = useI18n();
   const { user, signInWithGoogle, signOutUser, isSigningIn, socConfig, saveSocConfig } = useFirebase();
+  const { activeSubject } = useAccessControl();
   const { theme, setTheme } = useTheme();
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
@@ -1324,6 +1332,20 @@ export const TopNav: React.FC<TopNavProps> = ({
 
               {/* Right Zone: Compact Utility Actions + Primary CTA */}
               <div className="flex items-center gap-2 shrink-0">
+                {/* Active RBAC / ABAC Persona Indicator */}
+                <button
+                  type="button"
+                  onClick={() => handleSelectTab('rbac_abac')}
+                  title={`Active RBAC/ABAC Persona: ${activeSubject.displayName} (${activeSubject.role} · ${activeSubject.clearanceLevel} · TPM ${activeSubject.deviceTrustScore}/100) — Click to open RBAC & ABAC Governance`}
+                  className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border bg-purple-500/12 border-purple-500/40 text-purple-200 hover:bg-purple-500/20 text-[11px] font-mono font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5 text-purple-300 shrink-0" />
+                  <span>{RBAC_ROLES[activeSubject.role].shortLabel}</span>
+                  <span className="text-[10px] text-purple-300/80">
+                    {activeSubject.deviceTrustScore}
+                  </span>
+                </button>
+
                 {/* Global INFOCON Posture Indicator */}
                 <button
                   type="button"

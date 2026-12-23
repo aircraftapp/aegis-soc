@@ -75,9 +75,11 @@ import {
 } from './CisoExecutiveConversionSection';
 import { LandingInvestorVideoSection } from './LandingInvestorVideoSection';
 import { LandingQuantumAndNewFeaturesSection } from './LandingQuantumAndNewFeaturesSection';
+import { LandingArchitectureDiagramsShowcase } from './LandingArchitectureDiagramsShowcase';
 import { PrincipalArchitectCvSection } from './PrincipalArchitectCvSection';
 import defenseRackVaultImg from '../assets/images/defense_rack_hardware_vault_1796239627468.jpg';
 import tradeFinanceCorridorImg from '../assets/images/trade_finance_corridor_1795984748932.jpg';
+import hsm7VaultImg from '../assets/images/hsm7_sovereign_vault_banner_1798040526841.jpg';
 
 interface LandingPageProps {
   onLaunchApp: (initialTab?: AppNavTab) => void;
@@ -490,27 +492,27 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 {/* Operational Specifications Matrix */}
                 <div className="grid grid-cols-2 gap-x-6 gap-y-3 pt-2 text-xs border-t border-slate-800/80">
                   <div>
-                    <div className="text-slate-500 font-mono">BGP RTBH &amp; Multi-OS Kernel Drop</div>
+                    <div className="text-slate-500 font-mono">+15,000 Multi-Tenant Firewalls</div>
                     <div className="text-slate-200 font-semibold mt-0.5">
-                      RFC 7999 RTBH (65535:666) · OpenBSD PF · FreeBSD IPFW · Linux eBPF/XDP
+                      VRF / 24-bit VNI · 3-Wave Canary Rollout · OpenBSD PF · FreeBSD IPFW · Linux eBPF/XDP
                     </div>
                   </div>
                   <div>
-                    <div className="text-slate-500 font-mono">Enterprise PAM &amp; Microsegmentation</div>
+                    <div className="text-slate-500 font-mono">VXLAN, GENEVE &amp; D3 Geo-IP Maps</div>
                     <div className="text-slate-200 font-semibold mt-0.5">
-                      CyberArk · WALLIX (ANSSI/BSI) · Illumio PCE · VMware NSX-T 4.2 &amp; Avi WAF
+                      RFC 7348 (UDP/4789) · RFC 8926 TLV (UDP/6081) · Geodesic Threat Vector Trajectories
                     </div>
                   </div>
                   <div>
-                    <div className="text-slate-500 font-mono">Visual Diagrams &amp; EA Export</div>
+                    <div className="text-slate-500 font-mono">Thales HSM-7, ML-DSA-65 &amp; Zeroization</div>
                     <div className="text-slate-200 font-semibold mt-0.5">
-                      ArchiMate 3.1 XML &amp; Vector SVG Export · Pulsing Threat Metrics · 3D WebGL
+                      FIPS 140-3 L3 HA Health Rings · NIST FIPS 204 Cert Chains · SP 800-88 Purge Proofs
                     </div>
                   </div>
                   <div>
-                    <div className="text-slate-500 font-mono">PQC/QKD, OT/ICS &amp; Audit Custody</div>
+                    <div className="text-slate-500 font-mono">TOGAF 10, ArchiMate 3.2 &amp; EU Sovereign DCs</div>
                     <div className="text-slate-200 font-semibold mt-0.5">
-                      NIST FIPS 203–206 · NIS2 / DORA / LPM · SHA-256 Sealed CSV &amp; PDF
+                      RBAC/ABAC/PAM Governance · Dassault OUTSCALE · SVG / GIF89a / HD Video Exports
                     </div>
                   </div>
                 </div>
@@ -527,14 +529,22 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     <ArrowRight className="w-4 h-4" />
                   </button>
 
+                  <a
+                    href="#executive-film"
+                    className="px-4 py-3 text-sm font-semibold text-slate-100 bg-slate-900 hover:bg-slate-800 border border-cyan-500/45 rounded-lg transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-2 cursor-pointer"
+                  >
+                    <Radio className="w-4 h-4 text-emerald-400" />
+                    <span>Watch Briefing Video</span>
+                  </a>
+
                   {onOpenPresentation && (
                     <button
                       type="button"
                       onClick={() => onOpenPresentation(0)}
-                      className="px-4 py-3 text-sm font-semibold text-slate-100 bg-slate-900 hover:bg-slate-800 border border-cyan-500/45 rounded-lg transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-2 cursor-pointer"
+                      className="text-sm font-medium text-cyan-300 hover:text-cyan-200 transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 underline underline-offset-4 decoration-cyan-800 hover:decoration-cyan-400 cursor-pointer"
                     >
-                      <Presentation className="w-4 h-4 text-cyan-400" />
-                      <span>Present 10-Slide Deck</span>
+                      <Presentation className="w-3.5 h-3.5" />
+                      <span>10-Slide Deck</span>
                     </button>
                   )}
 
@@ -544,7 +554,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     className="text-sm font-medium text-emerald-300 hover:text-emerald-200 transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 underline underline-offset-4 decoration-emerald-700 hover:decoration-emerald-400 cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    <span>Download Deck PDF</span>
+                    <span>Deck PDF</span>
                   </button>
 
                   <a
@@ -558,13 +568,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
                 {/* Unboxed Sovereign Assurance Line */}
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-400 pt-4 border-t border-slate-800/80 font-mono">
-                  <span>ML-KEM-768 PQC &lt; 0.4 ms</span>
+                  <span>Thales HSM-7 FIPS 140-3 L3 &amp; ML-DSA-65</span>
                   <span aria-hidden="true">·</span>
-                  <span>1-Click BGP RTBH (65535:666) + OpenBSD PF</span>
+                  <span>TOGAF 10 ADM &amp; ArchiMate 3.2 Blueprints</span>
                   <span aria-hidden="true">·</span>
-                  <span>CyberArk / WALLIX / Illumio / NSX-T &amp; Avi</span>
+                  <span>RBAC / ABAC / PAM &amp; Dassault OUTSCALE</span>
                   <span aria-hidden="true">·</span>
-                  <span>ArchiMate 3.1 XML &amp; SVG Diagram Exports</span>
+                  <span>15,000+ Multi-OS Firewalls</span>
                 </div>
               </div>
             </div>
@@ -578,19 +588,19 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <div className="mt-14 grid grid-cols-2 lg:grid-cols-4 border-y border-slate-800 divide-y lg:divide-y-0 lg:divide-x divide-slate-800">
             <div className="py-6 lg:pr-8">
               <div className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-cyan-300">
-                &lt; 0.4 ms PQC
+                15,000+ Nodes
               </div>
               <div className="text-xs text-slate-400 mt-1.5 leading-relaxed">
-                Real-time ML-KEM-768 vs. AES-256-GCM latency telemetry with AVX-512 offload, Performance Impact Score gauge, and ETSI GS QKD 014 optical rollover
+                Multi-tenant hyperscale firewall fleet across isolated VRFs/VNIs with 3-wave canary rollout, VXLAN/GENEVE tunnel inspection, and live D3 Geo-IP threat trajectories
               </div>
             </div>
 
             <div className="py-6 lg:px-8">
               <div className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-emerald-400">
-                3m 20s Lead
+                &lt; 0.4 ms PQC
               </div>
               <div className="text-xs text-slate-400 mt-1.5 leading-relaxed">
-                Predictive Divergence Instability Index (σ-telemetry) paired with Autonomous Anomaly Replay to prove behavioral detection well before critical breach
+                Real-time ML-KEM-768 vs. AES-256-GCM latency telemetry with AVX-512 offload, ETSI GS QKD 014 optical rollover, and 3m 20s early behavioral divergence lead
               </div>
             </div>
 
@@ -600,8 +610,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </div>
               <div className="text-xs text-slate-400 mt-1.5 leading-relaxed">
                 {kevSummary
-                  ? `CISA KEV advisories correlated live with AI SOAR pre-execution impact forecasts across 10+ firewall engines (${kevSummary.sourceMode === 'live' ? 'live feed' : `updated ${kevSummary.dateReleased}`})`
-                  : 'AI SOAR Impact Forecasting verifies service degradation and throughput delta before pushing multi-OS containment across 10+ firewall engines'}
+                  ? `CISA KEV advisories correlated live with Autonomous Ransomware SOAR & Zero Trust Agents across 10+ firewall engines (${kevSummary.sourceMode === 'live' ? 'live feed' : `updated ${kevSummary.dateReleased}`})`
+                  : 'Autonomous Ransomware SOAR & Zero Trust Agents execute multi-OS firewall containment with blast-radius forecasting in under 1.2 seconds'}
               </div>
             </div>
 
@@ -610,10 +620,80 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 24/7 DORA
               </div>
               <div className="text-xs text-slate-400 mt-1.5 leading-relaxed">
-                Autonomous Auditor SHA-256 snapshots, CIS Drift Density heatmaps, Lloyds vs. CRA underwriting calculators, and RPKI BGP hijack Geo-Trace forensics
+                SHA-256 sealed forensic custody, ArchiMate 3.1 XML &amp; SVG blueprint exports, CIS Drift heatmaps, cyber insurance binders, and RPKI BGP hijack forensics
               </div>
             </div>
           </div>
+          </div>
+        </section>
+
+        {/* Interactive Reference Architecture Diagrams Studio (TOGAF 10, SABSA, ArchiMate 3.2 & SVG Export) */}
+        <LandingArchitectureDiagramsShowcase onLaunchApp={onLaunchApp} />
+
+        {/* Sovereign Cryptographic Vault, Thales HSM-7 & TOGAF 10 Marketing Spotlight */}
+        <section className="max-w-7xl mx-auto px-6 py-14 lg:py-16 border-b border-slate-800/80">
+          <div className="relative rounded-2xl overflow-hidden border border-slate-800 bg-slate-900">
+            <img
+              src={hsm7VaultImg}
+              alt="Tier-IV European sovereign hardware security module vault running Thales Luna HSM 7 and optical PQC interconnects"
+              referrerPolicy="no-referrer"
+              className="w-full h-[360px] sm:h-[400px] object-cover opacity-55"
+            />
+            <div
+              className="absolute inset-0 bg-gradient-to-r from-slate-950/95 via-slate-950/80 to-slate-950/45"
+              aria-hidden="true"
+            />
+            <div className="absolute inset-0 p-6 sm:p-10 flex flex-col justify-between">
+              <div className="max-w-2xl space-y-3">
+                <div className="text-xs font-mono text-emerald-300 font-semibold">
+                  Hardware Root of Trust · Thales Luna HSM 7 · NIST FIPS 204 ML-DSA-65 · FIPS 140-3 L3
+                </div>
+                <h2
+                  className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-100 leading-tight"
+                  style={{ textWrap: 'balance' }}
+                >
+                  Cryptographically Provable Sovereignty — From Silicon HSM Partitions to Boardroom TOGAF 10 Blueprints
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
+                  Monitor 4-node European Thales HSM-7 HA clusters with live pulsing health rings, verify 4-tier ML-DSA-65 signing certificate chains in real time, and audit sub-15ms NIST SP 800-88 partition zeroization logs—deployed on Dassault Systèmes OUTSCALE, OVH SecNumCloud, or air-gapped on-premises enclaves.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-slate-800/80">
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-mono text-slate-300 tabular-nums">
+                  <span>
+                    <strong className="text-emerald-300">4/4</strong> HSM-7 HA Quorum
+                  </span>
+                  <span>
+                    <strong className="text-cyan-300">ML-DSA-65</strong> 4-Tier X.509 Chain
+                  </span>
+                  <span>
+                    <strong className="text-rose-300">0.000 bits</strong> Post-Zeroization Entropy
+                  </span>
+                  <span>
+                    <strong className="text-amber-300">TOGAF 10</strong> ADM A–H Ready
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => onLaunchApp('pam_microseg_hub')}
+                    className="px-4 py-2 text-xs font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300 rounded-lg transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  >
+                    <span>Open HSM-7 Proof Inspector</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onLaunchApp('green_dc')}
+                    className="px-4 py-2 text-xs font-semibold text-slate-100 bg-slate-900/90 hover:bg-slate-800 border border-slate-700 rounded-lg transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  >
+                    <span>EU Sovereign DC Matrix</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -659,12 +739,32 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </div>
           </div>
 
-          {/* Asymmetric 6-Pillar Marketing Bento Grid */}
+          {/* Asymmetric Marketing Bento Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-5">
             {[
               {
                 span: 'lg:col-span-6',
                 num: '01',
+                slideIdx: 2,
+                tab: 'firewalls' as AppNavTab,
+                icon: Network,
+                meta: '15,000+ Multi-Tenant VRF/VNI · D3 Geo-IP Map · VXLAN 4789 & GENEVE 6081',
+                title: '+15,000 Multi-Tenant Firewall Fleet, D3 Geo-IP Trajectories & VXLAN / GENEVE Architecture',
+                desc: 'Command 15,000+ heterogeneous firewalls across isolated tenant VRFs with 3-wave canary rollouts, interactive D3 Geo-IP threat origin arcs, live VXLAN (RFC 7348) & GENEVE (RFC 8926) TLV decapsulation diagrams, sortable hit-count heatbars, and IT/DMZ/OT policy filtering.',
+              },
+              {
+                span: 'lg:col-span-6',
+                num: '02',
+                slideIdx: 3,
+                tab: 'zero_trust_agents' as AppNavTab,
+                icon: ShieldCheck,
+                meta: 'SPIFFE/SPIRE Agents · Purdue L0–L5 IT/DMZ/OT · Multi-OS Ransomware SOAR',
+                title: 'Zero Trust Workload Agents, IT ↔ OT Microsegmentation & Autonomous Ransomware Containment',
+                desc: 'Enforce continuous SPIFFE SVID attestation and Purdue L3.5 conduit isolation across IT Campus, DMZ, and OT SCADA subnets—paired with automated ransomware containment playbooks that quarantine compromised hosts across OpenBSD PF, Linux eBPF/nftables, and NSX-T in under 1.2 seconds.',
+              },
+              {
+                span: 'lg:col-span-6',
+                num: '03',
                 slideIdx: 4,
                 tab: 'routing_protocols' as AppNavTab,
                 icon: GitFork,
@@ -674,7 +774,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               },
               {
                 span: 'lg:col-span-6',
-                num: '02',
+                num: '04',
                 slideIdx: 5,
                 tab: 'anssi_backup' as AppNavTab,
                 icon: HardDrive,
@@ -684,7 +784,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               },
               {
                 span: 'lg:col-span-4',
-                num: '03',
+                num: '05',
                 slideIdx: 6,
                 tab: 'cyber_insurance' as AppNavTab,
                 icon: ShieldCheck,
@@ -694,7 +794,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               },
               {
                 span: 'lg:col-span-4',
-                num: '04',
+                num: '06',
                 slideIdx: 7,
                 tab: 'full_circle_epc' as AppNavTab,
                 icon: RefreshCw,
@@ -704,33 +804,33 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               },
               {
                 span: 'lg:col-span-4',
-                num: '05',
+                num: '07',
                 slideIdx: 2,
                 tab: 'routing_protocols' as AppNavTab,
                 icon: Layers,
                 meta: 'Edge LSR · LSP Loss/Jitter · ZeroTrustBSD CE · SRv6 · QoS · DNSSEC',
                 title: 'MPLS L3VPN Edge LSR, ZeroTrustBSD CE & Multi-OS NetEng Lab',
-                desc: 'Real-time MPLS Edge LSR path loss & jitter telemetry, CIDR/VLSM, multi-tunnel MTU/MSS (WireGuard, IPsec, VXLAN, L2TPv3, MPLS, SRv6), DiffServ QoS/ECN shaper, and DNSSEC/DoT/DoH/DoQ Anycast—generating ready-to-copy OpenBSD PF, FreeBSD ipfw, Linux iproute2/nftables/tc, FRRouting & Unbound configs.',
+                desc: 'Real-time MPLS Edge LSR path loss & jitter telemetry, CIDR/VLSM, multi-tunnel MTU/MSS (WireGuard, IPsec, VXLAN, GENEVE, MPLS, SRv6), DiffServ QoS/ECN shaper, and DNSSEC/DoT/DoH/DoQ Anycast—generating ready-to-copy OpenBSD PF, FreeBSD ipfw, Linux iproute2/nftables/tc, FRRouting & Unbound configs.',
               },
               {
                 span: 'lg:col-span-6',
-                num: '06',
+                num: '08',
                 slideIdx: 1,
-                tab: 'threat_intel' as AppNavTab,
-                icon: Sparkles,
-                meta: 'BGP RTBH (65535:666) · OpenBSD PF · Pulsing Metrics · ArchiMate 3.1 XML & SVG',
-                title: '1-Click BGP RTBH + OpenBSD PF Blackholing & Exportable Visual Architecture Diagrams',
-                desc: 'Isolate originating ASNs directly in the Threat Intelligence feed with pulsing critical/high severity metrics, interactive ASN concentration charts, and one-click RFC 5635/7999 BGP RTBH (65535:666 -> Null0) plus OpenBSD pf table synthesis—with every live pipeline, radar, and topology diagram exportable to Open Group ArchiMate 3.1 XML (.archimate.xml) or standalone vector SVG.',
-              },
-              {
-                span: 'lg:col-span-6',
-                num: '07',
-                slideIdx: 2,
                 tab: 'pam_microseg_hub' as AppNavTab,
                 icon: Lock,
-                meta: 'CyberArk · WALLIX (ANSSI/BSI) · Illumio PCE v2 · VMware NSX-T 4.2 & Avi WAF 30.2',
-                title: 'Enterprise PAM, Microsegmentation & VMware NSX-T / Avi Closed-Loop Sync',
-                desc: 'Connect CyberArk Privilege Cloud/Conjur, ANSSI/BSI-certified WALLIX Bastion, and Illumio Core PCE v2 alongside bidirectional VMware NSX-T 4.2 DFW and NSX Advanced Load Balancer (Avi) policy synchronization, live Black Ops Secure Drop classification & ML-KEM-1024 key fingerprints, and ArchiMate/SVG architecture exports.',
+                meta: 'Thales Luna HSM 7 · ML-DSA-65 Cert Chain · Partition Zeroization Proof Modal',
+                title: 'Thales HSM-7 HA Cluster Health Rings, ML-DSA-65 Provenance & Partition Zeroization Inspector',
+                desc: 'Verify 4-tier NIST FIPS 204 ML-DSA-65 signing certificate chains, inspect live FIPS 140-3 Level 3 / NIST SP 800-88 partition zeroization logs with 0.000 residual entropy proofs, and run interactive key rotation & zeroization drills with pulsing multi-state health rings, TOGAF 10 ADM, ArchiMate 3.2, SVG, and GIF89a exports.',
+              },
+              {
+                span: 'lg:col-span-6',
+                num: '09',
+                slideIdx: 2,
+                tab: 'rbac_abac' as AppNavTab,
+                icon: ShieldCheck,
+                meta: 'RBAC / ABAC Governance · PAM / IAM Vault · Dassault OUTSCALE & EU Sovereign DCs',
+                title: 'Privilege-Tier RBAC/ABAC Governance, Four-Eyes PAM & EU Sovereign On-Premises Blueprints',
+                desc: 'Govern SOC analysts, Tier-3 leads, CISOs, and auditors with smooth role-switch animations, real-time privilege-escalation audit trails with CSV export, CyberArk/WALLIX JIT PAM sessions, and SecNumCloud 3.2 deployment blueprints for Dassault Systèmes OUTSCALE, OVHcloud, Equinix, and air-gapped vaults.',
               },
             ].map((card) => {
               const Icon = card.icon;
@@ -779,11 +879,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
         </section>
 
-        {/* Executive Briefing Video & Institutional Investor Thesis */}
+        {/* Executive Briefing Video & Live 60fps Technical Product Reel */}
         <LandingInvestorVideoSection
           onOpenInvestorRoom={() => onLaunchApp('billing')}
           onOpenRedTeam={() => onLaunchApp('red_team')}
           onOpenMatrixOfFlows={() => onLaunchApp('telemetry_matrix')}
+          onOpenHsmConsole={() => onLaunchApp('pam_microseg_hub')}
+          onOpenArchitecture={() => onLaunchApp('architecture')}
         />
 
         {/* CISO & C-Suite Executive Business Case, ROI Payback Calculator & Fast-Track Procurement */}
@@ -2902,6 +3004,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                         className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2.5 text-xs text-slate-100 focus:outline-none focus:border-cyan-500"
                       >
                         <option>Sovereign Cybersecurity &amp; PQC / QKD ZTNA Pilot</option>
+                        <option>+15,000 Multi-Tenant Firewall Fleet &amp; VXLAN / GENEVE Overlay Security</option>
+                        <option>Zero Trust Agents, Purdue IT/OT Microsegmentation &amp; Ransomware SOAR</option>
                         <option>1 GW Waterless (Zero-WUE) Turnkey AI Data Center EPC</option>
                         <option>3DS OUTSCALE / Scaleway / IONOS Cloud Alliance</option>
                         <option>Google Cloud / S3NS, Microsoft Azure / Bleu &amp; Oracle OCI EU</option>
@@ -2961,7 +3065,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-6">
-            <a href="#principal-architect" className="text-cyan-400 hover:text-cyan-300 font-medium transition-colors">
+            <a href="#architecture-diagrams" className="text-cyan-400 hover:text-cyan-300 font-medium transition-colors">
+              Architecture Diagrams
+            </a>
+            <a href="#principal-architect" className="hover:text-slate-200 transition-colors">
               Principal Architect CV
             </a>
             <a href="#architecture" className="hover:text-slate-200 transition-colors">

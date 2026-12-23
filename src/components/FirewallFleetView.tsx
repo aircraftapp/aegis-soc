@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useCallback, useDeferredValue } from 'react';
 import { 
   Shield, 
   Terminal, 
@@ -25,6 +25,7 @@ import {
   AlertOctagon,
   Network,
   Globe,
+  Building2,
 } from 'lucide-react';
 import { FirewallNode, FirewallType, EdrSensor, AdaptiveFirewallRule } from '../types/security';
 import { NsxControlPlanePanel, NsxFleetSyncSummary } from './NsxControlPlanePanel';
@@ -34,7 +35,30 @@ import { RpkiRouteMapRejectionRequest } from './RpkiHijackAlertCenter';
 import { FirewallRuleUsageChart, RuleSyncStatus } from './FirewallRuleUsageChart';
 import { OpenBsdCarpHaPanel } from './OpenBsdCarpHaPanel';
 import { Bsd2026FleetTemplatesPanel } from './Bsd2026FleetTemplatesPanel';
+import {
+  FirewallZoneMicrosegPanel,
+  ZoneMicrosegSummary,
+  ZoneSubnetFilter,
+} from './FirewallZoneMicrosegPanel';
+import { FirewallGeoOverlayIntelPanel } from './FirewallGeoOverlayIntelPanel';
+import { SecurityZoneFilterDropdown } from './SecurityZoneFilterDropdown';
+import { HyperscaleFleetCommandBar, CanaryRolloutState } from './HyperscaleFleetCommandBar';
+import { VirtualizedFirewallList } from './VirtualizedFirewallList';
+import {
+  INITIAL_TENANTS,
+  FLEET_REGIONS,
+  FleetRegionId,
+  TenantDefinition,
+  TenantAggregate,
+  FleetRegionAggregate,
+  HyperscaleFirewallRecord,
+  buildHyperscaleFirewallFleet,
+  buildNodesForProvisionedTenant,
+  hydrateHyperscaleNode,
+} from '../utils/hyperscaleFirewallFleet';
 import { useI18n } from '../i18n/translations';
+import { useAccessControl } from '../context/AccessControlContext';
+import type { PolicySecurityZone } from '../lib/accessControl';
 
 interface FirewallFleetViewProps {
   firewalls: FirewallNode[];
@@ -60,6 +84,12 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
   onRemoveRpkiRouteMapRejection,
 }) => {
   const { t } = useI18n();
+  const { activeSubject, evaluateAndLogAccess } = useAccessControl();
+  const [rbacDenialBanner, setRbacDenialBanner] = useState<{
+    action: string;
+    policyId: string;
+    reason: string;
+  } | null>(null);
   // View mode switcher: 'nodes' | 'asn_geofencing' | 'oss_ebpf_bsd' | 'bsd_2026_templates' | 'adaptive' | 'nsx'
   const [viewMode, setViewMode] = useState<
     'nodes' | 'asn_geofencing' | 'oss_ebpf_bsd' | 'bsd_2026_templates' | 'adaptive' | 'nsx'
@@ -69,6 +99,38 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
   const [newIpInput, setNewIpInput] = useState('198.51.100.187');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [cliOutput, setCliOutput] = useState<string | null>(null);
+  const [nodeMicrosegSummaries, setNodeMicrosegSummaries] = useState<
+    Record<string, ZoneMicrosegSummary>
+  >({});
+  const [cardSecurityZoneFilter, setCardSecurityZoneFilter] =
+    useState<ZoneSubnetFilter>('IT_CAMPUS');
+  const [cardZoneCounts, setCardZoneCounts] = useState<{
+    total: number;
+    IT_CAMPUS: number;
+    DMZ: number;
+    OT_SUBNETS: number;
+  }>({ total: 10, IT_CAMPUS: 3, DMZ: 4, OT_SUBNETS: 3 });
+
+  // Multi-Tenant Hyperscale Control Plane (+15,000 Firewalls) State
+  const [isHyperscaleMode, setIsHyperscaleMode] = useState<boolean>(true);
+  const [tenants, setTenants] = useState<TenantDefinition[]>(INITIAL_TENANTS);
+  const [customTenantRecords, setCustomTenantRecords] = useState<HyperscaleFirewallRecord[]>([]);
+  const [selectedTenantId, setSelectedTenantId] = useState<string | 'ALL'>('ALL');
+  const [selectedRegion, setSelectedRegion] = useState<FleetRegionId | 'ALL'>('ALL');
+  const [healthFilter, setHealthFilter] = useState<'all' | 'drift' | 'degraded' | 'enforcing'>('all');
+  const [syncedTenantTimestamps, setSyncedTenantTimestamps] = useState<Record<string, string>>({});
+  const [hyperscaleTableOverrides, setHyperscaleTableOverrides] = useState<
+    Record<string, { added: Record<string, string[]>; removed: Record<string, string[]> }>
+  >({});
+  const rolloutTimersRef = useRef<number[]>([]);
+  const [rolloutState, setRolloutState] = useState<CanaryRolloutState>({
+    phase: 'idle',
+    progressPct: 0,
+    syncedNodesCount: 0,
+    targetNodesCount: 15000,
+    activeWaveLabel: 'Ready',
+    tenantScopeLabel: 'All Tenants (Global)',
+  });
 
   // Per-node firewall rule synchronization status (drives smooth CSS transition badges)
   const syncTimersRef = useRef<Record<string, number>>({});
@@ -112,6 +174,9 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
   useEffect(() => {
     return () => {
       Object.values(syncTimersRef.current).forEach((timerId) => {
+        window.clearTimeout(timerId);
+      });
+      rolloutTimersRef.current.forEach((timerId) => {
         window.clearTimeout(timerId);
       });
     };
@@ -221,11 +286,18 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
     triggerNsxAndAviSync();
   }, [firewalls, triggerNodeRuleSync, triggerNsxAndAviSync]);
 
+  const isCanaryRollingOut =
+    rolloutState.phase === 'wave1_canary' ||
+    rolloutState.phase === 'wave2_early' ||
+    rolloutState.phase === 'wave3_regional' ||
+    rolloutState.phase === 'wave4_global';
+
   const isAnyNodeSyncing = useMemo(
     () =>
+      isCanaryRollingOut ||
       Object.values(nodeSyncStates).some((s) => s.state === 'syncing') ||
       nsxAviSyncState.status === 'syncing',
-    [nodeSyncStates, nsxAviSyncState.status]
+    [isCanaryRollingOut, nodeSyncStates, nsxAviSyncState.status]
   );
 
   // Simulated local sensor overrides for testing EDR anomaly spikes
@@ -404,30 +476,524 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
 
   const triggeredCount = evaluatedRules.filter(r => r.isTriggered).length;
 
-  const activeFw = firewalls.find(f => f.id === selectedFwId) || firewalls[0];
+  // Hyperscale Multi-Tenant Fleet Engine (+15,000 Firewalls across Isolated VRFs/VNIs)
+  const baseHyperscaleRecords = useMemo(
+    () => buildHyperscaleFirewallFleet(firewalls, 15000, INITIAL_TENANTS),
+    [firewalls]
+  );
 
-  const filteredFws = firewalls.filter(f => {
-    const matchesType = filterType === 'all' 
-      ? true 
-      : filterType === 'sovereign_eu'
-        ? ['stormshield_sns', 'opnsense', 'cilium_tetragon'].includes(f.type)
-        : filterType === 'nsx_sdn'
-          ? ['vmware_nsxt', 'vmware_nsx_advanced'].includes(f.type)
-          : filterType === 'commercial' 
-            ? ['palo_alto', 'fortinet', 'cisco_firepower', 'checkpoint_quantum'].includes(f.type)
-            : f.type === filterType;
-    const query = searchTerm.trim().toLowerCase();
-    const platformLabel = f.type.replace(/_/g, ' ').toLowerCase();
-    const matchesSearch =
-      !query ||
-      f.name.toLowerCase().includes(query) ||
-      f.type.toLowerCase().includes(query) ||
-      platformLabel.includes(query) ||
-      f.osVersion.toLowerCase().includes(query) ||
-      f.ip.toLowerCase().includes(query) ||
-      f.location.toLowerCase().includes(query);
-    return matchesType && matchesSearch;
-  });
+  const coreOnlyRecords = useMemo(
+    () => buildHyperscaleFirewallFleet(firewalls, 0, INITIAL_TENANTS),
+    [firewalls]
+  );
+
+  const allFleetRecords = useMemo(
+    () => (isHyperscaleMode ? [...baseHyperscaleRecords, ...customTenantRecords] : coreOnlyRecords),
+    [isHyperscaleMode, baseHyperscaleRecords, customTenantRecords, coreOnlyRecords]
+  );
+
+  const getSyncMeta = useCallback(
+    (rec: HyperscaleFirewallRecord) => {
+      const explicit = nodeSyncStates[rec.id];
+      if (explicit) {
+        if (explicit.state === 'drift') {
+          const tenantStamp = syncedTenantTimestamps['ALL'] || syncedTenantTimestamps[rec.tenantId];
+          if (tenantStamp) {
+            return {
+              state: 'synced' as RuleSyncStatus,
+              lastSyncedAt: tenantStamp,
+              latencyMs: explicit.latencyMs,
+            };
+          }
+        }
+        return explicit;
+      }
+
+      const tenantStamp = syncedTenantTimestamps['ALL'] || syncedTenantTimestamps[rec.tenantId];
+      if (tenantStamp) {
+        return {
+          state: 'synced' as RuleSyncStatus,
+          lastSyncedAt: tenantStamp,
+          latencyMs: Math.max(1, Math.round(rec.latencyMs * 2.1)),
+        };
+      }
+
+      return {
+        state: rec.initialSyncState,
+        lastSyncedAt: rec.initialSyncState === 'drift' ? '14m ago' : 'Just synced',
+        latencyMs: Math.max(1, Math.round(rec.latencyMs * 2.1)),
+      };
+    },
+    [nodeSyncStates, syncedTenantTimestamps]
+  );
+
+  // Per-Tenant Multi-Tenancy Aggregations (single O(N) pass)
+  const tenantAggregates = useMemo<TenantAggregate[]>(() => {
+    const map = new Map<string, TenantAggregate>();
+    tenants.forEach((tenant) => {
+      map.set(tenant.id, {
+        tenant,
+        total: 0,
+        enforcing: 0,
+        degraded: 0,
+        drift: 0,
+        throughputGbps: 0,
+      });
+    });
+
+    for (let i = 0; i < allFleetRecords.length; i++) {
+      const rec = allFleetRecords[i];
+      const bucket = map.get(rec.tenantId);
+      if (!bucket) continue;
+      bucket.total += 1;
+      if (rec.status === 'enforcing') bucket.enforcing += 1;
+      if (rec.status === 'degraded') bucket.degraded += 1;
+      if (getSyncMeta(rec).state === 'drift') bucket.drift += 1;
+      bucket.throughputGbps += rec.throughputMbps / 1000;
+    }
+
+    return Array.from(map.values());
+  }, [allFleetRecords, tenants, getSyncMeta]);
+
+  const tenantScopedRecords = useMemo(() => {
+    if (selectedTenantId === 'ALL') return allFleetRecords;
+    return allFleetRecords.filter((rec) => rec.tenantId === selectedTenantId);
+  }, [allFleetRecords, selectedTenantId]);
+
+  // Scoped KPIs & 6-Region Sharding Summary (single O(N) pass)
+  const {
+    enforcingCount,
+    degradedCount,
+    driftCount,
+    aggregateBlockedToday,
+    aggregateThroughputTbps,
+    regionAggregates,
+  } = useMemo(() => {
+    let enforcing = 0;
+    let degraded = 0;
+    let drift = 0;
+    let blockedTotal = 0;
+    let throughputMbpsTotal = 0;
+
+    const regMap = new Map<FleetRegionId, FleetRegionAggregate>();
+    FLEET_REGIONS.forEach((r) => {
+      regMap.set(r.id, {
+        region: r.id,
+        label: r.label,
+        total: 0,
+        enforcing: 0,
+        degraded: 0,
+        drift: 0,
+      });
+    });
+
+    for (let i = 0; i < tenantScopedRecords.length; i++) {
+      const rec = tenantScopedRecords[i];
+      const syncState = getSyncMeta(rec).state;
+      if (rec.status === 'enforcing') enforcing += 1;
+      if (rec.status === 'degraded') degraded += 1;
+      if (syncState === 'drift') drift += 1;
+      blockedTotal += rec.blockedToday;
+      throughputMbpsTotal += rec.throughputMbps;
+
+      const reg = regMap.get(rec.region);
+      if (reg) {
+        reg.total += 1;
+        if (rec.status === 'enforcing') reg.enforcing += 1;
+        if (rec.status === 'degraded') reg.degraded += 1;
+        if (syncState === 'drift') reg.drift += 1;
+      }
+    }
+
+    return {
+      enforcingCount: enforcing,
+      degradedCount: degraded,
+      driftCount: drift,
+      aggregateBlockedToday: blockedTotal,
+      aggregateThroughputTbps: throughputMbpsTotal / 1_000_000,
+      regionAggregates: Array.from(regMap.values()),
+    };
+  }, [tenantScopedRecords, getSyncMeta]);
+
+  const deferredSearchTerm = useDeferredValue(searchTerm);
+
+  const filteredRecords = useMemo(() => {
+    const query = deferredSearchTerm.trim().toLowerCase();
+    return tenantScopedRecords.filter((rec) => {
+      if (selectedRegion !== 'ALL' && rec.region !== selectedRegion) return false;
+      if (healthFilter === 'degraded' && rec.status !== 'degraded') return false;
+      if (healthFilter === 'enforcing' && rec.status !== 'enforcing') return false;
+      if (healthFilter === 'drift' && getSyncMeta(rec).state !== 'drift') return false;
+
+      if (filterType !== 'all') {
+        if (filterType === 'sovereign_eu') {
+          if (
+            rec.type !== 'stormshield_sns' &&
+            rec.type !== 'opnsense' &&
+            rec.type !== 'cilium_tetragon'
+          ) {
+            return false;
+          }
+        } else if (filterType === 'nsx_sdn') {
+          if (rec.type !== 'vmware_nsxt' && rec.type !== 'vmware_nsx_advanced') {
+            return false;
+          }
+        } else if (filterType === 'commercial') {
+          if (
+            rec.type !== 'palo_alto' &&
+            rec.type !== 'fortinet' &&
+            rec.type !== 'cisco_firepower' &&
+            rec.type !== 'checkpoint_quantum'
+          ) {
+            return false;
+          }
+        } else if (rec.type !== filterType) {
+          return false;
+        }
+      }
+
+      if (query && !rec.searchIndex.includes(query)) return false;
+      return true;
+    });
+  }, [tenantScopedRecords, selectedRegion, healthFilter, filterType, deferredSearchTerm, getSyncMeta]);
+
+  const activeRecord = useMemo(() => {
+    if (selectedFwId) {
+      const scopedExact = tenantScopedRecords.find((r) => r.id === selectedFwId);
+      if (scopedExact) return scopedExact;
+    }
+    return filteredRecords[0] || tenantScopedRecords[0] || allFleetRecords[0];
+  }, [tenantScopedRecords, filteredRecords, allFleetRecords, selectedFwId]);
+
+  const activeFw = useMemo<FirewallNode>(() => {
+    if (activeRecord?.isCoreNode) {
+      const coreMatch = firewalls.find((f) => f.id === activeRecord.id);
+      if (coreMatch) return coreMatch;
+    }
+    if (activeRecord) {
+      const hydrated = hydrateHyperscaleNode(activeRecord);
+      const override = hyperscaleTableOverrides[activeRecord.id];
+      if (!override) return hydrated;
+      return {
+        ...hydrated,
+        activeDynamicTables: hydrated.activeDynamicTables.map((tbl) => {
+          const added = override.added[tbl.tableName] || [];
+          const removed = new Set(override.removed[tbl.tableName] || []);
+          const mergedSamples = [...added, ...tbl.sampleEntries].filter((ip) => !removed.has(ip));
+          return {
+            ...tbl,
+            entryCount: Math.max(0, tbl.entryCount + added.length - removed.size),
+            sampleEntries: mergedSamples,
+          };
+        }),
+      };
+    }
+    return firewalls[0];
+  }, [activeRecord, firewalls, hyperscaleTableOverrides]);
+
+  const handleInjectActiveNodeIp = useCallback(
+    (fwId: string, tableName: string, ip: string) => {
+      const trimmed = ip.trim();
+      if (!trimmed) return;
+      const targetZone: PolicySecurityZone =
+        cardSecurityZoneFilter === 'ALL' ? 'IT_CAMPUS' : cardSecurityZoneFilter;
+      const pdp = evaluateAndLogAccess('firewall:kernel_block', {
+        resourceType: 'firewall',
+        resourceId: fwId,
+        tenantId: selectedTenantId === 'ALL' ? 'TENANT-EU-BANK-01' : selectedTenantId,
+        securityZone: targetZone,
+        classification: targetZone === 'OT_SUBNETS' ? 'SECRET' : 'CONFIDENTIAL',
+        criticality: targetZone === 'OT_SUBNETS' ? 'TIER0_CRITICAL' : 'HIGH',
+      });
+      if (pdp.decision === 'DENY') {
+        setRbacDenialBanner({
+          action: 'firewall:kernel_block',
+          policyId: pdp.matchedDenyPolicies[0] || 'RBAC-DENY',
+          reason: pdp.reason,
+        });
+        return;
+      }
+      setRbacDenialBanner(null);
+
+      if (firewalls.some((f) => f.id === fwId)) {
+        onInjectIpToTable(fwId, tableName, trimmed);
+      } else {
+        setHyperscaleTableOverrides((prev) => {
+          const cur = prev[fwId] ?? { added: {}, removed: {} };
+          const prevAdded = cur.added[tableName] ?? [];
+          const prevRemoved = (cur.removed[tableName] ?? []).filter((entry) => entry !== trimmed);
+          if (prevAdded.includes(trimmed)) return prev;
+          return {
+            ...prev,
+            [fwId]: {
+              added: { ...cur.added, [tableName]: [trimmed, ...prevAdded] },
+              removed: { ...cur.removed, [tableName]: prevRemoved },
+            },
+          };
+        });
+      }
+      triggerNodeRuleSync(fwId);
+    },
+    [
+      cardSecurityZoneFilter,
+      evaluateAndLogAccess,
+      firewalls,
+      onInjectIpToTable,
+      selectedTenantId,
+      triggerNodeRuleSync,
+    ]
+  );
+
+  const handleRemoveActiveNodeIp = useCallback(
+    (fwId: string, tableName: string, ip: string) => {
+      const targetZone: PolicySecurityZone =
+        cardSecurityZoneFilter === 'ALL' ? 'IT_CAMPUS' : cardSecurityZoneFilter;
+      const pdp = evaluateAndLogAccess('firewall:mutate_rules', {
+        resourceType: 'firewall',
+        resourceId: fwId,
+        tenantId: selectedTenantId === 'ALL' ? 'TENANT-EU-BANK-01' : selectedTenantId,
+        securityZone: targetZone,
+        classification: targetZone === 'OT_SUBNETS' ? 'SECRET' : 'CONFIDENTIAL',
+        criticality: targetZone === 'OT_SUBNETS' ? 'TIER0_CRITICAL' : 'HIGH',
+      });
+      if (pdp.decision === 'DENY') {
+        setRbacDenialBanner({
+          action: 'firewall:mutate_rules',
+          policyId: pdp.matchedDenyPolicies[0] || 'RBAC-DENY',
+          reason: pdp.reason,
+        });
+        return;
+      }
+      setRbacDenialBanner(null);
+
+      if (firewalls.some((f) => f.id === fwId)) {
+        onRemoveIpFromTable(fwId, tableName, ip);
+      } else {
+        setHyperscaleTableOverrides((prev) => {
+          const cur = prev[fwId] ?? { added: {}, removed: {} };
+          const prevAdded = (cur.added[tableName] ?? []).filter((entry) => entry !== ip);
+          const prevRemoved = cur.removed[tableName] ?? [];
+          return {
+            ...prev,
+            [fwId]: {
+              added: { ...cur.added, [tableName]: prevAdded },
+              removed: {
+                ...cur.removed,
+                [tableName]: prevRemoved.includes(ip) ? prevRemoved : [...prevRemoved, ip],
+              },
+            },
+          };
+        });
+      }
+      triggerNodeRuleSync(fwId);
+    },
+    [
+      cardSecurityZoneFilter,
+      evaluateAndLogAccess,
+      firewalls,
+      onRemoveIpFromTable,
+      selectedTenantId,
+      triggerNodeRuleSync,
+    ]
+  );
+
+  const startCanaryRollout = useCallback(() => {
+    const pdp = evaluateAndLogAccess('firewall:mutate_rules', {
+      resourceType: 'firewall',
+      tenantId: selectedTenantId === 'ALL' ? 'ALL' : selectedTenantId,
+      securityZone: 'GLOBAL',
+      classification: 'CONFIDENTIAL',
+      criticality: 'HIGH',
+    });
+    if (pdp.decision === 'DENY') {
+      setRbacDenialBanner({
+        action: 'firewall:mutate_rules',
+        policyId: pdp.matchedDenyPolicies[0] || 'RBAC-DENY',
+        reason: pdp.reason,
+      });
+      return;
+    }
+    setRbacDenialBanner(null);
+
+    rolloutTimersRef.current.forEach((id) => window.clearTimeout(id));
+    rolloutTimersRef.current = [];
+
+    const scopeTenant =
+      selectedTenantId === 'ALL'
+        ? null
+        : tenants.find((t) => t.id === selectedTenantId) ?? null;
+    const scopeLabel = scopeTenant
+      ? `${scopeTenant.shortCode} · ${scopeTenant.vrfId}`
+      : 'All Tenants (Global MSSP)';
+    const targetCount = tenantScopedRecords.length;
+
+    const waves: Array<{
+      delayMs: number;
+      phase: CanaryRolloutState['phase'];
+      pct: number;
+      label: string;
+    }> = [
+      { delayMs: 0, phase: 'wave1_canary', pct: 1, label: 'Wave 1 · 1% Canary Health Gate' },
+      { delayMs: 680, phase: 'wave2_early', pct: 10, label: 'Wave 2 · 10% Early Adopters (Zero-Drop Verified)' },
+      { delayMs: 1420, phase: 'wave3_regional', pct: 45, label: 'Wave 3 · 45% Regional Shard Replication' },
+      { delayMs: 2220, phase: 'wave4_global', pct: 92, label: 'Wave 4 · 100% Fleet Convergence' },
+    ];
+
+    waves.forEach((w) => {
+      const tid = window.setTimeout(() => {
+        setRolloutState({
+          phase: w.phase,
+          progressPct: w.pct,
+          syncedNodesCount: Math.max(1, Math.round((targetCount * w.pct) / 100)),
+          targetNodesCount: targetCount,
+          activeWaveLabel: w.label,
+          tenantScopeLabel: scopeLabel,
+        });
+      }, w.delayMs);
+      rolloutTimersRef.current.push(tid);
+    });
+
+    const doneTid = window.setTimeout(() => {
+      const utcStamp = new Date().toISOString().slice(11, 19) + 'Z';
+      setSyncedTenantTimestamps((prev) => ({
+        ...prev,
+        [selectedTenantId]: utcStamp,
+      }));
+      setRolloutState({
+        phase: 'completed',
+        progressPct: 100,
+        syncedNodesCount: targetCount,
+        targetNodesCount: targetCount,
+        activeWaveLabel: `Converged at ${utcStamp} (0 Packet Drops)`,
+        tenantScopeLabel: scopeLabel,
+      });
+      triggerNsxAndAviSync();
+      setCliOutput(
+        `[HYPERSCALE 4-WAVE CANARY ROLLOUT COMPLETE · ${utcStamp}]\n` +
+          `Tenant Scope: ${scopeLabel}${scopeTenant ? ` (VXLAN VNI ${scopeTenant.vni} · ${scopeTenant.spiffeTrustDomain})` : ''}\n` +
+          `Converged Nodes: ${targetCount.toLocaleString()} firewalls (Wave 1 1% -> Wave 2 10% -> Wave 3 45% -> Wave 4 100%)\n` +
+          `Policy Drift Remaining: 0 nodes · Cross-Tenant VRF Isolation: VERIFIED (Strict EVPN Route-Target Enforcement)`
+      );
+      rolloutTimersRef.current = [];
+    }, 3000);
+    rolloutTimersRef.current.push(doneTid);
+  }, [evaluateAndLogAccess, selectedTenantId, tenants, tenantScopedRecords.length, triggerNsxAndAviSync]);
+
+  const haltCanaryRollout = useCallback(() => {
+    rolloutTimersRef.current.forEach((id) => window.clearTimeout(id));
+    rolloutTimersRef.current = [];
+    setRolloutState((prev) => ({
+      ...prev,
+      phase: 'halted',
+      activeWaveLabel: 'Emergency Halt — Circuit Breaker Engaged (Remaining Waves Paused)',
+    }));
+    setCliOutput(
+      `[CANARY CIRCUIT BREAKER ENGAGED · ${new Date().toISOString().slice(11, 19)}Z]\n` +
+        `Remaining rollout waves halted immediately. Already-converged shard nodes remain pinned to last signed policy bundle.`
+    );
+  }, []);
+
+  const handleProvisionTenant = useCallback(
+    (newTenant: TenantDefinition, initialNodeCount: number) => {
+      const newNodes = buildNodesForProvisionedTenant(
+        newTenant,
+        initialNodeCount,
+        15000 + customTenantRecords.length
+      );
+      setTenants((prev) => [...prev, newTenant]);
+      setCustomTenantRecords((prev) => [...prev, ...newNodes]);
+      setIsHyperscaleMode(true);
+      setSelectedTenantId(newTenant.id);
+      setSelectedRegion('ALL');
+      setHealthFilter('all');
+      setFilterType('all');
+      if (newNodes[0]) {
+        onSelectFw(newNodes[0].id);
+      }
+      setCliOutput(
+        `[MULTI-TENANT SHARD PROVISIONED · ${new Date().toISOString().slice(11, 19)}Z]\n` +
+          `Tenant: ${newTenant.name} (${newTenant.shortCode})\n` +
+          `Isolation Boundary: ${newTenant.vrfId} · VXLAN VNI ${newTenant.vni} · ${newTenant.spiffeTrustDomain}\n` +
+          `Compliance Profile: ${newTenant.complianceRegime}\n` +
+          `Deployed Nodes: ${initialNodeCount.toLocaleString()} Zero-Trust Firewalls online & enforcing across 6 regions.`
+      );
+    },
+    [customTenantRecords.length, onSelectFw]
+  );
+
+  const handleExportFleetDriftCsv = useCallback(() => {
+    const driftSubset = filteredRecords.filter(
+      (r) => getSyncMeta(r).state === 'drift' || r.status === 'degraded'
+    );
+    const exportRows = driftSubset.length > 0 ? driftSubset : filteredRecords;
+    const csvCell = (val: string | number) => {
+      const raw = String(val ?? '');
+      const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
+    const header = [
+      'Node ID',
+      'Firewall Name',
+      'Tenant Code',
+      'Tenant Name',
+      'VRF ID',
+      'VXLAN VNI',
+      'Region',
+      'Security Zone',
+      'Platform',
+      'OS Version',
+      'IP Address',
+      'Status',
+      'Rule Sync State',
+      'CPU %',
+      'Blocked Pkts Today',
+    ];
+    const lines = [
+      header.map(csvCell).join(','),
+      ...exportRows.map((rec) =>
+        [
+          rec.id,
+          rec.name,
+          rec.tenantShortCode,
+          rec.tenantName,
+          rec.vrfId,
+          rec.vni,
+          rec.region,
+          rec.securityZone,
+          rec.type,
+          rec.osVersion,
+          rec.ip,
+          rec.status,
+          getSyncMeta(rec).state,
+          rec.cpuUsage,
+          rec.blockedToday,
+        ]
+          .map(csvCell)
+          .join(',')
+      ),
+    ];
+    const blob = new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const tenantTag =
+      selectedTenantId === 'ALL'
+        ? 'all-tenants'
+        : (tenants.find((t) => t.id === selectedTenantId)?.shortCode || 'tenant').toLowerCase();
+    a.href = url;
+    a.download = `aegiscore-fleet-${tenantTag}-${exportRows.length}-nodes.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }, [filteredRecords, getSyncMeta, selectedTenantId, tenants]);
+
+  const activeNodeEffectiveSyncStates = useMemo(() => {
+    if (!activeRecord) return nodeSyncStates;
+    return {
+      ...nodeSyncStates,
+      [activeRecord.id]: getSyncMeta(activeRecord),
+    };
+  }, [activeRecord, nodeSyncStates, getSyncMeta]);
 
   const handleCopy = (text: string, key: string) => {
     navigator.clipboard.writeText(text);
@@ -1066,8 +1632,42 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
           }}
         />
       ) : (
-        /* STANDARD FLEET NODES & TABLES VIEW */
+        /* STANDARD & HYPERSCALE MULTI-TENANT FLEET NODES & TABLES VIEW */
         <>
+          {/* Multi-Tenant +15,000 Firewall Hyperscale Control Plane */}
+          <HyperscaleFleetCommandBar
+            isHyperscaleMode={isHyperscaleMode}
+            onToggleHyperscaleMode={(enabled) => {
+              setIsHyperscaleMode(enabled);
+              setSelectedRegion('ALL');
+              setHealthFilter('all');
+            }}
+            coreCount={firewalls.length}
+            globalFleetCount={allFleetRecords.length}
+            scopedFleetCount={tenantScopedRecords.length}
+            enforcingCount={enforcingCount}
+            degradedCount={degradedCount}
+            driftCount={driftCount}
+            aggregateBlockedToday={aggregateBlockedToday}
+            aggregateThroughputTbps={aggregateThroughputTbps}
+            tenantAggregates={tenantAggregates}
+            selectedTenantId={selectedTenantId}
+            onSelectTenant={(tid) => {
+              setSelectedTenantId(tid);
+              setSelectedRegion('ALL');
+            }}
+            onProvisionTenant={handleProvisionTenant}
+            regionAggregates={regionAggregates}
+            selectedRegion={selectedRegion}
+            onSelectRegion={setSelectedRegion}
+            healthFilter={healthFilter}
+            onSelectHealthFilter={setHealthFilter}
+            rolloutState={rolloutState}
+            onStartCanaryRollout={startCanaryRollout}
+            onHaltCanaryRollout={haltCanaryRollout}
+            onExportFleetDriftCsv={handleExportFleetDriftCsv}
+          />
+
           {/* Filter Tabs and Search Bar */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-slate-900 border border-slate-800 rounded-xl p-2.5">
             <div className="flex flex-wrap items-center gap-1">
@@ -1080,7 +1680,7 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
                     : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
                 }`}
               >
-                All Platforms ({firewalls.length})
+                All Platforms ({tenantScopedRecords.length.toLocaleString()})
               </button>
               <button
                 type="button"
@@ -1155,8 +1755,8 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
-                  aria-label="Filter active firewall fleet nodes by name, platform, or IP address"
-                  placeholder="Search by name, platform, or IP..."
+                  aria-label="Filter active firewall fleet nodes by name, tenant, VRF, platform, region, or IP address"
+                  placeholder="Search 15,000+ nodes by name, tenant, VRF, IP, or region..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-9 pr-8 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500/70 transition-colors"
@@ -1173,16 +1773,28 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
                 )}
               </div>
               <span className="hidden xl:inline text-[11px] font-mono text-slate-400 tabular-nums whitespace-nowrap">
-                {filteredFws.length}/{firewalls.length}
+                {filteredRecords.length.toLocaleString()}/{tenantScopedRecords.length.toLocaleString()}
               </span>
               <button
                 type="button"
-                onClick={triggerFleetRuleSync}
+                onClick={isHyperscaleMode ? startCanaryRollout : triggerFleetRuleSync}
                 className="px-3 py-1.5 text-xs font-medium text-cyan-300 bg-slate-950 hover:bg-slate-800 border border-slate-700 hover:border-cyan-600/60 rounded-lg inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                title="Re-synchronize firewall rule policies across all fleet nodes"
+                title={
+                  isHyperscaleMode
+                    ? 'Launch safe 4-wave canary rollout across scoped multi-tenant fleet'
+                    : 'Re-synchronize firewall rule policies across all fleet nodes'
+                }
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isAnyNodeSyncing ? 'animate-spin text-cyan-400' : ''}`} />
-                <span>{isAnyNodeSyncing ? 'Syncing Fleet…' : 'Sync All Rules'}</span>
+                <span>
+                  {isCanaryRollingOut
+                    ? `Canary ${rolloutState.progressPct}%…`
+                    : isAnyNodeSyncing
+                      ? 'Syncing Fleet…'
+                      : isHyperscaleMode
+                        ? '4-Wave Canary Sync'
+                        : 'Sync All Rules'}
+                </span>
               </button>
             </div>
           </div>
@@ -1268,148 +1880,129 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
             </div>
           </div>
 
-          {/* Main Grid: Left List + Right Detailed Workspace */}
+          {/* Main Grid: Left Virtualized Multi-Tenant List + Right Detailed Workspace */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            {/* Left Column: Firewall Cards */}
+            {/* Left Column: 60 FPS Virtualized Multi-Tenant Firewall Cards */}
             <div className="lg:col-span-5 space-y-3">
-              {filteredFws.length === 0 ? (
+              {filteredRecords.length === 0 ? (
                 <div className="p-6 rounded-xl bg-slate-900 border border-slate-800 text-center space-y-2">
                   <div className="text-sm font-semibold text-slate-200">
-                    No firewall nodes match your filter
+                    No firewall nodes match your active tenant, region, or search filter
                   </div>
                   <p className="text-xs text-slate-400">
-                    Search by node name, platform (OpenBSD PF, FreeBSD IPFW, Linux nftables, NSX, Palo Alto), or IP address.
+                    Search by node name, tenant code, VRF ID, platform, region, or IP address.
                   </p>
                   <button
                     type="button"
                     onClick={() => {
                       setSearchTerm('');
                       setFilterType('all');
+                      setSelectedTenantId('ALL');
+                      setSelectedRegion('ALL');
+                      setHealthFilter('all');
                     }}
                     className="mt-1 px-3 py-1.5 text-xs font-medium text-cyan-300 bg-slate-950 hover:bg-slate-800 border border-slate-700 rounded-lg transition-colors cursor-pointer"
                   >
-                    Reset Search &amp; Platform Filters
+                    Reset Tenant, Region &amp; Search Filters
                   </button>
                 </div>
-              ) : filteredFws.map((fw) => {
-                const isSelected = fw.id === activeFw.id;
-                const syncMeta = nodeSyncStates[fw.id] ?? {
-                  state: 'synced' as RuleSyncStatus,
-                  lastSyncedAt: 'Just synced',
-                  latencyMs: 3,
-                };
-                return (
-                  <div
-                    key={fw.id}
-                    onClick={() => onSelectFw(fw.id)}
-                    className={`fw-fleet-card p-4 rounded-xl border cursor-pointer ${
-                      isSelected
-                        ? 'bg-slate-850 border-cyan-500/80 shadow-md shadow-cyan-950/25'
-                        : 'bg-slate-900/85 border-slate-800 hover:bg-slate-900'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="space-y-1 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span
-                            className={`w-2 h-2 rounded-full shrink-0 ${
-                              fw.status === 'enforcing'
-                                ? 'bg-emerald-400 conn-indicator-nominal'
-                                : fw.status === 'monitoring'
-                                  ? 'bg-cyan-400 conn-indicator-cyan'
-                                  : 'bg-amber-400 conn-indicator-warning'
-                            }`}
-                            title={`Link status: ${fw.status}`}
-                          />
-                          <span className="font-bold text-sm text-slate-100 truncate">{fw.name}</span>
-                          <button
-                            key={`${fw.id}-badge-${syncMeta.state}`}
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              triggerNodeRuleSync(fw.id);
-                            }}
-                            title={`Rule Sync: ${syncMeta.state.toUpperCase()} (${syncMeta.lastSyncedAt}) — click to re-sync`}
-                            className={`fw-sync-badge inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[10px] font-mono font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
-                              syncMeta.state === 'syncing'
-                                ? 'fw-sync-badge-syncing bg-cyan-950/70 text-cyan-300 border-cyan-700'
-                                : syncMeta.state === 'drift'
-                                  ? 'fw-sync-badge-drift bg-amber-950/60 text-amber-300 border-amber-700'
-                                  : 'fw-sync-badge-synced bg-emerald-950/60 text-emerald-300 border-emerald-800'
-                            }`}
-                          >
-                            {syncMeta.state === 'syncing' ? (
-                              <RefreshCw className="w-2.5 h-2.5 animate-spin" />
-                            ) : syncMeta.state === 'drift' ? (
-                              <AlertTriangle className="w-2.5 h-2.5" />
-                            ) : (
-                              <CheckCircle2 className="w-2.5 h-2.5" />
-                            )}
-                            <span>
-                              {syncMeta.state === 'syncing'
-                                ? 'Syncing…'
-                                : syncMeta.state === 'drift'
-                                  ? 'Policy Drift'
-                                  : 'Rules Synced'}
-                            </span>
-                          </button>
-                        </div>
-                        <div className="text-xs font-mono text-slate-400 flex items-center gap-2">
-                          <span>{fw.ip}</span>
-                          <span>·</span>
-                          <span className="truncate">{fw.location}</span>
-                        </div>
-                      </div>
-
-                      <div className="text-right shrink-0">
-                        <span className="text-[11px] font-mono font-semibold text-cyan-300">
-                          {fw.type.replace(/_/g, ' ').toUpperCase()}
-                        </span>
-                        <div className="text-[11px] font-mono text-slate-400 mt-0.5 tabular-nums">
-                          {fw.osVersion}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-slate-800/80 text-xs font-mono">
-                      <div>
-                        <span className="text-[10px] text-slate-500 block">CPU LOAD</span>
-                        <span className="font-semibold text-slate-200 tabular-nums">{fw.cpuUsage}%</span>
-                      </div>
-                      <div>
-                        <span className="text-[10px] text-slate-500 block">BLOCKED PKTS</span>
-                        <span className="font-semibold text-cyan-400 tabular-nums">{fw.blockedToday.toLocaleString()}</span>
-                      </div>
-                      <div>
-                        <span className="text-[10px] text-slate-500 block">LAST SYNC</span>
-                        <span className="font-semibold text-slate-300 tabular-nums">{syncMeta.lastSyncedAt}</span>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
+              ) : (
+                <VirtualizedFirewallList
+                  items={filteredRecords}
+                  selectedFwId={activeFw.id}
+                  onSelectFw={(rec) => onSelectFw(rec.id)}
+                  getSyncMeta={getSyncMeta}
+                  onSyncNode={triggerNodeRuleSync}
+                  nodeMicrosegSummaries={nodeMicrosegSummaries}
+                  isHyperscaleMode={isHyperscaleMode}
+                />
+              )}
             </div>
 
             {/* Right Column: Active Node Deep Dive & Dynamic Table Management */}
-            <div className="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-5">
+            <div className="firewall-card-container lg:col-span-7 bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-5">
+              {rbacDenialBanner && (
+                <div
+                  role="alert"
+                  className="p-3.5 rounded-xl bg-rose-950/60 border border-rose-500/50 text-rose-200 text-xs flex items-start justify-between gap-3"
+                >
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <Lock className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="font-mono font-bold text-rose-100">
+                        RBAC / ABAC Policy Blocked ({rbacDenialBanner.policyId}) · Action:{' '}
+                        {rbacDenialBanner.action}
+                      </div>
+                      <div className="text-rose-200/90">{rbacDenialBanner.reason}</div>
+                      <div className="text-[11px] font-mono text-rose-300/80">
+                        Active Persona: {activeSubject.role} · Clearance:{' '}
+                        {activeSubject.clearanceLevel} · TPM Trust: {activeSubject.deviceTrustScore}
+                        /100
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setRbacDenialBanner(null)}
+                    className="text-rose-300 hover:text-white shrink-0 cursor-pointer"
+                    aria-label="Dismiss policy denial alert"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
               {(() => {
-                const activeSync = nodeSyncStates[activeFw.id] ?? {
-                  state: 'synced' as RuleSyncStatus,
-                  lastSyncedAt: 'Just synced',
-                  latencyMs: 3,
-                };
+                const activeSync = activeRecord
+                  ? getSyncMeta(activeRecord)
+                  : {
+                      state: 'synced' as RuleSyncStatus,
+                      lastSyncedAt: 'Just synced',
+                      latencyMs: 3,
+                    };
                 return (
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-800">
-                    <div>
+                    <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <h2 className="text-base font-bold text-slate-100">{activeFw.name}</h2>
+                        {activeRecord && (
+                          <span
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-indigo-700/70 bg-indigo-950/60 text-indigo-200 text-[10px] font-mono font-bold whitespace-nowrap"
+                            title={`Tenant: ${activeRecord.tenantName} · Trust Domain: ${activeRecord.spiffeTrustDomain}`}
+                          >
+                            <Building2 className="w-3 h-3 text-indigo-300" />
+                            <span>
+                              {activeRecord.tenantShortCode} · {activeRecord.vrfId} · VNI {activeRecord.vni}
+                            </span>
+                          </span>
+                        )}
+                        <span
+                          key={`active-policy-${activeFw.id}-${activeFw.status}`}
+                          className={`fw-policy-status-indicator inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded border text-[11px] font-mono font-bold uppercase whitespace-nowrap ${
+                            activeFw.status === 'enforcing'
+                              ? 'fw-policy-status-enforcing bg-emerald-950/75 text-emerald-200 border-emerald-600/70'
+                              : activeFw.status === 'monitoring'
+                                ? 'fw-policy-status-monitoring bg-sky-950/75 text-sky-200 border-sky-600/70'
+                                : 'fw-policy-status-drift bg-amber-950/75 text-amber-200 border-amber-600/70'
+                          }`}
+                        >
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full fw-policy-status-dot ${
+                              activeFw.status === 'enforcing'
+                                ? 'bg-emerald-400'
+                                : activeFw.status === 'monitoring'
+                                  ? 'bg-sky-400'
+                                  : 'bg-amber-400'
+                            }`}
+                          />
+                          <span>Policy: {activeFw.status}</span>
+                        </span>
                         <span
                           key={`active-sync-${activeFw.id}-${activeSync.state}`}
-                          className={`fw-sync-badge inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded border text-[11px] font-mono font-semibold whitespace-nowrap ${
+                          className={`fw-sync-badge fw-policy-status-indicator inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded border text-[11px] font-mono font-semibold whitespace-nowrap ${
                             activeSync.state === 'syncing'
                               ? 'fw-sync-badge-syncing bg-cyan-950/70 text-cyan-300 border-cyan-700'
                               : activeSync.state === 'drift'
-                                ? 'fw-sync-badge-drift bg-amber-950/60 text-amber-300 border-amber-700'
+                                ? 'fw-sync-badge-drift fw-policy-status-drift bg-amber-950/60 text-amber-300 border-amber-700'
                                 : 'fw-sync-badge-synced bg-emerald-950/60 text-emerald-300 border-emerald-800'
                           }`}
                         >
@@ -1429,12 +2022,13 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
                           </span>
                         </span>
                       </div>
-                      <p className="text-xs text-slate-400 font-mono mt-0.5 tabular-nums">
+                      <p className="text-xs text-slate-400 font-mono mt-1 tabular-nums break-words">
                         Node IP: {activeFw.ip} · Engine: {activeFw.type} · {activeFw.activeRulesCount} active rules · Last sync: {activeSync.lastSyncedAt}
+                        {activeRecord ? ` · ${activeRecord.spiffeTrustDomain}` : ''}
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
                       <button
                         type="button"
                         onClick={() => triggerNodeRuleSync(activeFw.id)}
@@ -1460,6 +2054,78 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
                 );
               })()}
 
+              {/* Dedicated Security Zone Policy Filter Bar (IT Campus / DMZ / OT Subnets) */}
+              <div
+                className={`fw-zone-filter-bar flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border transition-colors ${
+                  cardSecurityZoneFilter === 'ALL'
+                    ? 'bg-slate-950/85 border-slate-800'
+                    : cardSecurityZoneFilter === 'IT_CAMPUS'
+                      ? 'bg-sky-950/35 border-sky-600/65'
+                      : cardSecurityZoneFilter === 'DMZ'
+                        ? 'bg-violet-950/35 border-violet-600/65'
+                        : 'bg-amber-950/35 border-amber-600/65'
+                }`}
+              >
+                <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+                  <SecurityZoneFilterDropdown
+                    id="fw-card-zone-filter"
+                    value={cardSecurityZoneFilter}
+                    onChange={setCardSecurityZoneFilter}
+                    counts={cardZoneCounts}
+                    align="left"
+                    labelPrefix="Security Zone:"
+                  />
+                  <div className="text-[11px] font-mono text-slate-300 leading-snug">
+                    {cardSecurityZoneFilter === 'ALL' ? (
+                      <span>
+                        Viewing all <strong className="text-slate-100 tabular-nums">{cardZoneCounts.total}</strong> subnet policy rules (
+                        <span className="text-sky-300 tabular-nums">{cardZoneCounts.IT_CAMPUS} IT Campus</span> ·{' '}
+                        <span className="text-violet-300 tabular-nums">{cardZoneCounts.DMZ} DMZ</span> ·{' '}
+                        <span className="text-amber-300 tabular-nums">{cardZoneCounts.OT_SUBNETS} OT Subnets</span>)
+                      </span>
+                    ) : (
+                      <span>
+                        Isolated{' '}
+                        <strong className="text-slate-100">
+                          {cardSecurityZoneFilter === 'IT_CAMPUS'
+                            ? 'IT Campus (10.42.0.0/16 · Purdue L4)'
+                            : cardSecurityZoneFilter === 'DMZ'
+                              ? 'DMZ (172.20.40.0/24 · Purdue L3.5)'
+                              : 'OT Subnets (172.20.42.0/24 & 172.20.90.0/24 · L1/L2)'}
+                        </strong>{' '}
+                        ·{' '}
+                        <span className="text-cyan-300 tabular-nums font-semibold">
+                          {cardZoneCounts[cardSecurityZoneFilter]} matching policies
+                        </span>
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      document
+                        .getElementById('fw-microseg-policy-table')
+                        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-mono font-semibold text-cyan-300 transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    View Policy Rules
+                  </button>
+                  {cardSecurityZoneFilter !== 'ALL' && (
+                    <button
+                      type="button"
+                      onClick={() => setCardSecurityZoneFilter('ALL')}
+                      className="px-2.5 py-1 rounded-lg bg-slate-950 hover:bg-slate-800 border border-cyan-700/70 text-[11px] font-mono font-semibold text-cyan-200 transition-colors whitespace-nowrap cursor-pointer"
+                    >
+                      Show All Zones
+                    </button>
+                  )}
+                </div>
+              </div>
+
               {/* OpenBSD CARP Virtual IP Sync & Master/Backup Failover Controls */}
               {activeFw.type === 'openbsd_pf' && (
                 <OpenBsdCarpHaPanel
@@ -1468,6 +2134,36 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
                   onTriggerRuleSync={triggerNodeRuleSync}
                 />
               )}
+
+              {/* Interactive D3 Geo-IP Threat Origin Map & VXLAN / GENEVE Architecture Diagrams */}
+              <FirewallGeoOverlayIntelPanel
+                activeFw={activeFw}
+                activeRecord={activeRecord}
+                securityZoneFilter={cardSecurityZoneFilter}
+                onBlockOriginIp={(fwId, ip, cliCommand) => {
+                  const targetTable = activeFw.activeDynamicTables[0]?.tableName || '<bruteforce>';
+                  handleInjectActiveNodeIp(fwId, targetTable, ip);
+                  setCliOutput(cliCommand);
+                  triggerNodeRuleSync(fwId);
+                }}
+                onEmitCliOutput={(output) => setCliOutput(output)}
+              />
+
+              {/* Zero Trust IT <-> OT Security Zone Microsegmentation Rules */}
+              <FirewallZoneMicrosegPanel
+                activeFw={activeFw}
+                externalZoneFilter={cardSecurityZoneFilter}
+                onExternalZoneFilterChange={setCardSecurityZoneFilter}
+                onZoneCountsChange={setCardZoneCounts}
+                onSyncNode={triggerNodeRuleSync}
+                onEmitCliOutput={(output) => setCliOutput(output)}
+                onSummaryChange={(fwId, summary) => {
+                  setNodeMicrosegSummaries((prev) => ({
+                    ...prev,
+                    [fwId]: summary,
+                  }));
+                }}
+              />
 
               {/* Dynamic Tables & IP Blacklist Ingestion */}
               <div className="space-y-3">
@@ -1495,8 +2191,7 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
                     onClick={() => {
                       if (newIpInput) {
                         const targetTable = activeFw.activeDynamicTables[0]?.tableName || '<bruteforce>';
-                        onInjectIpToTable(activeFw.id, targetTable, newIpInput);
-                        triggerNodeRuleSync(activeFw.id);
+                        handleInjectActiveNodeIp(activeFw.id, targetTable, newIpInput);
                       }
                     }}
                     className="px-3 py-1.5 text-xs font-semibold text-slate-950 bg-cyan-400 hover:bg-cyan-300 rounded-lg flex items-center gap-1 transition-colors whitespace-nowrap cursor-pointer"
@@ -1526,8 +2221,7 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
                             <button
                               type="button"
                               onClick={() => {
-                                onRemoveIpFromTable(activeFw.id, t.tableName, ip);
-                                triggerNodeRuleSync(activeFw.id);
+                                handleRemoveActiveNodeIp(activeFw.id, t.tableName, ip);
                               }}
                               className="text-slate-400 hover:text-red-400 transition-colors cursor-pointer"
                               title="Remove IP from table"
@@ -1593,8 +2287,10 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
             <FirewallRuleUsageChart
               firewalls={firewalls}
               activeFw={activeFw}
-              nodeSyncStates={nodeSyncStates}
+              nodeSyncStates={activeNodeEffectiveSyncStates}
               onSyncNode={triggerNodeRuleSync}
+              externalZoneFilter={cardSecurityZoneFilter}
+              onExternalZoneFilterChange={setCardSecurityZoneFilter}
             />
           )}
         </>

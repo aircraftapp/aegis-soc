@@ -15,6 +15,7 @@ import {
   FileJson,
   HardDrive,
 } from 'lucide-react';
+import { EuSovereignDcAdvisorPanel } from './EuSovereignDcAdvisorPanel';
 
 interface SovereignDcProfile {
   id: string;
@@ -77,6 +78,56 @@ const SOVEREIGN_EU_DCS: SovereignDcProfile[] = [
     endpointHost: 'offline-diode://sovereign-vault.local/ingest',
     pqcIngress: 'Offline ML-KEM-1024 Envelope + Detached ML-DSA-65 Hardware Signature',
     jurisdictionNote: 'Zero external internet connectivity; media transfer verified by SHA-256 + HSM.',
+  },
+  {
+    id: 'stackit-germany-c5',
+    provider: 'STACKIT (Schwarz Digits Sovereign Cloud)',
+    region: 'St. Leon-Rot & Ostfildern (eu01)',
+    country: 'Germany (EU)',
+    certification: 'BSI C5 · ISO 27001/27017/27018 · Dedicated Private Racks',
+    endpointHost: 'object.storage.eu01.onstackit.cloud',
+    pqcIngress: 'OpenSSL 3.5 X25519MLKEM768 + Utimaco/Thales DE HSM Partition',
+    jurisdictionNote: '100% German/EU ownership (Schwarz Group) built for KRITIS & DORA workloads.',
+  },
+  {
+    id: 'cloud-temple-snc',
+    provider: 'Cloud Temple (SecNumCloud IaaS/PaaS)',
+    region: 'Paris · Lyon · Marseille Sovereign Suites',
+    country: 'France (EU)',
+    certification: 'ANSSI SecNumCloud 3.2 · ISO 27001 · HDS',
+    endpointHost: 's3.fr1.cloud-temple.com',
+    pqcIngress: 'Hybrid TLS 1.3 ML-KEM-768 + Dedicated Thales Luna HSM Partition',
+    jurisdictionNote: 'Independent French sovereign cloud operator qualified for banking & public sector.',
+  },
+  {
+    id: 'numspot-snc',
+    provider: 'NumSpot (OUTSCALE / Banque des Territoires)',
+    region: 'Paris Metropolitan Multi-AZ',
+    country: 'France (EU)',
+    certification: 'ANSSI SecNumCloud 3.2 · ISO 27001 · Gaia-X Aligned',
+    endpointHost: 'oos.eu-fr-1.numspot.com',
+    pqcIngress: 'OUTSCALE Sovereign Engine + HYOK HSM-7 ML-DSA-65 Signing',
+    jurisdictionNote: 'Public-private French institutional cloud consortium immune to extraterritorial laws.',
+  },
+  {
+    id: 's3ns-thales-premi3ns',
+    provider: 'S3NS (Thales + Google Cloud PREMI3NS)',
+    region: 'Paris Sovereign Trusted-Shield Regions (3 AZ)',
+    country: 'France (EU)',
+    certification: 'ANSSI SecNumCloud 3.2 (PREMI3NS) · ISO 27001',
+    endpointHost: 'storage.fr-s3ns-1.thales-sovereign.cloud',
+    pqcIngress: 'Thales CipherTrust EKM + Luna HSM-7 Hybrid PQC Ingress',
+    jurisdictionNote: 'Operated strictly by Thales in France with sovereign external key custody.',
+  },
+  {
+    id: 'data4-maincubes-cage',
+    provider: 'Data4 / Maincubes Sovereign Colocation Cage',
+    region: 'Paris Marcoussis (Data4) & Frankfurt FRA01 (Maincubes)',
+    country: 'France / Germany (EU)',
+    certification: 'EN 50600 Class 3/4 · BSI C5 · Tier III/IV Biometric Cage',
+    endpointHost: 'darkfiber://cage-eu-01.customer-owned.internal',
+    pqcIngress: 'Customer-Owned OpenBSD PF Firewalls + Physical Thales Luna HSM-7',
+    jurisdictionNote: 'Full physical hardware custody with zero shared hypervisors or external cloud dependencies.',
   },
 ];
 
@@ -700,6 +751,11 @@ echo "      Deploy command: cd $WORKDIR && docker compose -f docker-compose.sove
             </p>
           </div>
         </div>
+      </div>
+
+      {/* Interactive EU Sovereign Data Center & On-Premises Deployment Advisor */}
+      <div className="pt-4 border-t border-slate-800/80">
+        <EuSovereignDcAdvisorPanel />
       </div>
     </div>
   );

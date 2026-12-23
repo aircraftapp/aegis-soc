@@ -10,6 +10,7 @@ import {
   ArrowRight,
   Lock,
 } from 'lucide-react';
+import { Pkcs11ThalesHsmConsole } from './Pkcs11ThalesHsmConsole';
 
 interface ArchitectTechnicalBlueprintsProps {
   onLaunchZtnaConsole?: () => void;
@@ -715,47 +716,51 @@ PSK_wg       = HKDF-SHA256( SS_pqc, "wg-pqc-psk" || peer_id, 32 )`}
 
       {/* TAB 4: HSM PKCS#11 v3.0 & Dual-Region EU + India Compliance */}
       {activeTab === 'hsm_reg' && (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-          <div className="xl:col-span-6 bg-slate-950 border border-slate-800 rounded-lg p-4 space-y-3">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-              <h3 className="text-xs font-bold text-slate-100 flex items-center gap-1.5">
-                <Lock className="w-3.5 h-3.5 text-cyan-400" />
-                <span>Vendor-Neutral PKCS#11 v3.0 HSM Matrix</span>
-              </h3>
-              <span className="text-[10px] font-mono text-emerald-400">CKA_EXTRACTABLE = FALSE</span>
-            </div>
-            <div className="divide-y divide-slate-800/80 text-xs">
-              {HSM_MATRIX.map((h) => (
-                <div key={h.vendor} className="py-2.5 space-y-1">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <span className="font-bold text-slate-100">{h.vendor}</span>
-                    <span className="text-[11px] font-mono text-cyan-400">{h.fips}</span>
-                  </div>
-                  <div className="text-[11px] font-mono text-emerald-300">{h.pqc}</div>
-                  <div className="text-slate-400">{h.perf} · {h.role}</div>
-                </div>
-              ))}
-            </div>
-          </div>
+        <div className="space-y-5">
+          <Pkcs11ThalesHsmConsole compact />
 
-          <div className="xl:col-span-6 bg-slate-950 border border-slate-800 rounded-lg p-4 space-y-3">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-              <h3 className="text-xs font-bold text-slate-100 flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-                <span>EU &amp; India Cross-Jurisdiction Regulatory Alignment</span>
-              </h3>
-              <span className="text-[10px] font-mono text-slate-400">NIS2 · DORA · eIDAS 2.0 · DPDPA · CERT-In</span>
-            </div>
-            <div className="divide-y divide-slate-800/80 text-xs">
-              {DUAL_REGION_REGULATIONS.map((reg) => (
-                <div key={reg.standard} className="py-2.5 space-y-1">
-                  <div className="flex items-center justify-between gap-2 font-mono">
-                    <span className="font-bold text-slate-100">{reg.standard}</span>
-                    <span className="text-[10px] text-cyan-400">{reg.region}</span>
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+            <div className="xl:col-span-6 bg-slate-950 border border-slate-800 rounded-lg p-4 space-y-3">
+              <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+                <h3 className="text-xs font-bold text-slate-100 flex items-center gap-1.5">
+                  <Lock className="w-3.5 h-3.5 text-cyan-400" />
+                  <span>Vendor-Neutral PKCS#11 v3.0 HSM Matrix</span>
+                </h3>
+                <span className="text-[10px] font-mono text-emerald-400">CKA_EXTRACTABLE = FALSE</span>
+              </div>
+              <div className="divide-y divide-slate-800/80 text-xs">
+                {HSM_MATRIX.map((h) => (
+                  <div key={h.vendor} className="py-2.5 space-y-1">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <span className="font-bold text-slate-100">{h.vendor}</span>
+                      <span className="text-[11px] font-mono text-cyan-400">{h.fips}</span>
+                    </div>
+                    <div className="text-[11px] font-mono text-emerald-300">{h.pqc}</div>
+                    <div className="text-slate-400">{h.perf} · {h.role}</div>
                   </div>
-                  <div className="text-slate-300 leading-relaxed">{reg.control}</div>
-                </div>
-              ))}
+                ))}
+              </div>
+            </div>
+
+            <div className="xl:col-span-6 bg-slate-950 border border-slate-800 rounded-lg p-4 space-y-3">
+              <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+                <h3 className="text-xs font-bold text-slate-100 flex items-center gap-1.5">
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>EU &amp; India Cross-Jurisdiction Regulatory Alignment</span>
+                </h3>
+                <span className="text-[10px] font-mono text-slate-400">NIS2 · DORA · eIDAS 2.0 · DPDPA · CERT-In</span>
+              </div>
+              <div className="divide-y divide-slate-800/80 text-xs">
+                {DUAL_REGION_REGULATIONS.map((reg) => (
+                  <div key={reg.standard} className="py-2.5 space-y-1">
+                    <div className="flex items-center justify-between gap-2 font-mono">
+                      <span className="font-bold text-slate-100">{reg.standard}</span>
+                      <span className="text-[10px] text-cyan-400">{reg.region}</span>
+                    </div>
+                    <div className="text-slate-300 leading-relaxed">{reg.control}</div>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         </div>

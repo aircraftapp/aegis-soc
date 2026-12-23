@@ -32,6 +32,7 @@ const PARENT_DASHBOARD_MAP: Partial<Record<AppNavTab, AppNavTab>> = {
   topology: 'architecture',
   routing_protocols: 'topology',
   ztna: 'architecture',
+  rbac_abac: 'ztna',
   file_gateway: 'ztna',
   pqc_readiness: 'ztna',
 

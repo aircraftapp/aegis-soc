@@ -19,8 +19,16 @@ import {
   CheckCircle2,
   RefreshCw,
   AlertTriangle,
+  ArrowUp,
+  ArrowDown,
+  ArrowUpDown,
+  Search,
+  X,
+  Download,
+  Check,
 } from 'lucide-react';
 import { FirewallNode, FirewallType } from '../types/security';
+import { SecurityZoneFilterDropdown } from './SecurityZoneFilterDropdown';
 
 export type RuleSyncStatus = 'synced' | 'syncing' | 'drift';
 
@@ -36,12 +44,24 @@ interface FirewallRuleUsageChartProps {
     }
   >;
   onSyncNode: (fwId: string) => void;
+  externalZoneFilter?: ZoneFilterValue;
+  onExternalZoneFilterChange?: (zone: ZoneFilterValue) => void;
 }
 
 type RuleActionCategory = 'BLOCK' | 'ALLOW' | 'RATE_LIMIT' | 'PQC_ENCLAVE';
+type RuleSecurityZone = 'IT_CAMPUS' | 'DMZ' | 'OT_SUBNETS';
+type ZoneFilterValue = 'ALL' | RuleSecurityZone;
 type ChartScope = 'active' | 'fleet';
 type ActionFilter = 'ALL' | RuleActionCategory;
 type SortMetric = 'hitCount24h' | 'hitsPerMin';
+
+const HIGH_VOLUME_HIT_THRESHOLD = 50_000;
+
+const SECURITY_ZONE_LABELS: Record<RuleSecurityZone, string> = {
+  IT_CAMPUS: 'IT Campus',
+  DMZ: 'DMZ',
+  OT_SUBNETS: 'OT Subnets',
+};
 
 interface RuleUsageEntry {
   ruleId: string;
@@ -50,7 +70,9 @@ interface RuleUsageEntry {
   nodeId: string;
   nodeName: string;
   platform: FirewallType;
+  securityZone: RuleSecurityZone;
   action: RuleActionCategory;
+  protocol: string;
   hitCount24h: number;
   hitsPerMin: number;
   sharePct: number;
@@ -86,8 +108,40 @@ interface PlatformRuleTemplate {
   code: string;
   name: string;
   action: RuleActionCategory;
+  protocol: string;
   weight: number;
   snippet: string;
+  securityZone?: RuleSecurityZone;
+}
+
+function inferRuleSecurityZone(tpl: PlatformRuleTemplate): RuleSecurityZone {
+  if (tpl.securityZone) return tpl.securityZone;
+  const hay = `${tpl.name} ${tpl.protocol} ${tpl.snippet}`.toLowerCase();
+  if (
+    hay.includes('modbus') ||
+    hay.includes('502') ||
+    hay.includes('pqc') ||
+    hay.includes('wireguard') ||
+    hay.includes('kyber') ||
+    hay.includes('scada') ||
+    hay.includes('core-db')
+  ) {
+    return 'OT_SUBNETS';
+  }
+  if (
+    hay.includes('smb') ||
+    hay.includes('rdp') ||
+    hay.includes('445') ||
+    hay.includes('3389') ||
+    hay.includes('container') ||
+    hay.includes('app-id') ||
+    hay.includes('east-west') ||
+    hay.includes('established') ||
+    hay.includes('antispoof')
+  ) {
+    return 'IT_CAMPUS';
+  }
+  return 'DMZ';
 }
 
 function getRuleTemplatesForPlatform(type: FirewallType): PlatformRuleTemplate[] {
@@ -98,13 +152,24 @@ function getRuleTemplatesForPlatform(type: FirewallType): PlatformRuleTemplate[]
           code: 'PF-101',
           name: 'Drop <bruteforce> Dynamic Table',
           action: 'BLOCK',
+          protocol: 'IP / ANY',
           weight: 0.34,
           snippet: 'block in quick on egress from <bruteforce> to any',
+        },
+        {
+          code: 'PF-108',
+          name: 'IT Campus East-West SMB / RDP Lateral Drop',
+          action: 'BLOCK',
+          protocol: 'TCP / 445,3389',
+          weight: 0.28,
+          snippet: 'block in quick on vlan42 proto tcp to port { 445 3389 }',
+          securityZone: 'IT_CAMPUS',
         },
         {
           code: 'PF-104',
           name: 'Drop Threat-Intel C2 Egress',
           action: 'BLOCK',
+          protocol: 'TCP / 443,8443',
           weight: 0.21,
           snippet: 'block out quick on egress to <c2_blacklist>',
         },
@@ -112,13 +177,24 @@ function getRuleTemplatesForPlatform(type: FirewallType): PlatformRuleTemplate[]
           code: 'PF-112',
           name: 'Allow TLS 1.3 Gateway Ingress',
           action: 'ALLOW',
+          protocol: 'TCP / 443',
           weight: 0.19,
           snippet: 'pass in quick proto tcp to (egress) port 443 keep state',
+        },
+        {
+          code: 'PF-115',
+          name: 'IT Campus Wi-Fi 802.1X Workstations HTTPS Allow',
+          action: 'ALLOW',
+          protocol: 'TCP / 443,636',
+          weight: 0.24,
+          snippet: 'pass in quick on vlan42 from 10.42.0.0/16 to any port { 443 636 } keep state',
+          securityZone: 'IT_CAMPUS',
         },
         {
           code: 'PF-118',
           name: 'SYN Flood State Rate-Limit',
           action: 'RATE_LIMIT',
+          protocol: 'TCP / SYN',
           weight: 0.12,
           snippet: 'pass in proto tcp flags S/SA keep state (max-src-conn-rate 40/10)',
         },
@@ -126,15 +202,18 @@ function getRuleTemplatesForPlatform(type: FirewallType): PlatformRuleTemplate[]
           code: 'PF-124',
           name: 'WireGuard PQC ML-KEM Tunnel',
           action: 'PQC_ENCLAVE',
+          protocol: 'UDP / 51820',
           weight: 0.09,
           snippet: 'pass in quick on wg0 proto udp port 51820',
         },
         {
           code: 'PF-130',
-          name: 'Antispoof & Bogon Drop',
+          name: 'Antispoof & Bogon Drop (IT Campus VLANs)',
           action: 'BLOCK',
-          weight: 0.05,
-          snippet: 'antispoof quick for { em0 em1 }',
+          protocol: 'IP / L3',
+          weight: 0.11,
+          snippet: 'antispoof quick for { em0 em1 vlan42 }',
+          securityZone: 'IT_CAMPUS',
         },
       ];
     case 'freebsd_ipfw':
@@ -143,6 +222,7 @@ function getRuleTemplatesForPlatform(type: FirewallType): PlatformRuleTemplate[]
           code: 'IPFW-050',
           name: 'Deny table(1) Perimeter Block',
           action: 'BLOCK',
+          protocol: 'IP / ANY',
           weight: 0.32,
           snippet: 'ipfw add 50 deny ip from table(1) to any in',
         },
@@ -150,6 +230,7 @@ function getRuleTemplatesForPlatform(type: FirewallType): PlatformRuleTemplate[]
           code: 'IPFW-100',
           name: 'Dummynet Pipe 1 Quarantine Throttle',
           action: 'RATE_LIMIT',
+          protocol: 'IP / ANY',
           weight: 0.22,
           snippet: 'ipfw add 100 pipe 1 ip from table(2) to any in',
         },
@@ -157,6 +238,7 @@ function getRuleTemplatesForPlatform(type: FirewallType): PlatformRuleTemplate[]
           code: 'IPFW-200',
           name: 'Allow HTTPS Stateful Ingress',
           action: 'ALLOW',
+          protocol: 'TCP / 443',
           weight: 0.21,
           snippet: 'ipfw add 200 allow tcp from any to 10.10.10.0/24 443 setup keep-state',
         },
@@ -164,6 +246,7 @@ function getRuleTemplatesForPlatform(type: FirewallType): PlatformRuleTemplate[]
           code: 'IPFW-240',
           name: 'Drop Lateral SMB/RDP Probes',
           action: 'BLOCK',
+          protocol: 'TCP / 445,3389',
           weight: 0.14,
           snippet: 'ipfw add 240 deny tcp from any to any 445,3389 in',
         },
@@ -171,6 +254,7 @@ function getRuleTemplatesForPlatform(type: FirewallType): PlatformRuleTemplate[]
           code: 'IPFW-310',
           name: 'PQC Backbone IPSec Tunnel',
           action: 'PQC_ENCLAVE',
+          protocol: 'ESP / IPsec',
           weight: 0.11,
           snippet: 'ipfw add 310 allow esp from 10.0.0.0/8 to 10.0.0.0/8',
         },
@@ -181,6 +265,7 @@ function getRuleTemplatesForPlatform(type: FirewallType): PlatformRuleTemplate[]
           code: 'XDP-001',
           name: 'eBPF XDP @c2_blacklist Drop',
           action: 'BLOCK',
+          protocol: 'IP / XDP',
           weight: 0.36,
           snippet: 'ip saddr @c2_blacklist counter drop',
         },
@@ -188,6 +273,7 @@ function getRuleTemplatesForPlatform(type: FirewallType): PlatformRuleTemplate[]
           code: 'NFT-014',
           name: 'SYN Meter Burst Throttle',
           action: 'RATE_LIMIT',
+          protocol: 'TCP / SYN',
           weight: 0.19,
           snippet: 'tcp flags syn limit rate over 120/second drop',
         },
@@ -195,6 +281,7 @@ function getRuleTemplatesForPlatform(type: FirewallType): PlatformRuleTemplate[]
           code: 'NFT-022',
           name: 'Accept Established Flows',
           action: 'ALLOW',
+          protocol: 'TCP+UDP / CT',
           weight: 0.22,
           snippet: 'ct state established,related counter accept',
         },
@@ -202,6 +289,7 @@ function getRuleTemplatesForPlatform(type: FirewallType): PlatformRuleTemplate[]
           code: 'NFT-038',
           name: 'Drop Unsigned Container Egress',
           action: 'BLOCK',
+          protocol: 'TCP / Egress',
           weight: 0.13,
           snippet: 'meta cgroupv2 "untrusted.slice" counter drop',
         },
@@ -209,6 +297,7 @@ function getRuleTemplatesForPlatform(type: FirewallType): PlatformRuleTemplate[]
           code: 'NFT-045',
           name: 'WireGuard Kyber-1024 Mesh',
           action: 'PQC_ENCLAVE',
+          protocol: 'UDP / 51820',
           weight: 0.10,
           snippet: 'udp dport 51820 counter accept',
         },
@@ -220,6 +309,7 @@ function getRuleTemplatesForPlatform(type: FirewallType): PlatformRuleTemplate[]
           code: 'DFW-1001',
           name: 'Emergency Quarantine Tag Drop',
           action: 'BLOCK',
+          protocol: 'IP / ANY',
           weight: 0.33,
           snippet: 'DFW Rule 1001 SRC: AegisCore_Quarantine_Tags ACTION: DROP',
         },
@@ -227,6 +317,7 @@ function getRuleTemplatesForPlatform(type: FirewallType): PlatformRuleTemplate[]
           code: 'WAF-4010',
           name: 'OWASP CRS 4.0 SQLi / GraphQL Block',
           action: 'BLOCK',
+          protocol: 'HTTPS / L7',
           weight: 0.24,
           snippet: 'Avi WAF Policy OWASP-CRS-4.0-Positive ACTION: DENY',
         },
@@ -234,6 +325,7 @@ function getRuleTemplatesForPlatform(type: FirewallType): PlatformRuleTemplate[]
           code: 'DFW-1042',
           name: 'App-Tier to Core-DB Microseg Allow',
           action: 'ALLOW',
+          protocol: 'TCP / 5432',
           weight: 0.20,
           snippet: 'DFW Rule 1042 SRC: App-K8s DST: Core-DB:5432 ACTION: ALLOW',
         },
@@ -241,6 +333,7 @@ function getRuleTemplatesForPlatform(type: FirewallType): PlatformRuleTemplate[]
           code: 'ATP-2090',
           name: 'East-West Beacon Rate Limiter',
           action: 'RATE_LIMIT',
+          protocol: 'TCP / 443',
           weight: 0.13,
           snippet: 'NSX ATP IDS-Profile Rate-Cap 250req/min',
         },
@@ -248,6 +341,7 @@ function getRuleTemplatesForPlatform(type: FirewallType): PlatformRuleTemplate[]
           code: 'NSX-PQC9',
           name: 'Tier-0 Edge PQC IPSec Transit',
           action: 'PQC_ENCLAVE',
+          protocol: 'ESP / IKEv2',
           weight: 0.10,
           snippet: 'Tier-0 GW-Prod-ECMP Profile: ML-KEM-1024-GCM',
         },
@@ -260,6 +354,7 @@ function getRuleTemplatesForPlatform(type: FirewallType): PlatformRuleTemplate[]
           code: 'EU-010',
           name: 'CERT-FR / ANSSI IOC Blacklist Drop',
           action: 'BLOCK',
+          protocol: 'IP / ANY',
           weight: 0.35,
           snippet: 'action=block log=all srctarget="Aegis_IOC_Blacklist"',
         },
@@ -267,6 +362,7 @@ function getRuleTemplatesForPlatform(type: FirewallType): PlatformRuleTemplate[]
           code: 'EU-024',
           name: 'OT Modbus Write Interlock Drop',
           action: 'BLOCK',
+          protocol: 'TCP / 502',
           weight: 0.18,
           snippet: 'CONFIG PROTOCOL MODBUS ReadOnly=1 MaxCoilWrite=0',
         },
@@ -274,20 +370,24 @@ function getRuleTemplatesForPlatform(type: FirewallType): PlatformRuleTemplate[]
           code: 'EU-035',
           name: 'Sovereign API Gateway Pass',
           action: 'ALLOW',
+          protocol: 'TCP / 443',
           weight: 0.22,
           snippet: 'action=pass proto=tcp dstport=443 inspection=tls-strict',
         },
         {
           code: 'EU-048',
-          name: 'DDoS Surge Token Bucket Limit',
+          name: 'IT Campus Lateral Surge Token Bucket Limit',
           action: 'RATE_LIMIT',
+          protocol: 'TCP+UDP / L4',
           weight: 0.14,
-          snippet: 'qos_queue=ratelimit_ingress max_pps=1500',
+          snippet: 'qos_queue=ratelimit_it_campus max_pps=1500',
+          securityZone: 'IT_CAMPUS',
         },
         {
           code: 'EU-060',
           name: 'eBPF PQC Sovereign Tunnel',
           action: 'PQC_ENCLAVE',
+          protocol: 'UDP / 51820',
           weight: 0.11,
           snippet: 'CiliumClusterwideNetworkPolicy wireguard-pqc-enclave',
         },
@@ -298,6 +398,7 @@ function getRuleTemplatesForPlatform(type: FirewallType): PlatformRuleTemplate[]
           code: 'SEC-101',
           name: 'Block-Malicious-AI-DAG Drop',
           action: 'BLOCK',
+          protocol: 'IP / ANY',
           weight: 0.35,
           snippet: 'security-policy "Block-Malicious-AI-DAG" action deny',
         },
@@ -305,6 +406,7 @@ function getRuleTemplatesForPlatform(type: FirewallType): PlatformRuleTemplate[]
           code: 'SEC-114',
           name: 'Strict Threat-Inspection IPS Block',
           action: 'BLOCK',
+          protocol: 'TCP / L7-IPS',
           weight: 0.20,
           snippet: 'profile-setting Strict-Threat-Inspection action reset-both',
         },
@@ -312,6 +414,7 @@ function getRuleTemplatesForPlatform(type: FirewallType): PlatformRuleTemplate[]
           code: 'SEC-128',
           name: 'Enterprise App-ID TLS Allow',
           action: 'ALLOW',
+          protocol: 'TCP / 443',
           weight: 0.22,
           snippet: 'application ssl,web-browsing action allow log-end yes',
         },
@@ -319,6 +422,7 @@ function getRuleTemplatesForPlatform(type: FirewallType): PlatformRuleTemplate[]
           code: 'SEC-140',
           name: 'Zone Protection Flood Rate-Limit',
           action: 'RATE_LIMIT',
+          protocol: 'TCP / SYN',
           weight: 0.13,
           snippet: 'zone-protection syn-cookie activate-rate 2000',
         },
@@ -326,6 +430,7 @@ function getRuleTemplatesForPlatform(type: FirewallType): PlatformRuleTemplate[]
           code: 'SEC-155',
           name: 'Kyber-1024 Site-to-Site Enclave',
           action: 'PQC_ENCLAVE',
+          protocol: 'UDP / 500,4500',
           weight: 0.10,
           snippet: 'ike-crypto-profile Kyber1024-Strict action allow',
         },
@@ -343,8 +448,8 @@ function buildRulesForNode(
     0
   );
   const baseVolume = Math.max(
-    4200,
-    Math.round(fw.blockedToday * 1.45 + dynamicEntryBoost * 18)
+    185_000,
+    Math.round(fw.blockedToday * 4.8 + dynamicEntryBoost * 42)
   );
   const seed = deterministicHash(fw.id + fw.name);
 
@@ -363,7 +468,9 @@ function buildRulesForNode(
       nodeId: fw.id,
       nodeName: fw.name,
       platform: fw.type,
+      securityZone: inferRuleSecurityZone(tpl),
       action: tpl.action,
+      protocol: tpl.protocol,
       hitCount24h: hits,
       hitsPerMin,
       sharePct: 0,
@@ -429,11 +536,36 @@ export const FirewallRuleUsageChart: React.FC<FirewallRuleUsageChartProps> = ({
   activeFw,
   nodeSyncStates,
   onSyncNode,
+  externalZoneFilter,
+  onExternalZoneFilterChange,
 }) => {
   const [scope, setScope] = useState<ChartScope>('active');
   const [actionFilter, setActionFilter] = useState<ActionFilter>('ALL');
+  const [localZoneFilter, setLocalZoneFilter] = useState<ZoneFilterValue>('IT_CAMPUS');
+  const zoneFilter: ZoneFilterValue = externalZoneFilter ?? localZoneFilter;
+  const setZoneFilter = (next: ZoneFilterValue) => {
+    setLocalZoneFilter(next);
+    onExternalZoneFilterChange?.(next);
+  };
   const [sortMetric, setSortMetric] = useState<SortMetric>('hitCount24h');
   const [selectedRuleKey, setSelectedRuleKey] = useState<string | null>(null);
+  const [tableSortColumn, setTableSortColumn] = useState<
+    'ruleId' | 'action' | 'protocol' | 'hitCount24h'
+  >('hitCount24h');
+  const [tableSortDirection, setTableSortDirection] = useState<'asc' | 'desc'>('desc');
+  const [tableSearchQuery, setTableSearchQuery] = useState('');
+  const [exportedCsv, setExportedCsv] = useState(false);
+
+  const handleTableSort = (
+    column: 'ruleId' | 'action' | 'protocol' | 'hitCount24h'
+  ) => {
+    if (tableSortColumn === column) {
+      setTableSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setTableSortColumn(column);
+      setTableSortDirection(column === 'hitCount24h' ? 'desc' : 'asc');
+    }
+  };
 
   const allEntries = useMemo(() => {
     if (scope === 'active') {
@@ -465,17 +597,119 @@ export const FirewallRuleUsageChart: React.FC<FirewallRuleUsageChartProps> = ({
   }, [scope, activeFw, firewalls, nodeSyncStates]);
 
   const filteredEntries = useMemo(() => {
-    const base =
-      actionFilter === 'ALL'
-        ? allEntries
-        : allEntries.filter((e) => e.action === actionFilter);
+    const base = allEntries.filter((e) => {
+      if (actionFilter !== 'ALL' && e.action !== actionFilter) return false;
+      if (zoneFilter !== 'ALL' && e.securityZone !== zoneFilter) return false;
+      return true;
+    });
 
     return [...base].sort((a, b) =>
       sortMetric === 'hitCount24h'
         ? b.hitCount24h - a.hitCount24h
         : b.hitsPerMin - a.hitsPerMin
     );
-  }, [allEntries, actionFilter, sortMetric]);
+  }, [allEntries, actionFilter, zoneFilter, sortMetric]);
+
+  const sortedTableEntries = useMemo(() => {
+    const query = tableSearchQuery.trim().toLowerCase();
+    const matched = query
+      ? filteredEntries.filter(
+          (entry) =>
+            entry.ruleId.toLowerCase().includes(query) ||
+            entry.protocol.toLowerCase().includes(query)
+        )
+      : filteredEntries;
+
+    const mult = tableSortDirection === 'asc' ? 1 : -1;
+    return [...matched].sort((a, b) => {
+      switch (tableSortColumn) {
+        case 'ruleId':
+          return a.ruleId.localeCompare(b.ruleId, undefined, { numeric: true }) * mult;
+        case 'action':
+          return ACTION_LABELS[a.action].localeCompare(ACTION_LABELS[b.action]) * mult;
+        case 'protocol':
+          return a.protocol.localeCompare(b.protocol) * mult;
+        case 'hitCount24h':
+        default:
+          return (a.hitCount24h - b.hitCount24h) * mult;
+      }
+    });
+  }, [filteredEntries, tableSearchQuery, tableSortColumn, tableSortDirection]);
+
+  const zoneEntryCounts = useMemo(() => {
+    const counts = { IT_CAMPUS: 0, DMZ: 0, OT_SUBNETS: 0 };
+    allEntries.forEach((e) => {
+      counts[e.securityZone] += 1;
+    });
+    return counts;
+  }, [allEntries]);
+
+  const maxTableHitCount = useMemo(
+    () => Math.max(1, ...sortedTableEntries.map((e) => e.hitCount24h)),
+    [sortedTableEntries]
+  );
+
+  const handleExportTableCsv = () => {
+    const escapeCsvCell = (val: string | number): string => {
+      const raw = String(val);
+      const neutralized = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+      return /[",\n\r]/.test(neutralized)
+        ? `"${neutralized.replace(/"/g, '""')}"`
+        : neutralized;
+    };
+
+    const headers = [
+      'Rule ID',
+      'Policy Name',
+      'Security Zone',
+      'Firewall Node',
+      'Platform',
+      'Action',
+      'Protocol',
+      'Hit Count (24h)',
+      'Freq (hits/min)',
+      'Share (%)',
+      'Sync Status',
+      'Rule Snippet',
+    ];
+
+    const rows = sortedTableEntries.map((entry) => [
+      entry.ruleId,
+      entry.ruleName,
+      SECURITY_ZONE_LABELS[entry.securityZone],
+      entry.nodeName,
+      entry.platform,
+      ACTION_LABELS[entry.action],
+      entry.protocol,
+      entry.hitCount24h,
+      entry.hitsPerMin,
+      entry.sharePct,
+      entry.syncStatus,
+      entry.ruleSnippet,
+    ]);
+
+    const csvContent = [
+      headers.map(escapeCsvCell).join(','),
+      ...rows.map((row) => row.map(escapeCsvCell).join(',')),
+    ].join('\n');
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const safeScope =
+      scope === 'active'
+        ? activeFw.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')
+        : 'fleet-top10';
+    link.href = url;
+    link.download = `firewall-policy-telemetry-${safeScope}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
+    setExportedCsv(true);
+    setTimeout(() => setExportedCsv(false), 2000);
+  };
 
   const actionBreakdown = useMemo(() => {
     const totals: Record<RuleActionCategory, number> = {
@@ -541,7 +775,7 @@ export const FirewallRuleUsageChart: React.FC<FirewallRuleUsageChartProps> = ({
   return (
     <section
       aria-label="Firewall Rule Usage Frequency and Hit-Count Breakdown"
-      className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-5"
+      className="firewall-card-container bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-5"
     >
       {/* Header & Interactive Scope / Metric Controls */}
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 pb-4 border-b border-slate-800">
@@ -623,6 +857,19 @@ export const FirewallRuleUsageChart: React.FC<FirewallRuleUsageChartProps> = ({
               By Freq (hits/min)
             </button>
           </div>
+
+          {/* Interactive Security Zone Filter Dropdown (IT Campus / DMZ / OT Subnets) */}
+          <SecurityZoneFilterDropdown
+            id="fw-usage-card-zone-filter"
+            value={zoneFilter}
+            onChange={setZoneFilter}
+            counts={{
+              total: allEntries.length,
+              IT_CAMPUS: zoneEntryCounts.IT_CAMPUS,
+              DMZ: zoneEntryCounts.DMZ,
+              OT_SUBNETS: zoneEntryCounts.OT_SUBNETS,
+            }}
+          />
 
           {/* Action Category Filter */}
           <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-slate-300">
@@ -908,99 +1155,417 @@ export const FirewallRuleUsageChart: React.FC<FirewallRuleUsageChartProps> = ({
         </div>
       </div>
 
-      {/* Compact Rule Telemetry Table with Live Sync Badges */}
+      {/* Real-Time Rule ID / Protocol Filter, Security Zone Filter Dropdown & CSV Export Toolbar */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 flex-1">
+          <div className="relative flex-1 max-w-md">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={tableSearchQuery}
+              onChange={(e) => setTableSearchQuery(e.target.value)}
+              aria-label="Filter active policy telemetry table by Rule ID or Protocol"
+              placeholder="Filter policies by Rule ID or Protocol (e.g. PF-101, TCP, UDP, ESP)..."
+              className="w-full bg-slate-950 border border-slate-700/90 rounded-lg pl-8 pr-8 py-1.5 text-xs font-mono text-slate-100 placeholder-slate-400 focus:outline-none focus:border-cyan-400 transition-colors"
+            />
+            {tableSearchQuery && (
+              <button
+                type="button"
+                onClick={() => setTableSearchQuery('')}
+                aria-label="Clear telemetry policy filter"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-100 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          <SecurityZoneFilterDropdown
+            id="fw-usage-table-zone-filter"
+            value={zoneFilter}
+            onChange={setZoneFilter}
+            counts={{
+              total: allEntries.length,
+              IT_CAMPUS: zoneEntryCounts.IT_CAMPUS,
+              DMZ: zoneEntryCounts.DMZ,
+              OT_SUBNETS: zoneEntryCounts.OT_SUBNETS,
+            }}
+            align="left"
+          />
+        </div>
+
+        <div className="flex items-center justify-between md:justify-end gap-2.5 shrink-0">
+          <span className="text-[11px] font-mono text-slate-400 tabular-nums whitespace-nowrap">
+            {sortedTableEntries.length}/{allEntries.length} rows
+          </span>
+          <button
+            type="button"
+            onClick={handleExportTableCsv}
+            disabled={sortedTableEntries.length === 0}
+            className="px-3 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 disabled:opacity-50 border border-slate-700 hover:border-cyan-500/70 text-xs font-mono font-semibold text-cyan-200 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+            title="Export active firewall policy table rows to CSV"
+          >
+            {exportedCsv ? (
+              <Check className="w-3.5 h-3.5 text-emerald-400" />
+            ) : (
+              <Download className="w-3.5 h-3.5 text-cyan-400" />
+            )}
+            <span>{exportedCsv ? 'Exported CSV' : 'Export CSV'}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Compact Active Policy Table with Sortable Columns (Rule ID, Action, Protocol, Hit Count) */}
       <div className="overflow-x-auto rounded-lg bg-slate-950 border border-slate-800">
         <table className="w-full text-left text-xs font-mono border-collapse">
           <thead>
             <tr className="border-b border-slate-800 text-[11px] text-slate-400">
-              <th className="py-2.5 px-3">Rule ID &amp; Policy</th>
-              <th className="py-2.5 px-3">Firewall Node</th>
-              <th className="py-2.5 px-3">Action</th>
-              <th className="py-2.5 px-3 text-right">24h Hits</th>
-              <th className="py-2.5 px-3 text-right">Freq (hits/min)</th>
-              <th className="py-2.5 px-3 text-right">Share</th>
-              <th className="py-2.5 px-3 text-right">Sync Status</th>
+              <th
+                scope="col"
+                aria-sort={
+                  tableSortColumn === 'ruleId'
+                    ? tableSortDirection === 'asc'
+                      ? 'ascending'
+                      : 'descending'
+                    : 'none'
+                }
+                className="py-2.5 px-3 whitespace-nowrap"
+              >
+                <button
+                  type="button"
+                  onClick={() => handleTableSort('ruleId')}
+                  className={`inline-flex items-center gap-1 font-semibold cursor-pointer transition-colors ${
+                    tableSortColumn === 'ruleId'
+                      ? 'text-cyan-300'
+                      : 'text-slate-300 hover:text-cyan-200'
+                  }`}
+                >
+                  <span>Rule ID</span>
+                  {tableSortColumn === 'ruleId' ? (
+                    tableSortDirection === 'asc' ? (
+                      <ArrowUp className="w-3 h-3 text-cyan-400" />
+                    ) : (
+                      <ArrowDown className="w-3 h-3 text-cyan-400" />
+                    )
+                  ) : (
+                    <ArrowUpDown className="w-3 h-3 text-slate-500" />
+                  )}
+                </button>
+              </th>
+              <th scope="col" className="py-2.5 px-3 whitespace-nowrap">
+                Firewall Node
+              </th>
+              <th
+                scope="col"
+                aria-sort={
+                  tableSortColumn === 'action'
+                    ? tableSortDirection === 'asc'
+                      ? 'ascending'
+                      : 'descending'
+                    : 'none'
+                }
+                className="py-2.5 px-3 whitespace-nowrap"
+              >
+                <button
+                  type="button"
+                  onClick={() => handleTableSort('action')}
+                  className={`inline-flex items-center gap-1 font-semibold cursor-pointer transition-colors ${
+                    tableSortColumn === 'action'
+                      ? 'text-cyan-300'
+                      : 'text-slate-300 hover:text-cyan-200'
+                  }`}
+                >
+                  <span>Action</span>
+                  {tableSortColumn === 'action' ? (
+                    tableSortDirection === 'asc' ? (
+                      <ArrowUp className="w-3 h-3 text-cyan-400" />
+                    ) : (
+                      <ArrowDown className="w-3 h-3 text-cyan-400" />
+                    )
+                  ) : (
+                    <ArrowUpDown className="w-3 h-3 text-slate-500" />
+                  )}
+                </button>
+              </th>
+              <th
+                scope="col"
+                aria-sort={
+                  tableSortColumn === 'protocol'
+                    ? tableSortDirection === 'asc'
+                      ? 'ascending'
+                      : 'descending'
+                    : 'none'
+                }
+                className="py-2.5 px-3 whitespace-nowrap"
+              >
+                <button
+                  type="button"
+                  onClick={() => handleTableSort('protocol')}
+                  className={`inline-flex items-center gap-1 font-semibold cursor-pointer transition-colors ${
+                    tableSortColumn === 'protocol'
+                      ? 'text-cyan-300'
+                      : 'text-slate-300 hover:text-cyan-200'
+                  }`}
+                >
+                  <span>Protocol</span>
+                  {tableSortColumn === 'protocol' ? (
+                    tableSortDirection === 'asc' ? (
+                      <ArrowUp className="w-3 h-3 text-cyan-400" />
+                    ) : (
+                      <ArrowDown className="w-3 h-3 text-cyan-400" />
+                    )
+                  ) : (
+                    <ArrowUpDown className="w-3 h-3 text-slate-500" />
+                  )}
+                </button>
+              </th>
+              <th
+                scope="col"
+                aria-sort={
+                  tableSortColumn === 'hitCount24h'
+                    ? tableSortDirection === 'asc'
+                      ? 'ascending'
+                      : 'descending'
+                    : 'none'
+                }
+                className="py-2.5 px-3 text-right whitespace-nowrap"
+              >
+                <button
+                  type="button"
+                  onClick={() => handleTableSort('hitCount24h')}
+                  className={`inline-flex items-center justify-end gap-1 font-semibold cursor-pointer transition-colors ml-auto ${
+                    tableSortColumn === 'hitCount24h'
+                      ? 'text-cyan-300'
+                      : 'text-slate-300 hover:text-cyan-200'
+                  }`}
+                >
+                  <span>Hit Count</span>
+                  {tableSortColumn === 'hitCount24h' ? (
+                    tableSortDirection === 'asc' ? (
+                      <ArrowUp className="w-3 h-3 text-cyan-400" />
+                    ) : (
+                      <ArrowDown className="w-3 h-3 text-cyan-400" />
+                    )
+                  ) : (
+                    <ArrowUpDown className="w-3 h-3 text-slate-500" />
+                  )}
+                </button>
+              </th>
+              <th scope="col" className="py-2.5 px-3 text-right whitespace-nowrap">
+                Freq (hits/min)
+              </th>
+              <th scope="col" className="py-2.5 px-3 text-right whitespace-nowrap">
+                Share
+              </th>
+              <th scope="col" className="py-2.5 px-3 text-right whitespace-nowrap">
+                Sync Status
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-800/70">
-            {filteredEntries.map((entry) => {
-              const rowKey = `${entry.nodeId}:${entry.ruleId}`;
-              const isSelected =
-                inspectedRule?.nodeId === entry.nodeId &&
-                inspectedRule?.ruleId === entry.ruleId;
+            {sortedTableEntries.length === 0 ? (
+              <tr>
+                <td colSpan={8} className="py-6 px-4 text-center text-xs text-slate-400 font-sans">
+                  <span>No active firewall policies match the current security zone or Rule ID / Protocol filter.</span>{' '}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTableSearchQuery('');
+                      setZoneFilter('ALL');
+                      setActionFilter('ALL');
+                    }}
+                    className="text-cyan-300 hover:text-cyan-200 font-semibold underline cursor-pointer ml-1"
+                  >
+                    Reset filters
+                  </button>
+                </td>
+              </tr>
+            ) : (
+              sortedTableEntries.map((entry) => {
+                const rowKey = `${entry.nodeId}:${entry.ruleId}`;
+                const isSelected =
+                  inspectedRule?.nodeId === entry.nodeId &&
+                  inspectedRule?.ruleId === entry.ruleId;
+                const hitRatio = entry.hitCount24h / maxTableHitCount;
+                const hitPct = Math.max(10, Math.min(100, Math.round(hitRatio * 100)));
+                const isSurgeOver50k = entry.hitCount24h > HIGH_VOLUME_HIT_THRESHOLD;
+                const isHeavyMatch = isSurgeOver50k || hitRatio >= 0.68;
+                const isWarmMatch = !isHeavyMatch && hitRatio >= 0.35;
 
-              return (
-                <tr
-                  key={rowKey}
-                  onClick={() => setSelectedRuleKey(rowKey)}
-                  className={`cursor-pointer transition-colors ${
-                    isSelected ? 'bg-slate-900/90' : 'hover:bg-slate-900/50'
-                  }`}
-                >
-                  <td className="py-2.5 px-3">
-                    <div className="font-semibold text-slate-100">
-                      {entry.ruleId}
-                    </div>
-                    <div className="text-[11px] font-sans text-slate-400">
-                      {entry.ruleName}
-                    </div>
-                  </td>
-                  <td className="py-2.5 px-3 text-slate-300 whitespace-nowrap">
-                    {entry.nodeName}
-                  </td>
-                  <td className="py-2.5 px-3 whitespace-nowrap">
-                    <span
-                      className="font-semibold"
-                      style={{ color: ACTION_COLORS[entry.action] }}
-                    >
-                      {ACTION_LABELS[entry.action]}
-                    </span>
-                  </td>
-                  <td className="py-2.5 px-3 text-right font-semibold text-slate-100 tabular-nums">
-                    {entry.hitCount24h.toLocaleString()}
-                  </td>
-                  <td className="py-2.5 px-3 text-right text-sky-300 tabular-nums">
-                    {entry.hitsPerMin.toFixed(1)}/m
-                  </td>
-                  <td className="py-2.5 px-3 text-right text-slate-400 tabular-nums">
-                    {entry.sharePct}%
-                  </td>
-                  <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onSyncNode(entry.nodeId);
-                      }}
-                      title="Click to re-synchronize rules on this node"
-                      className={`fw-sync-badge inline-flex items-center gap-1.5 px-2 py-0.5 rounded border text-[11px] font-semibold cursor-pointer ${
-                        entry.syncStatus === 'syncing'
-                          ? 'fw-sync-badge-syncing bg-cyan-950/70 text-cyan-300 border-cyan-700'
-                          : entry.syncStatus === 'drift'
-                            ? 'fw-sync-badge-drift bg-amber-950/60 text-amber-300 border-amber-700'
-                            : 'fw-sync-badge-synced bg-emerald-950/60 text-emerald-300 border-emerald-800'
-                      }`}
-                      key={`${rowKey}-${entry.syncStatus}`}
-                    >
-                      {entry.syncStatus === 'syncing' ? (
-                        <RefreshCw className="w-3 h-3 animate-spin" />
-                      ) : entry.syncStatus === 'drift' ? (
-                        <AlertTriangle className="w-3 h-3" />
-                      ) : (
-                        <CheckCircle2 className="w-3 h-3" />
-                      )}
-                      <span>
-                        {entry.syncStatus === 'syncing'
-                          ? 'Syncing'
-                          : entry.syncStatus === 'drift'
-                            ? 'Policy Drift'
-                            : 'Synced'}
+                return (
+                  <tr
+                    key={rowKey}
+                    onClick={() => setSelectedRuleKey(rowKey)}
+                    className={`cursor-pointer transition-colors ${
+                      isSurgeOver50k
+                        ? 'fw-rule-row-surge'
+                        : isSelected
+                          ? 'bg-slate-900/90'
+                          : 'hover:bg-slate-900/50'
+                    }`}
+                  >
+                    <td className="py-2.5 px-3">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-semibold text-slate-100">
+                          {entry.ruleId}
+                        </span>
+                        <span
+                          className={`px-1.5 py-0.5 rounded border text-[9.5px] font-bold uppercase whitespace-nowrap ${
+                            entry.securityZone === 'IT_CAMPUS'
+                              ? 'bg-sky-950/70 text-sky-200 border-sky-700/70'
+                              : entry.securityZone === 'DMZ'
+                                ? 'bg-purple-950/70 text-purple-200 border-purple-700/70'
+                                : 'bg-amber-950/70 text-amber-200 border-amber-700/70'
+                          }`}
+                        >
+                          {SECURITY_ZONE_LABELS[entry.securityZone]}
+                        </span>
+                        {isSurgeOver50k && (
+                          <span
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-rose-500/80 bg-rose-950/85 text-rose-200 text-[9px] font-bold uppercase whitespace-nowrap"
+                            title="High-volume rule exceeding 50,000 matches in 24h"
+                          >
+                            <span className="w-1.5 h-1.5 rounded-full bg-rose-400 fw-surge-dot-pulse" />
+                            <span>&gt;50K Surge</span>
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[11px] font-sans text-slate-400">
+                        {entry.ruleName}
+                      </div>
+                    </td>
+                    <td className="py-2.5 px-3 text-slate-300 whitespace-nowrap">
+                      {entry.nodeName}
+                    </td>
+                    <td className="py-2.5 px-3 whitespace-nowrap">
+                      <span
+                        className="font-semibold"
+                        style={{ color: ACTION_COLORS[entry.action] }}
+                      >
+                        {ACTION_LABELS[entry.action]}
                       </span>
-                    </button>
-                  </td>
-                </tr>
-              );
-            })}
+                    </td>
+                    <td className="py-2.5 px-3 whitespace-nowrap text-sky-300 font-semibold">
+                      {entry.protocol}
+                    </td>
+                    <td className="py-2.5 px-3 text-right tabular-nums whitespace-nowrap">
+                      <div
+                        className={`fw-hit-meter inline-block text-right ${
+                          isSurgeOver50k
+                            ? 'fw-hit-meter-surge'
+                            : isHeavyMatch
+                              ? 'fw-hit-meter-hot'
+                              : isWarmMatch
+                                ? 'fw-hit-meter-warm'
+                                : ''
+                        }`}
+                        title={
+                          isSurgeOver50k
+                            ? `Exceeds 50,000 matches (${entry.hitCount24h.toLocaleString()} hits · ${hitPct}% of peak)`
+                            : `Relative match intensity: ${hitPct}% of highest matched rule`
+                        }
+                      >
+                        <div
+                          className={`fw-hit-bar-fill fw-hit-bar-shimmer ${
+                            isSurgeOver50k
+                              ? 'fw-hit-bar-surge'
+                              : isHeavyMatch
+                                ? 'fw-hit-bar-hot'
+                                : isWarmMatch
+                                  ? 'fw-hit-bar-warm'
+                                  : 'fw-hit-bar-cool'
+                          }`}
+                          style={{ width: `${hitPct}%` }}
+                          aria-hidden="true"
+                        />
+                        <div className="relative z-10 flex items-baseline justify-between gap-2">
+                          <span
+                            className={`text-[9.5px] font-bold uppercase inline-flex items-center gap-1 ${
+                              isSurgeOver50k
+                                ? 'text-amber-200'
+                                : isHeavyMatch
+                                  ? 'text-rose-200'
+                                  : isWarmMatch
+                                    ? 'text-amber-200'
+                                    : 'text-cyan-300'
+                            }`}
+                          >
+                            {isSurgeOver50k && (
+                              <span className="w-1.5 h-1.5 rounded-full bg-amber-300 fw-surge-dot-pulse" />
+                            )}
+                            <span>{isSurgeOver50k ? '>50K' : `${hitPct}%`}</span>
+                          </span>
+                          <span
+                            className={`font-bold text-xs ${
+                              isSurgeOver50k
+                                ? 'text-amber-50'
+                                : isHeavyMatch
+                                  ? 'text-rose-50'
+                                  : 'text-slate-100'
+                            }`}
+                          >
+                            {entry.hitCount24h.toLocaleString()}
+                          </span>
+                        </div>
+                        <div className="fw-hit-progress-track" aria-hidden="true">
+                          <div
+                            className={`fw-hit-progress-bar ${
+                              isSurgeOver50k
+                                ? 'fw-hit-progress-bar-surge'
+                                : isHeavyMatch
+                                  ? 'fw-hit-progress-bar-hot'
+                                  : isWarmMatch
+                                    ? 'fw-hit-progress-bar-warm'
+                                    : 'fw-hit-progress-bar-cool'
+                            }`}
+                            style={{ width: `${hitPct}%` }}
+                          />
+                        </div>
+                      </div>
+                    </td>
+                    <td className="py-2.5 px-3 text-right text-sky-300 tabular-nums">
+                      {entry.hitsPerMin.toFixed(1)}/m
+                    </td>
+                    <td className="py-2.5 px-3 text-right text-slate-400 tabular-nums">
+                      {entry.sharePct}%
+                    </td>
+                    <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSyncNode(entry.nodeId);
+                        }}
+                        title="Click to re-synchronize rules on this node"
+                        className={`fw-sync-badge fw-policy-status-indicator inline-flex items-center gap-1.5 px-2 py-0.5 rounded border text-[11px] font-semibold cursor-pointer ${
+                          entry.syncStatus === 'syncing'
+                            ? 'fw-sync-badge-syncing bg-cyan-950/70 text-cyan-300 border-cyan-700'
+                            : entry.syncStatus === 'drift'
+                              ? 'fw-sync-badge-drift fw-policy-status-drift bg-amber-950/60 text-amber-300 border-amber-700'
+                              : 'fw-sync-badge-synced bg-emerald-950/60 text-emerald-300 border-emerald-800'
+                        }`}
+                        key={`${rowKey}-${entry.syncStatus}`}
+                      >
+                        {entry.syncStatus === 'syncing' ? (
+                          <RefreshCw className="w-3 h-3 animate-spin" />
+                        ) : entry.syncStatus === 'drift' ? (
+                          <AlertTriangle className="w-3 h-3" />
+                        ) : (
+                          <CheckCircle2 className="w-3 h-3" />
+                        )}
+                        <span>
+                          {entry.syncStatus === 'syncing'
+                            ? 'Syncing'
+                            : entry.syncStatus === 'drift'
+                              ? 'Policy Drift'
+                              : 'Synced'}
+                        </span>
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
           </tbody>
         </table>
       </div>

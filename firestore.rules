@@ -542,6 +542,171 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidRbacRoleAssignment(data) {
+      return data.keys().hasAll([
+          'ownerId', 'assignmentId', 'subjectEmail', 'displayName', 'role',
+          'tenantId', 'clearanceLevel', 'securityZones', 'department',
+          'deviceTrustScore', 'mfaRequired', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'assignmentId', 'subjectEmail', 'displayName', 'role',
+          'tenantId', 'clearanceLevel', 'securityZones', 'department',
+          'deviceTrustScore', 'mfaRequired', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.assignmentId is string && data.assignmentId.size() >= 3 && data.assignmentId.size() <= 64 && data.assignmentId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.subjectEmail is string && data.subjectEmail.size() >= 5 && data.subjectEmail.size() <= 160
+        && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 120
+        && data.role in ['SUPER_ADMIN', 'SOC_LEAD', 'NETOPS_ENGINEER', 'OT_ICS_OPERATOR', 'COMPLIANCE_AUDITOR', 'READ_ONLY_ANALYST']
+        && data.tenantId is string && data.tenantId.size() >= 3 && data.tenantId.size() <= 64
+        && data.clearanceLevel in ['PUBLIC', 'CONFIDENTIAL', 'SECRET', 'TOP_SECRET_NATO']
+        && data.securityZones is list && data.securityZones.size() >= 1 && data.securityZones.size() <= 3 && data.securityZones.hasOnly(['IT_CAMPUS', 'DMZ', 'OT_SUBNETS'])
+        && data.department in ['SOC', 'NETOPS', 'OT_ENG', 'GRC_LEGAL', 'EXEC']
+        && data.deviceTrustScore is int && data.deviceTrustScore >= 0 && data.deviceTrustScore <= 100
+        && data.mfaRequired is bool
+        && data.status in ['ACTIVE', 'SUSPENDED']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAbacPolicyRecord(data) {
+      return data.keys().hasAll([
+          'ownerId', 'policyId', 'name', 'description', 'effect', 'priority',
+          'enabled', 'targetAction', 'conditionAttribute', 'conditionOperator',
+          'conditionValue', 'complianceRef', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'policyId', 'name', 'description', 'effect', 'priority',
+          'enabled', 'targetAction', 'conditionAttribute', 'conditionOperator',
+          'conditionValue', 'complianceRef', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.policyId is string && data.policyId.size() >= 3 && data.policyId.size() <= 64 && data.policyId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.name is string && data.name.size() >= 3 && data.name.size() <= 160
+        && data.description is string && data.description.size() >= 3 && data.description.size() <= 500
+        && data.effect in ['DENY', 'ALLOW']
+        && data.priority is int && data.priority >= 1 && data.priority <= 1000
+        && data.enabled is bool
+        && data.targetAction is string && data.targetAction.size() >= 1 && data.targetAction.size() <= 64
+        && data.conditionAttribute is string && data.conditionAttribute.size() >= 3 && data.conditionAttribute.size() <= 64
+        && data.conditionOperator in ['eq', 'neq', 'gte', 'lte', 'in', 'not_in', 'contains', 'not_contains']
+        && data.conditionValue is string && data.conditionValue.size() >= 1 && data.conditionValue.size() <= 160
+        && data.complianceRef is string && data.complianceRef.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAccessDecisionLog(data) {
+      return data.keys().hasAll([
+          'ownerId', 'decisionId', 'subjectEmail', 'subjectRole', 'action',
+          'resourceType', 'securityZone', 'tenantId', 'decision',
+          'matchedPolicyId', 'reason', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'decisionId', 'subjectEmail', 'subjectRole', 'action',
+          'resourceType', 'securityZone', 'tenantId', 'decision',
+          'matchedPolicyId', 'reason', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.decisionId is string && data.decisionId.size() >= 3 && data.decisionId.size() <= 64 && data.decisionId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.subjectEmail is string && data.subjectEmail.size() >= 3 && data.subjectEmail.size() <= 160
+        && data.subjectRole in ['SUPER_ADMIN', 'SOC_LEAD', 'NETOPS_ENGINEER', 'OT_ICS_OPERATOR', 'COMPLIANCE_AUDITOR', 'READ_ONLY_ANALYST']
+        && data.action is string && data.action.size() >= 3 && data.action.size() <= 64
+        && data.resourceType in ['firewall', 'edr', 'soar', 'pam', 'compliance', 'legal', 'redteam', 'rbac', 'abac', 'billing']
+        && data.securityZone in ['IT_CAMPUS', 'DMZ', 'OT_SUBNETS', 'GLOBAL']
+        && data.tenantId is string && data.tenantId.size() >= 3 && data.tenantId.size() <= 64
+        && data.decision in ['ALLOW', 'DENY']
+        && data.matchedPolicyId is string && data.matchedPolicyId.size() >= 2 && data.matchedPolicyId.size() <= 64
+        && data.reason is string && data.reason.size() >= 3 && data.reason.size() <= 400
+        && data.createdAt is timestamp;
+    }
+
+    function isValidRbacGovernanceAuditEvent(data) {
+      return data.keys().hasAll([
+          'ownerId', 'eventId', 'eventType', 'severity', 'actorEmail',
+          'actorRole', 'targetPrincipal', 'previousState', 'newState',
+          'summary', 'policyRef', 'overrideFlag', 'escalationBlocked', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'eventId', 'eventType', 'severity', 'actorEmail',
+          'actorRole', 'targetPrincipal', 'previousState', 'newState',
+          'summary', 'policyRef', 'overrideFlag', 'escalationBlocked', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.eventId is string && data.eventId.size() >= 3 && data.eventId.size() <= 64 && data.eventId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.eventType in ['ROLE_ASSIGNMENT', 'PRIVILEGE_ESCALATION', 'PERMISSION_OVERRIDE', 'ABAC_CONDITION_CHANGE', 'PERSONA_ASSUMED']
+        && data.severity in ['INFO', 'ELEVATED', 'CRITICAL']
+        && data.actorEmail is string && data.actorEmail.size() >= 3 && data.actorEmail.size() <= 160
+        && data.actorRole in ['SUPER_ADMIN', 'SOC_LEAD', 'NETOPS_ENGINEER', 'OT_ICS_OPERATOR', 'COMPLIANCE_AUDITOR', 'READ_ONLY_ANALYST']
+        && data.targetPrincipal is string && data.targetPrincipal.size() >= 2 && data.targetPrincipal.size() <= 160
+        && data.previousState is string && data.previousState.size() >= 1 && data.previousState.size() <= 240
+        && data.newState is string && data.newState.size() >= 1 && data.newState.size() <= 240
+        && data.summary is string && data.summary.size() >= 3 && data.summary.size() <= 400
+        && data.policyRef is string && data.policyRef.size() >= 1 && data.policyRef.size() <= 120
+        && data.overrideFlag is bool
+        && data.escalationBlocked is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidIamManagedCredential(data) {
+      return data.keys().hasAll([
+          'ownerId', 'credentialId', 'principalName', 'principalEmail',
+          'credentialType', 'boundRole', 'mfaEnforced', 'keyFingerprint',
+          'rotationCount', 'status', 'reviewStatus', 'expiresAtLabel',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'credentialId', 'principalName', 'principalEmail',
+          'credentialType', 'boundRole', 'mfaEnforced', 'keyFingerprint',
+          'rotationCount', 'status', 'reviewStatus', 'expiresAtLabel',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.credentialId is string && data.credentialId.size() >= 3 && data.credentialId.size() <= 64 && data.credentialId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.principalName is string && data.principalName.size() >= 2 && data.principalName.size() <= 120
+        && data.principalEmail is string && data.principalEmail.size() >= 3 && data.principalEmail.size() <= 160
+        && data.credentialType in ['FIDO2_PASSKEY', 'SERVICE_API_KEY', 'MTLS_WORKLOAD_CERT', 'OIDC_SCIM_FEDERATION']
+        && data.boundRole in ['SUPER_ADMIN', 'SOC_LEAD', 'NETOPS_ENGINEER', 'OT_ICS_OPERATOR', 'COMPLIANCE_AUDITOR', 'READ_ONLY_ANALYST']
+        && data.mfaEnforced is bool
+        && data.keyFingerprint is string && data.keyFingerprint.size() >= 8 && data.keyFingerprint.size() <= 96
+        && data.rotationCount is int && data.rotationCount >= 0 && data.rotationCount <= 1000
+        && data.status in ['ACTIVE', 'ROTATING', 'SUSPENDED', 'REVOKED']
+        && data.reviewStatus in ['CERTIFIED', 'DUE_REVIEW', 'FLAGGED']
+        && data.expiresAtLabel is string && data.expiresAtLabel.size() >= 3 && data.expiresAtLabel.size() <= 64
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHsmKeyRotationLog(data) {
+      return data.keys().hasAll([
+          'ownerId', 'logId', 'hsmNodeId', 'hsmHostname', 'slotId',
+          'keyLabel', 'pkcs11Mechanism', 'algorithmSuite', 'previousFingerprint',
+          'newFingerprint', 'rotationTrigger', 'quorumAttestation',
+          'actorEmail', 'status', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'logId', 'hsmNodeId', 'hsmHostname', 'slotId',
+          'keyLabel', 'pkcs11Mechanism', 'algorithmSuite', 'previousFingerprint',
+          'newFingerprint', 'rotationTrigger', 'quorumAttestation',
+          'actorEmail', 'status', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.logId is string && data.logId.size() >= 3 && data.logId.size() <= 64 && data.logId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.hsmNodeId is string && data.hsmNodeId.size() >= 3 && data.hsmNodeId.size() <= 64
+        && data.hsmHostname is string && data.hsmHostname.size() >= 3 && data.hsmHostname.size() <= 120
+        && data.slotId is string && data.slotId.size() >= 2 && data.slotId.size() <= 32
+        && data.keyLabel is string && data.keyLabel.size() >= 3 && data.keyLabel.size() <= 96
+        && data.pkcs11Mechanism in ['CKM_ML_KEM_KEY_PAIR_GEN', 'CKM_ML_DSA_KEY_PAIR_GEN', 'CKM_SLH_DSA_KEY_PAIR_GEN', 'CKM_AES_KEY_WRAP_KWP', 'CKM_EC_EDWARDS_KEY_PAIR_GEN']
+        && data.algorithmSuite is string && data.algorithmSuite.size() >= 3 && data.algorithmSuite.size() <= 80
+        && data.previousFingerprint is string && data.previousFingerprint.size() >= 8 && data.previousFingerprint.size() <= 96
+        && data.newFingerprint is string && data.newFingerprint.size() >= 8 && data.newFingerprint.size() <= 96
+        && data.rotationTrigger in ['SCHEDULED_90D', 'PED_QUORUM_CEREMONY', 'TAMPER_FAILOVER', 'MANUAL_OPERATOR']
+        && data.quorumAttestation is string && data.quorumAttestation.size() >= 3 && data.quorumAttestation.size() <= 96
+        && data.actorEmail is string && data.actorEmail.size() >= 3 && data.actorEmail.size() <= 160
+        && data.status in ['ATTESTED', 'DUAL_CUSTODY_VERIFIED', 'HA_SYNC_PENDING']
+        && data.createdAt is timestamp;
+    }
+
     // ------------------------------------------------------------------------
     // Collection Rules
     // ------------------------------------------------------------------------
@@ -924,6 +1089,173 @@ service cloud.firestore {
         && incoming().createdAt == request.time;
       allow update: if false;
       allow delete: if isVerifiedUser() && isValidId(lookupId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // 17. RBAC Role & ABAC Subject Attribute Assignments (Anti-privilege-escalation enforced)
+    match /rbacRoleAssignments/{assignmentId} {
+      allow get: if isVerifiedUser() && isValidId(assignmentId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isBootstrapAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(assignmentId)
+        && isValidRbacRoleAssignment(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            incoming().role in ['SOC_LEAD', 'NETOPS_ENGINEER', 'OT_ICS_OPERATOR', 'COMPLIANCE_AUDITOR', 'READ_ONLY_ANALYST']
+            && incoming().clearanceLevel in ['PUBLIC', 'CONFIDENTIAL', 'SECRET']
+          )
+        );
+      allow update: if isVerifiedUser()
+        && isValidId(assignmentId)
+        && isValidRbacRoleAssignment(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().assignmentId == existing().assignmentId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid
+            && incoming().role in ['SOC_LEAD', 'NETOPS_ENGINEER', 'OT_ICS_OPERATOR', 'COMPLIANCE_AUDITOR', 'READ_ONLY_ANALYST']
+            && incoming().clearanceLevel in ['PUBLIC', 'CONFIDENTIAL', 'SECRET']
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'role',
+              'tenantId',
+              'clearanceLevel',
+              'securityZones',
+              'department',
+              'deviceTrustScore',
+              'mfaRequired',
+              'status',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(assignmentId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // 18. Custom ABAC Attribute Policy Rules (Owner/Admin isolated with strict schema validation)
+    match /abacPolicies/{policyId} {
+      allow get: if isVerifiedUser() && isValidId(policyId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isBootstrapAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(policyId)
+        && isValidAbacPolicyRecord(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(policyId)
+        && isValidAbacPolicyRecord(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().policyId == existing().policyId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'name',
+              'description',
+              'effect',
+              'priority',
+              'enabled',
+              'targetAction',
+              'conditionAttribute',
+              'conditionOperator',
+              'conditionValue',
+              'complianceRef',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(policyId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // 19. RBAC + ABAC Policy Decision Point (PDP) Audit Logs (Immutable append-only)
+    match /accessDecisionLogs/{decisionId} {
+      allow get: if isVerifiedUser() && isValidId(decisionId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isBootstrapAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(decisionId)
+        && isValidAccessDecisionLog(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(decisionId);
+    }
+
+    // 20. RBAC / ABAC Governance Audit Trail (Immutable append-only)
+    match /rbacAuditEvents/{eventId} {
+      allow get: if isVerifiedUser() && isValidId(eventId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isBootstrapAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(eventId)
+        && isValidRbacGovernanceAuditEvent(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(eventId);
+    }
+
+    // 21. IAM Managed Credentials & Identity Lifecycle Governance (Terminal REVOKED lock + anti-escalation)
+    match /iamCredentials/{credentialId} {
+      allow get: if isVerifiedUser() && isValidId(credentialId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isBootstrapAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(credentialId)
+        && isValidIamManagedCredential(incoming())
+        && incoming().credentialId == credentialId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || incoming().boundRole != 'SUPER_ADMIN'
+        );
+      allow update: if isVerifiedUser()
+        && isValidId(credentialId)
+        && isValidIamManagedCredential(incoming())
+        && incoming().credentialId == existing().credentialId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            existing().ownerId == request.auth.uid
+            && existing().status != 'REVOKED'
+            && incoming().boundRole != 'SUPER_ADMIN'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'mfaEnforced',
+              'keyFingerprint',
+              'rotationCount',
+              'status',
+              'reviewStatus',
+              'expiresAtLabel',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(credentialId);
+    }
+
+    // 22. Thales Luna HSM-7 PKCS#11 Cryptographic Key Rotation Audit Logs (Immutable append-only)
+    match /hsmKeyRotationLogs/{logId} {
+      allow get: if isVerifiedUser() && isValidId(logId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isBootstrapAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(logId)
+        && isValidHsmKeyRotationLog(incoming())
+        && incoming().logId == logId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(logId);
     }
   }
 }

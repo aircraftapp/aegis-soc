@@ -48,22 +48,22 @@ export const EXECUTIVE_SLIDES: PresentationSlide[] = [
       'Autonomous defense across OpenBSD, FreeBSD, Linux eBPF/XDP, and commercial firewalls — unified with post-quantum cryptography, sovereign ANSSI/Atempo recovery, routing resilience, and continuous DORA/NIS2 assurance.',
     highlights: [
       {
-        heading: 'Unified Multi-OS Firewall, PAM & Microsegmentation',
-        detail: 'Orchestrates OpenBSD PF, FreeBSD IPFW, Linux nftables/eBPF, VMware NSX-T 4.2 DFW & Avi 30.2 WAF, Palo Alto, Fortinet, Cisco, plus CyberArk, WALLIX (ANSSI/BSI), and Illumio PCE v2.',
+        heading: '+15,000 Multi-Tenant Firewalls, VXLAN & GENEVE Overlay Inspection',
+        detail: 'Orchestrates 15,000+ OpenBSD PF, FreeBSD IPFW, Linux nftables/eBPF, Cilium, VMware NSX-T 4.2, Palo Alto, and Fortinet nodes across isolated tenant VRFs/VNIs with UDP/4789 VXLAN, UDP/6081 GENEVE TLV decap, and D3 Geo-IP threat origin maps.',
       },
       {
-        heading: '6-Tier PQC, Optical/EuroQCI QKD & 1-Click BGP RTBH',
-        detail: 'NIST FIPS 203–206 + HQC-192 CatKDF tunnels (<0.4 ms), ETSI GS QKD 014/015 links, and instant RFC 7999 BGP RTBH (65535:666 -> Null0) + OpenBSD pf ASN blackholing.',
+        heading: 'Zero Trust Agents, Purdue IT/OT Microsegmentation & PQC/QKD',
+        detail: 'Pairs SPIFFE/SPIRE Zero Trust workload agents and Purdue L3.5 conduit isolation with NIST FIPS 203–206 + HQC-192 CatKDF tunnels (<0.4 ms), ETSI GS QKD 014/015 links, and 1-click RFC 7999 BGP RTBH (65535:666).',
       },
       {
-        heading: 'ArchiMate 3.1 / SVG Architecture Exports & Board Proof',
-        detail: 'Every topology, RTBH/PF pipeline, TOGAF SOC map, and PAM zero-trust diagram exports natively to Open Group ArchiMate 3.1 XML (.archimate.xml) or vector SVG alongside SHA-256 audit packs.',
+        heading: 'ArchiMate 3.1 / SVG Architecture Blueprints & Board Proof',
+        detail: 'Every hyperscale fleet, VXLAN/GENEVE spine-leaf, Purdue OT, PAM, and SOAR diagram exports natively to Open Group ArchiMate 3.1 XML (.archimate.xml) or vector SVG alongside SHA-256 audit packs.',
       },
     ],
     metrics: [
-      { value: 'FIPS 203–206', label: 'PQC + HQC-192 & EuroQCI QKD', accent: 'cyan' },
-      { value: '< 1.2 s', label: 'Autonomous SOAR Containment', accent: 'emerald' },
-      { value: '0.00 L/kWh', label: '1 GW Waterless AI Campus WUE', accent: 'amber' },
+      { value: '15,000+', label: 'Multi-Tenant VRF/VNI Firewalls', accent: 'cyan' },
+      { value: '< 1.2 s', label: 'Ransomware SOAR Containment', accent: 'emerald' },
+      { value: 'VXLAN / GENEVE', label: 'UDP 4789/6081 + D3 Geo-IP', accent: 'amber' },
       { value: '24/7', label: 'Continuous DORA, NIS2 & PSSI', accent: 'slate' },
     ],
     liveModuleTab: 'overview',
@@ -112,8 +112,8 @@ export const EXECUTIVE_SLIDES: PresentationSlide[] = [
       'Full interactive 6-Tier High-Level Design (HLD) and 10-Segment Low-Level Design (LLD) covering packet fast-path, FIPS 203–206 + HQC-192 hybrid PQC, ETSI GS QKD 014/015 optical/satellite key distribution, and BSI CatKDF failover.',
     highlights: [
       {
-        heading: 'Cross-Platform Synthesis, BGP RTBH & NSX-T / Avi Sync',
-        detail: 'Compile validated rules for OpenBSD PF, FreeBSD IPFW, Linux nftables/eBPF, RFC 7999 BGP RTBH (65535:666), VMware NSX-T 4.2 DFW & Avi WAF, PAN-OS, FortiOS, and Cisco FTD with bidirectional drift reconciliation.',
+        heading: '+15,000 Multi-Tenant Fleet, VXLAN (4789) & GENEVE (6081) Decapsulation',
+        detail: 'Compiles validated rules across OpenBSD PF, FreeBSD IPFW, Linux nftables/eBPF, VMware NSX-T 4.2, and Cilium with 3-wave canary rollouts, 24-bit VNI tenant locks, GENEVE Critical-bit TLV enforcement, and live D3 Geo-IP threat trajectories.',
       },
       {
         heading: 'Tier 6 Quantum Backbone (Optical & EuroQCI QKD)',
@@ -121,12 +121,12 @@ export const EXECUTIVE_SLIDES: PresentationSlide[] = [
       },
       {
         heading: 'Open Group ArchiMate 3.1 XML & Vector SVG Blueprints',
-        detail: 'Export live HLD/LLD topologies, PAM/microsegmentation meshes, and BGP RTBH mitigation pipelines directly to ArchiMate 3.1 Open Exchange XML (Archi, Sparx EA, BiZZdesign, ARIS) or standalone SVG.',
+        detail: 'Export live HLD/LLD topologies, VXLAN/GENEVE spine-leaf overlays, Purdue L0–L5 IT/OT microsegmentation, and BGP RTBH pipelines directly to ArchiMate 3.1 Open Exchange XML or standalone SVG.',
       },
     ],
     metrics: [
-      { value: '6 Tiers', label: 'HLD + 10-Segment LLD Specs', accent: 'cyan' },
-      { value: 'BSI CatKDF', label: 'Triple-Hybrid PQC + QKD', accent: 'emerald' },
+      { value: '15,000+ Nodes', label: '3-Wave Canary Multi-Tenant Fleet', accent: 'cyan' },
+      { value: 'RFC 7348 / 8926', label: 'VXLAN & GENEVE TLV Guard', accent: 'emerald' },
       { value: '< 20 ms', label: 'QBER > 11% Auto-Failover', accent: 'amber' },
       { value: 'ETSI 014/015', label: 'EuroQCI & Optical QKD API', accent: 'slate' },
     ],
@@ -144,12 +144,12 @@ export const EXECUTIVE_SLIDES: PresentationSlide[] = [
       'Unsupervised anomaly detection (Isolation Forest, GMM, DBSCAN) detects stealthy kill-chain divergence early and forecasts blast radius before executing automated containment.',
     highlights: [
       {
-        heading: 'Pulsing Threat Telemetry & 1-Click ASN RTBH / PF Drop',
-        detail: 'Isolate hostile Autonomous Systems from clickable ASN charts or table filters with smooth pulsing critical/high metrics, then generate atomic OpenBGPD/FRR RTBH (65535:666) + OpenBSD pf table drops in one click.',
+        heading: 'Zero Trust Agents & Autonomous Ransomware Containment SOAR',
+        detail: 'Continuous SPIFFE/SPIRE workload attestation paired with automated ransomware playbooks that quarantine compromised endpoints across OpenBSD PF, Linux nftables/eBPF, NSX-T DFW, and VXLAN/GENEVE VTEPs in under 1.2 seconds.',
       },
       {
-        heading: 'Closed-Loop PAM Ringfencing & DORA TLPT',
-        detail: 'Correlate CyberArk, WALLIX Bastion, and Illumio Core PCE v2 to revoke sessions and quarantine workloads in < 420 ms, paired with Red/Purple/Blue Team MITRE ATT&CK emulation.',
+        heading: 'IT Campus ↔ DMZ ↔ OT SCADA Microsegmentation & 1-Click RTBH',
+        detail: 'Blocks lateral SMB/WMI/Modbus traversal across Purdue zones, correlates CyberArk, WALLIX, and Illumio PCE v2, and triggers atomic OpenBGPD/FRR RTBH (65535:666) drops directly from Geo-IP & ASN telemetry.',
       },
       {
         heading: 'SIEM Interoperability & ArchiMate / SVG Reporting',
@@ -157,9 +157,9 @@ export const EXECUTIVE_SLIDES: PresentationSlide[] = [
       },
     ],
     metrics: [
-      { value: '< 1.2 s', label: 'Fleet Block Propagation', accent: 'cyan' },
-      { value: '100%', label: 'MITRE ATT&CK Mapped Steps', accent: 'emerald' },
-      { value: '3 Models', label: 'Unsupervised ML Ensemble', accent: 'amber' },
+      { value: '< 1.2 s', label: 'Multi-OS Ransomware Isolate', accent: 'cyan' },
+      { value: 'Purdue L0–L5', label: 'IT / DMZ / OT Zero-Trust Zones', accent: 'emerald' },
+      { value: 'SPIFFE SVID', label: 'Workload Identity Attestation', accent: 'amber' },
       { value: '14+', label: 'Native SIEM Connectors', accent: 'slate' },
     ],
     liveModuleTab: 'soar',

@@ -67,14 +67,14 @@ const STAKEHOLDER_BRIEFS: Record<
     executiveAnswer:
       'Replace fragmented SIEM connectors, firewall policy consoles, and manual audit spreadsheets with one sovereign command plane. Deploy in under 14 days via read-only telemetry first, then enable sub-second SOAR containment and ANSSI-aligned evidence exports.',
     proofMetrics: [
-      { label: 'Deployment to First Telemetry', value: '< 14 Days', context: 'Zero rip-and-replace on existing firewalls' },
-      { label: 'Containment Convergence', value: '< 1.2 sec', context: 'Automated nftables / PF / FortiGate / Palo Alto push' },
+      { label: 'Multi-Tenant Fleet Scale', value: '15,000+ Nodes', context: 'VRF / 24-bit VNI isolation with 3-wave canary rollout' },
+      { label: 'Containment Convergence', value: '< 1.2 sec', context: 'Automated nftables / PF / NSX-T / VXLAN / GENEVE push' },
       { label: 'Sovereign Stack Coverage', value: '14 ANSSI / LPM', context: 'Stormshield, HarfangLab, WALLIX, Gatewatcher, SecNumCloud' },
     ],
     deliverables: [
-      'Live Threat Intelligence with pulsing critical/high severity metrics, ASN concentration charts, table ASN isolation & 1-click RFC 7999 BGP RTBH (65535:666) + OpenBSD pf table generator',
-      'Live CyberArk Privilege Cloud/Conjur, ANSSI/BSI WALLIX Bastion v3 & Illumio Core PCE v2 connectors plus bidirectional VMware NSX-T 4.2 DFW & Avi 30.2 WAF fleet policy sync',
-      'One-click Open Group ArchiMate 3.1 Open Exchange XML (.archimate.xml) & standalone vector SVG exports across all threat, PAM, TOGAF, and system topology diagrams alongside SHA-256 CSV/PDF audit packs',
+      'Hyperscale +15,000 multi-tenant firewall control plane with interactive D3 Geo-IP threat origin maps, VXLAN (UDP/4789) & GENEVE (UDP/6081) TLV decapsulation diagrams, and IT/DMZ/OT zone filtering',
+      'Zero Trust SPIFFE workload agents, automated multi-OS ransomware SOAR playbooks, plus live CyberArk, ANSSI/BSI WALLIX Bastion v3, Illumio Core PCE v2 & VMware NSX-T 4.2 / Avi WAF sync',
+      'One-click Open Group ArchiMate 3.1 Open Exchange XML (.archimate.xml) & standalone vector SVG exports across all firewall, VXLAN/GENEVE, Purdue OT, and SOAR diagrams alongside SHA-256 audit packs',
     ],
     recommendedCycle: 'pilot_90d',
     ctaLabel: 'Start 90-Day CISO Pilot (100% Credited)',
@@ -257,9 +257,10 @@ export const CisoExecutiveConversionSection: React.FC<
       '',
       '4. REGULATORY & PROCUREMENT ASSURANCE',
       '   - Aligned with EU NIS2 (2022/2555), DORA (2022/2554), ISO 27001/27005, ISA 62443 OT/ICS, EBIOS-RM, HDS, HIPAA, France LPM',
-      '   - Includes 1-Click RFC 7999 BGP RTBH (65535:666 -> Null0) & OpenBSD pf Persistent Table ASN Blackholing with live packet-drop visuals',
+      '   - Scales to +15,000 multi-tenant firewalls across isolated VRFs/VNIs with 3-wave canary rollout, D3 Geo-IP threat origin maps & VXLAN (UDP/4789) / GENEVE (UDP/6081) TLV decapsulation',
+      '   - Includes Zero Trust SPIFFE workload agents, Purdue L0-L5 IT/DMZ/OT microsegmentation, 1-Click RFC 7999 BGP RTBH (65535:666 -> Null0) & multi-OS ransomware containment SOAR',
       '   - Live CyberArk, WALLIX Bastion (ANSSI CSPN / BSI BSZ), Illumio Core PCE v2 PAM/microsegmentation connectors & VMware NSX-T 4.2 / Avi 30.2 fleet policy sync',
-      '   - Native Open Group ArchiMate 3.1 Open Exchange XML (.archimate.xml) & standalone Vector SVG exports for all architecture, PAM, TOGAF & threat diagrams',
+      '   - Native Open Group ArchiMate 3.1 Open Exchange XML (.archimate.xml) & standalone Vector SVG exports for all architecture, VXLAN/GENEVE, Purdue OT, PAM, TOGAF & threat diagrams',
       '   - 14 pre-built ANSSI Visa / CSPN / SecNumCloud 3.2 approved software connectors + Post-Quantum HSM-as-a-Service (FIPS 203-206)',
       '   - Zero raw card data stored (PCI-DSS v4.0.1 SAQ-A); GDPR Art. 28 DPA & Mutual NDA ready',
       '   - Deployment to first live telemetry in < 14 days with zero firewall rip-and-replace',
@@ -529,7 +530,7 @@ export const CisoExecutiveConversionSection: React.FC<
                   id="ciso-roi-nodes"
                   type="range"
                   min={50}
-                  max={3000}
+                  max={15000}
                   step={50}
                   value={managedNodes}
                   onChange={(e) => setManagedNodes(Number(e.target.value))}
@@ -537,8 +538,8 @@ export const CisoExecutiveConversionSection: React.FC<
                 />
                 <div className="flex justify-between text-[11px] text-slate-500 tabular-nums">
                   <span>50 nodes</span>
-                  <span>Auto-scales license tier</span>
-                  <span>3,000 nodes</span>
+                  <span>Auto-scales to Hyperscale MSSP</span>
+                  <span>15,000 nodes</span>
                 </div>
               </div>
             </div>

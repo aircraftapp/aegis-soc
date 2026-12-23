@@ -58,7 +58,9 @@ export interface TranslationDictionary {
       topology: string;
       routing_protocols: string;
       ztna: string;
+      zero_trust_agents: string;
       pam_microseg_hub: string;
+      rbac_abac: string;
       file_gateway: string;
       pqc_readiness: string;
       firewalls: string;
@@ -526,7 +528,9 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         topology: 'Network Topology',
         routing_protocols: 'ECMP, IS-IS & Routing',
         ztna: 'Zero Trust (ZTNA)',
+        zero_trust_agents: 'Zero Trust Agents',
         pam_microseg_hub: 'PAM & Micro-Seg Hub',
+        rbac_abac: 'RBAC & ABAC Policy',
         file_gateway: 'OT/IT PQC Gateway',
         pqc_readiness: 'PQC Readiness (SP 800-227)',
         firewalls: 'Multi-OS Firewalls',
@@ -994,7 +998,9 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         topology: 'Topologie Réseau',
         routing_protocols: 'ECMP, IS-IS & Routage',
         ztna: 'Zero Trust (ZTNA)',
+        zero_trust_agents: 'Agents Zero Trust',
         pam_microseg_hub: 'Hub PAM & Micro-Seg',
+        rbac_abac: 'Gouvernance RBAC & ABAC',
         file_gateway: 'Passerelle PQC OT/IT',
         pqc_readiness: 'Maturité PQC (SP 800-227)',
         firewalls: 'Pare-feux Multi-OS',
@@ -1462,7 +1468,9 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         topology: 'Netzwerktopologie',
         routing_protocols: 'ECMP, IS-IS & Routing',
         ztna: 'Zero Trust (ZTNA)',
+        zero_trust_agents: 'Zero-Trust-Agenten',
         pam_microseg_hub: 'PAM & Mikroseg-Hub',
+        rbac_abac: 'RBAC & ABAC Steuerung',
         file_gateway: 'OT/IT-PQC-Gateway',
         pqc_readiness: 'PQC-Reifegrad (SP 800-227)',
         firewalls: 'Multi-OS-Firewalls',
@@ -1930,7 +1938,9 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         topology: 'Topología de Red',
         routing_protocols: 'ECMP, IS-IS y Enrutamiento',
         ztna: 'Zero Trust (ZTNA)',
+        zero_trust_agents: 'Agentes Zero Trust',
         pam_microseg_hub: 'Hub PAM y Microseg',
+        rbac_abac: 'Política RBAC y ABAC',
         file_gateway: 'Pasarela PQC OT/IT',
         pqc_readiness: 'Preparación PQC (SP 800-227)',
         firewalls: 'Firewalls Multi-OS',
@@ -2398,7 +2408,9 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         topology: 'トポロジー',
         routing_protocols: 'ECMP・IS-IS・ルーティング',
         ztna: 'ゼロトラスト (ZTNA)',
+        zero_trust_agents: 'ゼロトラストエージェント',
         pam_microseg_hub: 'PAM・マイクロセグメント',
+        rbac_abac: 'RBAC・ABAC アクセス制御',
         file_gateway: 'OT/IT PQCゲートウェイ',
         pqc_readiness: 'PQC対応度 (SP 800-227)',
         firewalls: 'マルチOSファイアウォール',

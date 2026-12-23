@@ -5,7 +5,24 @@ import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 import * as openpgp from 'openpgp';
 import { GoogleGenAI, Type, ThinkingLevel } from '@google/genai';
-import { requireAuth, type AuthRequest } from './src/middleware/auth.ts';
+import { requireAuth, requireRbacAbac, type AuthRequest } from './src/middleware/auth.ts';
+import {
+  ALL_PERMISSIONS,
+  INITIAL_ABAC_POLICIES,
+  RBAC_ROLES,
+  evaluateAccessDecision,
+  type AbacEnvironmentAttributes,
+  type AbacResourceAttributes,
+  type AbacSubjectAttributes,
+  type EnvGeoRegion,
+  type EnvVpnPosture,
+  type PolicySecurityZone,
+  type RbacPermission,
+  type RbacRoleId,
+  type ResourceCriticality,
+  type SecurityClearance,
+  type SubjectDepartment,
+} from './src/lib/accessControl.ts';
 import { adminAuth } from './src/lib/firebase-admin.ts';
 import {
   createUserCheckpoint,
@@ -5346,7 +5363,16 @@ app.get('/api/sql/nsx-policies', requireAuth, async (req: AuthRequest, res) => {
   }
 });
 
-app.post('/api/sql/nsx-policies', requireAuth, async (req: AuthRequest, res) => {
+app.post(
+  '/api/sql/nsx-policies',
+  requireAuth,
+  requireRbacAbac('firewall:mutate_rules', {
+    resourceType: 'firewall',
+    securityZone: 'DMZ',
+    classification: 'CONFIDENTIAL',
+    criticality: 'HIGH',
+  }),
+  async (req: AuthRequest, res) => {
   try {
     const uid = req.user!.uid;
     const email = req.user!.email || 'operator@aegiscore.eu';
@@ -6620,7 +6646,16 @@ app.post('/api/ztna/wireguard/verify-pgp', async (req, res) => {
   }
 });
 
-app.post('/api/ztna/wireguard/revoke', requireAuth, (req: AuthRequest, res) => {
+app.post(
+  '/api/ztna/wireguard/revoke',
+  requireAuth,
+  requireRbacAbac('firewall:kernel_block', {
+    resourceType: 'firewall',
+    securityZone: 'GLOBAL',
+    classification: 'CONFIDENTIAL',
+    criticality: 'HIGH',
+  }),
+  (req: AuthRequest, res) => {
   const peerId = String(req.body?.peerId || '').trim();
   const peer = ACTIVE_WG_PEERS.find((p) => p.peerId === peerId);
   if (!peer) {
@@ -6631,6 +6666,125 @@ app.post('/api/ztna/wireguard/revoke', requireAuth, (req: AuthRequest, res) => {
   }
   peer.status = 'REVOKED';
   return res.json({ revoked: true, peer });
+});
+
+// ============================================================================
+// Server-Side Hybrid RBAC + ABAC Policy Decision Point (PDP) Evaluation API
+// ============================================================================
+app.post('/api/access-control/evaluate', requireAuth, (req: AuthRequest, res) => {
+  const b = req.body || {};
+  const validPermissionIds = new Set<string>(ALL_PERMISSIONS.map((p) => p.id));
+  const validRoles = new Set<string>(Object.keys(RBAC_ROLES));
+  const validClearances: SecurityClearance[] = [
+    'PUBLIC',
+    'CONFIDENTIAL',
+    'SECRET',
+    'TOP_SECRET_NATO',
+  ];
+  const validZones: PolicySecurityZone[] = ['IT_CAMPUS', 'DMZ', 'OT_SUBNETS', 'GLOBAL'];
+  const validDepts: SubjectDepartment[] = ['SOC', 'NETOPS', 'OT_ENG', 'GRC_LEGAL', 'EXEC'];
+  const validCriticalities: ResourceCriticality[] = ['STANDARD', 'HIGH', 'TIER0_CRITICAL'];
+  const validGeos: EnvGeoRegion[] = ['EU_SOVEREIGN', 'US_ALLY', 'UNTRUSTED_GEO'];
+  const validVpns: EnvVpnPosture[] = ['PQC_WIREGUARD', 'CORP_MTLS', 'PUBLIC_UNTRUSTED'];
+  const validResTypes: AbacResourceAttributes['resourceType'][] = [
+    'firewall',
+    'edr',
+    'soar',
+    'pam',
+    'compliance',
+    'legal',
+    'redteam',
+    'rbac',
+    'abac',
+    'billing',
+  ];
+
+  const action: RbacPermission = validPermissionIds.has(String(b.action))
+    ? (String(b.action) as RbacPermission)
+    : 'firewall:read';
+
+  const baseSubject = req.accessSubject!;
+  const isAdminCaller = baseSubject.role === 'SUPER_ADMIN';
+
+  // Only verified Super Admins can simulate alternate subject roles/attributes on the server PDP;
+  // non-admins are strictly evaluated against their authoritative token-derived subject attributes.
+  const reqSub = b.subject && typeof b.subject === 'object' ? b.subject : {};
+  const subject: AbacSubjectAttributes = isAdminCaller
+    ? {
+        uid: baseSubject.uid,
+        email: String(reqSub.email || baseSubject.email).slice(0, 160),
+        displayName: String(reqSub.displayName || baseSubject.displayName).slice(0, 120),
+        role: validRoles.has(String(reqSub.role))
+          ? (String(reqSub.role) as RbacRoleId)
+          : baseSubject.role,
+        tenantId: String(reqSub.tenantId || baseSubject.tenantId).slice(0, 64),
+        clearanceLevel: validClearances.includes(reqSub.clearanceLevel)
+          ? reqSub.clearanceLevel
+          : baseSubject.clearanceLevel,
+        securityZones: Array.isArray(reqSub.securityZones)
+          ? reqSub.securityZones.filter(
+              (z: unknown): z is 'IT_CAMPUS' | 'DMZ' | 'OT_SUBNETS' =>
+                z === 'IT_CAMPUS' || z === 'DMZ' || z === 'OT_SUBNETS'
+            )
+          : baseSubject.securityZones,
+        department: validDepts.includes(reqSub.department)
+          ? reqSub.department
+          : baseSubject.department,
+        mfaVerified:
+          typeof reqSub.mfaVerified === 'boolean' ? reqSub.mfaVerified : baseSubject.mfaVerified,
+        deviceTrustScore: Number.isFinite(Number(reqSub.deviceTrustScore))
+          ? Math.max(0, Math.min(100, Math.round(Number(reqSub.deviceTrustScore))))
+          : baseSubject.deviceTrustScore,
+      }
+    : baseSubject;
+
+  const reqRes = b.resource && typeof b.resource === 'object' ? b.resource : {};
+  const resource: AbacResourceAttributes = {
+    resourceType: validResTypes.includes(reqRes.resourceType)
+      ? reqRes.resourceType
+      : 'firewall',
+    tenantId: String(reqRes.tenantId || 'TENANT-EU-BANK-01').slice(0, 64),
+    securityZone: validZones.includes(reqRes.securityZone)
+      ? reqRes.securityZone
+      : 'IT_CAMPUS',
+    classification: validClearances.includes(reqRes.classification)
+      ? reqRes.classification
+      : 'CONFIDENTIAL',
+    criticality: validCriticalities.includes(reqRes.criticality)
+      ? reqRes.criticality
+      : 'HIGH',
+  };
+
+  const reqEnv = b.environment && typeof b.environment === 'object' ? b.environment : {};
+  const rawInfocon = Number(reqEnv.infoconLevel);
+  const infoconLevel = (
+    [1, 2, 3, 4, 5].includes(rawInfocon) ? rawInfocon : 3
+  ) as 1 | 2 | 3 | 4 | 5;
+  const environment: AbacEnvironmentAttributes = {
+    utcHour: Number.isFinite(Number(reqEnv.utcHour))
+      ? Math.max(0, Math.min(23, Math.round(Number(reqEnv.utcHour))))
+      : new Date().getUTCHours(),
+    geoRegion: validGeos.includes(reqEnv.geoRegion) ? reqEnv.geoRegion : 'EU_SOVEREIGN',
+    infoconLevel,
+    vpnPosture: validVpns.includes(reqEnv.vpnPosture) ? reqEnv.vpnPosture : 'PQC_WIREGUARD',
+    maintenanceWindowOpen:
+      typeof reqEnv.maintenanceWindowOpen === 'boolean' ? reqEnv.maintenanceWindowOpen : true,
+  };
+
+  const result = evaluateAccessDecision({
+    subject,
+    action,
+    resource,
+    environment,
+    policies: INITIAL_ABAC_POLICIES,
+  });
+
+  return res.json({
+    verifiedBy: 'aegiscore-express-pdp',
+    callerRole: baseSubject.role,
+    simulatedSubjectUsed: isAdminCaller && Boolean(b.subject),
+    result,
+  });
 });
 
 // ============================================================================

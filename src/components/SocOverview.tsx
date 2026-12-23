@@ -343,6 +343,13 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
               </button>
               <button
                 type="button"
+                onClick={() => onNavigateTab('zero_trust_agents')}
+                className="text-emerald-200 hover:text-emerald-100 bg-emerald-950/70 hover:bg-emerald-900/70 px-2.5 py-1.5 rounded-lg border border-emerald-500/50 text-xs transition-colors font-semibold whitespace-nowrap cursor-pointer"
+              >
+                Zero Trust Agents
+              </button>
+              <button
+                type="button"
                 onClick={() => onNavigateTab('architecture')}
                 className="text-slate-100 hover:text-cyan-200 bg-slate-850 hover:bg-slate-800 px-2.5 py-1.5 rounded-lg border border-slate-700 text-xs transition-colors font-medium whitespace-nowrap cursor-pointer"
               >
@@ -1134,18 +1141,30 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-sm font-bold text-slate-100 truncate">{fw.name}</span>
                       <span
-                        className={`w-2 h-2 rounded-full shrink-0 ${
+                        key={`${fw.id}-overview-status-${fw.status}`}
+                        className={`fw-policy-status-indicator inline-flex items-center gap-1.5 px-2 py-0.5 rounded border text-[10px] font-mono font-bold uppercase whitespace-nowrap shrink-0 ${
                           fw.status === 'enforcing'
-                            ? 'bg-emerald-500 conn-indicator-nominal'
+                            ? 'fw-policy-status-enforcing bg-emerald-950/75 text-emerald-200 border-emerald-600/70'
                             : fw.status === 'monitoring'
-                              ? 'bg-cyan-400 conn-indicator-cyan'
-                              : 'bg-amber-400 conn-indicator-warning'
+                              ? 'fw-policy-status-monitoring bg-sky-950/75 text-sky-200 border-sky-600/70'
+                              : 'fw-policy-status-drift bg-amber-950/75 text-amber-200 border-amber-600/70'
                         }`}
-                        title={fw.status}
-                      />
+                        title={`Active policy state: ${fw.status}`}
+                      >
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full fw-policy-status-dot ${
+                            fw.status === 'enforcing'
+                              ? 'bg-emerald-400'
+                              : fw.status === 'monitoring'
+                                ? 'bg-sky-400'
+                                : 'bg-amber-400'
+                          }`}
+                        />
+                        <span>{fw.status}</span>
+                      </span>
                     </div>
                     <div className="text-xs text-slate-400 font-mono mt-0.5 truncate">{fw.ip} · {fw.location}</div>
                   </div>

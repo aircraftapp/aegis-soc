@@ -2268,7 +2268,1501 @@ html.soc-light .scc-kpi-card:hover {
   border-color: #0284c7 !important;
 }
 
+/* ============================================================================
+   FIREWALL CARD: ACTIVE POLICY STATUS INDICATOR PULSE & STATE TRANSITIONS
+   Subtle compositor-friendly pulse & smooth state transitions when policies
+   shift between Enforcing, Microseg Locked, Syncing, Monitoring, and Drift.
+   ============================================================================ */
+@keyframes fwPolicyStatePop {
+  0% {
+    opacity: 0.72;
+    transform: translate3d(0, -1px, 0) scale(0.965);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
 
+@keyframes fwPolicyPulseEnforcing {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.32);
+    border-color: rgba(16, 185, 129, 0.52);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(16, 185, 129, 0), 0 0 12px -2px rgba(16, 185, 129, 0.28);
+    border-color: rgba(52, 211, 153, 0.85);
+  }
+}
 
+@keyframes fwPolicyPulseLocked {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(34, 211, 238, 0.34);
+    border-color: rgba(34, 211, 238, 0.56);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(34, 211, 238, 0), 0 0 14px -2px rgba(34, 211, 238, 0.34);
+    border-color: rgba(103, 232, 249, 0.9);
+  }
+}
 
+@keyframes fwPolicyPulseMonitoring {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.26);
+    border-color: rgba(56, 189, 248, 0.48);
+  }
+  50% {
+    box-shadow: 0 0 0 3.5px rgba(56, 189, 248, 0);
+    border-color: rgba(125, 211, 252, 0.82);
+  }
+}
 
+@keyframes fwPolicyPulseDrift {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.36);
+    border-color: rgba(245, 158, 11, 0.58);
+  }
+  50% {
+    box-shadow: 0 0 0 4.5px rgba(245, 158, 11, 0), 0 0 14px -2px rgba(245, 158, 11, 0.34);
+    border-color: rgba(251, 191, 36, 0.92);
+  }
+}
+
+@keyframes fwPolicyDotBreath {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(1.3);
+  }
+}
+
+.fw-policy-status-indicator {
+  position: relative;
+  transition:
+    color 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 260ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform, box-shadow, border-color;
+}
+
+.fw-policy-status-enforcing {
+  animation:
+    fwPolicyStatePop 260ms cubic-bezier(0.16, 1, 0.3, 1) both,
+    fwPolicyPulseEnforcing 2.8s cubic-bezier(0.4, 0, 0.6, 1) 260ms infinite;
+}
+
+.fw-policy-status-locked {
+  animation:
+    fwPolicyStatePop 260ms cubic-bezier(0.16, 1, 0.3, 1) both,
+    fwPolicyPulseLocked 2.5s cubic-bezier(0.4, 0, 0.6, 1) 260ms infinite;
+}
+
+.fw-policy-status-monitoring {
+  animation:
+    fwPolicyStatePop 260ms cubic-bezier(0.16, 1, 0.3, 1) both,
+    fwPolicyPulseMonitoring 3.1s cubic-bezier(0.4, 0, 0.6, 1) 260ms infinite;
+}
+
+.fw-policy-status-drift {
+  animation:
+    fwPolicyStatePop 260ms cubic-bezier(0.16, 1, 0.3, 1) both,
+    fwPolicyPulseDrift 2.2s cubic-bezier(0.4, 0, 0.6, 1) 260ms infinite;
+}
+
+.fw-policy-status-dot {
+  animation: fwPolicyDotBreath 2.4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  will-change: transform, opacity;
+}
+
+html.soc-light .fw-policy-status-enforcing {
+  background-color: #d1fae5 !important;
+  color: #065f46 !important;
+  border-color: #059669 !important;
+}
+
+html.soc-light .fw-policy-status-locked {
+  background-color: #e0f2fe !important;
+  color: #075985 !important;
+  border-color: #0284c7 !important;
+}
+
+html.soc-light .fw-policy-status-drift {
+  background-color: #fef3c7 !important;
+  color: #92400e !important;
+  border-color: #d97706 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fw-policy-status-enforcing,
+  .fw-policy-status-locked,
+  .fw-policy-status-monitoring,
+  .fw-policy-status-drift,
+  .fw-policy-status-dot,
+  .fw-hit-bar-shimmer::after,
+  .fw-hit-meter-hot,
+  .fw-hit-progress-bar-hot,
+  .fw-hit-progress-bar-warm,
+  .fw-hit-progress-bar-cool {
+    animation: none !important;
+  }
+
+  .fw-policy-status-indicator,
+  .fw-hit-bar-fill,
+  .fw-hit-progress-bar {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Animated progress bar & gradient glow behind firewall rule Hit Count values */
+@keyframes fwHitBarShimmer {
+  0% {
+    transform: translate3d(-120%, 0, 0);
+  }
+  100% {
+    transform: translate3d(140%, 0, 0);
+  }
+}
+
+@keyframes fwHitGradientFlow {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes fwHitMeterHotGlow {
+  0%, 100% {
+    border-color: rgba(244, 63, 94, 0.58);
+    box-shadow:
+      inset 0 0 12px rgba(244, 63, 94, 0.18),
+      0 0 12px -2px rgba(244, 63, 94, 0.34);
+  }
+  50% {
+    border-color: rgba(251, 146, 60, 0.85);
+    box-shadow:
+      inset 0 0 16px rgba(251, 146, 60, 0.28),
+      0 0 20px -1px rgba(244, 63, 94, 0.52);
+  }
+}
+
+.firewall-card-container .fw-hit-meter {
+  position: relative;
+  overflow: hidden;
+  border-radius: 0.5rem;
+  padding: 0.35rem 0.6rem 0.45rem;
+  background-color: rgba(15, 23, 42, 0.82);
+  border: 1px solid rgba(51, 65, 85, 0.8);
+  min-width: 128px;
+  isolation: isolate;
+}
+
+.firewall-card-container .fw-hit-meter-hot {
+  border-color: rgba(244, 63, 94, 0.62);
+  animation: fwHitMeterHotGlow 2.4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.firewall-card-container .fw-hit-meter-warm {
+  border-color: rgba(245, 158, 11, 0.48);
+  box-shadow:
+    inset 0 0 10px rgba(245, 158, 11, 0.14),
+    0 0 10px -3px rgba(245, 158, 11, 0.28);
+}
+
+.firewall-card-container .fw-hit-bar-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  transition: width 420ms cubic-bezier(0.16, 1, 0.3, 1);
+  overflow: hidden;
+}
+
+.firewall-card-container .fw-hit-bar-hot {
+  background: linear-gradient(
+    90deg,
+    rgba(225, 29, 72, 0.22) 0%,
+    rgba(244, 63, 94, 0.38) 55%,
+    rgba(251, 146, 60, 0.48) 100%
+  );
+  border-right: 1.5px solid rgba(251, 113, 133, 0.85);
+}
+
+.firewall-card-container .fw-hit-bar-warm {
+  background: linear-gradient(
+    90deg,
+    rgba(217, 119, 6, 0.16) 0%,
+    rgba(245, 158, 11, 0.32) 60%,
+    rgba(56, 189, 248, 0.34) 100%
+  );
+  border-right: 1.5px solid rgba(251, 191, 36, 0.72);
+}
+
+.firewall-card-container .fw-hit-bar-cool {
+  background: linear-gradient(
+    90deg,
+    rgba(14, 116, 144, 0.16) 0%,
+    rgba(34, 211, 238, 0.3) 100%
+  );
+  border-right: 1.5px solid rgba(34, 211, 238, 0.65);
+}
+
+.firewall-card-container .fw-hit-bar-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 16%,
+    rgba(255, 255, 255, 0.22) 50%,
+    transparent 84%
+  );
+  animation: fwHitBarShimmer 2.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
+.firewall-card-container .fw-hit-progress-track {
+  position: relative;
+  z-index: 10;
+  margin-top: 0.25rem;
+  height: 4px;
+  width: 100%;
+  border-radius: 9999px;
+  background-color: rgba(15, 23, 42, 0.85);
+  overflow: hidden;
+}
+
+.firewall-card-container .fw-hit-progress-bar {
+  height: 100%;
+  border-radius: 9999px;
+  background-size: 200% 100%;
+  transition: width 420ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.firewall-card-container .fw-hit-progress-bar-hot {
+  background-image: linear-gradient(90deg, #f43f5e 0%, #fb923c 50%, #fbbf24 100%);
+  box-shadow: 0 0 8px rgba(244, 63, 94, 0.75);
+  animation: fwHitGradientFlow 2.2s ease-in-out infinite;
+}
+
+.firewall-card-container .fw-hit-progress-bar-warm {
+  background-image: linear-gradient(90deg, #f59e0b 0%, #38bdf8 100%);
+  box-shadow: 0 0 6px rgba(245, 158, 11, 0.55);
+  animation: fwHitGradientFlow 3s ease-in-out infinite;
+}
+
+.firewall-card-container .fw-hit-progress-bar-cool {
+  background-image: linear-gradient(90deg, #06b6d4 0%, #38bdf8 100%);
+  animation: fwHitGradientFlow 3.6s ease-in-out infinite;
+}
+
+html.soc-light .firewall-card-container .fw-hit-meter {
+  background-color: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+}
+
+html.soc-light .firewall-card-container .fw-hit-meter-hot {
+  border-color: #e11d48 !important;
+}
+
+html.soc-light .firewall-card-container .fw-hit-bar-hot {
+  background: linear-gradient(
+    90deg,
+    rgba(225, 29, 72, 0.16) 0%,
+    rgba(244, 63, 94, 0.28) 60%,
+    rgba(245, 158, 11, 0.32) 100%
+  ) !important;
+  border-right-color: #be123c !important;
+}
+
+html.soc-light .firewall-card-container .fw-hit-bar-warm {
+  background: linear-gradient(
+    90deg,
+    rgba(217, 119, 6, 0.14) 0%,
+    rgba(245, 158, 11, 0.24) 100%
+  ) !important;
+  border-right-color: #b45309 !important;
+}
+
+html.soc-light .firewall-card-container .fw-hit-bar-cool {
+  background: linear-gradient(
+    90deg,
+    rgba(2, 132, 199, 0.12) 0%,
+    rgba(14, 165, 233, 0.24) 100%
+  ) !important;
+  border-right-color: #0284c7 !important;
+}
+
+html.soc-light .firewall-card-container .fw-hit-progress-track {
+  background-color: #cbd5e1 !important;
+}
+
+/* Interactive D3 Geo-IP Threat Vector Trajectories & VXLAN/GENEVE Diagrams */
+@keyframes fwGeoArcFlow {
+  0% {
+    stroke-dashoffset: 44;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes fwGeoOriginPulse {
+  0%, 100% {
+    opacity: 0.8;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.25;
+    transform: scale(1.35);
+  }
+}
+
+.firewall-card-container .fw-geo-arc-flow {
+  animation: fwGeoArcFlow 1.8s linear infinite;
+}
+
+.firewall-card-container .fw-geo-origin-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fwGeoOriginPulse 2s ease-in-out infinite;
+}
+
+html.soc-light .firewall-card-container .fw-geo-map-frame {
+  background-color: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+}
+
+html.soc-light .firewall-card-container .fw-geo-land {
+  fill: #dbeafe !important;
+  stroke: #94a3b8 !important;
+}
+
+html.soc-light .firewall-card-container .fw-geo-border {
+  stroke: #64748b !important;
+}
+
+html.soc-light .firewall-card-container .fw-geo-graticule {
+  stroke: #cbd5e1 !important;
+}
+
+html.soc-light .firewall-card-container .fw-geo-label {
+  fill: #0f172a !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .firewall-card-container .fw-geo-arc-flow,
+  .firewall-card-container .fw-geo-origin-pulse {
+    animation: none !important;
+  }
+}
+
+/* Security Zone Filter Dropdown & Toolbar (SOC Light High Contrast) */
+html.soc-light .firewall-card-container .fw-zone-filter-bar {
+  background-color: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+}
+
+html.soc-light .firewall-card-container .fw-zone-dropdown-trigger {
+  background-color: #ffffff !important;
+  border-color: #0284c7 !important;
+  color: #0f172a !important;
+}
+
+html.soc-light .firewall-card-container .fw-zone-dropdown-trigger:hover {
+  background-color: #f0f9ff !important;
+}
+
+html.soc-light .firewall-card-container .fw-zone-dropdown-menu {
+  background-color: #ffffff !important;
+  border-color: #94a3b8 !important;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16) !important;
+}
+
+html.soc-light .firewall-card-container .fw-zone-dropdown-option:hover {
+  background-color: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+}
+
+html.soc-light .firewall-card-container .fw-zone-dropdown-option-selected {
+  background-color: #e0f2fe !important;
+  border-color: #0284c7 !important;
+}
+
+/* Enhanced Gradient Highlight & Animated Pulse for Firewall Rules Exceeding 50,000 Matches */
+@keyframes fwRuleRowSurgePulse {
+  0%, 100% {
+    background-position: 0% 50%;
+    box-shadow:
+      inset 3px 0 0 rgba(244, 63, 94, 0.92),
+      inset 0 0 18px rgba(244, 63, 94, 0.12);
+  }
+  50% {
+    background-position: 100% 50%;
+    box-shadow:
+      inset 3px 0 0 rgba(251, 146, 60, 1),
+      inset 0 0 28px rgba(251, 146, 60, 0.22);
+  }
+}
+
+@keyframes fwHitSurgeMeterPulse {
+  0%, 100% {
+    border-color: rgba(244, 63, 94, 0.82);
+    box-shadow:
+      0 0 0 1px rgba(244, 63, 94, 0.35),
+      0 0 16px -1px rgba(244, 63, 94, 0.45),
+      inset 0 0 14px rgba(244, 63, 94, 0.24);
+  }
+  50% {
+    border-color: rgba(251, 191, 36, 0.98);
+    box-shadow:
+      0 0 0 3px rgba(251, 146, 60, 0.28),
+      0 0 26px 0 rgba(244, 63, 94, 0.72),
+      inset 0 0 20px rgba(251, 146, 60, 0.36);
+  }
+}
+
+@keyframes fwSurgeDotPulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(251, 113, 133, 0.85);
+  }
+  50% {
+    opacity: 0.72;
+    transform: scale(1.28);
+    box-shadow: 0 0 0 5px rgba(251, 113, 133, 0);
+  }
+}
+
+.firewall-card-container .fw-rule-row-surge {
+  background-image: linear-gradient(
+    90deg,
+    rgba(225, 29, 72, 0.18) 0%,
+    rgba(249, 115, 22, 0.14) 45%,
+    rgba(217, 70, 239, 0.11) 75%,
+    rgba(225, 29, 72, 0.18) 100%
+  );
+  background-size: 240% 100%;
+  animation: fwRuleRowSurgePulse 2.8s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.firewall-card-container .fw-rule-row-surge:hover {
+  background-image: linear-gradient(
+    90deg,
+    rgba(225, 29, 72, 0.24) 0%,
+    rgba(249, 115, 22, 0.2) 48%,
+    rgba(217, 70, 239, 0.15) 80%,
+    rgba(225, 29, 72, 0.24) 100%
+  );
+}
+
+.firewall-card-container .fw-hit-meter-surge {
+  border-color: rgba(244, 63, 94, 0.85);
+  background: linear-gradient(135deg, rgba(69, 10, 26, 0.92), rgba(30, 15, 36, 0.92));
+  animation: fwHitSurgeMeterPulse 2.1s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.firewall-card-container .fw-hit-bar-surge {
+  background: linear-gradient(
+    90deg,
+    rgba(225, 29, 72, 0.34) 0%,
+    rgba(244, 63, 94, 0.5) 45%,
+    rgba(251, 146, 60, 0.58) 80%,
+    rgba(251, 191, 36, 0.62) 100%
+  );
+  border-right: 2px solid rgba(253, 186, 116, 0.95);
+}
+
+.firewall-card-container .fw-hit-progress-bar-surge {
+  background-image: linear-gradient(90deg, #e11d48 0%, #f97316 45%, #fbbf24 75%, #f43f5e 100%);
+  box-shadow: 0 0 10px rgba(244, 63, 94, 0.9), 0 0 4px rgba(251, 191, 36, 0.85);
+  animation: fwHitGradientFlow 1.7s ease-in-out infinite;
+}
+
+.firewall-card-container .fw-surge-dot-pulse {
+  animation: fwSurgeDotPulse 1.6s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+html.soc-light .firewall-card-container .fw-rule-row-surge {
+  background-image: linear-gradient(
+    90deg,
+    rgba(254, 205, 211, 0.52) 0%,
+    rgba(254, 215, 170, 0.42) 50%,
+    rgba(254, 205, 211, 0.52) 100%
+  ) !important;
+  box-shadow: inset 3px 0 0 #e11d48 !important;
+}
+
+html.soc-light .firewall-card-container .fw-hit-meter-surge {
+  background: linear-gradient(135deg, #fff1f2, #fff7ed) !important;
+  border-color: #e11d48 !important;
+}
+
+html.soc-light .firewall-card-container .fw-hit-bar-surge {
+  background: linear-gradient(
+    90deg,
+    rgba(225, 29, 72, 0.18) 0%,
+    rgba(249, 115, 22, 0.26) 65%,
+    rgba(245, 158, 11, 0.3) 100%
+  ) !important;
+  border-right-color: #be123c !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .firewall-card-container .fw-rule-row-surge,
+  .firewall-card-container .fw-hit-meter-surge,
+  .firewall-card-container .fw-hit-progress-bar-surge,
+  .firewall-card-container .fw-surge-dot-pulse {
+    animation: none !important;
+  }
+}
+
+/* ============================================================================
+   RBAC & ABAC Governance — Subtle Pulsing Status Indicators & Smooth Transitions
+   ============================================================================ */
+
+@keyframes rbacConcentricPulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.62;
+  }
+  70% {
+    transform: scale(2.45);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(2.45);
+    opacity: 0;
+  }
+}
+
+@keyframes rbacPersonaBorderBreathe {
+  0%,
+  100% {
+    box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.28), 0 4px 16px -6px rgba(6, 182, 212, 0.22);
+  }
+  50% {
+    box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.52), 0 6px 22px -6px rgba(6, 182, 212, 0.36);
+  }
+}
+
+@keyframes rbacStateFlashSweep {
+  0% {
+    background-color: rgba(34, 211, 238, 0.2);
+    box-shadow: inset 3px 0 0 rgba(34, 211, 238, 0.95);
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: inset 3px 0 0 rgba(34, 211, 238, 0);
+  }
+}
+
+@keyframes abacCardStateSettle {
+  0% {
+    transform: scale(0.992);
+    box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.42);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(34, 211, 238, 0);
+  }
+}
+
+@keyframes auditRowSlideIn {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes auditDetailFadeIn {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Concentric Subtle Pulsing Status Dots */
+.rbac-status-pulse {
+  position: relative;
+  display: inline-flex;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+
+.rbac-status-pulse::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  will-change: transform, opacity;
+  animation: rbacConcentricPulse 2.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.rbac-status-pulse-emerald {
+  background-color: #10b981;
+  box-shadow: 0 0 6px rgba(16, 185, 129, 0.55);
+}
+.rbac-status-pulse-emerald::after {
+  background-color: rgba(16, 185, 129, 0.55);
+}
+
+.rbac-status-pulse-cyan {
+  background-color: #22d3ee;
+  box-shadow: 0 0 6px rgba(34, 211, 238, 0.6);
+}
+.rbac-status-pulse-cyan::after {
+  background-color: rgba(34, 211, 238, 0.55);
+  animation-duration: 2.2s;
+}
+
+.rbac-status-pulse-amber {
+  background-color: #f59e0b;
+  box-shadow: 0 0 6px rgba(245, 158, 11, 0.55);
+}
+.rbac-status-pulse-amber::after {
+  background-color: rgba(245, 158, 11, 0.52);
+  animation-duration: 2.3s;
+}
+
+.rbac-status-pulse-rose {
+  background-color: #f43f5e;
+  box-shadow: 0 0 7px rgba(244, 63, 94, 0.65);
+}
+.rbac-status-pulse-rose::after {
+  background-color: rgba(244, 63, 94, 0.6);
+  animation-duration: 1.85s;
+}
+
+.rbac-status-dot-muted {
+  display: inline-flex;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+  background-color: #64748b;
+  opacity: 0.7;
+}
+
+/* Smooth State Transitions — Active Persona Cards & Role Assignment Rows */
+.rbac-persona-card {
+  transition:
+    transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.rbac-persona-card:hover {
+  transform: translateY(-1px);
+}
+
+.rbac-persona-card-active {
+  transform: translateY(-1px);
+  animation: rbacPersonaBorderBreathe 3.4s ease-in-out infinite;
+}
+
+.rbac-assignment-row {
+  transition:
+    background-color 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 220ms ease;
+}
+
+.rbac-assignment-row-current {
+  box-shadow: inset 3px 0 0 rgba(34, 211, 238, 0.85);
+}
+
+.rbac-assignment-row-flash {
+  animation: rbacStateFlashSweep 950ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Smooth State Transitions — ABAC Policy Cards & Attribute Condition Chips */
+.abac-policy-card {
+  transition:
+    transform 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 220ms ease;
+}
+
+.abac-policy-card-triggered-deny {
+  box-shadow:
+    inset 3px 0 0 rgba(244, 63, 94, 0.88),
+    0 6px 20px -10px rgba(244, 63, 94, 0.32);
+}
+
+.abac-policy-card-triggered-allow {
+  box-shadow:
+    inset 3px 0 0 rgba(16, 185, 129, 0.88),
+    0 6px 20px -10px rgba(16, 185, 129, 0.28);
+}
+
+.abac-policy-card-armed {
+  box-shadow: inset 3px 0 0 rgba(34, 211, 238, 0.42);
+}
+
+.abac-policy-card-flash {
+  animation: abacCardStateSettle 750ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.abac-condition-chip {
+  transition:
+    border-color 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    color 220ms ease,
+    box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.abac-condition-chip-match-deny {
+  box-shadow: 0 0 0 1px rgba(244, 63, 94, 0.35), 0 2px 10px -4px rgba(244, 63, 94, 0.3);
+}
+
+.abac-condition-chip-match-allow {
+  box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.35), 0 2px 10px -4px rgba(16, 185, 129, 0.28);
+}
+
+/* Smooth State Transitions — PDP Verdict & Interactive Audit Trail */
+.pdp-verdict-card {
+  transition:
+    background-color 260ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 260ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.audit-event-row {
+  transition:
+    background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.audit-event-row-enter {
+  animation: auditRowSlideIn 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.audit-detail-enter {
+  animation: auditDetailFadeIn 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Daylight (soc-light) Contrast Refinements */
+html.soc-light .rbac-persona-card-active {
+  box-shadow: 0 0 0 1px rgba(8, 145, 178, 0.45), 0 4px 14px -6px rgba(8, 145, 178, 0.24);
+}
+
+html.soc-light .rbac-assignment-row-current {
+  box-shadow: inset 3px 0 0 #0891b2;
+}
+
+html.soc-light .abac-policy-card-triggered-deny {
+  box-shadow: inset 3px 0 0 #e11d48, 0 4px 14px -8px rgba(225, 29, 72, 0.22);
+}
+
+html.soc-light .abac-policy-card-triggered-allow {
+  box-shadow: inset 3px 0 0 #059669, 0 4px 14px -8px rgba(5, 150, 105, 0.2);
+}
+
+html.soc-light .abac-policy-card-armed {
+  box-shadow: inset 3px 0 0 rgba(8, 145, 178, 0.55);
+}
+
+/* ============================================================================
+   RBAC ACTIVE ROLE SWITCH TRANSITIONS, ESCALATION TOGGLE & PAM LIVE HIGHLIGHTS
+   ============================================================================ */
+@keyframes rbacRoleSwitchSweep {
+  0% {
+    opacity: 0.9;
+    transform: translate3d(0, 0, 0) scale(0.988);
+    border-color: rgba(34, 211, 238, 0.95);
+    box-shadow:
+      0 0 0 0 rgba(34, 211, 238, 0.55),
+      0 0 24px -4px rgba(34, 211, 238, 0.45);
+  }
+  42% {
+    opacity: 1;
+    transform: translate3d(0, -1px, 0) scale(1.012);
+    border-color: rgba(56, 189, 248, 0.95);
+    box-shadow:
+      0 0 0 6px rgba(34, 211, 238, 0.08),
+      0 10px 28px -8px rgba(6, 182, 212, 0.48);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    border-color: rgba(34, 211, 238, 0.55);
+    box-shadow:
+      0 0 0 1px rgba(34, 211, 238, 0.25),
+      0 4px 16px -6px rgba(6, 182, 212, 0.22);
+  }
+}
+
+@keyframes rbacRoleKpiShimmer {
+  0% {
+    transform: translate3d(-120%, 0, 0) skewX(-16deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(220%, 0, 0) skewX(-16deg);
+    opacity: 0;
+  }
+}
+
+@keyframes rbacRoleLabelSwap {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 5px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes rbacMatrixColPulse {
+  0% {
+    background-color: rgba(34, 211, 238, 0.24);
+    box-shadow: inset 0 2px 0 rgba(34, 211, 238, 0.95);
+  }
+  60% {
+    background-color: rgba(34, 211, 238, 0.14);
+    box-shadow: inset 0 2px 0 rgba(34, 211, 238, 0.65);
+  }
+  100% {
+    background-color: rgba(34, 211, 238, 0.08);
+    box-shadow: inset 0 2px 0 rgba(34, 211, 238, 0.45);
+  }
+}
+
+@keyframes rbacEscalationTogglePulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1px rgba(244, 63, 94, 0.45),
+      0 0 14px -4px rgba(244, 63, 94, 0.35);
+  }
+  50% {
+    box-shadow:
+      0 0 0 3px rgba(244, 63, 94, 0.18),
+      0 0 22px -2px rgba(244, 63, 94, 0.55);
+  }
+}
+
+@keyframes pamSessionLivePulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1px rgba(16, 185, 129, 0.38),
+      0 4px 16px -6px rgba(16, 185, 129, 0.24);
+  }
+  50% {
+    box-shadow:
+      0 0 0 2px rgba(16, 185, 129, 0.22),
+      0 6px 22px -6px rgba(16, 185, 129, 0.42);
+  }
+}
+
+.rbac-role-kpi-card {
+  position: relative;
+  overflow: hidden;
+  transition:
+    border-color 280ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 280ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 280ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.rbac-role-kpi-transition {
+  animation: rbacRoleSwitchSweep 920ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, box-shadow;
+}
+
+.rbac-role-kpi-transition::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(34, 211, 238, 0.22) 50%,
+    transparent 100%
+  );
+  animation: rbacRoleKpiShimmer 820ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.rbac-role-switch-pulse {
+  animation:
+    rbacRoleSwitchSweep 880ms cubic-bezier(0.16, 1, 0.3, 1) both,
+    rbacPersonaBorderBreathe 3.4s ease-in-out 900ms infinite;
+  will-change: transform, box-shadow;
+}
+
+.rbac-role-badge-swap {
+  animation: rbacRoleLabelSwap 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.rbac-matrix-col-active {
+  transition:
+    background-color 260ms cubic-bezier(0.16, 1, 0.3, 1),
+    color 240ms ease,
+    box-shadow 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.rbac-matrix-col-pulse {
+  animation: rbacMatrixColPulse 950ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.escalation-toggle-active {
+  animation: rbacEscalationTogglePulse 2.2s ease-in-out infinite;
+}
+
+.pam-session-live-ring {
+  animation: pamSessionLivePulse 2.8s ease-in-out infinite;
+}
+
+html.soc-light .rbac-role-kpi-transition,
+html.soc-light .rbac-role-switch-pulse {
+  border-color: #0284c7 !important;
+}
+
+html.soc-light .rbac-matrix-col-pulse {
+  background-color: rgba(2, 132, 199, 0.14) !important;
+}
+
+html.soc-light .escalation-toggle-active {
+  border-color: #e11d48 !important;
+  background-color: #ffe4e6 !important;
+  color: #9f1239 !important;
+}
+
+html.soc-light .pam-session-live-ring {
+  border-color: #059669 !important;
+}
+
+/* ============================================================================
+   AUDIT TRAIL FILTER PULSING INDICATORS & CHRONOLOGICAL STATE-TRANSITION HIGHLIGHTS
+   + THALES HSM-7 PARTITION STATUS PULSE
+   ============================================================================ */
+@keyframes auditFilterPulseWave {
+  0% {
+    box-shadow:
+      0 0 0 0 rgba(34, 211, 238, 0.55),
+      inset 0 0 0 1px rgba(34, 211, 238, 0.65);
+  }
+  55% {
+    box-shadow:
+      0 0 0 5px rgba(34, 211, 238, 0),
+      inset 0 0 0 1px rgba(56, 189, 248, 0.38);
+  }
+  100% {
+    box-shadow:
+      0 0 0 0 rgba(34, 211, 238, 0),
+      inset 0 0 0 1px rgba(34, 211, 238, 0.2);
+  }
+}
+
+@keyframes auditFilterPulseWaveRose {
+  0% {
+    box-shadow:
+      0 0 0 0 rgba(244, 63, 94, 0.58),
+      inset 0 0 0 1px rgba(244, 63, 94, 0.72);
+  }
+  55% {
+    box-shadow:
+      0 0 0 5px rgba(244, 63, 94, 0),
+      inset 0 0 0 1px rgba(251, 113, 133, 0.42);
+  }
+  100% {
+    box-shadow:
+      0 0 0 0 rgba(244, 63, 94, 0),
+      inset 0 0 0 1px rgba(244, 63, 94, 0.24);
+  }
+}
+
+@keyframes auditChronoRowReveal {
+  0% {
+    opacity: 0.42;
+    transform: translate3d(-6px, 0, 0);
+    background-color: rgba(34, 211, 238, 0.14);
+  }
+  45% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    background-color: rgba(34, 211, 238, 0.08);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    background-color: transparent;
+  }
+}
+
+@keyframes auditChronoRowRevealRose {
+  0% {
+    opacity: 0.42;
+    transform: translate3d(-6px, 0, 0);
+    background-color: rgba(244, 63, 94, 0.16);
+  }
+  45% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    background-color: rgba(244, 63, 94, 0.08);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    background-color: transparent;
+  }
+}
+
+@keyframes auditChronoDiffSweep {
+  0% {
+    opacity: 0.55;
+    transform: translate3d(-4px, 0, 0);
+    border-color: rgba(34, 211, 238, 0.72);
+  }
+  60% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    border-color: rgba(34, 211, 238, 0.4);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes auditChronoRailFlow {
+  0% {
+    opacity: 0.3;
+    transform: scaleY(0.2);
+  }
+  100% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+
+@keyframes hsmCardKeyRotationFlash {
+  0% {
+    border-color: rgba(16, 185, 129, 0.9);
+    box-shadow:
+      0 0 0 0 rgba(16, 185, 129, 0.55),
+      0 8px 24px -8px rgba(16, 185, 129, 0.4);
+  }
+  50% {
+    border-color: rgba(34, 211, 238, 0.85);
+    box-shadow:
+      0 0 0 6px rgba(16, 185, 129, 0),
+      0 10px 26px -8px rgba(34, 211, 238, 0.35);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+  }
+}
+
+.audit-filter-chip-pulse {
+  animation: auditFilterPulseWave 1.6s cubic-bezier(0.16, 1, 0.3, 1) 1;
+  will-change: box-shadow;
+}
+
+.audit-filter-chip-pulse-rose {
+  animation: auditFilterPulseWaveRose 1.6s cubic-bezier(0.16, 1, 0.3, 1) 1;
+  will-change: box-shadow;
+}
+
+.audit-chrono-row-transition {
+  animation: auditChronoRowReveal 740ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.audit-chrono-row-transition-rose {
+  animation: auditChronoRowRevealRose 780ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.audit-chrono-diff-highlight {
+  animation: auditChronoDiffSweep 680ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.audit-chrono-rail {
+  transform-origin: top center;
+  animation: auditChronoRailFlow 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.hsm-card-rotation-flash {
+  animation: hsmCardKeyRotationFlash 1.2s cubic-bezier(0.16, 1, 0.3, 1) 1;
+  will-change: box-shadow;
+}
+
+/* ============================================================================
+   THALES HSM-7 HA CLUSTER CARDS: PULSING HEALTH RINGS & STATE TRANSITIONS
+   ============================================================================ */
+@keyframes hsmHealthRingPulseEmerald {
+  0% {
+    transform: scale(0.86);
+    opacity: 0.78;
+  }
+  70% {
+    transform: scale(1.48);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.48);
+    opacity: 0;
+  }
+}
+
+@keyframes hsmHealthRingPulseAmber {
+  0% {
+    transform: scale(0.86);
+    opacity: 0.85;
+  }
+  70% {
+    transform: scale(1.56);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.56);
+    opacity: 0;
+  }
+}
+
+@keyframes hsmHealthRingPulseCyan {
+  0% {
+    transform: scale(0.82);
+    opacity: 0.92;
+  }
+  65% {
+    transform: scale(1.62);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.62);
+    opacity: 0;
+  }
+}
+
+@keyframes hsmCardStateSettle {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.992);
+    box-shadow: 0 0 0 0 rgba(34, 211, 238, 0.45);
+  }
+  45% {
+    transform: translate3d(0, -2px, 0) scale(1.006);
+    box-shadow:
+      0 0 0 5px rgba(34, 211, 238, 0.08),
+      0 12px 28px -12px rgba(16, 185, 129, 0.42);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    box-shadow: 0 0 0 0 rgba(34, 211, 238, 0);
+  }
+}
+
+@keyframes hsmCardRotatingBorder {
+  0%,
+  100% {
+    border-color: rgba(34, 211, 238, 0.78);
+    box-shadow:
+      0 0 0 1px rgba(34, 211, 238, 0.35),
+      0 10px 26px -10px rgba(34, 211, 238, 0.38);
+  }
+  50% {
+    border-color: rgba(16, 185, 129, 0.88);
+    box-shadow:
+      0 0 0 3px rgba(16, 185, 129, 0.2),
+      0 12px 30px -10px rgba(16, 185, 129, 0.45);
+  }
+}
+
+@keyframes hsmTelemetrySwap {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes hsmVerifyStageEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(-8px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.hsm-cluster-card {
+  position: relative;
+  transition:
+    transform 260ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 280ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 280ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 280ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform, box-shadow;
+}
+
+.hsm-cluster-card:hover {
+  transform: translate3d(0, -1px, 0);
+}
+
+.hsm-cluster-card-synced-transition {
+  animation: hsmCardStateSettle 820ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.hsm-cluster-card-rotating {
+  animation: hsmCardRotatingBorder 1.15s ease-in-out infinite;
+}
+
+.hsm-health-ring-outer {
+  position: absolute;
+  inset: -4px;
+  border-radius: 9999px;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.hsm-health-ring-inner {
+  position: absolute;
+  inset: -2px;
+  border-radius: 9999px;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.hsm-health-ring-emerald .hsm-health-ring-outer {
+  border: 1.5px solid rgba(16, 185, 129, 0.68);
+  animation: hsmHealthRingPulseEmerald 2.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.hsm-health-ring-emerald .hsm-health-ring-inner {
+  border: 1.5px solid rgba(52, 211, 153, 0.55);
+  animation: hsmHealthRingPulseEmerald 2.6s cubic-bezier(0.16, 1, 0.3, 1) 1.1s infinite;
+}
+
+.hsm-health-ring-amber .hsm-health-ring-outer {
+  border: 1.5px solid rgba(245, 158, 11, 0.78);
+  animation: hsmHealthRingPulseAmber 1.9s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.hsm-health-ring-amber .hsm-health-ring-inner {
+  border: 1.5px solid rgba(251, 191, 36, 0.6);
+  animation: hsmHealthRingPulseAmber 1.9s cubic-bezier(0.16, 1, 0.3, 1) 0.85s infinite;
+}
+
+.hsm-health-ring-cyan .hsm-health-ring-outer {
+  border: 2px solid rgba(34, 211, 238, 0.85);
+  animation: hsmHealthRingPulseCyan 1.25s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.hsm-health-ring-cyan .hsm-health-ring-inner {
+  border: 1.5px solid rgba(56, 189, 248, 0.7);
+  animation: hsmHealthRingPulseCyan 1.25s cubic-bezier(0.16, 1, 0.3, 1) 0.55s infinite;
+}
+
+@keyframes hsmHealthRingPulseRose {
+  0% {
+    opacity: 0.92;
+    transform: scale(0.9);
+  }
+  58% {
+    opacity: 0.32;
+    transform: scale(1.36);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.56);
+  }
+}
+
+@keyframes hsmCardZeroizingBorder {
+  0%, 100% {
+    border-color: rgba(244, 63, 94, 0.85);
+    box-shadow:
+      0 0 0 1px rgba(244, 63, 94, 0.38),
+      0 10px 26px -10px rgba(244, 63, 94, 0.44);
+  }
+  50% {
+    border-color: rgba(251, 113, 133, 0.96);
+    box-shadow:
+      0 0 0 3px rgba(244, 63, 94, 0.24),
+      0 14px 32px -10px rgba(244, 63, 94, 0.54);
+  }
+}
+
+@keyframes hsmRingOrbitSweep {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.hsm-cluster-card-zeroizing {
+  animation: hsmCardZeroizingBorder 0.95s ease-in-out infinite;
+}
+
+.hsm-health-ring-rose .hsm-health-ring-outer {
+  border: 2px solid rgba(244, 63, 94, 0.88);
+  animation: hsmHealthRingPulseRose 1.05s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.hsm-health-ring-rose .hsm-health-ring-inner {
+  border: 1.5px solid rgba(251, 113, 133, 0.72);
+  animation: hsmHealthRingPulseRose 1.05s cubic-bezier(0.16, 1, 0.3, 1) 0.48s infinite;
+}
+
+.hsm-health-ring-orbit {
+  position: absolute;
+  inset: -1px;
+  border-radius: 9999px;
+  border: 1.5px dashed transparent;
+  pointer-events: none;
+  animation: hsmRingOrbitSweep 6.5s linear infinite;
+  will-change: transform;
+}
+
+.hsm-health-ring-emerald .hsm-health-ring-orbit {
+  border-top-color: rgba(52, 211, 153, 0.65);
+  border-right-color: rgba(16, 185, 129, 0.22);
+}
+
+.hsm-health-ring-amber .hsm-health-ring-orbit {
+  border-top-color: rgba(251, 191, 36, 0.75);
+  border-right-color: rgba(245, 158, 11, 0.3);
+  animation-duration: 3.6s;
+}
+
+.hsm-health-ring-cyan .hsm-health-ring-orbit {
+  border-top-color: rgba(34, 211, 238, 0.9);
+  border-right-color: rgba(56, 189, 248, 0.42);
+  animation-duration: 1.4s;
+}
+
+.hsm-health-ring-rose .hsm-health-ring-orbit {
+  border-top-color: rgba(251, 113, 133, 0.92);
+  border-right-color: rgba(244, 63, 94, 0.45);
+  animation-duration: 1.1s;
+}
+
+.hsm-telemetry-swap {
+  animation: hsmTelemetrySwap 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.hsm-verify-stage-enter {
+  animation: hsmVerifyStageEnter 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+html.soc-light .hsm-health-ring-emerald .hsm-health-ring-outer {
+  border-color: rgba(5, 150, 105, 0.75);
+}
+
+html.soc-light .hsm-health-ring-amber .hsm-health-ring-outer {
+  border-color: rgba(217, 119, 6, 0.8);
+}
+
+html.soc-light .hsm-health-ring-cyan .hsm-health-ring-outer {
+  border-color: rgba(2, 132, 199, 0.85);
+}
+
+html.soc-light .hsm-health-ring-rose .hsm-health-ring-outer {
+  border-color: rgba(225, 29, 72, 0.88);
+}
+
+html.soc-light .audit-chrono-row-transition {
+  animation: auditChronoRowReveal 740ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+html.soc-light .audit-filter-chip-pulse {
+  border-color: #0284c7 !important;
+}
+
+html.soc-light .audit-filter-chip-pulse-rose {
+  border-color: #e11d48 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rbac-status-pulse::after,
+  .rbac-persona-card-active,
+  .rbac-assignment-row-flash,
+  .abac-policy-card-flash,
+  .audit-event-row-enter,
+  .audit-detail-enter,
+  .rbac-role-kpi-transition,
+  .rbac-role-kpi-transition::after,
+  .rbac-role-switch-pulse,
+  .rbac-role-badge-swap,
+  .rbac-matrix-col-pulse,
+  .escalation-toggle-active,
+  .pam-session-live-ring,
+  .audit-filter-chip-pulse,
+  .audit-filter-chip-pulse-rose,
+  .audit-chrono-row-transition,
+  .audit-chrono-row-transition-rose,
+  .audit-chrono-diff-highlight,
+  .audit-chrono-rail,
+  .hsm-card-rotation-flash,
+  .hsm-cluster-card-synced-transition,
+  .hsm-cluster-card-rotating,
+  .hsm-cluster-card-zeroizing,
+  .hsm-health-ring-outer,
+  .hsm-health-ring-inner,
+  .hsm-health-ring-orbit,
+  .hsm-telemetry-swap,
+  .hsm-verify-stage-enter {
+    animation: none !important;
+  }
+
+  .rbac-persona-card,
+  .rbac-assignment-row,
+  .abac-policy-card,
+  .abac-condition-chip,
+  .pdp-verdict-card,
+  .audit-event-row,
+  .rbac-role-kpi-card,
+  .rbac-matrix-col-active,
+  .hsm-cluster-card {
+    transition: none !important;
+  }
+}

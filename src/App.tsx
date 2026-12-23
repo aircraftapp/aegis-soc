@@ -42,7 +42,9 @@ const TelemetrySurfaceMatrix = lazyWithRetry(() => import('./components/Telemetr
 const SecuritySolutionsFlowMatrix = lazyWithRetry(() => import('./components/SecuritySolutionsFlowMatrix').then((m) => ({ default: m.SecuritySolutionsFlowMatrix })));
 const OtItPqcFileGateway = lazyWithRetry(() => import('./components/OtItPqcFileGateway').then((m) => ({ default: m.OtItPqcFileGateway })));
 const ZtnaManagementConsole = lazyWithRetry(() => import('./components/ZtnaManagementConsole').then((m) => ({ default: m.ZtnaManagementConsole })));
+const ZeroTrustAgentsHub = lazyWithRetry(() => import('./components/ZeroTrustAgentsHub').then((m) => ({ default: m.ZeroTrustAgentsHub })));
 const EnterprisePamMicrosegHubView = lazyWithRetry(() => import('./components/EnterprisePamMicrosegHubView').then((m) => ({ default: m.EnterprisePamMicrosegHubView })));
+const RbacAbacGovernanceView = lazyWithRetry(() => import('./components/RbacAbacGovernanceView').then((m) => ({ default: m.RbacAbacGovernanceView })));
 const ThreatIntelFeed = lazyWithRetry(() => import('./components/ThreatIntelFeed').then((m) => ({ default: m.ThreatIntelFeed })));
 const DarkWebThreatIntel = lazyWithRetry(() => import('./components/DarkWebThreatIntel').then((m) => ({ default: m.DarkWebThreatIntel })));
 const ProactiveZeroDayIntelligence = lazyWithRetry(() => import('./components/ProactiveZeroDayIntelligence').then((m) => ({ default: m.ProactiveZeroDayIntelligence })));
@@ -72,6 +74,7 @@ const TopologyRpkiBgpOverlayD3 = lazyWithRetry(() => import('./components/Topolo
 const MilitaryDefenseCommandView = lazyWithRetry(() => import('./components/MilitaryDefenseCommandView').then((m) => ({ default: m.MilitaryDefenseCommandView })));
 import { I18nProvider, useI18n, LanguageCode } from './i18n/translations';
 import { FirebaseProvider, useFirebase } from './context/FirebaseContext';
+import { AccessControlProvider } from './context/AccessControlContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { FirestoreErrorBoundary } from './components/FirestoreErrorBoundary';
 import { 
@@ -125,7 +128,9 @@ const VALID_TABS: AppNavTab[] = [
   'file_gateway',
   'pqc_readiness',
   'ztna',
+  'zero_trust_agents',
   'pam_microseg_hub',
+  'rbac_abac',
   'discovery',
   'dora_compliance',
   'nis2_recyf',
@@ -2421,9 +2426,20 @@ function AppContent() {
           </div>
         )}
 
+        {activeTab === 'zero_trust_agents' && (
+          <div className="space-y-4">
+            <ZeroTrustAgentsHub
+              firewalls={firewalls}
+              edrSensors={edrSensors}
+            />
+          </div>
+        )}
+
         {activeTab === 'pam_microseg_hub' && (
           <EnterprisePamMicrosegHubView onNavigateTab={handleSetActiveTab} />
         )}
+
+        {activeTab === 'rbac_abac' && <RbacAbacGovernanceView />}
 
         {activeTab === 'firewalls' && (
           <FirewallFleetView
@@ -2694,9 +2710,11 @@ export default function App() {
     <FirestoreErrorBoundary>
       <ThemeProvider>
         <FirebaseProvider>
-          <I18nProvider>
-            <AppContent />
-          </I18nProvider>
+          <AccessControlProvider>
+            <I18nProvider>
+              <AppContent />
+            </I18nProvider>
+          </AccessControlProvider>
         </FirebaseProvider>
       </ThemeProvider>
     </FirestoreErrorBoundary>

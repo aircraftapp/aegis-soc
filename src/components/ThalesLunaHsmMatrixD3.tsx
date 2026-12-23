@@ -11,6 +11,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { TelemetryEvent } from '../types/security';
+import { Pkcs11ThalesHsmConsole } from './Pkcs11ThalesHsmConsole';
 
 export interface LunaHsmClusterNode {
   id: string;
@@ -695,6 +696,11 @@ export const ThalesLunaHsmMatrixD3: React.FC<ThalesLunaHsmMatrixD3Props> = ({
             </strong>
           </div>
         </div>
+      </div>
+
+      {/* Thales HSM-7 Status Cards & Cryptographic Key Rotation Audit Logs */}
+      <div className="pt-4 border-t border-slate-800/80">
+        <Pkcs11ThalesHsmConsole compact />
       </div>
     </section>
   );

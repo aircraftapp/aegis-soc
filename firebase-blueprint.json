@@ -1343,6 +1343,597 @@
         "sourceMode",
         "createdAt"
       ]
+    },
+    "RbacRoleAssignment": {
+      "title": "RbacRoleAssignment",
+      "description": "RBAC role and ABAC subject attribute assignment for SOC operators, NetOps engineers, OT operators, and auditors.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "assignmentId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "subjectEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "SUPER_ADMIN",
+            "SOC_LEAD",
+            "NETOPS_ENGINEER",
+            "OT_ICS_OPERATOR",
+            "COMPLIANCE_AUDITOR",
+            "READ_ONLY_ANALYST"
+          ]
+        },
+        "tenantId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64
+        },
+        "clearanceLevel": {
+          "type": "string",
+          "enum": ["PUBLIC", "CONFIDENTIAL", "SECRET", "TOP_SECRET_NATO"]
+        },
+        "securityZones": {
+          "type": "array",
+          "description": "Bounded list of authorized security zones (max 3: IT_CAMPUS, DMZ, OT_SUBNETS)."
+        },
+        "department": {
+          "type": "string",
+          "enum": ["SOC", "NETOPS", "OT_ENG", "GRC_LEGAL", "EXEC"]
+        },
+        "deviceTrustScore": {
+          "type": "integer"
+        },
+        "mfaRequired": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ACTIVE", "SUSPENDED"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "assignmentId",
+        "subjectEmail",
+        "displayName",
+        "role",
+        "tenantId",
+        "clearanceLevel",
+        "securityZones",
+        "department",
+        "deviceTrustScore",
+        "mfaRequired",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AbacPolicyRecord": {
+      "title": "AbacPolicyRecord",
+      "description": "Attribute-Based Access Control (ABAC) policy rule evaluated by the XACML 3.0 Deny-Overrides Policy Decision Point.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "policyId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "description": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 500
+        },
+        "effect": {
+          "type": "string",
+          "enum": ["DENY", "ALLOW"]
+        },
+        "priority": {
+          "type": "integer"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "targetAction": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "conditionAttribute": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64
+        },
+        "conditionOperator": {
+          "type": "string",
+          "enum": ["eq", "neq", "gte", "lte", "in", "not_in", "contains", "not_contains"]
+        },
+        "conditionValue": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "complianceRef": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "policyId",
+        "name",
+        "description",
+        "effect",
+        "priority",
+        "enabled",
+        "targetAction",
+        "conditionAttribute",
+        "conditionOperator",
+        "conditionValue",
+        "complianceRef",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AccessDecisionLog": {
+      "title": "AccessDecisionLog",
+      "description": "Immutable append-only RBAC + ABAC Policy Decision Point (PDP) evaluation audit log for DORA, NIS2, and ISO 27001 traceability.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "decisionId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "subjectEmail": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "subjectRole": {
+          "type": "string",
+          "enum": [
+            "SUPER_ADMIN",
+            "SOC_LEAD",
+            "NETOPS_ENGINEER",
+            "OT_ICS_OPERATOR",
+            "COMPLIANCE_AUDITOR",
+            "READ_ONLY_ANALYST"
+          ]
+        },
+        "action": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64
+        },
+        "resourceType": {
+          "type": "string",
+          "enum": [
+            "firewall",
+            "edr",
+            "soar",
+            "pam",
+            "compliance",
+            "legal",
+            "redteam",
+            "rbac",
+            "abac",
+            "billing"
+          ]
+        },
+        "securityZone": {
+          "type": "string",
+          "enum": ["IT_CAMPUS", "DMZ", "OT_SUBNETS", "GLOBAL"]
+        },
+        "tenantId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64
+        },
+        "decision": {
+          "type": "string",
+          "enum": ["ALLOW", "DENY"]
+        },
+        "matchedPolicyId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "decisionId",
+        "subjectEmail",
+        "subjectRole",
+        "action",
+        "resourceType",
+        "securityZone",
+        "tenantId",
+        "decision",
+        "matchedPolicyId",
+        "reason",
+        "createdAt"
+      ]
+    },
+    "RbacGovernanceAuditEvent": {
+      "title": "RbacGovernanceAuditEvent",
+      "description": "Immutable append-only governance audit trail record tracking RBAC role assignments, privilege escalations, permission overrides, and ABAC condition changes in real time.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "eventId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64
+        },
+        "eventType": {
+          "type": "string",
+          "enum": [
+            "ROLE_ASSIGNMENT",
+            "PRIVILEGE_ESCALATION",
+            "PERMISSION_OVERRIDE",
+            "ABAC_CONDITION_CHANGE",
+            "PERSONA_ASSUMED"
+          ]
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["INFO", "ELEVATED", "CRITICAL"]
+        },
+        "actorEmail": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "actorRole": {
+          "type": "string",
+          "enum": [
+            "SUPER_ADMIN",
+            "SOC_LEAD",
+            "NETOPS_ENGINEER",
+            "OT_ICS_OPERATOR",
+            "COMPLIANCE_AUDITOR",
+            "READ_ONLY_ANALYST"
+          ]
+        },
+        "targetPrincipal": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "previousState": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "newState": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 400
+        },
+        "policyRef": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "overrideFlag": {
+          "type": "boolean"
+        },
+        "escalationBlocked": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "eventId",
+        "eventType",
+        "severity",
+        "actorEmail",
+        "actorRole",
+        "targetPrincipal",
+        "previousState",
+        "newState",
+        "summary",
+        "policyRef",
+        "overrideFlag",
+        "escalationBlocked",
+        "createdAt"
+      ]
+    },
+    "IamManagedCredential": {
+      "title": "IamManagedCredential",
+      "description": "IAM managed identity credential, FIDO2 passkey, workload mTLS certificate, or OIDC/SCIM federation binding with key rotation and access-review lifecycle governance.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "credentialId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "principalName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "principalEmail": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "credentialType": {
+          "type": "string",
+          "enum": [
+            "FIDO2_PASSKEY",
+            "SERVICE_API_KEY",
+            "MTLS_WORKLOAD_CERT",
+            "OIDC_SCIM_FEDERATION"
+          ]
+        },
+        "boundRole": {
+          "type": "string",
+          "enum": [
+            "SUPER_ADMIN",
+            "SOC_LEAD",
+            "NETOPS_ENGINEER",
+            "OT_ICS_OPERATOR",
+            "COMPLIANCE_AUDITOR",
+            "READ_ONLY_ANALYST"
+          ]
+        },
+        "mfaEnforced": {
+          "type": "boolean"
+        },
+        "keyFingerprint": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 96
+        },
+        "rotationCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "ACTIVE",
+            "ROTATING",
+            "SUSPENDED",
+            "REVOKED"
+          ]
+        },
+        "reviewStatus": {
+          "type": "string",
+          "enum": [
+            "CERTIFIED",
+            "DUE_REVIEW",
+            "FLAGGED"
+          ]
+        },
+        "expiresAtLabel": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "credentialId",
+        "principalName",
+        "principalEmail",
+        "credentialType",
+        "boundRole",
+        "mfaEnforced",
+        "keyFingerprint",
+        "rotationCount",
+        "status",
+        "reviewStatus",
+        "expiresAtLabel",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "HsmKeyRotationLog": {
+      "title": "HsmKeyRotationLog",
+      "description": "Immutable append-only Thales Luna Network HSM 7 PKCS#11 v3.0 cryptographic key rotation ceremony audit log scoped by ownerId.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "logId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "hsmNodeId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64
+        },
+        "hsmHostname": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "slotId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32
+        },
+        "keyLabel": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 96
+        },
+        "pkcs11Mechanism": {
+          "type": "string",
+          "enum": [
+            "CKM_ML_KEM_KEY_PAIR_GEN",
+            "CKM_ML_DSA_KEY_PAIR_GEN",
+            "CKM_SLH_DSA_KEY_PAIR_GEN",
+            "CKM_AES_KEY_WRAP_KWP",
+            "CKM_EC_EDWARDS_KEY_PAIR_GEN"
+          ]
+        },
+        "algorithmSuite": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 80
+        },
+        "previousFingerprint": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 96
+        },
+        "newFingerprint": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 96
+        },
+        "rotationTrigger": {
+          "type": "string",
+          "enum": [
+            "SCHEDULED_90D",
+            "PED_QUORUM_CEREMONY",
+            "TAMPER_FAILOVER",
+            "MANUAL_OPERATOR"
+          ]
+        },
+        "quorumAttestation": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 96
+        },
+        "actorEmail": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "ATTESTED",
+            "DUAL_CUSTODY_VERIFIED",
+            "HA_SYNC_PENDING"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "logId",
+        "hsmNodeId",
+        "hsmHostname",
+        "slotId",
+        "keyLabel",
+        "pkcs11Mechanism",
+        "algorithmSuite",
+        "previousFingerprint",
+        "newFingerprint",
+        "rotationTrigger",
+        "quorumAttestation",
+        "actorEmail",
+        "status",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -1409,6 +2000,30 @@
     "/asnBgpLookups/{lookupId}": {
       "schema": { "$ref": "#/entities/AsnBgpLookupRecord" },
       "description": "Synced automated ASN and BGP routing origin telemetry lookups scoped by ownerId."
+    },
+    "/rbacRoleAssignments/{assignmentId}": {
+      "schema": { "$ref": "#/entities/RbacRoleAssignment" },
+      "description": "RBAC role and ABAC subject attribute assignments with anti-privilege-escalation rules."
+    },
+    "/abacPolicies/{policyId}": {
+      "schema": { "$ref": "#/entities/AbacPolicyRecord" },
+      "description": "Custom Attribute-Based Access Control (ABAC) policy rules scoped by ownerId and admin."
+    },
+    "/accessDecisionLogs/{decisionId}": {
+      "schema": { "$ref": "#/entities/AccessDecisionLog" },
+      "description": "Append-only immutable RBAC + ABAC Policy Decision Point (PDP) evaluation audit trail."
+    },
+    "/rbacAuditEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/RbacGovernanceAuditEvent" },
+      "description": "Append-only immutable RBAC/ABAC governance audit trail for role assignments, privilege escalations, permission overrides, and ABAC condition changes."
+    },
+    "/iamCredentials/{credentialId}": {
+      "schema": { "$ref": "#/entities/IamManagedCredential" },
+      "description": "IAM managed credentials, FIDO2 passkeys, workload certificates, and OIDC/SCIM federation bindings with terminal revocation lock."
+    },
+    "/hsmKeyRotationLogs/{logId}": {
+      "schema": { "$ref": "#/entities/HsmKeyRotationLog" },
+      "description": "Immutable append-only Thales Luna Network HSM 7 PKCS#11 v3.0 cryptographic key rotation ceremony audit trail scoped by ownerId."
     }
   }
 }
