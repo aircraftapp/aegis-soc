@@ -39,7 +39,7 @@ interface BreakGlassRequest {
 
 const TARGET_ENCLAVES = [
   'OpenBSD 7.6 Core Border PF (Root Break-Glass)',
-  'Thales Luna HSM 7 Quorum Partition Admin',
+  'Open-Source HSM (Nitrokey NetHSM / CrypTech) Quorum Partition Admin',
   'WALLIX Bastion Emergency Vault Recovery',
   'Teleport Production K8s Control Plane (eu-west)',
   'OT/ICS Maritime Air-Lock Optical Diode Console',

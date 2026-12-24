@@ -836,7 +836,7 @@ export const SystemHealthDashboard: React.FC<SystemHealthDashboardProps> = ({
         onInitiateRouteMapRejection={handleDispatchRouteMapRejection}
       />
 
-      {/* THALES LUNA HSM HEALTH & INTEGRITY MATRIX (D3.JS: HA SYNC · PED TAMPER HISTORY · ML-KEM-1024 LATENCY) */}
+      {/* OPEN-SOURCE HSM (NETHSM / CRYPTECH) HEALTH & INTEGRITY MATRIX (D3.JS: HA SYNC · PED TAMPER HISTORY · ML-KEM-1024 LATENCY) */}
       <ThalesLunaHsmMatrixD3 telemetryEvents={telemetryEvents} />
 
       {/* ARTEX SECURITY FRAMEWORK INTEGRATION (D3.JS RADAR: DEFENSE PRIMITIVE ALIGNMENT & COVERAGE GAPS) */}

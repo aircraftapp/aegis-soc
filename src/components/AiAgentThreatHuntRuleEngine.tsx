@@ -123,7 +123,7 @@ const ALL_PLATFORMS: HuntTargetPlatform[] = [
   'Fortinet',
   'Cisco',
   'EDR',
-  'ThalesHSM',
+  'OpenHSM',
 ];
 
 const SEVERITY_RANK: Record<EventSeverity, number> = {
@@ -261,14 +261,14 @@ const INITIAL_HUNT_RULES: AiThreatHuntRule[] = [
   },
   {
     id: 'HR-MOS-006',
-    name: 'Thales Luna HSM 7 PKCS#11 Tamper & PQC Key Zeroization Guard',
+    name: 'Open-Source HSM (Nitrokey NetHSM / CrypTech) PKCS#11 Tamper & PQC Key Zeroization Guard',
     description:
       'Monitors HSM partition authentication failures, NTLS certificate drift, and PED tamper pre-trips protecting FIPS 203–206 PQC root keys.',
     enabled: true,
     autoEnforce: true,
     severity: 'critical',
     assignedAgentRole: 'SOAR Autonomous Responder',
-    targetPlatforms: ['ThalesHSM', 'OpenBSD', 'Linux'],
+    targetPlatforms: ['OpenHSM', 'OpenBSD', 'Linux'],
     combinator: 'ANY',
     conditions: [
       { id: 'c12', field: 'messageContains', operator: 'contains', value: 'HSM' },

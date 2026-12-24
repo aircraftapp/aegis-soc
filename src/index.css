@@ -2834,6 +2834,329 @@ html.soc-light .firewall-card-container .fw-hit-bar-surge {
 }
 
 /* ============================================================================
+   Firewall Card Container — Active Policy Row Hover Elevation & Micro-Interactions
+   ============================================================================ */
+
+@keyframes fwPolicyRowHoverGleam {
+  0% {
+    background-position: -140% 0;
+  }
+  100% {
+    background-position: 240% 0;
+  }
+}
+
+@keyframes fwDryRunMatchPulse {
+  0%, 100% {
+    box-shadow:
+      inset 3px 0 0 rgba(34, 211, 238, 0.98),
+      0 0 0 1px rgba(34, 211, 238, 0.48),
+      0 6px 18px -8px rgba(34, 211, 238, 0.45);
+  }
+  50% {
+    box-shadow:
+      inset 4px 0 0 rgba(103, 232, 249, 1),
+      0 0 0 1.5px rgba(56, 189, 248, 0.8),
+      0 10px 26px -8px rgba(34, 211, 238, 0.68);
+  }
+}
+
+@keyframes fwDryRunScanBeam {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+.firewall-card-container table.fw-policy-table-elevated,
+.flow-matrix-card table.fw-policy-table-elevated {
+  border-collapse: separate;
+  border-spacing: 0 4px;
+}
+
+.firewall-card-container tbody tr.fw-policy-row-interactive,
+.flow-matrix-card tbody tr.fw-policy-row-interactive {
+  position: relative;
+  border-radius: 0.5rem;
+  background-color: rgba(15, 23, 42, 0.62);
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 220ms ease,
+    box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, box-shadow;
+}
+
+.firewall-card-container tbody tr.fw-policy-row-interactive > td,
+.flow-matrix-card tbody tr.fw-policy-row-interactive > td {
+  border-top: 1px solid rgba(30, 41, 59, 0.85);
+  border-bottom: 1px solid rgba(30, 41, 59, 0.85);
+  transition:
+    border-color 220ms ease,
+    background-color 220ms ease;
+}
+
+.firewall-card-container tbody tr.fw-policy-row-interactive > td:first-child,
+.flow-matrix-card tbody tr.fw-policy-row-interactive > td:first-child {
+  border-left: 3px solid transparent;
+  border-top-left-radius: 0.5rem;
+  border-bottom-left-radius: 0.5rem;
+}
+
+.firewall-card-container tbody tr.fw-policy-row-interactive > td:last-child,
+.flow-matrix-card tbody tr.fw-policy-row-interactive > td:last-child {
+  border-right: 1px solid rgba(30, 41, 59, 0.85);
+  border-top-right-radius: 0.5rem;
+  border-bottom-right-radius: 0.5rem;
+}
+
+.firewall-card-container tbody tr.fw-policy-row-interactive:hover,
+.flow-matrix-card tbody tr.fw-policy-row-interactive:hover {
+  transform: translateY(-2.5px) scale(1.003);
+  z-index: 6;
+  background-color: rgba(15, 23, 42, 0.98);
+  background-image: linear-gradient(
+    108deg,
+    transparent 0%,
+    rgba(34, 211, 238, 0.08) 36%,
+    rgba(56, 189, 248, 0.18) 50%,
+    rgba(34, 211, 238, 0.07) 64%,
+    transparent 100%
+  );
+  background-size: 240% 100%;
+  background-repeat: no-repeat;
+  animation: fwPolicyRowHoverGleam 850ms cubic-bezier(0.22, 1, 0.36, 1) 1 forwards;
+  box-shadow:
+    0 12px 26px -10px rgba(6, 182, 212, 0.5),
+    0 4px 10px -4px rgba(2, 6, 23, 0.85);
+}
+
+.firewall-card-container tbody tr.fw-policy-row-interactive:hover > td,
+.flow-matrix-card tbody tr.fw-policy-row-interactive:hover > td {
+  border-top-color: rgba(56, 189, 248, 0.45);
+  border-bottom-color: rgba(56, 189, 248, 0.35);
+}
+
+.firewall-card-container tbody tr.fw-policy-row-interactive:hover > td:first-child,
+.flow-matrix-card tbody tr.fw-policy-row-interactive:hover > td:first-child {
+  border-left-color: #22d3ee;
+}
+
+.firewall-card-container tbody tr.fw-policy-row-interactive:hover > td:last-child,
+.flow-matrix-card tbody tr.fw-policy-row-interactive:hover > td:last-child {
+  border-right-color: rgba(56, 189, 248, 0.4);
+}
+
+.firewall-card-container tbody tr.fw-policy-row-interactive.fw-rule-row-surge:hover {
+  box-shadow:
+    0 12px 28px -10px rgba(244, 63, 94, 0.55),
+    0 4px 10px -4px rgba(2, 6, 23, 0.85);
+}
+
+.firewall-card-container tbody tr.fw-policy-row-interactive.fw-rule-row-surge:hover > td {
+  border-top-color: rgba(251, 113, 133, 0.55);
+  border-bottom-color: rgba(251, 146, 60, 0.45);
+}
+
+.firewall-card-container tbody tr.fw-policy-row-interactive.fw-rule-row-surge:hover > td:first-child {
+  border-left-color: #fb7185;
+}
+
+.firewall-card-container tbody tr.fw-policy-row-interactive.fw-policy-row-allow:hover,
+.flow-matrix-card tbody tr.fw-policy-row-interactive.fw-policy-row-allow:hover {
+  box-shadow:
+    0 12px 26px -10px rgba(16, 185, 129, 0.48),
+    0 4px 10px -4px rgba(2, 6, 23, 0.85);
+}
+
+.firewall-card-container tbody tr.fw-policy-row-interactive.fw-policy-row-allow:hover > td,
+.flow-matrix-card tbody tr.fw-policy-row-interactive.fw-policy-row-allow:hover > td {
+  border-top-color: rgba(52, 211, 153, 0.5);
+  border-bottom-color: rgba(52, 211, 153, 0.38);
+}
+
+.firewall-card-container tbody tr.fw-policy-row-interactive.fw-policy-row-allow:hover > td:first-child,
+.flow-matrix-card tbody tr.fw-policy-row-interactive.fw-policy-row-allow:hover > td:first-child {
+  border-left-color: #34d399;
+}
+
+.firewall-card-container tbody tr.fw-policy-row-interactive.fw-policy-row-audit:hover {
+  box-shadow:
+    0 12px 26px -10px rgba(245, 158, 11, 0.45),
+    0 4px 10px -4px rgba(2, 6, 23, 0.85);
+}
+
+.firewall-card-container tbody tr.fw-policy-row-interactive.fw-policy-row-audit:hover > td {
+  border-top-color: rgba(251, 191, 36, 0.5);
+  border-bottom-color: rgba(251, 191, 36, 0.38);
+}
+
+.firewall-card-container tbody tr.fw-policy-row-interactive.fw-policy-row-audit:hover > td:first-child {
+  border-left-color: #fbbf24;
+}
+
+.firewall-card-container tbody tr.fw-policy-row-interactive .fw-policy-row-id,
+.flow-matrix-card tbody tr.fw-policy-row-interactive .fw-policy-row-id {
+  display: inline-block;
+  transition: transform 210ms cubic-bezier(0.22, 1, 0.36, 1), color 200ms ease, text-shadow 200ms ease;
+}
+
+.firewall-card-container tbody tr.fw-policy-row-interactive:hover .fw-policy-row-id,
+.flow-matrix-card tbody tr.fw-policy-row-interactive:hover .fw-policy-row-id {
+  transform: translateX(3px);
+  color: #67e8f9;
+  text-shadow: 0 0 12px rgba(34, 211, 238, 0.55);
+}
+
+.firewall-card-container tbody tr.fw-policy-row-interactive .fw-row-dryrun-trigger,
+.flow-matrix-card tbody tr.fw-policy-row-interactive .fw-row-dryrun-trigger {
+  opacity: 0.72;
+  transform: translateX(-2px);
+  transition:
+    opacity 190ms ease,
+    transform 210ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 190ms ease,
+    background-color 190ms ease;
+}
+
+.firewall-card-container tbody tr.fw-policy-row-interactive:hover .fw-row-dryrun-trigger,
+.firewall-card-container tbody tr.fw-policy-row-interactive:focus-within .fw-row-dryrun-trigger,
+.flow-matrix-card tbody tr.fw-policy-row-interactive:hover .fw-row-dryrun-trigger,
+.flow-matrix-card tbody tr.fw-policy-row-interactive:focus-within .fw-row-dryrun-trigger {
+  opacity: 1;
+  transform: translateX(0);
+  border-color: rgba(34, 211, 238, 0.78);
+  background-color: rgba(8, 51, 68, 0.75);
+}
+
+.firewall-card-container tbody tr.fw-policy-row-interactive .fw-hit-meter {
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 210ms ease,
+    box-shadow 220ms ease;
+}
+
+.firewall-card-container tbody tr.fw-policy-row-interactive:hover .fw-hit-meter {
+  transform: translateY(-1.5px) scale(1.025);
+  border-color: rgba(56, 189, 248, 0.75);
+  box-shadow: 0 8px 16px -8px rgba(34, 211, 238, 0.55);
+}
+
+.firewall-card-container tbody tr.fw-policy-row-interactive .fw-policy-status-indicator {
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), filter 200ms ease;
+}
+
+.firewall-card-container tbody tr.fw-policy-row-interactive:hover .fw-policy-status-indicator {
+  transform: scale(1.04);
+  filter: brightness(1.1);
+}
+
+.firewall-card-container tbody tr.fw-policy-row-dryrun-match,
+.flow-matrix-card tbody tr.fw-policy-row-dryrun-match {
+  background-color: rgba(8, 51, 68, 0.58);
+  animation: fwDryRunMatchPulse 1.85s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.firewall-card-container tbody tr.fw-policy-row-dryrun-match > td,
+.flow-matrix-card tbody tr.fw-policy-row-dryrun-match > td {
+  border-top-color: rgba(34, 211, 238, 0.65);
+  border-bottom-color: rgba(34, 211, 238, 0.55);
+}
+
+.firewall-card-container tbody tr.fw-policy-row-dryrun-match > td:first-child,
+.flow-matrix-card tbody tr.fw-policy-row-dryrun-match > td:first-child {
+  border-left-color: #22d3ee;
+}
+
+.firewall-card-container .fw-dryrun-scan-beam,
+.flow-matrix-card .fw-dryrun-scan-beam {
+  animation: fwDryRunScanBeam 1.15s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+html.soc-light .firewall-card-container tbody tr.fw-policy-row-interactive,
+html.soc-light .flow-matrix-card tbody tr.fw-policy-row-interactive {
+  background-color: #ffffff !important;
+}
+
+html.soc-light .firewall-card-container tbody tr.fw-policy-row-interactive > td,
+html.soc-light .flow-matrix-card tbody tr.fw-policy-row-interactive > td {
+  border-top-color: #e2e8f0 !important;
+  border-bottom-color: #e2e8f0 !important;
+}
+
+html.soc-light .firewall-card-container tbody tr.fw-policy-row-interactive > td:last-child,
+html.soc-light .flow-matrix-card tbody tr.fw-policy-row-interactive > td:last-child {
+  border-right-color: #e2e8f0 !important;
+}
+
+html.soc-light .firewall-card-container tbody tr.fw-policy-row-interactive:hover,
+html.soc-light .flow-matrix-card tbody tr.fw-policy-row-interactive:hover {
+  background-color: #f0f9ff !important;
+  background-image: linear-gradient(
+    108deg,
+    transparent 0%,
+    rgba(2, 132, 199, 0.08) 40%,
+    rgba(14, 165, 233, 0.16) 50%,
+    rgba(2, 132, 199, 0.06) 60%,
+    transparent 100%
+  ) !important;
+  box-shadow:
+    0 10px 22px -10px rgba(2, 132, 199, 0.38),
+    0 2px 6px -2px rgba(15, 23, 42, 0.12) !important;
+}
+
+html.soc-light .firewall-card-container tbody tr.fw-policy-row-interactive:hover > td,
+html.soc-light .flow-matrix-card tbody tr.fw-policy-row-interactive:hover > td {
+  border-top-color: rgba(2, 132, 199, 0.45) !important;
+  border-bottom-color: rgba(2, 132, 199, 0.38) !important;
+}
+
+html.soc-light .firewall-card-container tbody tr.fw-policy-row-interactive:hover > td:first-child,
+html.soc-light .flow-matrix-card tbody tr.fw-policy-row-interactive:hover > td:first-child {
+  border-left-color: #0284c7 !important;
+}
+
+html.soc-light .firewall-card-container tbody tr.fw-policy-row-interactive:hover .fw-policy-row-id,
+html.soc-light .flow-matrix-card tbody tr.fw-policy-row-interactive:hover .fw-policy-row-id {
+  color: #0369a1 !important;
+  text-shadow: none !important;
+}
+
+html.soc-light .firewall-card-container tbody tr.fw-policy-row-dryrun-match,
+html.soc-light .flow-matrix-card tbody tr.fw-policy-row-dryrun-match {
+  background-color: #e0f2fe !important;
+  box-shadow:
+    0 8px 20px -10px rgba(2, 132, 199, 0.45) !important;
+}
+
+html.soc-light .firewall-card-container tbody tr.fw-policy-row-dryrun-match > td:first-child,
+html.soc-light .flow-matrix-card tbody tr.fw-policy-row-dryrun-match > td:first-child {
+  border-left-color: #0284c7 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .firewall-card-container tbody tr.fw-policy-row-interactive,
+  .firewall-card-container tbody tr.fw-policy-row-interactive:hover,
+  .firewall-card-container tbody tr.fw-policy-row-interactive .fw-policy-row-id,
+  .firewall-card-container tbody tr.fw-policy-row-interactive .fw-row-dryrun-trigger,
+  .firewall-card-container tbody tr.fw-policy-row-interactive .fw-hit-meter,
+  .firewall-card-container tbody tr.fw-policy-row-interactive .fw-policy-status-indicator,
+  .firewall-card-container tbody tr.fw-policy-row-dryrun-match,
+  .firewall-card-container .fw-dryrun-scan-beam,
+  .flow-matrix-card tbody tr.fw-policy-row-interactive,
+  .flow-matrix-card tbody tr.fw-policy-row-interactive:hover,
+  .flow-matrix-card tbody tr.fw-policy-row-interactive .fw-policy-row-id,
+  .flow-matrix-card tbody tr.fw-policy-row-interactive .fw-row-dryrun-trigger,
+  .flow-matrix-card tbody tr.fw-policy-row-dryrun-match,
+  .flow-matrix-card .fw-dryrun-scan-beam {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+/* ============================================================================
    RBAC & ABAC Governance — Subtle Pulsing Status Indicators & Smooth Transitions
    ============================================================================ */
 
@@ -3694,6 +4017,203 @@ html.soc-light .pam-session-live-ring {
   animation: hsmVerifyStageEnter 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+/* ============================================================================
+   THALES HSM-7 HA CLUSTER: SMOOTH PULSE TRANSITION & REAL-TIME HEALTH TICKER
+   ============================================================================ */
+@keyframes hsmCardSmoothPulseWaveEmerald {
+  0% {
+    box-shadow:
+      0 0 0 0 rgba(16, 185, 129, 0.42),
+      0 8px 24px -14px rgba(16, 185, 129, 0.32);
+  }
+  42% {
+    box-shadow:
+      0 0 0 5px rgba(16, 185, 129, 0.1),
+      0 12px 30px -12px rgba(16, 185, 129, 0.42);
+  }
+  100% {
+    box-shadow:
+      0 0 0 0 rgba(16, 185, 129, 0),
+      0 0 0 0 rgba(16, 185, 129, 0);
+  }
+}
+
+@keyframes hsmCardSmoothPulseWaveAmber {
+  0% {
+    box-shadow:
+      0 0 0 0 rgba(245, 158, 11, 0.46),
+      0 8px 24px -14px rgba(245, 158, 11, 0.36);
+  }
+  42% {
+    box-shadow:
+      0 0 0 5px rgba(245, 158, 11, 0.12),
+      0 12px 30px -12px rgba(245, 158, 11, 0.44);
+  }
+  100% {
+    box-shadow:
+      0 0 0 0 rgba(245, 158, 11, 0),
+      0 0 0 0 rgba(245, 158, 11, 0);
+  }
+}
+
+@keyframes hsmCardSmoothPulseWaveCyan {
+  0% {
+    box-shadow:
+      0 0 0 0 rgba(34, 211, 238, 0.5),
+      0 8px 24px -14px rgba(34, 211, 238, 0.38);
+  }
+  42% {
+    box-shadow:
+      0 0 0 5px rgba(34, 211, 238, 0.12),
+      0 12px 30px -12px rgba(34, 211, 238, 0.48);
+  }
+  100% {
+    box-shadow:
+      0 0 0 0 rgba(34, 211, 238, 0),
+      0 0 0 0 rgba(34, 211, 238, 0);
+  }
+}
+
+@keyframes hsmCardSmoothPulseWaveRose {
+  0% {
+    box-shadow:
+      0 0 0 0 rgba(244, 63, 94, 0.54),
+      0 8px 24px -14px rgba(244, 63, 94, 0.4);
+  }
+  42% {
+    box-shadow:
+      0 0 0 5px rgba(244, 63, 94, 0.14),
+      0 12px 30px -12px rgba(244, 63, 94, 0.5);
+  }
+  100% {
+    box-shadow:
+      0 0 0 0 rgba(244, 63, 94, 0),
+      0 0 0 0 rgba(244, 63, 94, 0);
+  }
+}
+
+@keyframes hsmTickerScanSweep {
+  0% {
+    transform: translate3d(-110%, 0, 0);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.72;
+  }
+  82% {
+    opacity: 0.72;
+  }
+  100% {
+    transform: translate3d(240%, 0, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes hsmDeltaSlideUp {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 5px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes hsmDeltaSlideDown {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -5px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes hsmSparklineLivePulse {
+  0%, 100% {
+    opacity: 0.95;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.38;
+    transform: scale(1.75);
+  }
+}
+
+.hsm-card-pulse-transition-emerald {
+  animation: hsmCardSmoothPulseWaveEmerald 1.15s cubic-bezier(0.16, 1, 0.3, 1) 1;
+}
+
+.hsm-card-pulse-transition-amber {
+  animation: hsmCardSmoothPulseWaveAmber 1.15s cubic-bezier(0.16, 1, 0.3, 1) 1;
+}
+
+.hsm-card-pulse-transition-cyan {
+  animation: hsmCardSmoothPulseWaveCyan 1.15s cubic-bezier(0.16, 1, 0.3, 1) 1;
+}
+
+.hsm-card-pulse-transition-rose {
+  animation: hsmCardSmoothPulseWaveRose 1.15s cubic-bezier(0.16, 1, 0.3, 1) 1;
+}
+
+.hsm-health-ticker-bar {
+  position: relative;
+  overflow: hidden;
+  transition:
+    border-color 280ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.hsm-ticker-pulse-beam {
+  position: absolute;
+  inset: 0;
+  width: 44%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(34, 211, 238, 0.14) 50%,
+    transparent 100%
+  );
+  animation: hsmTickerScanSweep 2.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.hsm-ticker-pulse-beam-amber {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(245, 158, 11, 0.16) 50%,
+    transparent 100%
+  );
+}
+
+.hsm-ticker-pulse-beam-rose {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(244, 63, 94, 0.18) 50%,
+    transparent 100%
+  );
+}
+
+.hsm-delta-tick-up {
+  animation: hsmDeltaSlideUp 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.hsm-delta-tick-down {
+  animation: hsmDeltaSlideDown 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.hsm-sparkline-dot-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: hsmSparklineLivePulse 1.9s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  will-change: transform, opacity;
+}
+
 html.soc-light .hsm-health-ring-emerald .hsm-health-ring-outer {
   border-color: rgba(5, 150, 105, 0.75);
 }
@@ -3708,6 +4228,15 @@ html.soc-light .hsm-health-ring-cyan .hsm-health-ring-outer {
 
 html.soc-light .hsm-health-ring-rose .hsm-health-ring-outer {
   border-color: rgba(225, 29, 72, 0.88);
+}
+
+html.soc-light .hsm-ticker-pulse-beam {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(2, 132, 199, 0.12) 50%,
+    transparent 100%
+  );
 }
 
 html.soc-light .audit-chrono-row-transition {
@@ -3750,7 +4279,15 @@ html.soc-light .audit-filter-chip-pulse-rose {
   .hsm-health-ring-inner,
   .hsm-health-ring-orbit,
   .hsm-telemetry-swap,
-  .hsm-verify-stage-enter {
+  .hsm-verify-stage-enter,
+  .hsm-card-pulse-transition-emerald,
+  .hsm-card-pulse-transition-amber,
+  .hsm-card-pulse-transition-cyan,
+  .hsm-card-pulse-transition-rose,
+  .hsm-ticker-pulse-beam,
+  .hsm-delta-tick-up,
+  .hsm-delta-tick-down,
+  .hsm-sparkline-dot-pulse {
     animation: none !important;
   }
 
@@ -3762,7 +4299,201 @@ html.soc-light .audit-filter-chip-pulse-rose {
   .audit-event-row,
   .rbac-role-kpi-card,
   .rbac-matrix-col-active,
-  .hsm-cluster-card {
+  .hsm-cluster-card,
+  .hsm-health-ticker-bar {
     transition: none !important;
   }
 }
+
+/* ============================================================================
+   WCAG AAA Dark-Mode Contrast & Visual Hierarchy Across Command Center Cards
+   Guarantees >= 7:1 text contrast on #0b1120 / #0f172a surfaces & crisp metric
+   separation without altering html.soc-light daylight theme.
+   ============================================================================ */
+html:not(.soc-light) {
+  --aaa-surface-canvas: #060a14;
+  --aaa-surface-card: #0c1322;
+  --aaa-surface-inset: #080d18;
+  --aaa-border-card: rgba(148, 163, 184, 0.26);
+  --aaa-border-card-hover: rgba(56, 189, 248, 0.45);
+  --aaa-text-primary: #f8fafc;
+  --aaa-text-secondary: #d5dfec;
+  --aaa-text-muted: #b0c0d4;
+  --aaa-cyan-metric: #7ceeff;
+  --aaa-emerald-metric: #6ee7b7;
+  --aaa-amber-metric: #fde68a;
+  --aaa-rose-metric: #fda4af;
+  --aaa-purple-metric: #e2c6ff;
+}
+
+html:not(.soc-light) main .bg-slate-900,
+html:not(.soc-light) main .bg-slate-900\/50,
+html:not(.soc-light) main .bg-slate-900\/55,
+html:not(.soc-light) main .bg-slate-900\/60,
+html:not(.soc-light) main .scc-kpi-card,
+html:not(.soc-light) .firewall-card-container {
+  background-color: var(--aaa-surface-card);
+  border-color: var(--aaa-border-card);
+  box-shadow:
+    inset 0 1px 0 rgba(248, 250, 252, 0.055),
+    0 10px 24px -18px rgba(2, 6, 23, 0.9);
+}
+
+html:not(.soc-light) main .scc-kpi-card {
+  transition: border-color 180ms cubic-bezier(0.16, 1, 0.3, 1), transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html:not(.soc-light) main .scc-kpi-card:hover {
+  border-color: var(--aaa-border-card-hover);
+  transform: translate3d(0, -1px, 0);
+}
+
+html:not(.soc-light) main .bg-slate-950,
+html:not(.soc-light) main .bg-slate-950\/60,
+html:not(.soc-light) main .bg-slate-950\/70,
+html:not(.soc-light) main .bg-slate-950\/80,
+html:not(.soc-light) main .bg-slate-950\/85 {
+  background-color: var(--aaa-surface-inset);
+  border-color: rgba(148, 163, 184, 0.22);
+}
+
+/* Elevate primary headings & secondary/muted readouts to WCAG AAA (>= 7:1) */
+html:not(.soc-light) main h1,
+html:not(.soc-light) main h2,
+html:not(.soc-light) main h3,
+html:not(.soc-light) main .text-slate-100 {
+  color: var(--aaa-text-primary);
+}
+
+html:not(.soc-light) main .text-slate-300 {
+  color: #e2eaf4;
+}
+
+html:not(.soc-light) main .text-slate-400 {
+  color: var(--aaa-text-secondary);
+}
+
+html:not(.soc-light) main .text-slate-500 {
+  color: var(--aaa-text-muted);
+}
+
+/* High-legibility dark-mode telemetry & metric readouts (>= 9:1 on #080d18) */
+html:not(.soc-light) main .text-cyan-400,
+html:not(.soc-light) main .text-cyan-300 {
+  color: var(--aaa-cyan-metric);
+}
+
+html:not(.soc-light) main .text-emerald-400,
+html:not(.soc-light) main .text-emerald-300 {
+  color: var(--aaa-emerald-metric);
+}
+
+html:not(.soc-light) main .text-amber-400,
+html:not(.soc-light) main .text-amber-300 {
+  color: var(--aaa-amber-metric);
+}
+
+html:not(.soc-light) main .text-rose-400,
+html:not(.soc-light) main .text-rose-300 {
+  color: var(--aaa-rose-metric);
+}
+
+html:not(.soc-light) main .text-purple-400,
+html:not(.soc-light) main .text-purple-300 {
+  color: var(--aaa-purple-metric);
+}
+
+html:not(.soc-light) main .font-mono.font-bold,
+html:not(.soc-light) main .font-mono.font-extrabold {
+  letter-spacing: -0.02em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:not(.soc-light) main .scc-kpi-card:hover {
+    transform: none;
+  }
+}
+
+/* ============================================================================
+   D3.JS MINI-TREND CHART TOOLTIP TRANSITIONS & VOLUMETRIC SPIKE INDICATORS
+   Scoped to .firewall-card-container
+   ============================================================================ */
+@keyframes fwTrendTooltipEnter {
+  from {
+    opacity: 0;
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+@keyframes fwTrendSpikeRingPulse {
+  0%,
+  100% {
+    opacity: 0.92;
+    stroke-width: 1.4;
+  }
+  50% {
+    opacity: 0.48;
+    stroke-width: 2.5;
+  }
+}
+
+@keyframes fwTrendPeakCoreGlow {
+  0%,
+  100% {
+    opacity: 0.96;
+    filter: drop-shadow(0 0 4px rgba(255, 77, 109, 0.78));
+  }
+  50% {
+    opacity: 0.78;
+    filter: drop-shadow(0 0 11px rgba(255, 77, 109, 0.98));
+  }
+}
+
+.firewall-card-container .fw-trend-floating-tooltip {
+  will-change: transform, opacity;
+  animation: fwTrendTooltipEnter 170ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition:
+    transform 175ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 160ms ease,
+    box-shadow 180ms ease,
+    background-color 160ms ease;
+}
+
+.firewall-card-container .fw-trend-spike-pulse {
+  animation: fwTrendSpikeRingPulse 2.1s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.firewall-card-container .fw-trend-peak-beacon-halo,
+.firewall-card-container .fw-trend-peak-beacon-ripple,
+.firewall-card-container .fw-trend-peak-beacon-ripple-delayed {
+  pointer-events: none;
+  vector-effect: non-scaling-stroke;
+}
+
+.firewall-card-container .fw-trend-peak-beacon-core {
+  pointer-events: none;
+  animation: fwTrendPeakCoreGlow 1.9s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .firewall-card-container .fw-trend-floating-tooltip,
+  .firewall-card-container .fw-trend-spike-pulse,
+  .firewall-card-container .fw-trend-peak-beacon-core {
+    animation: none;
+    transition: none;
+    filter: none;
+  }
+
+  .firewall-card-container .fw-trend-peak-beacon-halo,
+  .firewall-card-container .fw-trend-peak-beacon-ripple,
+  .firewall-card-container .fw-trend-peak-beacon-ripple-delayed {
+    display: none;
+  }
+}
+
+
+

@@ -66,7 +66,7 @@ const INITIAL_INDEX_MAPPINGS: SplunkIndexRoute[] = [
 ];
 
 const classifyTelemetryCategory = (ev: TelemetryEvent): SplunkIndexRoute['categoryKey'] => {
-  if (ev.platform === 'ThalesHSM') return 'pqc_audit';
+  if (ev.platform === 'OpenHSM') return 'pqc_audit';
   if (ev.severity === 'critical' || ev.action === 'QUARANTINE') return 'critical_soar';
   if (ev.platform === 'EDR') return 'edr';
   return 'firewall';

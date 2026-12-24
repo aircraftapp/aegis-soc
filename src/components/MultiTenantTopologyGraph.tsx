@@ -656,7 +656,7 @@ const MSSP_TENANTS: TenantContext[] = [
         name: 'pci-dss-cardholder-datastore',
         role: 'Isolated Vault & Key HSM',
         purdueLevel: 'Level 1: Basic Control (PLC/RTU)',
-        firewallTech: 'Thales Luna PCIe HSM + FreeBSD IPFW Encrypted Jail',
+        firewallTech: 'Open-Source HSM (Nitrokey NetHSM / CrypTech) PCIe HSM + FreeBSD IPFW Encrypted Jail',
         firewallType: 'freebsd_ipfw',
         deviceCategory: 'firewall',
         ip: '10.200.20.99',

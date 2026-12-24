@@ -42,7 +42,7 @@ export const INITIAL_ARCHITECTURE_SNAPSHOTS: ArchitectureVersionSnapshot[] = [
       'ARTEX-DC-06',
     ],
     summary:
-      'Deployed live Coverage Delta radar drill-down auditing across all firewalls and EDR sensors, plus the 4-tier D3 Operational Topology Map linking perimeter gateways to Thales Luna HSM 7.',
+      'Deployed live Coverage Delta radar drill-down auditing across all firewalls and EDR sensors, plus the 4-tier D3 Operational Topology Map linking perimeter gateways to Open-Source HSM (Nitrokey NetHSM / CrypTech).',
     configChanges: [
       {
         scope: 'ARTEX Control',
@@ -83,7 +83,7 @@ export const INITIAL_ARCHITECTURE_SNAPSHOTS: ArchitectureVersionSnapshot[] = [
       {
         scope: 'ARTEX Control',
         changeType: 'ADDED',
-        detail: 'Correlated live IPv4, Domain, SHA-256, and Thales HSM IOCs to ARTEX-DC-01..DC-06 threat control categories.',
+        detail: 'Correlated live IPv4, Domain, SHA-256, and Open-Source HSM IOCs to ARTEX-DC-01..DC-06 threat control categories.',
       },
       {
         scope: 'ARTEX Control',
@@ -95,7 +95,7 @@ export const INITIAL_ARCHITECTURE_SNAPSHOTS: ArchitectureVersionSnapshot[] = [
   {
     id: 'snap-334',
     versionTag: 'ARCH-v3.3.4',
-    title: 'Thales Luna HSM 7 EU-PQC-HA01 Cluster & SBOM Dependency Graph',
+    title: 'Open-Source HSM (Nitrokey NetHSM / CrypTech) EU-PQC-HA01 Cluster & SBOM Dependency Graph',
     timestampUtc: '2026-12-06T22:15:00Z',
     author: 'Crypto Engineering · A. Moreau',
     validator: 'CISO Governance · R. Al-Mansoor',
@@ -109,7 +109,7 @@ export const INITIAL_ARCHITECTURE_SNAPSHOTS: ArchitectureVersionSnapshot[] = [
     rtoSlaLabel: '2.4s – 4.5s',
     artexPrimitivesTouched: ['ARTEX-DC-04'],
     summary:
-      'Onboarded 4-node European Thales Luna Network HSM 7 HA quorum (Paris/Frankfurt/Amsterdam/Luxembourg) with PED tamper history, ML-KEM-1024 latency SLA tracking, and CycloneDX 1.5 SBOM vulnerability path.',
+      'Onboarded 4-node European Open-Source HSM (Nitrokey NetHSM / CrypTech) HA quorum (Paris/Frankfurt/Amsterdam/Luxembourg) with PED tamper history, ML-KEM-1024 latency SLA tracking, and CycloneDX 1.5 SBOM vulnerability path.',
     configChanges: [
       {
         scope: 'Crypto / HSM',
@@ -374,7 +374,7 @@ export const SystemArchitectureVersionHistoryPanel: React.FC<
               type="text"
               value={newSnapTitle}
               onChange={(e) => setNewSnapTitle(e.target.value)}
-              placeholder="Snapshot title (e.g., ARTEX-DC-04 Luna HSM Pinning Update)"
+              placeholder="Snapshot title (e.g., ARTEX-DC-04 Open-Source HSM (NetHSM / SoftHSMv2) Pinning Update)"
               className="px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500"
             />
             <input

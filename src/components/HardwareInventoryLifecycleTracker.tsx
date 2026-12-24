@@ -26,7 +26,7 @@ import { EdrSensor, FirewallAssetLifecycle, FirewallNode } from '../types/securi
 import { INITIAL_FIREWALL_LIFECYCLES } from '../data/lifecycleAndSandboxData';
 import { INITIAL_EDR_SENSORS, INITIAL_FIREWALL_NODES } from '../data/mockSecurityData';
 
-export type HardwareCategory = 'Thales Luna HSM' | 'Server Racks' | 'Network Hardware';
+export type HardwareCategory = 'Open-Source HSM (Nitrokey NetHSM / CrypTech)' | 'Server Racks' | 'Network Hardware';
 export type HardwareStatus =
   | 'Operational'
   | 'Patch Required'
@@ -70,7 +70,7 @@ function mapComplianceToStatus(
 function classifyLifecycleCategory(asset: FirewallAssetLifecycle): HardwareCategory {
   const combined = `${asset.platform} ${asset.hardwareModel} ${asset.nodeName}`.toLowerCase();
   if (combined.includes('thales') || combined.includes('luna') || combined.includes('hsm')) {
-    return 'Thales Luna HSM';
+    return 'Open-Source HSM (Nitrokey NetHSM / CrypTech)';
   }
   if (
     combined.includes('poweredge') ||
@@ -85,7 +85,7 @@ function classifyLifecycleCategory(asset: FirewallAssetLifecycle): HardwareCateg
 }
 
 function assignRackSlot(id: string, category: HardwareCategory, idx: number): string {
-  if (category === 'Thales Luna HSM') {
+  if (category === 'Open-Source HSM (Nitrokey NetHSM / CrypTech)') {
     return id.includes('01')
       ? 'Paris Vault · Cage-A · Rack R01-U04 (Dual-PSU)'
       : 'Frankfurt Vault · Cage-B · Rack R02-U04 (HA Peer)';
@@ -116,7 +116,7 @@ export const HardwareInventoryLifecycleTracker: React.FC<
     const seenNames = new Set<string>();
     const items: UnifiedHardwareAsset[] = [];
 
-    // 1. Ingest all tracked hardware lifecycle assets (Thales Luna HSM, Rack Servers, Network Firewalls/OT)
+    // 1. Ingest all tracked hardware lifecycle assets (Open-Source HSM (Nitrokey NetHSM / CrypTech), Rack Servers, Network Firewalls/OT)
     lifecycleAssets.forEach((asset, idx) => {
       const category = classifyLifecycleCategory(asset);
       seenNames.add(asset.nodeName.toLowerCase());
@@ -136,7 +136,7 @@ export const HardwareInventoryLifecycleTracker: React.FC<
         lifecycleStage: asset.lifecycleStage,
         lastAudit: asset.lastPatchAudit,
         telemetryNote:
-          category === 'Thales Luna HSM'
+          category === 'Open-Source HSM (Nitrokey NetHSM / CrypTech)'
             ? asset.unpatchedCvesCount > 0
               ? 'FIPS 140-3 L3 PED Vault · NTLS cert pinning & PKCS#11 firmware patch staged (40%)'
               : 'FIPS 140-3 L3 HA Member · Thermal 41°C · Battery nominal · PQC Pack 10.7.2 active'
@@ -203,9 +203,9 @@ export const HardwareInventoryLifecycleTracker: React.FC<
       });
     });
 
-    // Put Thales Luna HSM first, then Critical/EOL risk, then by shortest EOL horizon
+    // Put Open-Source HSM (Nitrokey NetHSM / CrypTech) first, then Critical/EOL risk, then by shortest EOL horizon
     const catRank: Record<HardwareCategory, number> = {
-      'Thales Luna HSM': 0,
+      'Open-Source HSM (Nitrokey NetHSM / CrypTech)': 0,
       'Network Hardware': 1,
       'Server Racks': 2,
     };
@@ -233,7 +233,7 @@ export const HardwareInventoryLifecycleTracker: React.FC<
   }, [aggregatedAssets, categoryFilter, statusFilter, searchQuery]);
 
   const metrics = useMemo(() => {
-    const hsmCount = aggregatedAssets.filter((a) => a.category === 'Thales Luna HSM').length;
+    const hsmCount = aggregatedAssets.filter((a) => a.category === 'Open-Source HSM (Nitrokey NetHSM / CrypTech)').length;
     const rackCount = aggregatedAssets.filter((a) => a.category === 'Server Racks').length;
     const networkCount = aggregatedAssets.filter((a) => a.category === 'Network Hardware').length;
     const atRiskCount = aggregatedAssets.filter((a) => a.status !== 'Operational').length;
@@ -244,14 +244,14 @@ export const HardwareInventoryLifecycleTracker: React.FC<
 
   const chartData = useMemo(() => {
     const categories: HardwareCategory[] = [
-      'Thales Luna HSM',
+      'Open-Source HSM (Nitrokey NetHSM / CrypTech)',
       'Server Racks',
       'Network Hardware',
     ];
     return categories.map((cat) => {
       const subset = aggregatedAssets.filter((a) => a.category === cat);
       return {
-        category: cat === 'Thales Luna HSM' ? 'Luna HSM' : cat,
+        category: cat === 'Open-Source HSM (Nitrokey NetHSM / CrypTech)' ? 'Open-Source HSM (NetHSM / SoftHSMv2)' : cat,
         operational: subset.filter((a) => a.status === 'Operational').length,
         patchRequired: subset.filter((a) => a.status === 'Patch Required').length,
         criticalOrEol: subset.filter(
@@ -293,7 +293,7 @@ export const HardwareInventoryLifecycleTracker: React.FC<
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-800">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
-            <span className="text-purple-300 font-semibold">Thales Luna HSM 7</span>
+            <span className="text-purple-300 font-semibold">Open-Source HSM (Nitrokey NetHSM / CrypTech)</span>
             <span aria-hidden="true">·</span>
             <span className="text-cyan-300 font-semibold">Server Racks</span>
             <span aria-hidden="true">·</span>
@@ -308,7 +308,7 @@ export const HardwareInventoryLifecycleTracker: React.FC<
             <span>Hardware Inventory &amp; Lifecycle Tracker</span>
           </h2>
           <p className="text-xs text-slate-400 max-w-3xl">
-            Aggregated fleet ledger across FIPS 140-3 Level 3 Thales Luna HSM vaults, bare-metal server racks, and perimeter/OT network hardware tracking firmware compliance, unpatched CVEs, and End-of-Life (EOL) horizons.
+            Aggregated fleet ledger across FIPS 140-3 Level 3 Open-Source HSM (Nitrokey NetHSM / CrypTech) vaults, bare-metal server racks, and perimeter/OT network hardware tracking firmware compliance, unpatched CVEs, and End-of-Life (EOL) horizons.
           </p>
         </div>
 
@@ -326,7 +326,7 @@ export const HardwareInventoryLifecycleTracker: React.FC<
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
         <div className="xl:col-span-7 grid grid-cols-2 sm:grid-cols-4 border border-slate-800 rounded-lg bg-slate-950/60 divide-y sm:divide-y-0 sm:divide-x divide-slate-800 font-mono">
           <div className="p-3.5 space-y-1">
-            <div className="text-[11px] text-slate-400">Thales Luna HSM</div>
+            <div className="text-[11px] text-slate-400">Open-Source HSM (Nitrokey NetHSM / CrypTech)</div>
             <div className="text-xl font-bold text-purple-300 tabular-nums">
               {metrics.hsmCount} Units
             </div>
@@ -414,7 +414,7 @@ export const HardwareInventoryLifecycleTracker: React.FC<
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex p-0.5 bg-slate-950 border border-slate-800 rounded-lg font-mono text-xs">
-            {(['ALL', 'Thales Luna HSM', 'Server Racks', 'Network Hardware'] as const).map(
+            {(['ALL', 'Open-Source HSM (Nitrokey NetHSM / CrypTech)', 'Server Racks', 'Network Hardware'] as const).map(
               (cat) => (
                 <button
                   key={cat}
@@ -491,7 +491,7 @@ export const HardwareInventoryLifecycleTracker: React.FC<
               {filteredAssets.map((item) => {
                 const isExpanded = expandedId === item.id;
                 const CategoryIcon =
-                  item.category === 'Thales Luna HSM'
+                  item.category === 'Open-Source HSM (Nitrokey NetHSM / CrypTech)'
                     ? KeyRound
                     : item.category === 'Server Racks'
                     ? Cpu
@@ -517,7 +517,7 @@ export const HardwareInventoryLifecycleTracker: React.FC<
                         <div className="flex items-center gap-2">
                           <CategoryIcon
                             className={`w-3.5 h-3.5 shrink-0 ${
-                              item.category === 'Thales Luna HSM'
+                              item.category === 'Open-Source HSM (Nitrokey NetHSM / CrypTech)'
                                 ? 'text-purple-400'
                                 : item.category === 'Server Racks'
                                 ? 'text-cyan-400'

@@ -36,8 +36,14 @@ import {
   ShieldAlert,
   KeySquare,
   Check,
+  FlaskConical,
 } from 'lucide-react';
 import { MatrixOfFlowsComplianceVerifier } from './MatrixOfFlowsComplianceVerifier';
+import {
+  DryRunEvaluableRule,
+  FirewallDryRunSimulator,
+} from './FirewallDryRunSimulator';
+import type { FirewallNode } from '../types/security';
 
 export type FlowDirection = 'NORTH_SOUTH' | 'EAST_WEST' | 'CONTROL_PLANE' | 'QUANTUM_OPTICAL';
 export type SolutionLicenseModel = 'COMMERCIAL' | 'OPEN_SOURCE' | 'HYBRID';
@@ -214,7 +220,7 @@ const SECURITY_SOLUTION_FLOWS: SecuritySolutionFlowRow[] = [
   {
     id: 'flow-iam-pam-kms',
     solutionCategory: 'IAM, Privileged Access (PAM) & HSM KMS',
-    commercialVendors: 'CyberArk, Wallix (ANSSI), Thales Luna HSM, BeyondTrust, Okta',
+    commercialVendors: 'CyberArk, Wallix (ANSSI), Open-Source HSM (Nitrokey NetHSM / CrypTech), BeyondTrust, Okta',
     openSourceOptions: 'Keycloak, HashiCorp Vault / OpenBao, OpenStack Keystone + Barbican',
     sourceZone: 'Admins, CI/CD Runners & Workloads',
     destinationZone: 'Bastion Vaults, KMIP / PKCS#11 HSMs',
@@ -282,6 +288,126 @@ const SECURITY_SOLUTION_FLOWS: SecuritySolutionFlowRow[] = [
     },
     architectureNotes:
       'Physically prevents IT-to-OT attack propagation while streaming read-only telemetry to enterprise SOC monitoring.',
+  },
+  {
+    id: 'flow-oss-hsm-pkcs11',
+    solutionCategory: 'Open-Source HSM (Nitrokey NetHSM / CrypTech) PKCS#11 v3.0 & ML-DSA-65 Enclave',
+    commercialVendors: 'Nitrokey NetHSM v2 (Open-Source PKCS#11), Entrust nShield 5, Utimaco u.trust',
+    openSourceOptions: 'SoftHSMv2, PKCS11-Proxy, OpenSSL 3.5 OQS Provider, liboqs FIPS 204',
+    sourceZone: 'PKCS#11 Console & PQC Signing Daemons',
+    destinationZone: 'Open-Source HSM (NetHSM / CrypTech) HA Cluster (PA4 / FR5 / ZH4 / LUX)',
+    flowDirection: 'CONTROL_PLANE',
+    portsAndProtocols: 'TCP 1792 (NTLS mTLS HA), TCP 5696 (KMIP), PKCS#11 v3.0 (ML-DSA-65 / ML-KEM-1024)',
+    transportCrypto: 'NTLS Mutual-TLS 1.3 + FIPS 140-3 Level 3 Tamper Mesh + NIST FIPS 204 ML-DSA-65',
+    telemetryExport: 'SHA-256 Verified JSON Provenance Artifacts, Zeroization Logs & Health Fluctuation Ticker',
+    licenseModel: 'HYBRID',
+    featureSet: {
+      l7Dpi: false,
+      mtlsZeroTrust: true,
+      ebpfKernel: false,
+      microsegmentation: true,
+      pqcOrQkd: true,
+      autoQuarantine: true,
+      otIcsSupport: true,
+    },
+    architectureNotes:
+      'Anchors 4-tier NIST FIPS 204 ML-DSA-65 certificate chains inside FIPS 140-3 L3 tamper-responsive partitions with live health fluctuation telemetry and cryptographic JSON provenance export.',
+  },
+  {
+    id: 'flow-preflight-dryrun-sandbox',
+    solutionCategory: 'Pre-Flight Dry-Run Firewall Policy Sandbox & IT/OT Guard',
+    commercialVendors: 'Tufin SecureTrack, AlgoSec Firewall Analyzer, VMware NSX Traceflow',
+    openSourceOptions: 'AegisCore Dry-Run Evaluator (pf / nftables / ipfw / Cilium eBPF Shadow)',
+    sourceZone: 'Firewall Fleet Control Plane & Policy Authors',
+    destinationZone: 'Zero-Impact Pre-Commit Kernel Shadow Evaluator (IT Campus / DMZ / OT)',
+    flowDirection: 'EAST_WEST',
+    portsAndProtocols: 'Shadow Probe Loopback (TCP 445, 4840, 502, 443 · UDP 51820 · SPIFFE mTLS)',
+    transportCrypto: 'Signed Pre-Commit Policy Diffs + SPIFFE SVID + ML-KEM-768 Tunnel Verification',
+    telemetryExport: 'Pre-Flight Evaluation JSON Trace, Microsecond Latency Profile & 5-Vector Batch Suite',
+    licenseModel: 'OPEN_SOURCE',
+    featureSet: {
+      l7Dpi: true,
+      mtlsZeroTrust: true,
+      ebpfKernel: true,
+      microsegmentation: true,
+      pqcOrQkd: true,
+      autoQuarantine: true,
+      otIcsSupport: true,
+    },
+    architectureNotes:
+      'Validates candidate firewall & Purdue L1–L4 microsegmentation policies against sample lateral SMB, Modbus FC06 write, and OPC-UA mTLS packet payloads before production commit.',
+  },
+  {
+    id: 'flow-rbac-abac-pam',
+    solutionCategory: 'RBAC / ABAC Policy Decision Point & PAM Break-Glass',
+    commercialVendors: 'CyberArk Privilege Cloud, Wallix Bastion (ANSSI), Saviynt, PingAuthorize',
+    openSourceOptions: 'Open Policy Agent (OPA), Keycloak, Teleport, OpenBao JIT Vault',
+    sourceZone: 'SOC Personas (Tier-1, Tier-3 Lead, CISO, Auditor) & PAM Vault',
+    destinationZone: 'ABAC Policy Decision Point (PDP) & Immutable Governance Audit Ledger',
+    flowDirection: 'CONTROL_PLANE',
+    portsAndProtocols: 'TCP 443 (OIDC / FIDO2 WebAuthn), gRPC 8181 (ABAC PDP), TCP 6514 (Syslog TLS)',
+    transportCrypto: 'Hardware FIDO2 + TPM 2.0 Device Trust Attestation + mTLS 1.3 Signed Audit Trail',
+    telemetryExport: 'Real-Time Privilege Escalation Feed & Signed CSV Governance Audit Export',
+    licenseModel: 'HYBRID',
+    featureSet: {
+      l7Dpi: false,
+      mtlsZeroTrust: true,
+      ebpfKernel: false,
+      microsegmentation: true,
+      pqcOrQkd: true,
+      autoQuarantine: true,
+      otIcsSupport: true,
+    },
+    architectureNotes:
+      'Enforces least-privilege tiering and dynamic ABAC context (clearance, TPM trust score, geofence) across all firewall mutations, HSM ceremonies, and Break-Glass PAM escalations.',
+  },
+  {
+    id: 'flow-eu-sovereign-dc',
+    solutionCategory: 'EU Sovereign On-Premises DC Interconnect (Dassault OUTSCALE / Gaia-X)',
+    commercialVendors: 'Dassault Systèmes OUTSCALE (SecNumCloud 3.2), OVHcloud Sovereign, Exoscale',
+    openSourceOptions: 'OpenStack Sovereign Core, Bird2 RPKI BGP, WireGuard Rosenpass PQC DCI',
+    sourceZone: 'EU Sovereign On-Premises Core DC (Paris PA4 / Frankfurt FR5)',
+    destinationZone: 'Sovereign DR Vault (Zurich ZH4 / Luxembourg DR04) & GRC Locker',
+    flowDirection: 'QUANTUM_OPTICAL',
+    portsAndProtocols: 'UDP 51820 (PQC WireGuard DCI), TCP 179 (RPKI BGP), 1550nm Dark Fiber + HTTPS 443',
+    transportCrypto: 'SecNumCloud 3.2 Sovereign Isolation + Hybrid ML-KEM-1024 / QKD + WORM Merkle Seal',
+    telemetryExport: 'DORA Art. 9 / NIS2 / ISO 27001 Sovereign Evidence Stream (Syslog TLS & Signed JSON)',
+    licenseModel: 'HYBRID',
+    featureSet: {
+      l7Dpi: true,
+      mtlsZeroTrust: true,
+      ebpfKernel: true,
+      microsegmentation: true,
+      pqcOrQkd: true,
+      autoQuarantine: true,
+      otIcsSupport: true,
+    },
+    architectureNotes:
+      'Guarantees EU jurisdictional immunity (zero CLOUD Act exposure) for on-premises Dassault Systèmes OUTSCALE and Tier-IV sovereign datacenters with encrypted PQC/QKD replication.',
+  },
+  {
+    id: 'flow-oss-vpn-pqc-tunnels',
+    solutionCategory: 'Open-Source VPN & Hybrid PQC Tunneling (strongSwan / WireGuard+Rosenpass / OpenVPN DCO / iked)',
+    commercialVendors: 'Open-Source HSM (Nitrokey NetHSM / CrypTech) PKCS#11 Identity Root (Optional Hardware Key Binding)',
+    openSourceOptions: 'strongSwan 6.0 (RFC 9370), WireGuard + Rosenpass (Rust), OpenVPN 2.6 DCO + OpenSSL 3.5 / liboqs, OpenBSD iked(8), Libreswan 5.2',
+    sourceZone: 'EU Sovereign Edge Gateways (Linux XFRM / OpenBSD ipsec(4) / WireGuard wg0)',
+    destinationZone: 'Remote Sovereign Site Gateways, OT Purdue Conduits & HDS Remote Access',
+    flowDirection: 'QUANTUM_OPTICAL',
+    portsAndProtocols: 'UDP 500/4500 (IKEv2 RFC 9370 + ESP), UDP 51820/9999 (WireGuard + Rosenpass), UDP/TCP 1194 (OpenVPN DCO)',
+    transportCrypto: 'X25519 + ML-KEM-1024 / Classic McEliece-460896 / sntrup761 + ML-DSA-65/87 + AES-256-GCM / ChaCha20-Poly1305',
+    telemetryExport: 'swanctl / wg show / ikectl SA Telemetry & PQC Rekey Audit Ledger (JSON / Syslog TLS)',
+    licenseModel: 'OPEN_SOURCE',
+    featureSet: {
+      l7Dpi: false,
+      mtlsZeroTrust: true,
+      ebpfKernel: true,
+      microsegmentation: true,
+      pqcOrQkd: true,
+      autoQuarantine: true,
+      otIcsSupport: true,
+    },
+    architectureNotes:
+      '100% open-source dual-plane VPN tunneling combining RFC 9370 multi-exchange IPsec, Rosenpass 120s PQ PSK rotation for kernel WireGuard, and OpenSSL 3.5 TLS 1.3 PQC for OpenVPN DCO.',
   },
 ];
 
@@ -1257,6 +1383,63 @@ export const SecuritySolutionsFlowMatrix: React.FC = () => {
     });
   }, [directionFilter, featureFilter, searchQuery]);
 
+  const [showFlowDryRun, setShowFlowDryRun] = useState(false);
+  const [dryRunMatchedFlowId, setDryRunMatchedFlowId] = useState<string | null>(null);
+  const [targetedFlowRule, setTargetedFlowRule] = useState<DryRunEvaluableRule | null>(null);
+  const [targetedFlowTick, setTargetedFlowTick] = useState(0);
+
+  const flowMatrixVirtualFw = useMemo<FirewallNode>(
+    () => ({
+      id: 'fw-flow-matrix-validator',
+      name: 'AegisCore Matrix-of-Flows Policy Validator',
+      type: 'linux_nftables',
+      osVersion: 'Linux 6.12 LTS · nftables 1.1 / eBPF',
+      ip: '10.42.0.1',
+      location: 'EU-Sovereign-Core (PA4/FR5)',
+      status: 'enforcing',
+      uptime: '412d 09h 14m',
+      uptimeSeconds: 35630040,
+      cpuUsage: 14,
+      memoryUsage: 28,
+      latencyMs: 1.4,
+      packetLossPct: 0.0,
+      activeRulesCount: SECURITY_SOLUTION_FLOWS.length,
+      blockedToday: 184920,
+      throughputMbps: 9400,
+      interfaces: [],
+      activeDynamicTables: [],
+      configPreview: '# Matrix of Flows Pre-Flight Policy Evaluator',
+      cliCommandSample: 'nft list ruleset inet aegis_flow_matrix',
+    }),
+    []
+  );
+
+  const dryRunFlowRules = useMemo<DryRunEvaluableRule[]>(
+    () =>
+      filteredFlows.map((row) => ({
+        id: row.id.replace(/^flow-/, 'FLW-').toUpperCase(),
+        name: `${row.solutionCategory} (${row.sourceZone} -> ${row.destinationZone})`,
+        sourceSubnet:
+          row.flowDirection === 'EAST_WEST'
+            ? '10.42.0.0/16'
+            : row.flowDirection === 'CONTROL_PLANE'
+              ? '10.42.10.0/24'
+              : 'any',
+        destSubnet:
+          row.id === 'flow-ot-diode' || row.id === 'flow-preflight-dryrun-sandbox'
+            ? '172.20.40.0/20'
+            : 'any',
+        protocolPorts: row.portsAndProtocols,
+        action: row.featureSet.mtlsZeroTrust ? 'ALLOW_BROKERED_MTLS' : 'DENY_LATERAL',
+        status: 'ENFORCING',
+        identityRequirement: row.featureSet.mtlsZeroTrust
+          ? 'SPIFFE SVID + mTLS 1.3'
+          : 'Zero Trust Default-Deny',
+        zoneLabel: row.flowDirection,
+      })),
+    [filteredFlows]
+  );
+
   const selectedFlow = useMemo(
     () =>
       filteredFlows.find((r) => r.id === selectedRowId) ||
@@ -1315,7 +1498,7 @@ export const SecuritySolutionsFlowMatrix: React.FC = () => {
   };
 
   return (
-    <section className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-5">
+    <section className="flow-matrix-card bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-5">
       {/* Header */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-800 pb-4">
         <div className="space-y-1">
@@ -1327,18 +1510,46 @@ export const SecuritySolutionsFlowMatrix: React.FC = () => {
             Security Solutions Network Flow &amp; Feature-Set Matrix
           </h2>
           <p className="text-xs text-slate-400 max-w-4xl leading-relaxed">
-            Complete port, protocol, encryption, telemetry, and capability matrix across NGFW, ZTNA, East-West Micro-Segmentation, EDR/XDR, NDR/IDS, SIEM/SOAR, IAM/PAM/HSM, QKD Optical Links, and OT/ICS Optical Diodes.
+            Complete port, protocol, encryption, telemetry, and capability matrix across NGFW, ZTNA, East-West Micro-Segmentation, Pre-Flight Dry-Run Sandbox, Open-Source HSM (NetHSM / CrypTech) PKCS#11/ML-DSA-65, RBAC/ABAC/PAM PDP, EU Sovereign On-Premises DCs, QKD Optical Links, and OT/ICS Diodes.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleExportCsv}
-          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-xs font-mono text-slate-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer self-start lg:self-auto"
-        >
-          <Download className="w-3.5 h-3.5 text-cyan-400" />
-          <span>Export Matrix CSV</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0 self-start lg:self-auto">
+          <button
+            type="button"
+            onClick={() => {
+              const next = !showFlowDryRun;
+              setShowFlowDryRun(next);
+              if (!next) {
+                setDryRunMatchedFlowId(null);
+                setTargetedFlowRule(null);
+              } else {
+                window.setTimeout(() => {
+                  document
+                    .getElementById('flow-matrix-table-section')
+                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }, 60);
+              }
+            }}
+            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border text-xs font-mono font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+              showFlowDryRun
+                ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400/80'
+                : 'bg-slate-950 hover:bg-slate-800 border-cyan-700/70 hover:border-cyan-400/80 text-cyan-300'
+            }`}
+          >
+            <FlaskConical className="w-3.5 h-3.5 text-cyan-400" />
+            <span>{showFlowDryRun ? 'Hide Dry-Run Simulator' : 'Pre-Flight Flow Dry-Run'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-xs font-mono text-slate-200 transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5 text-cyan-400" />
+            <span>Export Matrix CSV</span>
+          </button>
+        </div>
       </div>
 
       {/* Automated Regulatory Compliance Verification Engine for Matrix of Flows */}
@@ -2246,10 +2457,29 @@ export const SecuritySolutionsFlowMatrix: React.FC = () => {
         </div>
       </div>
 
+      {/* Inline Pre-Flight Flow Dry-Run Simulator */}
+      {showFlowDryRun && (
+        <FirewallDryRunSimulator
+          activeFw={flowMatrixVirtualFw}
+          rules={dryRunFlowRules}
+          targetedRule={targetedFlowRule}
+          targetedRuleTick={targetedFlowTick}
+          onClose={() => {
+            setShowFlowDryRun(false);
+            setDryRunMatchedFlowId(null);
+            setTargetedFlowRule(null);
+          }}
+          onMatchedRuleChange={(matchedRuleId) => setDryRunMatchedFlowId(matchedRuleId)}
+        />
+      )}
+
       {/* Main Feature & Flow Matrix Table */}
-      <div className="bg-slate-950 border border-slate-800 rounded-xl overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
+      <div
+        id="flow-matrix-table-section"
+        className="bg-slate-950 border border-slate-800 rounded-xl overflow-hidden scroll-mt-6"
+      >
+        <div className="overflow-x-auto px-2 py-1.5">
+          <table className="fw-policy-table-elevated w-full text-left text-xs">
             <thead>
               <tr className="border-b border-slate-800 font-mono text-[10.5px] text-slate-400">
                 <th className="py-3 px-3 font-semibold min-w-[200px]">Security Solution</th>
@@ -2260,12 +2490,15 @@ export const SecuritySolutionsFlowMatrix: React.FC = () => {
                     {f.label}
                   </th>
                 ))}
+                <th className="py-3 px-2.5 font-semibold text-right whitespace-nowrap">
+                  Simulate
+                </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/70">
+            <tbody>
               {filteredFlows.length === 0 ? (
                 <tr>
-                  <td colSpan={3 + FEATURE_KEYS.length} className="py-8 text-center text-slate-400">
+                  <td colSpan={4 + FEATURE_KEYS.length} className="py-8 text-center text-slate-400">
                     No security flows match the current filters.
                   </td>
                 </tr>
@@ -2273,16 +2506,34 @@ export const SecuritySolutionsFlowMatrix: React.FC = () => {
                 filteredFlows.map((row) => {
                   const dirMeta = formatDirection(row.flowDirection);
                   const isSelected = selectedFlow.id === row.id;
+                  const normalizedFlowRuleId = row.id.replace(/^flow-/, 'FLW-').toUpperCase();
+                  const isDryRunMatch = dryRunMatchedFlowId === normalizedFlowRuleId;
                   return (
                     <tr
                       key={row.id}
                       onClick={() => setSelectedRowId(row.id)}
-                      className={`cursor-pointer transition-colors ${
-                        isSelected ? 'bg-cyan-950/35' : 'hover:bg-slate-900/70'
+                      className={`fw-policy-row-interactive cursor-pointer ${
+                        row.featureSet.pqcOrQkd ? 'fw-policy-row-allow' : ''
+                      } ${
+                        isDryRunMatch
+                          ? 'fw-policy-row-dryrun-match'
+                          : isSelected
+                            ? 'bg-cyan-950/35'
+                            : ''
                       }`}
                     >
                       <td className="py-3 px-3 align-top">
-                        <div className="font-semibold text-slate-100">{row.solutionCategory}</div>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="fw-policy-row-id font-semibold text-slate-100">
+                            {row.solutionCategory}
+                          </span>
+                          {isDryRunMatch && (
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-cyan-400/80 bg-cyan-950/90 text-cyan-200 text-[9px] font-mono font-bold uppercase whitespace-nowrap">
+                              <FlaskConical className="w-2.5 h-2.5 text-cyan-300" />
+                              <span>Dry-Run Match</span>
+                            </span>
+                          )}
+                        </div>
                         <div className={`text-[10.5px] font-mono mt-0.5 ${dirMeta.color}`}>
                           {dirMeta.label}
                         </div>
@@ -2312,6 +2563,25 @@ export const SecuritySolutionsFlowMatrix: React.FC = () => {
                           </td>
                         );
                       })}
+                      <td className="py-3 px-2.5 text-right align-middle whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedRowId(row.id);
+                            const target =
+                              dryRunFlowRules.find((r) => r.id === normalizedFlowRuleId) ?? null;
+                            setTargetedFlowRule(target);
+                            setTargetedFlowTick((t) => t + 1);
+                            setShowFlowDryRun(true);
+                          }}
+                          title={`Run pre-flight dry-run packet test for ${row.solutionCategory}`}
+                          className="fw-row-dryrun-trigger inline-flex items-center gap-1 px-2 py-1 rounded border border-slate-700/80 bg-slate-900/90 text-[10px] font-mono font-semibold text-cyan-200 hover:text-cyan-100 whitespace-nowrap cursor-pointer"
+                        >
+                          <FlaskConical className="w-3 h-3 text-cyan-400" />
+                          <span>Dry-Run</span>
+                        </button>
+                      </td>
                     </tr>
                   );
                 })

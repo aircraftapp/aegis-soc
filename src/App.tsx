@@ -5,6 +5,11 @@ import { DEFAULT_ADVANCED_ASN_AUTOBLOCK_CONFIG, INITIAL_HIGH_RISK_EE_SEA_ASNS } 
 import { WorkspaceBreadcrumb } from './components/WorkspaceBreadcrumb';
 import { LiveTelemetryStreamDrawer } from './components/LiveTelemetryStreamDrawer';
 import { SocOverview } from './components/SocOverview';
+import { MultiTenantTopologyGraph } from './components/MultiTenantTopologyGraph';
+import { GlobalThreatGeoHeatmap } from './components/GlobalThreatGeoHeatmap';
+import { TelemetrySurfaceMatrix } from './components/TelemetrySurfaceMatrix';
+import { ThreatIntelFeed } from './components/ThreatIntelFeed';
+import { TrademarkPatentFooterBar } from './components/TrademarkPatentNotice';
 import { lazyWithRetry } from './utils/lazyWithRetry';
 import type { RpkiRouteMapRejectionRequest } from './components/RpkiHijackAlertCenter';
 import type { InfoconLevel } from './components/MilitaryDefenseCommandView';
@@ -30,24 +35,21 @@ const RedTeamOperationsCenter = lazyWithRetry(() => import('./components/RedTeam
 const AssetLifecycleDashboard = lazyWithRetry(() => import('./components/AssetLifecycleDashboard').then((m) => ({ default: m.AssetLifecycleDashboard })));
 const PhysicalHardwareAuditView = lazyWithRetry(() => import('./components/PhysicalHardwareAuditView').then((m) => ({ default: m.PhysicalHardwareAuditView })));
 const NetworkDiscoveryTool = lazyWithRetry(() => import('./components/NetworkDiscoveryTool').then((m) => ({ default: m.NetworkDiscoveryTool })));
-const MultiTenantTopologyGraph = lazyWithRetry(() => import('./components/MultiTenantTopologyGraph').then((m) => ({ default: m.MultiTenantTopologyGraph })));
 const VxlanGeneveMultiTenancyGuide = lazyWithRetry(() => import('./components/VxlanGeneveMultiTenancyGuide').then((m) => ({ default: m.VxlanGeneveMultiTenancyGuide })));
 const DarkFiberResiliencyTopology = lazyWithRetry(() => import('./components/DarkFiberResiliencyTopology').then((m) => ({ default: m.DarkFiberResiliencyTopology })));
 const GlobalFiberConnectivityAudit = lazyWithRetry(() => import('./components/GlobalFiberConnectivityAudit').then((m) => ({ default: m.GlobalFiberConnectivityAudit })));
 const BgpEcmpIsisPeeringPanel = lazyWithRetry(() => import('./components/BgpEcmpIsisPeeringPanel').then((m) => ({ default: m.BgpEcmpIsisPeeringPanel })));
 const ThreatDensityHeatmap = lazyWithRetry(() => import('./components/ThreatDensityHeatmap').then((m) => ({ default: m.ThreatDensityHeatmap })));
-const GlobalThreatGeoHeatmap = lazyWithRetry(() => import('./components/GlobalThreatGeoHeatmap').then((m) => ({ default: m.GlobalThreatGeoHeatmap })));
 const GlobalCtiIntelligenceMap = lazyWithRetry(() => import('./components/GlobalCtiIntelligenceMap').then((m) => ({ default: m.GlobalCtiIntelligenceMap })));
-const TelemetrySurfaceMatrix = lazyWithRetry(() => import('./components/TelemetrySurfaceMatrix').then((m) => ({ default: m.TelemetrySurfaceMatrix })));
 const SecuritySolutionsFlowMatrix = lazyWithRetry(() => import('./components/SecuritySolutionsFlowMatrix').then((m) => ({ default: m.SecuritySolutionsFlowMatrix })));
 const OtItPqcFileGateway = lazyWithRetry(() => import('./components/OtItPqcFileGateway').then((m) => ({ default: m.OtItPqcFileGateway })));
 const ZtnaManagementConsole = lazyWithRetry(() => import('./components/ZtnaManagementConsole').then((m) => ({ default: m.ZtnaManagementConsole })));
 const ZeroTrustAgentsHub = lazyWithRetry(() => import('./components/ZeroTrustAgentsHub').then((m) => ({ default: m.ZeroTrustAgentsHub })));
 const EnterprisePamMicrosegHubView = lazyWithRetry(() => import('./components/EnterprisePamMicrosegHubView').then((m) => ({ default: m.EnterprisePamMicrosegHubView })));
 const RbacAbacGovernanceView = lazyWithRetry(() => import('./components/RbacAbacGovernanceView').then((m) => ({ default: m.RbacAbacGovernanceView })));
-const ThreatIntelFeed = lazyWithRetry(() => import('./components/ThreatIntelFeed').then((m) => ({ default: m.ThreatIntelFeed })));
 const DarkWebThreatIntel = lazyWithRetry(() => import('./components/DarkWebThreatIntel').then((m) => ({ default: m.DarkWebThreatIntel })));
 const ProactiveZeroDayIntelligence = lazyWithRetry(() => import('./components/ProactiveZeroDayIntelligence').then((m) => ({ default: m.ProactiveZeroDayIntelligence })));
+const EuNasscomGrcGovernanceHub = lazyWithRetry(() => import('./components/EuNasscomGrcGovernanceHub').then((m) => ({ default: m.EuNasscomGrcGovernanceHub })));
 const DoraComplianceDashboard = lazyWithRetry(() => import('./components/DoraComplianceDashboard').then((m) => ({ default: m.DoraComplianceDashboard })));
 const Nis2RecyfGovernanceHub = lazyWithRetry(() => import('./components/Nis2RecyfGovernanceHub').then((m) => ({ default: m.Nis2RecyfGovernanceHub })));
 const SecurityPolicyOperationsHub = lazyWithRetry(() => import('./components/SecurityPolicyOperationsHub').then((m) => ({ default: m.SecurityPolicyOperationsHub })));
@@ -61,6 +63,8 @@ const TelecomCarrierSecurityHub = lazyWithRetry(() => import('./components/Telec
 const LegalEvidenceVault = lazyWithRetry(() => import('./components/LegalEvidenceVault').then((m) => ({ default: m.LegalEvidenceVault })));
 const ForensicChainOfCustodyDashboard = lazyWithRetry(() => import('./components/ForensicChainOfCustodyDashboard').then((m) => ({ default: m.ForensicChainOfCustodyDashboard })));
 const PqcReadinessScorecard = lazyWithRetry(() => import('./components/PqcReadinessScorecard').then((m) => ({ default: m.PqcReadinessScorecard })));
+const OpenSourceVpnPqcConsole = lazyWithRetry(() => import('./components/OpenSourceVpnPqcConsole').then((m) => ({ default: m.OpenSourceVpnPqcConsole })));
+const PqcTunnelMonitorTab = lazyWithRetry(() => import('./components/PqcTunnelMonitorTab').then((m) => ({ default: m.PqcTunnelMonitorTab })));
 const SixSigmaQualityControlDashboard = lazyWithRetry(() => import('./components/SixSigmaQualityControlDashboard').then((m) => ({ default: m.SixSigmaQualityControlDashboard })));
 const CriticalSectorCrisisHub = lazyWithRetry(() => import('./components/CriticalSectorCrisisHub').then((m) => ({ default: m.CriticalSectorCrisisHub })));
 const GlobalInfrastructureStatus = lazyWithRetry(() => import('./components/GlobalInfrastructureStatus').then((m) => ({ default: m.GlobalInfrastructureStatus })));
@@ -96,6 +100,8 @@ import {
   INITIAL_GLOBAL_DENY_LIST,
 } from './data/complianceAuditLogData';
 import { autonomousAuditorService } from './services/autonomousAuditorService';
+import type { SocVolumetricAlertPayload } from './components/FirewallRuleHitTrendD3';
+import { CentralBankOpsCommandView } from './components/CentralBankOpsCommandView';
 import { 
   FirewallNode, 
   EdrSensor, 
@@ -112,6 +118,7 @@ import {
 
 const VALID_TABS: AppNavTab[] = [
   'overview',
+  'banking_ops',
   'military_defense',
   'cti_maps',
   'infra_status',
@@ -127,11 +134,14 @@ const VALID_TABS: AppNavTab[] = [
   'telemetry_matrix',
   'file_gateway',
   'pqc_readiness',
+  'vpn_pqc',
+  'pqc_tunnel_monitor',
   'ztna',
   'zero_trust_agents',
   'pam_microseg_hub',
   'rbac_abac',
   'discovery',
+  'grc_eu_nasscom',
   'dora_compliance',
   'nis2_recyf',
   'security_policy_ops',
@@ -372,6 +382,47 @@ function AppContent() {
       ? `SOC-ENG-${user.email.split('@')[0].toUpperCase().slice(0, 12)}`
       : 'SOC-ENG-M.CHEN',
     actorName: user?.displayName || 'Marcus Chen (Tier-3 SOC Lead)',
+  };
+
+  const handleDispatchSocVolumetricAlert = (payload: SocVolumetricAlertPayload) => {
+    const now = new Date();
+    const ts =
+      now.toTimeString().split(' ')[0] +
+      '.' +
+      String(now.getMilliseconds()).padStart(3, '0');
+    setTelemetryEvents((prev) => [
+      {
+        id: `evt-soc-vol-${Date.now()}`,
+        timestamp: ts,
+        device: payload.nodeName,
+        platform: 'Linux',
+        severity: 'critical',
+        srcIp: payload.sourceIp,
+        srcPort: 443,
+        dstIp: '10.42.0.1',
+        dstPort: 443,
+        proto: 'TCP',
+        action: 'ALERT',
+        message: `[${payload.alertId}] SOC Auto-Alert: ${payload.observedHitsPerHour.toLocaleString()} hits/h exceeded ${payload.sigmaTolerance.toFixed(1)}σ 24h threshold (${payload.thresholdHitsPerHour.toLocaleString()}/h) on rule ${payload.ruleCode} · Notified ${payload.channel}`,
+        mitreTactic: 'Impact',
+        mitreTechnique: 'T1498 - Network Denial of Service',
+        anomalyDelta: payload.zScore,
+      },
+      ...prev.slice(0, 150),
+    ]);
+    appendComplianceAuditEntry({
+      actionType: 'PLAYBOOK_EXECUTION',
+      actorType: payload.mode === 'AUTO_ARMED' ? 'AI_AGENT' : activeSocActor.actorType,
+      actorId: payload.mode === 'AUTO_ARMED' ? 'AEGIS-VOLUMETRIC-WATCHER' : activeSocActor.actorId,
+      actorName:
+        payload.mode === 'AUTO_ARMED'
+          ? 'AegisCore Volumetric Alert Engine'
+          : activeSocActor.actorName,
+      targetAsset: `${payload.nodeName} (${payload.ruleCode})`,
+      summary: `Dispatched ${payload.alertId} to ${payload.channel}: ${payload.observedHitsPerHour.toLocaleString()} hits/h exceeded ${payload.sigmaTolerance.toFixed(1)}σ threshold (${payload.thresholdHitsPerHour.toLocaleString()}/h, +${payload.zScore}σ, src ${payload.sourceIp}).`,
+      complianceRef: 'NIST SP 800-61 · ISO 27001 A.16.1',
+      outcome: 'ENFORCED',
+    });
   };
 
   const handleAddToGlobalDenyList = (entry: {
@@ -692,7 +743,7 @@ function AppContent() {
       const now = new Date();
       const timeStr = now.toTimeString().split(' ')[0] + '.' + String(now.getMilliseconds()).padStart(3, '0');
 
-      const platforms = ['OpenBSD', 'FreeBSD', 'Linux', 'PaloAlto', 'Fortinet', 'EDR', 'ThalesHSM'] as const;
+      const platforms = ['OpenBSD', 'FreeBSD', 'Linux', 'PaloAlto', 'Fortinet', 'EDR', 'OpenHSM'] as const;
       const selectedPlat = platforms[Math.floor(Math.random() * platforms.length)];
       
       let device = 'obsd-gw-edge-alpha';
@@ -763,8 +814,8 @@ function AppContent() {
         } else {
           msg = 'PAN-OS policy: allow ssl-decrypt to web-tier (Security Zone Trust)';
         }
-      } else if (selectedPlat === 'ThalesHSM') {
-        device = Math.random() > 0.45 ? 'luna-hsm7-eu-vault01' : 'luna-hsm7-ha-standby02';
+      } else if (selectedPlat === 'OpenHSM') {
+        device = Math.random() > 0.45 ? 'oss-hsm-eu-vault01' : 'oss-hsm-ha-standby02';
         proto = 'TLS';
         srcIp = '10.200.9.42';
         dstIp = '10.200.9.10';
@@ -773,19 +824,19 @@ function AppContent() {
         if (roll > 0.68) {
           action = 'ALERT';
           severity = 'critical';
-          msg = 'Thales Luna HSM 7 [Slot 0]: PED tamper alarm / Crypto Officer PKCS#11 C_Login lockout warning (8/10 failed attempts before zeroization)';
+          msg = 'Open-Source HSM (Nitrokey NetHSM / CrypTech) [Slot 0]: PED tamper alarm / Crypto Officer PKCS#11 C_Login lockout warning (8/10 failed attempts before zeroization)';
           anomalyDelta = 5.18;
           mitreTactic = 'Credential Access';
           mitreTechnique = 'T1110.001 - Brute Force: Password Guessing';
         } else if (roll > 0.35) {
           action = 'ALERT';
           severity = 'high';
-          msg = 'Thales Luna HSM 7 HA [EU-PQC-HA01]: NTLS client cert pinning mismatch & PKCS#11 ML-KEM-1024 key-wrap timeout (>850ms)';
+          msg = 'Open-Source HSM (Nitrokey NetHSM / CrypTech) HA [EU-PQC-HA01]: NTLS client cert pinning mismatch & PKCS#11 ML-KEM-1024 key-wrap timeout (>850ms)';
           anomalyDelta = 3.85;
           mitreTactic = 'Impact';
           mitreTechnique = 'T1489 - Service Stop';
         } else {
-          msg = 'Thales Luna HSM 7: FIPS 140-3 L3 partition heartbeat nominal (thermal 41°C · battery OK)';
+          msg = 'Open-Source HSM (Nitrokey NetHSM / CrypTech): FIPS 140-3 L3 partition heartbeat nominal (thermal 41°C · battery OK)';
         }
       } else {
         device = 'edr-lin-k8s01';
@@ -1103,8 +1154,8 @@ function AppContent() {
                 new Date().toTimeString().split(' ')[0] +
                 '.' +
                 String(Math.floor(Math.random() * 900)).padStart(3, '0'),
-              device: 'luna-hsm7-eu-vault01',
-              platform: 'ThalesHSM',
+              device: 'oss-hsm-eu-vault01',
+              platform: 'OpenHSM',
               severity: 'critical',
               srcIp: '10.200.9.42',
               srcPort: 51910,
@@ -1113,7 +1164,7 @@ function AppContent() {
               proto: 'TLS',
               action: 'ALERT',
               message:
-                'Thales Luna HSM 7 [Slot 0 · Sovereign-PQC-Root]: PED tamper pre-trip & repeated PKCS#11 C_Login failures approaching zeroization (8/10)',
+                'Open-Source HSM (Nitrokey NetHSM / CrypTech) [Slot 0 · Sovereign-PQC-Root]: PED tamper pre-trip & repeated PKCS#11 C_Login failures approaching zeroization (8/10)',
               mitreTactic: 'Credential Access',
               mitreTechnique: 'T1110.001 - Brute Force: Password Guessing',
               anomalyDelta: 5.32,
@@ -1124,8 +1175,8 @@ function AppContent() {
                 new Date().toTimeString().split(' ')[0] +
                 '.' +
                 String(Math.floor(Math.random() * 900)).padStart(3, '0'),
-              device: 'luna-hsm7-ha-standby02',
-              platform: 'ThalesHSM',
+              device: 'oss-hsm-ha-standby02',
+              platform: 'OpenHSM',
               severity: 'high',
               srcIp: '10.200.9.11',
               srcPort: 1792,
@@ -1134,7 +1185,7 @@ function AppContent() {
               proto: 'TLS',
               action: 'ALERT',
               message:
-                'Thales Luna HSM 7 HA [EU-PQC-HA01]: NTLS mutual-TLS cert mismatch & HA quorum split-brain degraded ML-DSA-65 signing',
+                'Open-Source HSM (Nitrokey NetHSM / CrypTech) HA [EU-PQC-HA01]: NTLS mutual-TLS cert mismatch & HA quorum split-brain degraded ML-DSA-65 signing',
               mitreTactic: 'Impact',
               mitreTechnique: 'T1489 - Service Stop',
               anomalyDelta: 4.15,
@@ -2166,6 +2217,29 @@ function AppContent() {
           />
         )}
 
+        {activeTab === 'banking_ops' && (
+          <CentralBankOpsCommandView
+            firewalls={firewalls}
+            telemetryEvents={telemetryEvents}
+            globalDenyList={globalDenyList}
+            onAddToGlobalDenyList={handleAddToGlobalDenyList}
+            onRemoveFromGlobalDenyList={handleRemoveFromGlobalDenyList}
+            onSyncAllPerimeterFirewalls={handleSyncAllPerimeterFirewalls}
+            onAppendAuditEntry={appendComplianceAuditEntry}
+            onDispatchTelemetryAlert={(event) =>
+              setTelemetryEvents((prev) => [event, ...prev.slice(0, 150)])
+            }
+          />
+        )}
+
+        {activeTab === 'grc_eu_nasscom' && (
+          <EuNasscomGrcGovernanceHub
+            onlineFirewalls={firewalls.filter((f) => f.status !== 'degraded').length}
+            totalFirewalls={firewalls.length}
+            onNavigateTab={handleSetActiveTab}
+          />
+        )}
+
         {activeTab === 'dora_compliance' && (
           <DoraComplianceDashboard
             firewalls={firewalls}
@@ -2416,6 +2490,18 @@ function AppContent() {
           </div>
         )}
 
+        {activeTab === 'vpn_pqc' && (
+          <div className="space-y-4">
+            <OpenSourceVpnPqcConsole />
+          </div>
+        )}
+
+        {activeTab === 'pqc_tunnel_monitor' && (
+          <div className="space-y-4">
+            <PqcTunnelMonitorTab />
+          </div>
+        )}
+
         {activeTab === 'ztna' && (
           <div className="space-y-4">
             <ZtnaManagementConsole 
@@ -2454,6 +2540,10 @@ function AppContent() {
             onRemoveRpkiRouteMapRejection={(alertId) => {
               setRpkiRouteMapRejections((prev) => prev.filter((r) => r.alertId !== alertId));
             }}
+            globalDenyList={globalDenyList}
+            onQuarantineToGlobalDenyList={handleAddToGlobalDenyList}
+            onRemoveFromGlobalDenyList={handleRemoveFromGlobalDenyList}
+            onDispatchSocVolumetricAlert={handleDispatchSocVolumetricAlert}
           />
         )}
 
@@ -2653,6 +2743,7 @@ function AppContent() {
         )}
           </Suspense>
         </main>
+        <TrademarkPatentFooterBar compact />
       </TopNav>
 
       {/* Real-time Streaming Packet & Log Drawer */}

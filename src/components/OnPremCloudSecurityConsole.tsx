@@ -52,7 +52,7 @@ const DOMAIN_COMPARISON_MATRIX: PrivateCloudDomainComparison[] = [
       'Hardware-backed Cinder LUKS volume encryption, Glance image signature verification, TLS 1.3 API termination.',
     vmwareStack: 'vSphere Native Key Provider (NKP) & External KMIP KMS',
     vmwareControls:
-      'Thales CipherTrust / Vault KMIP integration, vSAN Data-at-Rest encryption, encrypted vMotion & vTPM sealing.',
+      'Open-Source KMS (OpenBao / Vault + SoftHSMv2) / Vault KMIP integration, vSAN Data-at-Rest encryption, encrypted vMotion & vTPM sealing.',
   },
   {
     id: 'sdn-microseg',
@@ -155,7 +155,7 @@ const INITIAL_HARDENING_CONTROLS: HardeningControlItem[] = [
     standardRef: 'DORA ICT Crypto · FIPS 140-3',
     impactSummary: 'Protects VM disks, live vMotion memory streams, and Windows VBS/Credential Guard secrets via external HSM.',
     enforced: true,
-    cliSnippet: `Get-VM -Tag "Sovereign-Tier1" | Set-VM -KmsCluster "Thales-CipherTrust-EU" -EncryptedVMotion Required\nNew-KeyProvider -Name "AegisCore-KMIP-HSM" -Server "kmip.vault.internal" -Port 5696`,
+    cliSnippet: `Get-VM -Tag "Sovereign-Tier1" | Set-VM -KmsCluster "OpenBao-SoftHSMv2-EU" -EncryptedVMotion Required\nNew-KeyProvider -Name "AegisCore-KMIP-HSM" -Server "kmip.vault.internal" -Port 5696`,
   },
   {
     id: 'vmw-nsx-atp-ids',

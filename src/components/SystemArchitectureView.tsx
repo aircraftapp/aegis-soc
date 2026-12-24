@@ -163,7 +163,7 @@ const HA_CLUSTER_NODES: HaNodeSpec[] = [
   {
     id: 'qg-pki-hsm',
     label: 'qg-pki + Dual FIPS 140-3 L3 HSM',
-    sublabel: 'PKCS#11 v3.0 · Thales Luna 7 / Utimaco Se',
+    sublabel: 'PKCS#11 v3.0 · Open-Source HSM (Nitrokey NetHSM / CrypTech) 7 / Utimaco Se',
     plane: 'Control Quorum',
     osRuntime: 'Dual Active-Active FIPS 140-3 Level 3 HSM Partitions',
     haMechanism: 'HSM HA Group automatic slot failover + offline Root CA',
@@ -425,8 +425,8 @@ const HA_GUARANTEES_TABLE = [
     compliance: 'ARTEX Defensive Controls · MITRE ATT&CK · NIS2',
   },
   {
-    subsystem: 'Thales Luna HSM 7 & Regional RPKI / SBOM Fabric',
-    haTopology: '4-Node European Luna HSM 7 HA Quorum + APAC/EMEA/AMER RPKI Validators + CycloneDX 1.5 Graph',
+    subsystem: 'Open-Source HSM (Nitrokey NetHSM / CrypTech) & Regional RPKI / SBOM Fabric',
+    haTopology: '4-Node European Open-Source HSM (NetHSM / SoftHSMv2) HA Quorum + APAC/EMEA/AMER RPKI Validators + CycloneDX 1.5 Graph',
     rto: '< 2.2s route-map reject · instant HSM HA slot failover',
     rpo: 'Zero key zeroization · full hardware-to-OSS lineage',
     compliance: 'FIPS 140-3 L3 · EU CRA SBOM · RFC 6811 RPKI',
@@ -1306,7 +1306,7 @@ flowchart TB
                     {isControlPartitioned ? '4h SVID BUFFER' : 'HSM HA SYNC'}
                   </text>
                   <text x="586" y="330" fill="#c4b5fd" fontSize="9.5" fontFamily="ui-monospace, monospace">
-                    PKCS#11 v3.0 · Thales Luna 7 / Utimaco Se · CKA_EXTRACTABLE=FALSE
+                    PKCS#11 v3.0 · Open-Source HSM (Nitrokey NetHSM / CrypTech) 7 / Utimaco Se · CKA_EXTRACTABLE=FALSE
                   </text>
                   <text x="586" y="348" fill="#94a3b8" fontSize="9" fontFamily="ui-monospace, monospace">
                     ML-DSA-87 Offline Root · SPIFFE SVIDs · 300s ML-KEM-1024 PSK

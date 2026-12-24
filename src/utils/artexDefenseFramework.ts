@@ -45,7 +45,7 @@ export interface ArtexFrameworkPrimitive {
 }
 
 export function correlateIocToArtexControl(params: {
-  type: 'IPv4' | 'Domain' | 'SHA-256' | 'Thales HSM';
+  type: 'IPv4' | 'Domain' | 'SHA-256' | 'Open-Source HSM';
   severity: 'critical' | 'high' | 'medium';
   mitreTechniqueId: string;
   mitreTactic: string;
@@ -57,13 +57,13 @@ export function correlateIocToArtexControl(params: {
   const tactic = params.mitreTactic.toLowerCase();
   const tech = params.mitreTechniqueId.toUpperCase();
 
-  // 1. Thales Luna HSM 7 cryptographic / tamper faults -> ARTEX-DC-04
-  if (params.type === 'Thales HSM' || msg.includes('luna hsm') || msg.includes('pkcs#11')) {
+  // 1. Open-Source HSM (Nitrokey NetHSM / CrypTech) cryptographic / tamper faults -> ARTEX-DC-04
+  if (params.type === 'Open-Source HSM' || msg.includes('luna hsm') || msg.includes('pkcs#11')) {
     return {
       controlId: 'ARTEX-DC-04',
       categoryName: 'HSM & Root Key Custody',
       shortLabel: 'HSM Key Custody',
-      defenseLayer: 'Thales Luna HSM 7 · VLAN-9 ACL',
+      defenseLayer: 'Open-Source HSM (Nitrokey NetHSM / CrypTech) · VLAN-9 ACL',
       threatVectorCountered:
         'Automated PKCS#11 credential spraying, PED tamper probing, and NTLS certificate desynchronization.',
       enforcementStatus: params.severity === 'critical' ? 'Active Alert' : 'Partial Gap',
@@ -83,16 +83,16 @@ export function correlateIocToArtexControl(params: {
         },
         {
           id: 'dc04-2',
-          layer: 'Luna HSM Partition Policy',
+          layer: 'Open-Source HSM (NetHSM / SoftHSMv2) Partition Policy',
           controlAction: 'Freeze Crypto Officer authentication retries prior to 10-attempt hardware zeroization',
-          enforcementPolicy: 'lunash:> partition changePolicy -p EU-PQC-HA01 -policy 15 -value 1',
+          enforcementPolicy: 'nethsm-cli partition changePolicy -p EU-PQC-HA01 -policy 15 -value 1',
           defaultApplied: false,
         },
         {
           id: 'dc04-3',
           layer: 'PQC HA Quorum',
           controlAction: 'Fail over ML-DSA-65 & ML-KEM-1024 envelope wrapping to verified standby node',
-          enforcementPolicy: 'vtl haAdmin standbyMembers -set luna-hsm7-ha-standby02 -group EU-PQC-HA01',
+          enforcementPolicy: 'vtl haAdmin standbyMembers -set oss-hsm-ha-standby02 -group EU-PQC-HA01',
           defaultApplied: false,
         },
       ],
@@ -374,9 +374,9 @@ export function computeArtexFrameworkPrimitives(params: {
 
   const hsmAlerts = telemetryEvents.filter(
     (e) =>
-      e.platform === 'ThalesHSM' ||
-      e.device.toLowerCase().includes('luna-hsm') ||
-      e.message.toLowerCase().includes('luna hsm')
+      e.platform === 'OpenHSM' ||
+      e.device.toLowerCase().includes('oss-hsm') ||
+      e.message.toLowerCase().includes('open-source hsm')
   ).length;
 
   const ztnaAlerts = telemetryEvents.filter(
@@ -461,14 +461,14 @@ export function computeArtexFrameworkPrimitives(params: {
       id: 'ARTEX-DC-04',
       name: 'HSM & Root Key Custody',
       shortAxisLabel: 'HSM Custody',
-      defenseLayer: 'Thales Luna HSM 7 · EU-PQC-HA01',
+      defenseLayer: 'Open-Source HSM (Nitrokey NetHSM / CrypTech) · EU-PQC-HA01',
       sovereignTargetPct: 98,
       standardTargetPct: 92,
       liveAlignmentPct: dc04Live,
-      fleetMappedSummary: '4-node European Luna HSM 7 cluster · ML-KEM-1024 & ML-DSA-65 active',
+      fleetMappedSummary: '4-node European Open-Source HSM (NetHSM / SoftHSMv2) cluster · ML-KEM-1024 & ML-DSA-65 active',
       activeTelemetryAlerts: hsmAlerts,
       gapSummary: isRemediated('ARTEX-DC-04')
-        ? 'All 4 Luna HSM 7 nodes synced in HA quorum with strict VLAN-9 NTLS cert pinning and clear PED sensors.'
+        ? 'All 4 Open-Source HSM (NetHSM / SoftHSMv2) nodes synced in HA quorum with strict VLAN-9 NTLS cert pinning and clear PED sensors.'
         : 'Detected PKCS#11 login spray & NTLS clock drift create a critical cryptographic custody gap on Vault 01.',
       remediationActionLabel: 'Pin NTLS & Re-Sync HA Quorum',
       remediationPolicySnippet: 'vtl haAdmin synchronize -group EU-PQC-HA01 && pfctl -t hsm_ntls_only -T replace',

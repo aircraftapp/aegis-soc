@@ -26,7 +26,7 @@ import {
   correlateIocToArtexControl,
 } from '../utils/artexDefenseFramework';
 
-export type ThreatFeedIocType = 'IPv4' | 'Domain' | 'SHA-256' | 'Thales HSM';
+export type ThreatFeedIocType = 'IPv4' | 'Domain' | 'SHA-256' | 'Open-Source HSM';
 
 export interface ActiveThreatFeedItem {
   id: string;
@@ -64,7 +64,7 @@ interface SocActiveThreatFeedPanelProps {
 
 const THALES_HSM_PLAYBOOK = {
   id: 'PB-SOAR-HSM-04',
-  title: 'Thales Luna HSM 7 Tamper Isolation & HA Partition Failover',
+  title: 'Open-Source HSM (Nitrokey NetHSM / CrypTech) Tamper Isolation & HA Partition Failover',
   estimatedSeconds: 4.2,
   objective:
     'Isolate unauthorized PKCS#11 client sessions before the 10-attempt zeroization threshold trips, pin NTLS mutual-TLS certificates, and fail over signing quorum to healthy HA standby.',
@@ -76,12 +76,12 @@ const THALES_HSM_PLAYBOOK = {
     },
     {
       phase: 'HSM Governance',
-      action: 'Verify PED tamper sensor state and freeze Crypto Officer retries via lunash hsm show / partition showPolicies',
-      target: 'luna-hsm7-eu-vault01',
+      action: 'Verify PED tamper sensor state and freeze Crypto Officer retries via nethsm-cli info && softhsm2-util --show-slots',
+      target: 'oss-hsm-eu-vault01',
     },
     {
       phase: 'Recovery',
-      action: 'Re-pin NTLS client certificates, resync NTP stratum-1 clock, and promote luna-hsm7-ha-standby02 for ML-DSA-65 signing',
+      action: 'Re-pin NTLS client certificates, resync NTP stratum-1 clock, and promote oss-hsm-ha-standby02 for ML-DSA-65 signing',
       target: 'EU-PQC-HA01 Cluster',
     },
   ],
@@ -160,7 +160,7 @@ export const SocActiveThreatFeedPanel: React.FC<SocActiveThreatFeedPanelProps> =
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [selectedItem]);
 
-  // Correlate real-time telemetryEvents with INITIAL_IOCS (IPs, domains, hashes, and Thales Luna HSM faults)
+  // Correlate real-time telemetryEvents with INITIAL_IOCS (IPs, domains, hashes, and Open-Source HSM (Nitrokey NetHSM / CrypTech) faults)
   const feedItems = useMemo<ActiveThreatFeedItem[]>(() => {
     const map = new Map<string, ActiveThreatFeedItem>();
     const iocByValue = new Map(INITIAL_IOCS.map((i) => [i.indicatorValue, i]));
@@ -189,11 +189,11 @@ export const SocActiveThreatFeedPanel: React.FC<SocActiveThreatFeedPanelProps> =
       const zuluStamp = normalizeToZuluStamp(evt.timestamp);
       const mitre = parseMitre(evt.mitreTechnique, evt.mitreTactic);
 
-      // 1. Thales Luna HSM 7 Hardware / PKCS#11 / NTLS problems
+      // 1. Open-Source HSM (Nitrokey NetHSM / CrypTech) Hardware / PKCS#11 / NTLS problems
       if (
-        evt.platform === 'ThalesHSM' ||
-        evt.device.toLowerCase().includes('luna-hsm') ||
-        evt.message.toLowerCase().includes('luna hsm')
+        evt.platform === 'OpenHSM' ||
+        evt.device.toLowerCase().includes('oss-hsm') ||
+        evt.message.toLowerCase().includes('open-source hsm')
       ) {
         const isTamper =
           evt.message.toLowerCase().includes('tamper') ||
@@ -207,9 +207,9 @@ export const SocActiveThreatFeedPanel: React.FC<SocActiveThreatFeedPanelProps> =
         upsert({
           id: `hsm-${isTamper ? 'tamper' : 'ntls'}-${evt.device}`,
           indicator,
-          type: 'Thales HSM',
+          type: 'Open-Source HSM',
           severity: evt.severity === 'critical' ? 'critical' : 'high',
-          feedSource: 'Thales Luna HSM 7 Audit',
+          feedSource: 'Open-Source HSM (Nitrokey NetHSM / CrypTech) Audit',
           threatActor: isTamper
             ? 'Unauthorized PKCS#11 Client (10.200.9.42)'
             : 'HA Quorum / NTLS Pinning Fault',
@@ -343,7 +343,7 @@ export const SocActiveThreatFeedPanel: React.FC<SocActiveThreatFeedPanelProps> =
       }
     }
 
-    // Sort critical first, then Thales HSM / highest hit count
+    // Sort critical first, then Open-Source HSM / highest hit count
     const sevRank: Record<ActiveThreatFeedItem['severity'], number> = {
       critical: 3,
       high: 2,
@@ -374,7 +374,7 @@ export const SocActiveThreatFeedPanel: React.FC<SocActiveThreatFeedPanelProps> =
     return {
       total: feedItems.length,
       critical: feedItems.filter((i) => i.severity === 'critical').length,
-      hsm: feedItems.filter((i) => i.type === 'Thales HSM').length,
+      hsm: feedItems.filter((i) => i.type === 'Open-Source HSM').length,
     };
   }, [feedItems]);
 
@@ -404,11 +404,11 @@ export const SocActiveThreatFeedPanel: React.FC<SocActiveThreatFeedPanelProps> =
             </span>
             <span aria-hidden="true">·</span>
             <span className="font-mono tabular-nums text-purple-300">
-              {counts.hsm} Thales Luna HSM Faults
+              {counts.hsm} Open-Source HSM (Nitrokey NetHSM / CrypTech) Faults
             </span>
           </div>
           <h2 className="text-base font-bold text-slate-100 mt-0.5">
-            Active Threat Feed — Real-Time IOCs &amp; Thales Luna HSM Alerts
+            Active Threat Feed — Real-Time IOCs &amp; Open-Source HSM (Nitrokey NetHSM / CrypTech) Alerts
           </h2>
         </div>
 
@@ -425,7 +425,7 @@ export const SocActiveThreatFeedPanel: React.FC<SocActiveThreatFeedPanelProps> =
           </div>
 
           <div className="inline-flex items-center p-0.5 bg-slate-950 border border-slate-800 rounded-lg font-mono text-[11px]">
-            {(['ALL', 'IPv4', 'Domain', 'SHA-256', 'Thales HSM'] as const).map((tab) => (
+            {(['ALL', 'IPv4', 'Domain', 'SHA-256', 'Open-Source HSM'] as const).map((tab) => (
               <button
                 key={tab}
                 type="button"
@@ -484,7 +484,7 @@ export const SocActiveThreatFeedPanel: React.FC<SocActiveThreatFeedPanelProps> =
                       <div className="flex items-center gap-2 min-w-0">
                         <TypeIcon
                           className={`w-3.5 h-3.5 shrink-0 ${
-                            item.type === 'Thales HSM'
+                            item.type === 'Open-Source HSM'
                               ? 'text-purple-400'
                               : item.severity === 'critical'
                               ? 'text-red-400'

@@ -40,7 +40,7 @@ const PLANE_NODES: PlaneNodeSpec[] = [
     name: 'Policy Decision Point',
     inboundTrust: 'ML-DSA-65 mTLS client cert + TPM 2.0 / agent attestation + PKCS#11 PoP',
     cryptoChannel: 'TLS 1.3 · X25519MLKEM768 (IANA 0x11EC)',
-    keyLocation: 'FIPS 140-3 L3 HSM (Thales Luna 7 / Utimaco Se)',
+    keyLocation: 'FIPS 140-3 L3 HSM (Open-Source HSM (Nitrokey NetHSM / CrypTech) 7 / Utimaco Se)',
     detail:
       'Continuous 0–100 risk engine (Auth 0–40, Device Health 0–30, UEBA 0–20, Context 0–10). Issues ML-DSA-65 JWT access tokens (3-min max TTL; 30s high-risk TTL) bound to PEP session nonce.',
   },
@@ -198,7 +198,7 @@ struct {
 
 const HSM_MATRIX = [
   {
-    vendor: 'Thales Luna Network HSM 7 (fw 7.7.1+)',
+    vendor: 'Open-Source HSM (Nitrokey NetHSM / CrypTech) (fw 7.7.1+)',
     pqc: 'ML-KEM-512/768/1024 · ML-DSA-44/65/87',
     fips: 'FIPS 140-3 Level 3',
     perf: '~12,000 ML-DSA-65 signs/s per unit (3-HSM HA → 36K+/s)',

@@ -204,7 +204,7 @@ const INITIAL_DEFENSE_QUALITIES: DefenseQualitySpec[] = [
     title: 'Hardware Root-of-Trust & Continuous Attestation',
     category: 'Cryptography',
     score: 95,
-    controlMechanism: 'TPM 2.0 measured boot + Thales Luna HSM FIPS 140-3 L3 + signed firmware golden-image verification.',
+    controlMechanism: 'TPM 2.0 measured boot + Open-Source HSM (Nitrokey NetHSM / CrypTech) FIPS 140-3 L3 + signed firmware golden-image verification.',
     standardRef: 'ANSSI SecNumCloud 3.2 · ISO 27001',
     threatNeutralized: 'Supply-chain bootkit or unauthorized firmware tamper implant',
     enabled: true,

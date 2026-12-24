@@ -50,7 +50,7 @@ const TelemetryStreamNodeIcon: React.FC<{
 }> = ({ platform, severity, isActiveSignal }) => {
   const isCritical = severity === 'critical';
   const isHigh = severity === 'high';
-  const isHsm = platform === 'ThalesHSM';
+  const isHsm = platform === 'OpenHSM';
 
   const glowClass = isCritical
     ? 'telemetry-node-svg-critical text-rose-400'
@@ -646,7 +646,7 @@ export const LiveTelemetryStreamDrawer: React.FC<LiveTelemetryStreamDrawerProps>
             <span className="text-[10.5px] text-slate-500">
               {drawerChannel === 'blackops_drop'
                 ? 'PQC Encrypted Covert Asset Logs · Zero-Emission Silent Reconnaissance'
-                : 'Multi-OS Firewall, EDR & Thales HSM Real-Time Telemetry Stream'}
+                : 'Multi-OS Firewall, EDR & Open-Source HSM Real-Time Telemetry Stream'}
             </span>
           </div>
 
@@ -825,7 +825,7 @@ export const LiveTelemetryStreamDrawer: React.FC<LiveTelemetryStreamDrawerProps>
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs pb-2 border-b border-slate-800 shrink-0">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-slate-400 font-medium">Platform:</span>
-              {['all', 'OpenBSD', 'FreeBSD', 'Linux', 'PaloAlto', 'Fortinet', 'EDR', 'ThalesHSM'].map((plat) => (
+              {['all', 'OpenBSD', 'FreeBSD', 'Linux', 'PaloAlto', 'Fortinet', 'EDR', 'OpenHSM'].map((plat) => (
                 <button
                   key={plat}
                   type="button"
@@ -914,7 +914,7 @@ export const LiveTelemetryStreamDrawer: React.FC<LiveTelemetryStreamDrawerProps>
                     </span>
                     <span
                       className={`font-semibold whitespace-nowrap ${
-                        evt.platform === 'ThalesHSM' ? 'text-purple-300' : 'text-cyan-400'
+                        evt.platform === 'OpenHSM' ? 'text-purple-300' : 'text-cyan-400'
                       }`}
                     >
                       {evt.platform}

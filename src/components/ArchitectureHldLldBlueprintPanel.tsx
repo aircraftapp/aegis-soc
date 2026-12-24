@@ -82,10 +82,10 @@ const HLD_TIERS: HldTierSpec[] = [
     title: 'Zero-Trust IAM/PAM, PQC Control Plane (FIPS 203–206 + HQC) & HSM Custody',
     zone: 'Sovereign Control Quorum (FIPS 140-3 L3 · ML-KEM · ML-DSA · SLH-DSA · FN-DSA · HQC)',
     summary:
-      '3-node Raft Policy Decision Point (OPA/Rego), 4-tier Post-Quantum PKI backed by Thales Luna Network HSM 7 HA, crypto-agile HQC-192 backup KEM, FN-DSA-1024 compact RPKI signing, SPIFFE/SPIRE workload SVIDs, and 2-of-3 Break-Glass PAM.',
+      '3-node Raft Policy Decision Point (OPA/Rego), 4-tier Post-Quantum PKI backed by Open-Source HSM (Nitrokey NetHSM / CrypTech) HA, crypto-agile HQC-192 backup KEM, FN-DSA-1024 compact RPKI signing, SPIFFE/SPIRE workload SVIDs, and 2-of-3 Break-Glass PAM.',
     components: [
       'qg-pdp 3-Node Raft Quorum (85K decisions/sec · OPA/Rego WASM)',
-      'qg-pki + Dual Thales Luna Network HSM 7 (ML-DSA-87 Root · FN-DSA-1024 BGPsec)',
+      'qg-pki + Dual Open-Source HSM (Nitrokey NetHSM / CrypTech) (ML-DSA-87 Root · FN-DSA-1024 BGPsec)',
       'qg-psk OOB ML-KEM-1024 + HQC-192 Agile WireGuard/IKEv2 Rotator (300s)',
       'IdP SCIM/OIDC Federation + JIT PAM Session Vault + CycloneDX 1.6 CBOM',
     ],
@@ -218,10 +218,10 @@ const HLD_TIERS_FR: HldTierSpec[] = [
     title: 'IAM/PAM Zero-Trust, Plan de contrôle PQC (FIPS 203–206 + HQC) & HSM',
     zone: 'Quorum souverain (FIPS 140-3 N3 · ML-KEM · ML-DSA · SLH-DSA · FN-DSA · HQC)',
     summary:
-      'Quorum Raft PDP 3 nœuds (OPA/Rego), PKI post-quantique 4 niveaux sur Thales Luna HSM 7 HA, KEM de secours HQC-192, signatures compactes FN-DSA-1024, SVID SPIFFE/SPIRE et PAM 2-sur-3.',
+      'Quorum Raft PDP 3 nœuds (OPA/Rego), PKI post-quantique 4 niveaux sur Open-Source HSM (Nitrokey NetHSM / CrypTech) HA, KEM de secours HQC-192, signatures compactes FN-DSA-1024, SVID SPIFFE/SPIRE et PAM 2-sur-3.',
     components: [
       'Quorum Raft qg-pdp 3 nœuds (85K décisions/s · OPA/Rego WASM)',
-      'qg-pki + Double Thales Luna HSM 7 (Racine ML-DSA-87 · FN-DSA-1024 BGPsec)',
+      'qg-pki + Double Open-Source HSM (Nitrokey NetHSM / CrypTech) (Racine ML-DSA-87 · FN-DSA-1024 BGPsec)',
       'qg-psk Rotateur OOB ML-KEM-1024 + HQC-192 WireGuard/IKEv2 (300 s)',
       'Fédération IdP SCIM/OIDC + Bastion PAM JIT + CBOM CycloneDX 1.6',
     ],
@@ -436,7 +436,7 @@ const LLD_DAEMON_SPECS = [
   {
     component: 'qg-pki (4-Tier PQC CA)',
     runtime: 'Online Issuing CA + Air-Gapped ML-DSA-87 Root Ceremony',
-    interfaceApi: 'ACMEv2 mTLS · PKCS#11 v3.0 (Thales Luna HSM 7 HA)',
+    interfaceApi: 'ACMEv2 mTLS · PKCS#11 v3.0 (Open-Source HSM (Nitrokey NetHSM / CrypTech) HA)',
     memoryBudget: '256 MB (zero private key material in host RAM)',
     latencyBudget: '0.18 ms ML-DSA-65 signature · 15m OCSP staple refresh',
     concurrency: '36,000 PQC signatures/sec across 3-HSM HA pool',
@@ -496,7 +496,7 @@ const LLD_CRYPTO_SPECS = [
     algorithm: 'Hybrid ECDSA P-384 + NIST FIPS 204 ML-DSA-65',
     keyOrSigSize: '1,952 B pubkey · 3,309 B signature',
     rotation: '1h SPIFFE SVIDs · 3m normal / 30s elevated-risk JWT',
-    custody: 'Thales Luna HSM 7 (CKA_EXTRACTABLE=FALSE)',
+    custody: 'Open-Source HSM (Nitrokey NetHSM / CrypTech) (CKA_EXTRACTABLE=FALSE)',
   },
   {
     primitive: 'WAN / OT Tunnel Transport',
@@ -517,7 +517,7 @@ const LLD_CRYPTO_SPECS = [
     algorithm: 'X25519 + NIST FIPS 203 ML-KEM-1024 + ETSI GS QKD 014 (HKDF-SHA384)',
     keyOrSigSize: '1,568 B KEM + 256-bit QKD PSK -> 512-bit composite IKM',
     rotation: 'Every 60s or 64 GB transferred · zero-drop MACsec / IKEv2 rekey',
-    custody: 'ETSI 014 KME optical pool + Thales Luna HSM 7 hardware mixer',
+    custody: 'ETSI 014 KME optical pool + Open-Source HSM (Nitrokey NetHSM / CrypTech) hardware mixer',
   },
   {
     primitive: 'Non-Lattice Backup KEM (Crypto-Agility)',
@@ -563,9 +563,9 @@ const TRACEABILITY_ROWS = [
     hldId: 'HLD-T3',
     hldCapability: 'Zero-Trust IAM/PAM & Post-Quantum Key Custody (FIPS 203–206 + HQC)',
     lldId: 'LLD-CTL-03',
-    lldArtifact: 'qg-pdp Raft Quorum · Thales Luna HSM 7 PKCS#11 v3.0 · HQC-192 · FN-DSA-1024',
+    lldArtifact: 'qg-pdp Raft Quorum · Open-Source HSM (Nitrokey NetHSM / CrypTech) PKCS#11 v3.0 · HQC-192 · FN-DSA-1024',
     failureSafe: '180s local PEP allowlist cache + secondary HSM slot + < 5m HQC KEM pivot',
-    verification: 'Thales Luna HSM Matrix + CycloneDX 1.6 CBOM Expiry Audit',
+    verification: 'Open-Source HSM (Nitrokey NetHSM / CrypTech) Matrix + CycloneDX 1.6 CBOM Expiry Audit',
   },
   {
     hldId: 'HLD-T4',

@@ -123,7 +123,7 @@ const ANSSI_BACKUP_CONTROLS: AnssiBackupControl[] = [
     title: 'Client-Side Encryption via ANSSI CSPN / Common Criteria & HSM',
     anssiRef: 'ANSSI CSPN · RGS Annexe B1 · FIPS 140-3',
     requirement:
-      'Encrypt backup streams client-side before externalization using ANSSI CSPN-certified encryption (Prim’X) and sovereign key wrapping in Thales Luna HSM 7 (AES-256-GCM + ML-KEM-1024 hybrid).',
+      'Encrypt backup streams client-side before externalization using ANSSI CSPN-certified encryption (Prim’X) and sovereign key wrapping in Open-Source HSM (Nitrokey NetHSM / CrypTech) (AES-256-GCM + ML-KEM-1024 hybrid).',
     auditRisk:
       'Backup leakage exposes plaintext intellectual property, credentials, and personal data under GDPR / NIS2.',
     defaultVerified: true,
@@ -236,8 +236,8 @@ const ANSSI_CERTIFIED_SOLUTIONS: AnssiCertifiedSolution[] = [
   },
   {
     id: 'eviden_thales_hsm',
-    name: 'Eviden Trustway Proteccio + Thales Luna HSM 7 + Stormshield SNS',
-    vendor: 'Eviden / Thales / Stormshield (France)',
+    name: 'Eviden Trustway Proteccio + Open-Source HSM (Nitrokey NetHSM / CrypTech) + Stormshield SNS',
+    vendor: 'Eviden / Open-Source HSM (Nitrokey NetHSM) / Stormshield (France)',
     qualification: 'ANSSI Qualification Renforcée · CSPN · CC EAL4+ · FIPS 140-3',
     layer: 'CSPN Encryption / HSM',
     role: 'Atempo-Partnered Root Backup Key Wrapping (ML-KEM-1024) & Backup-Plane Firewalling',
@@ -266,7 +266,7 @@ const CLEAN_ROOM_DRILL_STEPS: CleanRoomDrillStep[] = [
   },
   {
     id: 'dr2',
-    step: '2. Decrypt Backup Stream via Thales HSM 7 & Prim’X CSPN Keys',
+    step: '2. Decrypt Backup Stream via Open-Source HSM (NetHSM / CrypTech) & Prim’X CSPN Keys',
     target: 'Isolated Clean-Room Enclave (VLAN 999 Air-Gap)',
     durationSec: 65,
     verificationCheck: 'FIPS 140-3 KEK unwrap succeeded · Zero cleartext egress',
@@ -847,7 +847,7 @@ export const AnssiBackupRestorePanel: React.FC<AnssiBackupRestorePanelProps> = (
               Sovereign 3-2-1-1-0 Architecture, AD Cloisonnement &amp; Ex-Nihilo Forest Recovery
             </h2>
             <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
-              Implements official <strong className="text-slate-200">ANSSI backup recommendations</strong> with the sovereign French <strong className="text-cyan-300">Atempo suite (Tina · Miria · Lina)</strong>: strict non-AD-joined administration, WORM <strong className="text-slate-200">Compliance Mode</strong> on <strong className="text-slate-200">SecNumCloud 3.2</strong> clouds (3DS OUTSCALE, Cloud Temple, OVHcloud), <strong className="text-slate-200">Eviden Trustway Proteccio / Thales HSM 7 &amp; Prim’X CSPN</strong> encryption, physically offline LTO-9 tape, and isolated Clean-Room AD Forest Recovery drills.
+              Implements official <strong className="text-slate-200">ANSSI backup recommendations</strong> with the sovereign French <strong className="text-cyan-300">Atempo suite (Tina · Miria · Lina)</strong>: strict non-AD-joined administration, WORM <strong className="text-slate-200">Compliance Mode</strong> on <strong className="text-slate-200">SecNumCloud 3.2</strong> clouds (3DS OUTSCALE, Cloud Temple, OVHcloud), <strong className="text-slate-200">Eviden Trustway Proteccio / Open-Source HSM (NetHSM / CrypTech) &amp; Prim’X CSPN</strong> encryption, physically offline LTO-9 tape, and isolated Clean-Room AD Forest Recovery drills.
             </p>
           </div>
 
@@ -1161,7 +1161,7 @@ export const AnssiBackupRestorePanel: React.FC<AnssiBackupRestorePanelProps> = (
             </text>
             <rect x="274" y="182" width="186" height="34" rx="6" fill="#1e1b4b" stroke="#818cf8" />
             <text x="367" y="203" textAnchor="middle" fill="#c7d2fe" fontSize="9.5" fontWeight="700" fontFamily="monospace">
-              Thales Luna HSM 7 KEK Wrap
+              Open-Source HSM (Nitrokey NetHSM / CrypTech) KEK Wrap
             </text>
 
             {/* Arrows 2 -> 3 */}
@@ -1798,7 +1798,7 @@ export const AnssiBackupRestorePanel: React.FC<AnssiBackupRestorePanelProps> = (
                   ANSSI-Certified Backup &amp; Cryptographic Restore Verification Log
                 </h3>
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  Every backup seal, Atempo connector sync, automated 5-point validation, HSM key audit, and Clean-Room AD Forest restore is chained via sequential SHA-256 digests (`prevHash → entryHash`) with Eviden Trustway Proteccio / Thales HSM 7 attestation IDs.
+                  Every backup seal, Atempo connector sync, automated 5-point validation, HSM key audit, and Clean-Room AD Forest restore is chained via sequential SHA-256 digests (`prevHash → entryHash`) with Eviden Trustway Proteccio / Open-Source HSM (NetHSM / CrypTech) attestation IDs.
                 </p>
               </div>
 

@@ -158,7 +158,7 @@ const SPIKE_VECTORS = [
   'Anonymous memfd_create C2 Beacon Burst',
   'DNS Tunneling Exfiltration Probe (FreeBSD IPFW)',
   'Multi-OS SSH Credential Spraying Wave',
-  'Thales Luna HSM PKCS#11 Auth Anomaly',
+  'Open-Source HSM (Nitrokey NetHSM / CrypTech) PKCS#11 Auth Anomaly',
 ];
 
 const SHORT_MONTHS = [

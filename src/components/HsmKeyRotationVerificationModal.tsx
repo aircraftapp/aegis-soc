@@ -21,9 +21,14 @@ import {
   HsmKeyRotationAuditEntry,
   HsmPartitionZeroizationLog,
   HsmZeroizationTrigger,
-  MlDsa65CertificateTier,
   ThalesHsm7Node,
 } from '../types/hsm';
+import {
+  buildMlDsa65CertChain,
+  buildMlDsa65PemBlock,
+  computeSha256Hex,
+} from '../lib/hsmProvenanceExport';
+import mldsaLatticeVisualImg from '../assets/images/mldsa65_lattice_provenance_visual_1798041909417.jpg';
 
 export type ProofInspectorTab = 'provenance' | 'ml_dsa_chain' | 'zeroization_logs';
 
@@ -49,84 +54,6 @@ interface VerificationCheckResult {
   warning?: boolean;
 }
 
-async function computeSha256Hex(payload: string): Promise<string> {
-  try {
-    const encoder = new TextEncoder();
-    const data = encoder.encode(payload);
-    const digest = await window.crypto.subtle.digest('SHA-256', data);
-    return Array.from(new Uint8Array(digest))
-      .map((b) => b.toString(16).padStart(2, '0'))
-      .join('');
-  } catch {
-    return 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
-  }
-}
-
-function buildMlDsa65CertChain(node: ThalesHsm7Node): MlDsa65CertificateTier[] {
-  const cityTag = node.location.split(' · ')[0];
-  return [
-    {
-      tierIndex: 0,
-      role: 'ROOT_CA',
-      subjectCn: 'CN=AegisCore Sovereign European Root CA G3 (Offline)',
-      issuerCn: 'Self-Signed Root Anchor · Paris SecNumCloud Optical Vault',
-      algorithm: 'ML-DSA-87 (FIPS 204)',
-      oid: '2.16.840.1.101.3.4.3.19',
-      serialHex: '04:A1:7E:90:CC:12:4F:8B:00:01',
-      publicKeyBytes: 2592,
-      signatureBytes: 4627,
-      notBeforeUtc: '2025-01-01T00:00:00Z',
-      notAfterUtc: '2035-01-01T00:00:00Z',
-      ocspStatus: 'OFFLINE_AIRGAP_ROOT',
-      fingerprintSha256: 'sha256:9f2c8d41e03a7b665c1e8a40d3b72f19a4c5e812b039d7f1a2468c01e5b73a90',
-    },
-    {
-      tierIndex: 1,
-      role: 'ISSUING_CA',
-      subjectCn: 'CN=AegisCore EU Qualified PQC Issuing CA (SecNumCloud 3.2)',
-      issuerCn: 'CN=AegisCore Sovereign European Root CA G3 (Offline)',
-      algorithm: 'ML-DSA-65 (FIPS 204)',
-      oid: '2.16.840.1.101.3.4.3.18',
-      serialHex: '04:A1:7E:90:CC:12:5B:22:01:08',
-      publicKeyBytes: 1952,
-      signatureBytes: 3309,
-      notBeforeUtc: '2025-06-01T00:00:00Z',
-      notAfterUtc: '2031-06-01T00:00:00Z',
-      ocspStatus: 'GOOD_STAPLED',
-      fingerprintSha256: 'sha256:41b7c3e9a5028f61d4e89b10c72a5f336d19a0e4b8c25f71e3094a6c2d81f5b2',
-    },
-    {
-      tierIndex: 2,
-      role: 'HSM_PARTITION_EK',
-      subjectCn: `CN=${node.hostname} · Partition ${node.partitionLabel}`,
-      issuerCn: 'CN=AegisCore EU Qualified PQC Issuing CA (SecNumCloud 3.2)',
-      algorithm: 'ML-DSA-65 (FIPS 204)',
-      oid: '2.16.840.1.101.3.4.3.18',
-      serialHex: `07:F3:${node.slotId.replace('0x', '').toUpperCase()}:9A:4C:18:${cityTag.slice(0, 2).toUpperCase()}:7D`,
-      publicKeyBytes: 1952,
-      signatureBytes: 3309,
-      notBeforeUtc: '2026-01-15T00:00:00Z',
-      notAfterUtc: '2028-01-15T00:00:00Z',
-      ocspStatus: 'GOOD_STAPLED',
-      fingerprintSha256: `sha256:${node.slotId.replace('0x', '')}84a7c9e12b5d0f3a6c8e91b2d4f50a7c3e8b91d2f4a6c80e1b3d5f7a9c1e`,
-    },
-    {
-      tierIndex: 3,
-      role: 'LEAF_SIGNER',
-      subjectCn: `CN=${node.activeKeyLabel} · Slot ${node.slotId} (${cityTag})`,
-      issuerCn: `CN=${node.hostname} · Partition ${node.partitionLabel}`,
-      algorithm: 'ML-DSA-65 (FIPS 204)',
-      oid: '2.16.840.1.101.3.4.3.18',
-      serialHex: node.mlDsa65CertSerial,
-      publicKeyBytes: 1952,
-      signatureBytes: 3309,
-      notBeforeUtc: node.lastRotatedUtc,
-      notAfterUtc: '2027-12-23T00:00:00Z',
-      ocspStatus: 'GOOD_STAPLED',
-      fingerprintSha256: node.activeFingerprint,
-    },
-  ];
-}
 
 export const HsmKeyRotationVerificationModal: React.FC<
   HsmKeyRotationVerificationModalProps
@@ -283,7 +210,7 @@ export const HsmKeyRotationVerificationModal: React.FC<
     {
       id: 'ped-quorum',
       stage: '03',
-      title: '3-of-5 Luna PED Dual-Custody Quorum Attestation',
+      title: '3-of-5 Shamir M-of-N Quorum Dual-Custody Quorum Attestation',
       detail: 'M-of-N physical PED smartcard officers authorized the cryptographic ceremony.',
       evidence: quorumAttestation,
       passed: true,
@@ -432,15 +359,7 @@ export const HsmKeyRotationVerificationModal: React.FC<
   };
 
   const handleDownloadMlDsaPemChain = () => {
-    const pemBlocks = mlDsaChain
-      .map((tier) => {
-        const header = `# Tier ${tier.tierIndex} (${tier.role}) | ${tier.subjectCn}\n# Algorithm: ${tier.algorithm} | OID: ${tier.oid} | Serial: ${tier.serialHex}\n# Fingerprint: ${tier.fingerprintSha256}`;
-        const body = btoa(`${tier.oid}|${tier.serialHex}|${tier.subjectCn}|${tier.fingerprintSha256}`)
-          .match(/.{1,64}/g)
-          ?.join('\n');
-        return `${header}\n-----BEGIN CERTIFICATE-----\n${body}\n-----END CERTIFICATE-----`;
-      })
-      .join('\n\n');
+    const pemBlocks = mlDsaChain.map((tier) => buildMlDsa65PemBlock(tier)).join('\n\n');
 
     const blob = new Blob([pemBlocks], { type: 'application/x-pem-file;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -815,6 +734,35 @@ export const HsmKeyRotationVerificationModal: React.FC<
                   <Download className="w-3.5 h-3.5" />
                   <span>Download ML-DSA-65 .PEM Chain</span>
                 </button>
+              </div>
+
+              {/* Upgraded ML-DSA-65 Lattice Cryptographic Provenance Visual */}
+              <div className="relative rounded-xl overflow-hidden border border-purple-500/35 bg-slate-950 aspect-[21/7] min-h-[140px]">
+                <img
+                  src={mldsaLatticeVisualImg}
+                  alt={`NIST FIPS 204 ML-DSA-65 4-tier lattice signing certificate chain for ${effectiveNode.hostname}`}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover object-center opacity-80"
+                />
+                <div className="absolute inset-0 bg-gradient-to-r from-slate-950/95 via-slate-950/65 to-slate-950/35" />
+                <div className="absolute inset-0 p-4 flex flex-col justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono uppercase tracking-wider">
+                    <span className="text-purple-300 font-bold">
+                      4-TIER LATTICE TRUST ANCHOR · RFC 9881 OID .3.19 → .3.18
+                    </span>
+                    <span className="text-emerald-300 font-bold tabular-nums">
+                      CHAIN DIGEST: {chainDigestSha256.slice(0, 20)}...
+                    </span>
+                  </div>
+                  <div className="space-y-0.5 max-w-xl">
+                    <div className="text-xs sm:text-sm font-bold text-slate-100">
+                      Air-Gapped Root G3 → EU SecNumCloud Issuing CA → Partition EK → {effectiveNode.activeKeyLabel}
+                    </div>
+                    <div className="text-[11px] font-mono text-slate-300 tabular-nums">
+                      Slot {effectiveNode.slotId} · Serial {effectiveNode.mlDsa65CertSerial} · 1,952 B Lattice PK · 3,309 B Signature
+                    </div>
+                  </div>
+                </div>
               </div>
 
               <div className="space-y-3">

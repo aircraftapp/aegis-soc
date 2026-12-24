@@ -163,7 +163,7 @@ aegis-pki sign --algorithm FN-DSA-1024 \\
     status: 'FINALIZED_FIPS',
     hybridProfile: 'Root CA Offline HSM Anchor & Bootloader Firmware Attestation',
     useCase: 'Ultra-conservative security relying solely on hash preimage resistance for 20+ year root trust anchors.',
-    cliConfig: `# Thales Luna HSM Offline Root Firmware Sign (FIPS 205)
+    cliConfig: `# Open-Source HSM (Nitrokey NetHSM / CrypTech) Offline Root Firmware Sign (FIPS 205)
 openssl pkeyutl -sign -inkey slh-dsa-sha2-256f-root.pem \\
   -in openbsd-pf-kernel-7.7.bin -out kernel.bin.slhdsa.sig`,
   },
@@ -295,7 +295,7 @@ const CBOM_INVENTORY: CbomAssetRow[] = [
   },
   {
     bomRef: 'cbom-04-hsm-root-ca',
-    component: 'Thales Luna HSM Forensics Signer',
+    component: 'Open-Source HSM (Nitrokey NetHSM / CrypTech) Forensics Signer',
     osOrAppliance: 'zrh-hsm-quorum-01',
     primitive: 'signature',
     algorithm: 'ML-DSA-87 + SLH-DSA-256f (FIPS 204/205)',

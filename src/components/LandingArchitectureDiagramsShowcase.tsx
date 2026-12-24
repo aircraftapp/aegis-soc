@@ -99,8 +99,8 @@ const DIAGRAM_CATALOG: {
   {
     id: 'hsm7_mldsa_zeroization',
     num: '06',
-    shortLabel: 'Thales HSM-7, ML-DSA-65 & Zeroize',
-    title: 'Thales Luna HSM 7 PKCS#11 v3.0, ML-DSA-65 Certificate Chain & Partition Zeroization Mesh',
+    shortLabel: 'Open-Source HSM (NetHSM / CrypTech), ML-DSA-65 & Zeroize',
+    title: 'Open-Source HSM (Nitrokey NetHSM / CrypTech) PKCS#11 v3.0, ML-DSA-65 Certificate Chain & Partition Zeroization Mesh',
     subtitle:
       'Hardware-enforced FIPS 140-3 Level 3 root of trust across 4 EU sovereign HSM-7 nodes with 4-tier NIST FIPS 204 ML-DSA-65 signing chains, pulsing HA health telemetry, and NIST SP 800-88 partition zeroization.',
     standards: 'FIPS 140-3 L3 · PKCS#11 v3.0 · NIST FIPS 204 ML-DSA-65 · NIST SP 800-88 Purge',
@@ -173,12 +173,12 @@ function buildArchimateForDiagram(id: DiagramId): ArchimateModelSpec {
       modelId: 'aegiscore-togaf10-sabsa-enterprise',
       modelName: 'AegisCore TOGAF 10 ADM & SABSA Enterprise Sovereign Security Architecture',
       documentation:
-        'Full TOGAF 10 ADM (Phases A through H) mapped to SABSA contextual-to-component security layers, RBAC/ABAC/PAM, Thales HSM-7, and EU Sovereign Data Centers.',
+        'Full TOGAF 10 ADM (Phases A through H) mapped to SABSA contextual-to-component security layers, RBAC/ABAC/PAM, Open-Source HSM (NetHSM / CrypTech), and EU Sovereign Data Centers.',
       viewName: 'TOGAF 10 ADM & SABSA Sovereign Security Viewpoint',
       nodes: [
         { id: 't-ab', name: 'TOGAF A-B: Vision & Business (NIS2/DORA/LPM)', type: 'BusinessActor', x: 30, y: 30, w: 230, h: 70 },
         { id: 't-c', name: 'TOGAF C: Data & Info (RBAC/ABAC/PAM + ML-DSA-65)', type: 'ApplicationComponent', x: 300, y: 30, w: 250, h: 70 },
-        { id: 't-d', name: 'TOGAF D: Technology (Thales HSM-7 & EU Sovereign DCs)', type: 'Node', x: 590, y: 30, w: 260, h: 70 },
+        { id: 't-d', name: 'TOGAF D: Technology (Open-Source HSM (NetHSM / CrypTech) & EU Sovereign DCs)', type: 'Node', x: 590, y: 30, w: 260, h: 70 },
         { id: 't-gh', name: 'TOGAF G-H: Governance, Zeroization & WORM Audit', type: 'Artifact', x: 300, y: 145, w: 260, h: 70 },
       ],
       relationships: [
@@ -191,15 +191,15 @@ function buildArchimateForDiagram(id: DiagramId): ArchimateModelSpec {
   }
   if (id === 'hsm7_mldsa_zeroization') {
     return {
-      modelId: 'aegiscore-thales-hsm7-mldsa65-zeroization',
-      modelName: 'AegisCore Thales Luna HSM 7 PKCS#11, ML-DSA-65 Chain & Partition Zeroization',
+      modelId: 'aegiscore-oss-hsm-mldsa65-zeroization',
+      modelName: 'AegisCore Open-Source HSM (Nitrokey NetHSM / CrypTech) PKCS#11, ML-DSA-65 Chain & Partition Zeroization',
       documentation:
-        '4-node EU sovereign Thales Luna HSM 7 HA cluster executing NIST FIPS 204 ML-DSA-65 signing chains and FIPS 140-3 Level 3 / NIST SP 800-88 partition zeroization.',
-      viewName: 'Thales HSM-7 ML-DSA-65 & Zeroization Mesh',
+        '4-node EU sovereign Open-Source HSM (Nitrokey NetHSM / CrypTech) HA cluster executing NIST FIPS 204 ML-DSA-65 signing chains and FIPS 140-3 Level 3 / NIST SP 800-88 partition zeroization.',
+      viewName: 'Open-Source HSM (NetHSM / CrypTech) ML-DSA-65 & Zeroization Mesh',
       nodes: [
         { id: 'h-root', name: 'Tier 1-2: Offline ML-DSA-87 Root & ML-DSA-65 CA', type: 'Artifact', x: 30, y: 35, w: 240, h: 70 },
         { id: 'h-pkcs', name: 'PKCS#11 v3.0 & NTLS mTLS Quorum Mesh', type: 'ApplicationService', x: 310, y: 35, w: 230, h: 70 },
-        { id: 'h-cluster', name: '4-Node Thales Luna HSM 7 HA Cluster (FIPS 140-3 L3)', type: 'Device', x: 580, y: 35, w: 260, h: 70 },
+        { id: 'h-cluster', name: '4-Node Open-Source HSM (Nitrokey NetHSM / CrypTech) HA Cluster (FIPS 140-3 L3)', type: 'Device', x: 580, y: 35, w: 260, h: 70 },
         { id: 'h-zero', name: 'Tamper Mesh & NIST SP 800-88 Zeroization Auditor', type: 'TechnologyFunction', x: 580, y: 145, w: 260, h: 70 },
       ],
       relationships: [
@@ -264,7 +264,7 @@ export const LandingArchitectureDiagramsShowcase: React.FC<
             TOGAF 10 Enterprise &amp; Sovereign Reference Architectures: Firewalls, HSM-7, ML-DSA-65, and OT Zero Trust
           </h2>
           <p className="text-sm text-slate-400 leading-relaxed">
-            Explore six interactive engineering blueprints directly on the platform overview—inspect TOGAF 10 ADM &amp; SABSA layers, Thales Luna HSM 7 ML-DSA-65 signing chains and zeroization drills, 15,000+ firewall canary waves, VXLAN/GENEVE fabrics, and Purdue OT containment, then export as standalone SVG or ArchiMate XML.
+            Explore six interactive engineering blueprints directly on the platform overview—inspect TOGAF 10 ADM &amp; SABSA layers, Open-Source HSM (Nitrokey NetHSM / CrypTech) ML-DSA-65 signing chains and zeroization drills, 15,000+ firewall canary waves, VXLAN/GENEVE fabrics, and Purdue OT containment, then export as standalone SVG or ArchiMate XML.
           </p>
         </div>
 
@@ -464,7 +464,7 @@ export const LandingArchitectureDiagramsShowcase: React.FC<
                 [
                   { id: 'vision_ab', label: 'Phases A–B · Vision & Sovereign Mandates' },
                   { id: 'data_c', label: 'Phase C · RBAC/ABAC/PAM & ML-DSA-65' },
-                  { id: 'tech_d', label: 'Phase D · Thales HSM-7 & EU Sovereign DCs' },
+                  { id: 'tech_d', label: 'Phase D · Open-Source HSM (NetHSM / CrypTech) & EU Sovereign DCs' },
                   { id: 'gov_gh', label: 'Phases G–H · Zeroization & Continuous Audit' },
                 ] as const
               ).map((s) => (
@@ -1272,7 +1272,7 @@ export const LandingArchitectureDiagramsShowcase: React.FC<
               viewBox="0 0 1040 350"
               className="w-full min-w-[760px] h-[330px] block select-none"
               role="img"
-              aria-label="TOGAF 10 ADM Phases A through H mapped to SABSA enterprise security layers, RBAC/ABAC/PAM, Thales HSM-7, and EU Sovereign Data Centers"
+              aria-label="TOGAF 10 ADM Phases A through H mapped to SABSA enterprise security layers, RBAC/ABAC/PAM, Open-Source HSM (NetHSM / CrypTech), and EU Sovereign Data Centers"
             >
               <defs>
                 <marker id="tg-arr-cyan" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
@@ -1357,8 +1357,8 @@ export const LandingArchitectureDiagramsShowcase: React.FC<
                   color: '#22d3ee',
                   fill: '#081b2c',
                   tag: 'TOGAF PHASES D–E · SABSA PHYSICAL & COMPONENT INFRASTRUCTURE',
-                  title: 'Thales Luna HSM 7 HA Cluster, 15,000+ Multi-OS Firewalls & Dassault OUTSCALE / EU DCs',
-                  items: ['4x Thales HSM-7 (FIPS 140-3 L3)', 'OpenBSD PF · eBPF · VXLAN/GENEVE', 'OUTSCALE · OVH · Equinix · Interxion'],
+                  title: 'Open-Source HSM (Nitrokey NetHSM / CrypTech) HA Cluster, 15,000+ Multi-OS Firewalls & Dassault OUTSCALE / EU DCs',
+                  items: ['4x Open-Source HSM (NetHSM / CrypTech) (FIPS 140-3 L3)', 'OpenBSD PF · eBPF · VXLAN/GENEVE', 'OUTSCALE · OVH · Equinix · Interxion'],
                 },
                 {
                   id: 'gov_gh' as const,
@@ -1411,14 +1411,14 @@ export const LandingArchitectureDiagramsShowcase: React.FC<
             </svg>
           )}
 
-          {/* DIAGRAM 06: THALES HSM-7 PKCS#11, ML-DSA-65 CHAIN & PARTITION ZEROIZATION MESH */}
+          {/* DIAGRAM 06: OPEN-SOURCE HSM PKCS#11, ML-DSA-65 CHAIN & PARTITION ZEROIZATION MESH */}
           {activeDiagram === 'hsm7_mldsa_zeroization' && (
             <svg
               ref={activeSvgRef}
               viewBox="0 0 1040 350"
               className="w-full min-w-[760px] h-[330px] block select-none"
               role="img"
-              aria-label="Thales Luna HSM 7 PKCS#11 v3.0 high availability cluster, 4-tier ML-DSA-65 certificate chain, and FIPS 140-3 partition zeroization mesh"
+              aria-label="Open-Source HSM (Nitrokey NetHSM / CrypTech) PKCS#11 v3.0 high availability cluster, 4-tier ML-DSA-65 certificate chain, and FIPS 140-3 partition zeroization mesh"
             >
               <defs>
                 <marker id="hs-arr-emerald" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
@@ -1440,7 +1440,7 @@ export const LandingArchitectureDiagramsShowcase: React.FC<
               {[
                 { tier: 'T1 · Offline Sovereign Root', alg: 'ML-DSA-87 (OID .3.19)', sub: 'Air-Gapped Vault · 20-Yr', y: 50 },
                 { tier: 'T2 · EU Issuing CA', alg: 'ML-DSA-65 (OID .3.18)', sub: 'SecNumCloud 3.2 · OCSP', y: 122 },
-                { tier: 'T3 · HSM-7 Partition EK', alg: 'CKA_EXTRACTABLE=FALSE', sub: 'Thales Luna 7 Attestation', y: 194 },
+                { tier: 'T3 · HSM-7 Partition EK', alg: 'CKA_EXTRACTABLE=FALSE', sub: 'Open-Source HSM (Nitrokey NetHSM / CrypTech) 7 Attestation', y: 194 },
                 { tier: 'T4 · Active Leaf Signer', alg: 'FIPS 204 · 3,309B Sig', sub: 'SHA-256 Chain Verified', y: 266 },
               ].map((t, idx) => (
                 <g key={t.tier}>
@@ -1463,7 +1463,7 @@ export const LandingArchitectureDiagramsShowcase: React.FC<
               {/* Connector 1 -> 2 */}
               <line x1="300" y1="175" x2="332" y2="175" stroke={hsmPosture === 'mldsa_sign' ? '#22d3ee' : '#34d399'} strokeWidth="2.4" markerEnd={hsmPosture === 'mldsa_sign' ? 'url(#hs-arr-cyan)' : 'url(#hs-arr-emerald)'} />
 
-              {/* Center Panel: 4-Node Thales Luna HSM 7 HA Cluster with Pulsing Health Rings */}
+              {/* Center Panel: 4-Node Open-Source HSM (Nitrokey NetHSM / CrypTech) HA Cluster with Pulsing Health Rings */}
               <rect
                 x="336"
                 y="14"
@@ -1475,10 +1475,10 @@ export const LandingArchitectureDiagramsShowcase: React.FC<
                 strokeWidth="1.8"
               />
               <text x="352" y="36" fontSize="10.5" fontFamily="monospace" fontWeight="700" fill="#e2e8f0">
-                2. THALES LUNA HSM 7 HA CLUSTER (PKCS#11 v3.0)
+                2. OPEN-SOURCE HSM HA CLUSTER (NETHSM / CRYPTECH PKCS#11 v3.0)
               </text>
               <text x="352" y="52" fontSize="9" fontFamily="monospace" fill="#94a3b8">
-                NTLS Mutual-TLS Quorum · 3-of-5 Luna PED Dual-Custody · Live Health Rings
+                NTLS Mutual-TLS Quorum · 3-of-5 Shamir M-of-N Quorum Dual-Custody · Live Health Rings
               </text>
               {[
                 { id: 'HSM7-PAR-01', dc: 'OUTSCALE Paris PAR-2', slot: '0x0001', x: 352, y: 68 },

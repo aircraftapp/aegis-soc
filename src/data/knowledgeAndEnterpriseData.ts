@@ -478,7 +478,7 @@ export const RESEARCH_PUBLICATIONS: ResearchPublication[] = [
       },
       {
         heading: '4. PKCS#11 v3.0 HSM Custody & EU + India Regulatory Alignment',
-        body: 'Root and intermediate ML-DSA-65/SLH-DSA keys are generated and retained inside FIPS 140-3 Level 3 Hardware Security Modules (Thales Luna 7, Utimaco SecurityServer Se, AWS CloudHSM v3, with SoftHSM2 for deterministic CI). The architecture satisfies EU NIS2 (24h early warning / 72h notification), DORA (ICT resilience & TLPT), ANSSI Phase 2 hybrid cryptography, and India CERT-In (6-hour incident reporting, NTP sync, 180-day immutable local logs), DPDPA 2023, and RBI banking security directives.',
+        body: 'Root and intermediate ML-DSA-65/SLH-DSA keys are generated and retained inside FIPS 140-3 Level 3 Hardware Security Modules (Open-Source HSM (Nitrokey NetHSM / CrypTech) 7, Utimaco SecurityServer Se, AWS CloudHSM v3, with SoftHSM2 for deterministic CI). The architecture satisfies EU NIS2 (24h early warning / 72h notification), DORA (ICT resilience & TLPT), ANSSI Phase 2 hybrid cryptography, and India CERT-In (6-hour incident reporting, NTP sync, 180-day immutable local logs), DPDPA 2023, and RBI banking security directives.',
       },
     ],
     citations: [
@@ -754,7 +754,7 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
     definition: 'French National Cybersecurity Agency (ANSSI) transition policy requiring dual classical + post-quantum hybrid cryptography through 2030 alongside sovereign FIPS 140-3 Level 3 HSM key custody.',
     standardRef: 'ANSSI PQC Position Paper (2023) · SecNumCloud v3.2 · PA-058',
     platformComponent: 'QuantumGate qg-pep Hybrid Proxy & qg-pki PKCS#11 v3.0 HSM',
-    technicalImplementation: 'Combines X25519 + ML-KEM-768 via HKDF-SHA384 for TLS 1.3 and P-384 + ML-KEM-1024 for RFC 9370 IKEv2; enforces hardware key retention on Thales Luna 7 / Utimaco Se HSM partitions.',
+    technicalImplementation: 'Combines X25519 + ML-KEM-768 via HKDF-SHA384 for TLS 1.3 and P-384 + ML-KEM-1024 for RFC 9370 IKEv2; enforces hardware key retention on Open-Source HSM (Nitrokey NetHSM / CrypTech) 7 / Utimaco Se HSM partitions.',
     verificationArtifact: 'Hybrid Handshake Audit Log & HSM PKCS#11 Attestation Spec',
     targetTab: 'architecture',
     targetTabLabel: 'System Architecture',

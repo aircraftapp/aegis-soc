@@ -152,7 +152,7 @@ const EPC_PHASES: EpcCirclePhase[] = [
         id: 'g2_3',
         code: 'ENG-03',
         label: 'Triple-Hybrid PQC (ML-KEM-1024 / HQC-192 / ML-DSA) & Optical/EuroQCI QKD Blueprint',
-        deliverable: 'BSI CatKDF Key Management, qg-qkd-kme & Thales HSM 7 Integration Spec',
+        deliverable: 'BSI CatKDF Key Management, qg-qkd-kme & Open-Source HSM (NetHSM / CrypTech) Integration Spec',
         standard: 'NIST FIPS 203–206 / IR 8545 / ETSI GS QKD 014/015',
         defaultVerified: true,
       },
@@ -249,7 +249,7 @@ const EPC_PHASES: EpcCirclePhase[] = [
       {
         id: 'g4_3',
         code: 'CON-03',
-        label: 'Thales Luna HSM 7 Cluster & OT/IT Optical Diode Physical Commissioning',
+        label: 'Open-Source HSM (Nitrokey NetHSM / CrypTech) Cluster & OT/IT Optical Diode Physical Commissioning',
         deliverable: 'FIPS 140-3 Level 3 PED Ceremony Record',
         standard: 'FIPS 140-3 / Common Criteria EAL4+',
         defaultVerified: true,
@@ -489,7 +489,7 @@ const EPC_PROGRAM_TEMPLATES: EpcProgramTemplate[] = [
         warrantyPosture: 'FEL-1/2 Land, Power & Financing Gate Tracked',
       },
       {
-        item: 'Multi-OS Firewalls + Thales Luna HSM 7 + PQC (FIPS 203–206) & ETSI QKD 014 Optical Backbone',
+        item: 'Multi-OS Firewalls + Open-Source HSM (Nitrokey NetHSM / CrypTech) + PQC (FIPS 203–206) & ETSI QKD 014 Optical Backbone',
         quantity: '160 HA Pairs + 16 QKD KME Nodes',
         warrantyPosture: 'Tri-Hyperscaler (Oracle / Microsoft / Google) & SecNumCloud Ready',
       },
@@ -508,10 +508,10 @@ const EPC_PROGRAM_TEMPLATES: EpcProgramTemplate[] = [
     circularRecoveryTargetPct: 92,
     primaryStandards: ['EN 50600', 'SecNumCloud', 'EU DORA', 'NIS2', 'ISO 27001'],
     description:
-      'End-to-end delivery of a sovereign European AI & critical-workload campus featuring dual-diverse dark fiber, OpenStack/NSX-T EVPN-VXLAN fabrics, Thales HSM 7 enclaves, and 24/7 AegisCore XDR operations.',
+      'End-to-end delivery of a sovereign European AI & critical-workload campus featuring dual-diverse dark fiber, OpenStack/NSX-T EVPN-VXLAN fabrics, Open-Source HSM (NetHSM / CrypTech) enclaves, and 24/7 AegisCore XDR operations.',
     boqHighlights: [
       { item: 'Multi-OS Perimeter & Spine-Leaf Firewalls (OpenBSD/Linux/NSX-T)', quantity: '48 HA Pairs', warrantyPosture: '5-Yr OEM + Zero-Void TAP' },
-      { item: 'Thales Luna HSM 7 & Eviden Trustway Proteccio (PQC / ANSSI Qualified)', quantity: '8 FIPS 140-3 Nodes', warrantyPosture: 'Dual-Custody HSM Care' },
+      { item: 'Open-Source HSM (Nitrokey NetHSM / CrypTech) & Eviden Trustway Proteccio (PQC / ANSSI Qualified)', quantity: '8 FIPS 140-3 Nodes', warrantyPosture: 'Dual-Custody HSM Care' },
       { item: 'Atempo Tina/Miria/Lina + SecNumCloud 3.2 WORM & Offline LTO-9 Vault', quantity: '2 Sovereign Vaults + LTO-9', warrantyPosture: 'ANSSI 3-2-1-1-0 Non-AD' },
     ],
   },
@@ -1614,7 +1614,7 @@ export const FullCircleEpcHub: React.FC<FullCircleEpcHubProps> = ({
                 <span>Zero-Void OEM Warranty Wrap</span>
               </div>
               <p className="text-slate-300 leading-relaxed">
-                Legacy Cisco, Fortinet, SCADA PLC, and Thales HSM systems are integrated exclusively via passive optical TAPs and vendor-approved syslog/API collectors so factory warranties remain 100% intact.
+                Legacy Cisco, Fortinet, SCADA PLC, and Open-Source HSM systems are integrated exclusively via passive optical TAPs and vendor-approved syslog/API collectors so factory warranties remain 100% intact.
               </p>
             </div>
             <div className="p-5 rounded-xl bg-slate-900/85 border border-slate-800 space-y-2">

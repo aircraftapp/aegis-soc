@@ -235,7 +235,7 @@ export const ZtnaMicrosegmentationRuleBuilder: React.FC = () => {
     'spiffe://aegiscore.eu/ns/billing/sa/invoice-signer'
   );
   const [fwMark, setFwMark] = useState<string>('0x4020');
-  const [destResource, setDestResource] = useState<string>('hsm-luna-par01.vault.internal');
+  const [destResource, setDestResource] = useState<string>('oss-hsm-par01.vault.internal');
   const [destCidr, setDestCidr] = useState<string>('10.42.60.12/32');
   const [vniSegment, setVniSegment] = useState<string>('VNI 10060 (HSM Vault)');
   const [protocol, setProtocol] = useState<'tcp' | 'udp'>('tcp');

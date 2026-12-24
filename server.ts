@@ -3418,7 +3418,7 @@ app.post('/api/darkweb-intel/search', async (req, res) => {
             'Cisco ASA FTD',
             'OpenBSD OpenSSH',
             'Siemens SCALANCE OT',
-            'Thales HSM',
+            'Open-Source HSM',
           ];
 
     const focusInstruction =
@@ -6960,7 +6960,7 @@ app.post('/api/gemini/procurement-copilot', async (req, res) => {
 Security Clearance & Military Background: Confidentiel Défense (France) — operated in LPM/OIV classified environments (TDF, Airbus, BNP Paribas SWIFT, French Ministry of Justice, Government of Sint Maarten). Military College / Military School Diploma (Victoria, Canada, 1999). Formal clearance verification available upon request per standard sponsor-to-sponsor procedures.
 Verified Certifications & Education: ANSSI Regulations (Paris, 2025), OpenBSD Advanced Implementation (Luxembourg, 2025), CISSP (2024, scheduled for renewal), ISO 27001 Lead Implementer (2024, scheduled for renewal), Nozomi Certified Network Engineer OT/ICS/SCADA (2022), Check Point R72/R80 (2017), HPE Converged Systems (2015), NetApp NAS/SAN (2008), IBM Tivoli Netcool (2007). Master's in Finance (TMT Project Financing, 2008), BSc Computer Science Telecommunications (Mumbai, 2005), Military School Diploma (Victoria, Canada, 1999).
 Verified Institutional & Enterprise Track Record:
-- Vimana Systems Ltd (Sept 2023–Present, EUR 34M+ portfolio): External vCISO to classified OIV defence clients; pioneering NIST FIPS 203/204/205 PQC (ML-KEM, ML-DSA, SLH-DSA) & Zero Trust; built Thales Luna HSM-as-a-Service for PQC contract signatures, OT/IT SOC + protocol-rupture OT↔IT gateway, PQC enterprise messenger for cleared staff, Luxembourg govt Zero Trust, IMO/NIS2/ISO 27001 banking/maritime micro-segmentation, open-source sovereign SOC stacks (Wazuh, ELK, OpenCTI, MISP, TheHive, Suricata, OpenBSD PF, Proxmox, OpenStack).
+- Vimana Systems Ltd (Sept 2023–Present, EUR 34M+ portfolio): External vCISO to classified OIV defence clients; pioneering NIST FIPS 203/204/205 PQC (ML-KEM, ML-DSA, SLH-DSA) & Zero Trust; built Open-Source PKCS#11 HSM-as-a-Service (NetHSM / SoftHSMv2) for PQC contract signatures, OT/IT SOC + protocol-rupture OT↔IT gateway, PQC enterprise messenger for cleared staff, Luxembourg govt Zero Trust, IMO/NIS2/ISO 27001 banking/maritime micro-segmentation, open-source sovereign SOC stacks (Wazuh, ELK, OpenCTI, MISP, TheHive, Suricata, OpenBSD PF, Proxmox, OpenStack).
 - École Hexagone (May–Oct 2025): Professor (Bachelor & Master) teaching Defence in Depth, Zero Trust, ZTNA, OPNsense, DevSecOps (Vault, Kubernetes, Terraform, Ansible), and state-sponsored threat actors.
 - TDF (Jan–Jul 2023, OIV Classified, EUR 2M post-M&A): LPM national broadcast security, sovereign SOC (Wazuh/TheHive/OPNsense), CERT-FR/EU, ANSSI C&A, OpenStack.
 - Air Liquide via Capgemini (Sept–Dec 2022, EUR 67M dual-use OT/ICS programme): Nozomi Networks IDS, SCADA cartography, Modbus/DNP3/IEC 61850 anomaly detection, IEC 62443 zones & conduits.

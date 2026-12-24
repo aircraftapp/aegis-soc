@@ -54,9 +54,9 @@ const TOGAF_LAYERS: TogafLayerSpec[] = [
     id: 'DATA',
     admPhase: 'TOGAF Phase C (Data)',
     sabsaTier: 'Logical & Cryptographic Custody',
-    title: 'Immutable Evidence Vault & Thales Luna HSM 7 Cluster',
+    title: 'Immutable Evidence Vault & Open-Source HSM (Nitrokey NetHSM / CrypTech) Cluster',
     healthPct: 97.4,
-    controls: 'Thales Luna HSM 7 (EU-PQC-HA01) · Ceph WORM (90d) · ML-KEM-1024 / ML-DSA-65',
+    controls: 'Open-Source HSM (Nitrokey NetHSM / CrypTech) (EU-PQC-HA01) · Ceph WORM (90d) · ML-KEM-1024 / ML-DSA-65',
     outcome: 'FIPS 140-3 L3 root key custody, PED tamper monitoring, cryptographic non-repudiation',
   },
   {

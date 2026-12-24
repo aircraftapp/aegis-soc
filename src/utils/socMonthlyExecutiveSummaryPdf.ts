@@ -296,7 +296,7 @@ export function aggregateSocMonthlyExecutiveData(params: {
     },
     {
       framework: 'FIPS 140-3 L3 / NIST PQC',
-      domain: 'Thales Luna HSM 7 & ML-KEM-768/1024 Tunnels',
+      domain: 'Open-Source HSM (Nitrokey NetHSM / CrypTech) & ML-KEM-768/1024 Tunnels',
       previousPct: 96,
       currentPct: fipsCurrent,
       targetPct: 98,

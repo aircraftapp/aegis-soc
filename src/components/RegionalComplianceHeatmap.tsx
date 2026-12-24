@@ -95,7 +95,7 @@ const INITIAL_EU_COMPLIANCE_NODES: EuropeanFiberComplianceNode[] = [
         regime: 'LPM',
         articleRef: 'SecNumCloud v3.2 §19.6',
         score: 99,
-        finding: '100% EU-resident Thales Luna HSM cluster immune to non-EU extraterritorial access.',
+        finding: '100% EU-resident Open-Source HSM (Nitrokey NetHSM / CrypTech) cluster immune to non-EU extraterritorial access.',
         remediationAction: 'Verified sovereign custody attestation.',
       },
       {

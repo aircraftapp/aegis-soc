@@ -194,7 +194,7 @@ const INITIAL_VAULT_ACCOUNTS: PamVaultAccount[] = [
   {
     id: 'VLT-002',
     accountName: 'hsm-quorum-root-ca',
-    targetAsset: 'Thales Luna FIPS 140-3 Root HSM',
+    targetAsset: 'Open-Source HSM (Nitrokey NetHSM / CrypTech) FIPS 140-3 Root HSM',
     tier: 'HSM_KMS_ROOT',
     protocol: 'HSM_QUORUM',
     fingerprint: 'sha256:c81e728d:9d4c2f63',
@@ -1668,7 +1668,7 @@ export const PamIamGovernancePanel: React.FC = () => {
       )}
 
       {/* ===================================================================== */}
-      {/* SUB-TAB 3: PKCS#11 v3.0 KEY MANAGEMENT · THALES LUNA HSM 7            */}
+      {/* SUB-TAB 3: PKCS#11 v3.0 KEY MANAGEMENT · OPEN-SOURCE HSM (NETHSM / CRYPTECH)            */}
       {/* ===================================================================== */}
       {subTab === 'pkcs11_hsm' && <Pkcs11ThalesHsmConsole />}
     </div>

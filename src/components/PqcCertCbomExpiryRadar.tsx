@@ -71,7 +71,7 @@ const INITIAL_CERT_ASSETS: PqcEndpointCertAsset[] = [
     dataShelfLifeYearsY: 10,
     targetAlgorithm: 'Composite ML-DSA-87 + SLH-DSA-SHA2-256s',
     targetFips: 'NIST FIPS 204 + FIPS 205',
-    ownerTeam: 'PKI & Thales HSM Team',
+    ownerTeam: 'PKI & Open-Source HSM Team',
     angleDeg: 204,
     isClassical: true,
   },

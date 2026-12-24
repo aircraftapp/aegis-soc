@@ -45,7 +45,7 @@ const INITIAL_ZERO_TRUST_CONTROLS: CloudZeroTrustControl[] = [
     frameworkRef: 'SecNumCloud v3.2 §19.6 · NIS2 Art. 21',
     principle: 'Verify workload integrity before releasing decryption keys',
     implementationDetail:
-      'AMD SEV-SNP / TPM 2.0 quotes are verified before Thales Luna HSM releases envelope encryption keys; immutable object lock protects cloud audit logs against ransomware tampering.',
+      'AMD SEV-SNP / TPM 2.0 quotes are verified before Open-Source HSM (Nitrokey NetHSM / CrypTech) releases envelope encryption keys; immutable object lock protects cloud audit logs against ransomware tampering.',
     enforcementSnippet:
       'osc-cli kms verify-attestation --pcr0-policy strict --hsm-quorum eu-fr-pa4',
     status: 'ENFORCED',

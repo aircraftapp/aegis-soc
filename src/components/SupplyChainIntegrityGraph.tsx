@@ -95,7 +95,7 @@ const VENDOR_REGIONS: VendorRegionSpec[] = [
   },
   {
     id: 'vr-eu-fr',
-    vendorName: 'Thales / Stormshield / BullSequana',
+    vendorName: 'Open-Source HSM (Nitrokey NetHSM) / Stormshield / BullSequana',
     region: 'France (EU · ANSSI / SecNumCloud)',
     countryCode: 'FR',
     riskTier: 'SOVEREIGN_LOW',

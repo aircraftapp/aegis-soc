@@ -236,7 +236,7 @@ const NETWORK_STANDARDS_CATALOG: NetworkStandardEntry[] = [
     layerOrPort: 'TCP 443 / 6641 / 6642',
     keyMechanism: '1-RTT forward-secret encrypted handshake with mandatory mutual certificate authentication',
     aegisCoreRole: 'Secures OVN Northbound/Southbound DB, NSX Manager Policy API, and Cilium Hubble telemetry',
-    securityControl: 'Pin HSM-backed CA roots (Thales Luna 7) and rotate SPIFFE SVIDs every 60 minutes',
+    securityControl: 'Pin HSM-backed CA roots (Open-Source HSM (Nitrokey NetHSM / CrypTech) 7) and rotate SPIFFE SVIDs every 60 minutes',
   },
 
   // IEEE 802 Layer-1 / Layer-2 & Data Center Bridging Standards

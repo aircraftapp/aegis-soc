@@ -81,7 +81,7 @@ interface SupplementalArtexPlaybook {
 const SUPPLEMENTAL_ARTEX_PLAYBOOKS: SupplementalArtexPlaybook[] = [
   {
     id: 'PB-ARTEX-04',
-    title: 'Thales Luna HSM 7 Tamper Isolation & HA Quorum Failover',
+    title: 'Open-Source HSM (Nitrokey NetHSM / CrypTech) Tamper Isolation & HA Quorum Failover',
     artexCategory: 'Cryptographic Custody',
     artexControls: ['ARTEX-DC-04'],
     objective:
@@ -89,7 +89,7 @@ const SUPPLEMENTAL_ARTEX_PLAYBOOKS: SupplementalArtexPlaybook[] = [
     triggerCondition: 'PKCS#11 C_Login failures >= 6 OR PED tamper pre-trip / NTLS cert mismatch',
     estimatedContainmentSeconds: 3.1,
     mitreCoverage: ['T1110.001', 'T1489', 'T1552.004'],
-    targetPlatforms: ['ThalesHSM', 'OpenBSD PF', 'VLAN-9 ACL'],
+    targetPlatforms: ['OpenHSM', 'OpenBSD PF', 'VLAN-9 ACL'],
     matchKeywords: ['luna', 'hsm', 'pkcs', 'ntls', 'tamper', 'zeroization', 'ml-kem'],
     stepsSummary: [
       {
@@ -101,14 +101,14 @@ const SUPPLEMENTAL_ARTEX_PLAYBOOKS: SupplementalArtexPlaybook[] = [
       {
         phase: 'Cryptographic Custody',
         name: 'Freeze Crypto Officer Retry Counter & Verify PED Sensors',
-        targetPlatform: 'Thales Luna HSM 7',
-        command: 'lunash:> partition changePolicy -p EU-PQC-HA01 -policy 15 -value 1',
+        targetPlatform: 'Open-Source HSM (Nitrokey NetHSM / CrypTech)',
+        command: 'nethsm-cli partition changePolicy -p EU-PQC-HA01 -policy 15 -value 1',
       },
       {
         phase: 'Recovery',
         name: 'Promote Verified HA Standby Node for PQC Signing Quorum',
         targetPlatform: 'EU-PQC-HA01 Cluster',
-        command: 'vtl haAdmin standbyMembers -set luna-hsm7-ha-standby02 -group EU-PQC-HA01',
+        command: 'vtl haAdmin standbyMembers -set oss-hsm-ha-standby02 -group EU-PQC-HA01',
       },
     ],
   },

@@ -158,11 +158,11 @@ function resolveManufacturerDbCatalog(appliance: RackApplianceRecord): Manufactu
   if (lower.includes('thales') || lower.includes('hsm')) {
     return {
       vendorKey: 'thales-hsm',
-      vendorDbName: 'Thales Luna FIPS 140-3 Catalog',
-      apiEndpoint: 'https://cpl.thalesgroup.com/api/v1/hsm/luna7-firmware',
+      vendorDbName: 'Open-Source HSM (Nitrokey NetHSM / CrypTech) FIPS 140-3 Catalog',
+      apiEndpoint: 'https://api.github.com/repos/Nitrokey/nethsm/releases/latest',
       oobProtocol: 'HSM PED / Out-of-Band Serial TLS',
       latestOobFirmware: appliance.firmwareVersion,
-      advisoryId: 'THALES-HSM-2026-OK',
+      advisoryId: 'OPENHSM-NETHSM-2026-OK',
       advisoryTitle: 'FIPS 140-3 Level 3 Partition Firmware Verified Current',
       signedManifestSha256: '8b4e2d90a1f73c56...23b9f104',
       releaseDate: '2026-11-12',
@@ -454,7 +454,7 @@ export const BulkFirmwareInventoryScan: React.FC<BulkFirmwareInventoryScanProps>
           setLastCompletedAtUtc(nowUtc);
           onRecordBulkScan(
             `BULK OOB INVENTORY SCAN (${targetAppliances.length} Units · ${label})`,
-            'Centralized Vendor Firmware APIs (Cisco · Palo Alto · Fortinet · Eviden · Stormshield · Thales)',
+            'Centralized Vendor Firmware APIs (Cisco · Palo Alto · Fortinet · Eviden · Stormshield · Open-Source HSM (Nitrokey NetHSM))',
             `Completed systematic vendor DB query (${avgLatency}ms avg RTT): ${updatesFound} OOB security update(s) available, ${driftFound} firmware signature drift, ${cleanCount} up-to-date (304).`
           );
         }

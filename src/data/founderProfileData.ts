@@ -246,16 +246,16 @@ export const FOUNDER_CAREER_TIMELINE: CareerMilestone[] = [
     highlightsEn: [
       'External vCISO to classified OIV defence clients: IS governance, EBIOS-RM risk management, ANSSI/LPM compliance, and COMEX-ready investment roadmaps across a EUR 34M+ aggregate portfolio.',
       'Pioneered NIST FIPS 203/204/205 Post-Quantum Cryptography (ML-KEM, ML-DSA, SLH-DSA) and sovereign Zero Trust architectures for European central bank, Luxembourg government, and classified OIV environments.',
-      'Built an HSM-as-a-Service (Thales Luna) for Post-Quantum transactional contract signatures in project finance, an OT/IT SOC with a protocol-rupture OT↔IT gateway, and a Post-Quantum enterprise messenger for cleared personnel.',
+      'Built an HSM-as-a-Service (Open-Source HSM (Nitrokey NetHSM / CrypTech)) for Post-Quantum transactional contract signatures in project finance, an OT/IT SOC with a protocol-rupture OT↔IT gateway, and a Post-Quantum enterprise messenger for cleared personnel.',
       'Deployed sovereign open-source SOC stacks (Wazuh, ELK, OpenCTI, MISP, TheHive, Suricata, OpenBSD PF, Proxmox, OpenStack) delivering ANSSI-grade detection without proprietary lock-in.',
     ],
     highlightsFr: [
       'vCISO externe auprès de clients Défense OIV classifiés : gouvernance SSI, analyses EBIOS-RM, conformité ANSSI/LPM et feuilles de route COMEX sur un portefeuille agrégé de 34M€+.',
       'Déploiement pionnier de la cryptographie post-quantique NIST FIPS 203/204/205 (ML-KEM, ML-DSA, SLH-DSA) et Zero Trust souverain (banque centrale européenne, gouvernement luxembourgeois, OIV).',
-      'Conception d’un HSM-as-a-Service (Thales Luna) pour signatures PQC de contrats en financement de projets, d’un SOC OT/IT avec passerelle à rupture protocolaire et d’une messagerie PQC pour personnel habilité.',
+      'Conception d’un HSM-as-a-Service (Open-Source HSM (Nitrokey NetHSM / CrypTech)) pour signatures PQC de contrats en financement de projets, d’un SOC OT/IT avec passerelle à rupture protocolaire et d’une messagerie PQC pour personnel habilité.',
       'Déploiement de piles SOC souveraines open-source (Wazuh, ELK, OpenCTI, MISP, TheHive, Suricata, OpenBSD PF, Proxmox, OpenStack) sans dépendance propriétaire.',
     ],
-    technologies: ['FIPS 203/204/205 PQC', 'Thales Luna HSM', 'OpenBSD PF', 'Zero Trust', 'OpenCTI', 'Wazuh/ELK', 'OpenStack', 'CyberArk'],
+    technologies: ['FIPS 203/204/205 PQC', 'Open-Source HSM (Nitrokey NetHSM / CrypTech)', 'OpenBSD PF', 'Zero Trust', 'OpenCTI', 'Wazuh/ELK', 'OpenStack', 'CyberArk'],
   },
   {
     id: 'hexagone',
@@ -575,12 +575,12 @@ export const FOUNDER_DILIGENCE_QA: FounderDiligenceQA[] = [
     questionEn: 'What real Post-Quantum Cryptography (PQC) and sovereign open-source systems has Vimana Systems built?',
     questionFr: 'Quels systèmes réels en cryptographie post-quantique (PQC) et souveraineté open-source ont été construits chez Vimana Systems ?',
     answerEn:
-      'Since September 2023 at Vimana Systems Ltd (EUR 34M+ advisory portfolio), Uday has pioneered NIST FIPS 203/204/205 Post-Quantum Cryptography (ML-KEM, ML-DSA, SLH-DSA) and sovereign Zero Trust deployments for classified OIV and institutional clients. Concrete engineered artifacts include: (1) an HSM-as-a-Service (Thales Luna) for Post-Quantum transactional contract signatures in project finance; (2) a Post-Quantum enterprise messenger for secure communications and file sharing among cleared personnel; (3) PQC storage and communications security for an Indian law firm; and (4) sovereign open-source SOC and network stacks using OpenBSD PF, FreeBSD, OpenStack, Proxmox, Wazuh, ELK, OpenCTI, MISP, TheHive, and Suricata.',
+      'Since September 2023 at Vimana Systems Ltd (EUR 34M+ advisory portfolio), Uday has pioneered NIST FIPS 203/204/205 Post-Quantum Cryptography (ML-KEM, ML-DSA, SLH-DSA) and sovereign Zero Trust deployments for classified OIV and institutional clients. Concrete engineered artifacts include: (1) an HSM-as-a-Service (Open-Source HSM (Nitrokey NetHSM / CrypTech)) for Post-Quantum transactional contract signatures in project finance; (2) a Post-Quantum enterprise messenger for secure communications and file sharing among cleared personnel; (3) PQC storage and communications security for an Indian law firm; and (4) sovereign open-source SOC and network stacks using OpenBSD PF, FreeBSD, OpenStack, Proxmox, Wazuh, ELK, OpenCTI, MISP, TheHive, and Suricata.',
     answerFr:
-      'Depuis septembre 2023 chez Vimana Systems Ltd (portefeuille conseil 34M€+), Uday déploie la cryptographie post-quantique NIST FIPS 203/204/205 (ML-KEM, ML-DSA, SLH-DSA) et le Zero Trust souverain pour des clients OIV et institutionnels. Réalisations concrètes : (1) un HSM-as-a-Service (Thales Luna) pour signatures PQC de contrats en financement de projets ; (2) une messagerie d’entreprise Post-Quantique pour personnel habilité ; (3) stockage et échanges PQC pour un cabinet juridique ; et (4) des piles souveraines open-source (OpenBSD PF, FreeBSD, OpenStack, Proxmox, Wazuh, ELK, OpenCTI, MISP, TheHive, Suricata).',
+      'Depuis septembre 2023 chez Vimana Systems Ltd (portefeuille conseil 34M€+), Uday déploie la cryptographie post-quantique NIST FIPS 203/204/205 (ML-KEM, ML-DSA, SLH-DSA) et le Zero Trust souverain pour des clients OIV et institutionnels. Réalisations concrètes : (1) un HSM-as-a-Service (Open-Source HSM (Nitrokey NetHSM / CrypTech)) pour signatures PQC de contrats en financement de projets ; (2) une messagerie d’entreprise Post-Quantique pour personnel habilité ; (3) stockage et échanges PQC pour un cabinet juridique ; et (4) des piles souveraines open-source (OpenBSD PF, FreeBSD, OpenStack, Proxmox, Wazuh, ELK, OpenCTI, MISP, TheHive, Suricata).',
     verifiedProofPoints: [
       'NIST FIPS 203/204/205 (ML-KEM, ML-DSA, SLH-DSA) for OIV & finance',
-      'Thales Luna HSM-as-a-Service + Post-Quantum enterprise messenger',
+      'Open-Source PKCS#11 HSM-as-a-Service (NetHSM / SoftHSMv2) + Post-Quantum enterprise messenger',
       'Sovereign open-source stack: OpenBSD PF, OpenStack, Proxmox, Wazuh, OpenCTI',
     ],
   },

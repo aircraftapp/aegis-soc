@@ -294,31 +294,31 @@ const INITIAL_APPROVED_INTEGRATIONS: ApprovedSoftwareIntegration[] = [
   "connector": "primx_cryhod_zonecentral",
   "anssi_visa": "Qualification Renforcee / CC EAL3+",
   "cipher_suite": "AES-256-XTS + SHA-384",
-  "hsm_key_escrow": "thales-luna-hsm7-eu-ha01",
+  "hsm_key_escrow": "oss-hsm-nethsm-eu-ha01",
   "compliance_scope": ["LPM", "NIS2", "HDS", "HIPAA"]
 }`,
   },
   {
-    id: 'thales-luna-mistral',
-    name: 'Thales Luna HSM 7 & Mistral IP Encryptor',
-    vendor: 'Thales Cyber & Digital',
-    country: 'FR / EU',
+    id: 'oss-nethsm-cryptech-hsm',
+    name: 'Nitrokey NetHSM v2 & CrypTech Open-HSM (Open-Source PKCS#11)',
+    vendor: 'Nitrokey GmbH (Berlin, DE) / CrypTech Open Hardware Project',
+    country: 'DE / EU',
     domain: 'CRYPTO_HSM',
     domainLabel: 'Crypto & HSM',
-    anssiVisaLevel: 'ANSSI Qualification Renforcée / DR · FIPS 140-3 L3',
-    visaRef: 'ANSSI-QUAL-RENF/THALES-MISTRAL-HSM',
+    anssiVisaLevel: 'Open-Source Auditable Firmware (Apache-2.0 / BSD-3) · PKCS#11 v3.0',
+    visaRef: 'OSS-AUDIT/NETHSM-CRYPTECH-PKCS11',
     mandates: ['ANSSI_VISA', 'LPM_OIV', 'NIS2'],
     nis2Article: 'NIS2 Art. 21(2)(h) Cryptographic Custody',
     lpmArticle: 'LPM OIV Inter-Site Sovereign Link Encryption',
-    protocol: 'PKCS#11 / KMIP + SNMPv3 / Syslog PED Tamper Stream',
-    defaultEndpoint: 'kmip://hsm7-ha01.pa4.sovereign.local:5696',
-    authMode: 'Hardware PED + mTLS Partition Cert',
+    protocol: 'PKCS#11 v3.0 / REST API + mTLS / Syslog Tamper Stream',
+    defaultEndpoint: 'pkcs11://oss-hsm-ha01.pa4.sovereign.local:8443',
+    authMode: 'Shamir M-of-N Quorum + mTLS Partition Cert',
     status: 'CONNECTED',
     latencyMs: 4,
     summary:
-      'Hardware root of trust and ANSSI-qualified IP link encryption delivering ML-KEM-1024/ML-DSA-65 post-quantum key custody and tamper-evident optical DCI protection.',
+      '100% open-source hardware and firmware root-of-trust (Nitrokey NetHSM + CrypTech FPGA + SoftHSMv2) delivering ML-KEM-1024/ML-DSA-65 post-quantum key custody with zero proprietary vendor lock-in.',
     configSnippet: `{
-  "connector": "thales_luna_hsm7_mistral",
+  "connector": "oss_hsm_hsm7_mistral",
   "anssi_visa": "Qualification Renforcee / DR",
   "kmip_endpoint": "kmip://hsm7-ha01.pa4.sovereign.local:5696",
   "pqc_algorithms": ["ML-KEM-1024", "ML-DSA-65"],
@@ -1080,7 +1080,7 @@ export const AnssiNis2LpmSoftwareHub: React.FC = () => {
               fontWeight={700}
               fill={pal.textPrimary}
             >
-              Thales HSM 7 / Mistral · Prim&apos;X
+              Open-Source HSM (NetHSM / CrypTech) / Mistral · Prim&apos;X
             </text>
             <text
               x={36}

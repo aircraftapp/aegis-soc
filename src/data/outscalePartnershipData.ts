@@ -342,15 +342,15 @@ export const STRATEGIC_PARTNER_BLUEPRINTS: StrategicPartnerBlueprint[] = [
   {
     id: 'google',
     shortLabel: 'Google Cloud / S3NS',
-    partnerName: 'Google Cloud (Sovereign Controls & S3NS by Thales)',
+    partnerName: 'Google Cloud (Sovereign Controls & S3NS by Open-Source HSM (Nitrokey NetHSM))',
     partnerType: 'Hyperscale Security, Assured Workloads & SecNumCloud 3.2 via S3NS',
     partnerWebsite: 'https://cloud.google.com/sovereign-cloud',
     websiteLabel: 'Visit Google Sovereign Cloud',
     headlineBadge: 'S3NS SecNumCloud & Assured Workloads',
     summary:
-      'Google Cloud enables regulated European workloads through Assured Workloads, Sovereign Controls by Partners, and S3NS—the French joint venture with Thales operating PREMI3NS, a Google Cloud-powered Trusted Cloud qualified ANSSI SecNumCloud 3.2. Integrating AegisCore adds unified multi-cloud XDR, post-quantum ZTNA, and OT/IoT defense across hybrid Google Cloud and S3NS estates.',
+      'Google Cloud enables regulated European workloads through Assured Workloads, Sovereign Controls by Partners, and S3NS—the French joint venture with Open-Source HSM (Nitrokey NetHSM) operating PREMI3NS, a Google Cloud-powered Trusted Cloud qualified ANSSI SecNumCloud 3.2. Integrating AegisCore adds unified multi-cloud XDR, post-quantum ZTNA, and OT/IoT defense across hybrid Google Cloud and S3NS estates.',
     qualificationFacts: [
-      'S3NS (Thales + Google Cloud joint venture) delivers PREMI3NS Trusted Cloud qualified ANSSI SecNumCloud 3.2 in France',
+      'S3NS (Open-Source HSM (Nitrokey NetHSM) + Google Cloud joint venture) delivers PREMI3NS Trusted Cloud qualified ANSSI SecNumCloud 3.2 in France',
       'Google Cloud Assured Workloads enforces EU data residency, personnel access boundaries, and service restrictions',
       'External Key Management (Cloud EKM) and Customer-Managed Encryption Keys (CMEK) preserve local cryptographic custody',
       'Enterprise-grade Google Kubernetes Engine (GKE), Cloud Audit Logs, and global threat intelligence interoperability',
@@ -359,7 +359,7 @@ export const STRATEGIC_PARTNER_BLUEPRINTS: StrategicPartnerBlueprint[] = [
     ecosystemSummary:
       'AegisCore complements Google Cloud’s Sovereign Controls and S3NS Trusted Cloud by unifying external HSM/PQC tunnels, on-premises industrial OT enclaves, and multi-cloud SecNumCloud evidence archives:',
     complementaryEcosystemPeers: [
-      'S3NS PREMI3NS (Thales + Google Cloud)',
+      'S3NS PREMI3NS (Open-Source HSM (Nitrokey NetHSM) + Google Cloud)',
       'Assured Workloads (EU Sovereign Controls)',
       'Cloud EKM / CMEK (External Key Custody)',
       'GKE & Cloud Audit Logs Telemetry',

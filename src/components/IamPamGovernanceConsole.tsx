@@ -644,7 +644,7 @@ export const IamPamGovernanceConsole: React.FC = () => {
         id: bgId,
         sessionId: bgId,
         requester: user?.email || 'ciso.emergency@aegiscore.eu',
-        targetAsset: 'hsm-thales-luna-root-paris-01 (Emergency Break-Glass)',
+        targetAsset: 'oss-hsm-root-paris-01 (Emergency Break-Glass)',
         targetTier: 'HSM_KMS_ROOT',
         protocol: 'HSM_QUORUM',
         ttlMinutes: 15,

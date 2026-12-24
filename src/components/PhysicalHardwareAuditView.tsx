@@ -717,8 +717,8 @@ function buildInitialRackAppliances(
     {
       id: 'rack-hsm-thales-01',
       hostname: 'hsm-sovereign-par01',
-      vendor: 'Thales CPL (ANSSI Qualification)',
-      hardwareModel: 'Thales Luna Network HSM 7 A790 (1U)',
+      vendor: 'Open-Source HSM (Nitrokey NetHSM) CPL (ANSSI Qualification)',
+      hardwareModel: 'Open-Source HSM (Nitrokey NetHSM / CrypTech) A790 (1U)',
       applianceRole: 'Root PKI & Post-Quantum Key Vault (FIPS 140-3 L3)',
       datacenterCage: 'PAR-DC4-R01',
       rackUnit: 'U38',
@@ -741,9 +741,9 @@ function buildInitialRackAppliances(
       sbomComponents: [
         {
           id: 'hsm-fw',
-          name: 'luna-k7-crypto-firmware',
+          name: 'nethsm-cryptech-oss-firmware',
           version: '7.8.4',
-          purl: 'pkg:firmware/thales/luna-k7@7.8.4',
+          purl: 'pkg:firmware/nitrokey/nethsm-os@2.1.4',
           componentType: 'firmware',
           license: 'Proprietary',
           sha256: deterministicHex('luna-k7-7.8.4', 64),
@@ -753,7 +753,7 @@ function buildInitialRackAppliances(
           id: 'hsm-pqc',
           name: 'ml-kem-1024-module',
           version: '1.2.0-fips203',
-          purl: 'pkg:generic/thales/ml-kem-1024@1.2.0',
+          purl: 'pkg:generic/open-quantum-safe/liboqs-ml-kem-1024@0.12.0',
           componentType: 'library',
           license: 'Proprietary',
           sha256: deterministicHex('ml-kem-1024-1.2.0', 64),

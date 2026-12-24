@@ -139,7 +139,7 @@ export interface TelemetryEvent {
   id: string;
   timestamp: string;
   device: string;
-  platform: 'OpenBSD' | 'FreeBSD' | 'Linux' | 'PaloAlto' | 'Fortinet' | 'Cisco' | 'EDR' | 'ThalesHSM';
+  platform: 'OpenBSD' | 'FreeBSD' | 'Linux' | 'PaloAlto' | 'Fortinet' | 'Cisco' | 'EDR' | 'OpenHSM';
   severity: EventSeverity;
   srcIp: string;
   srcPort: number;

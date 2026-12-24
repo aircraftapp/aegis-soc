@@ -4,7 +4,11 @@ export type RegulatoryFrameworkId =
   | 'ISO27005'
   | 'HDS'
   | 'HIPAA'
-  | 'LPM';
+  | 'LPM'
+  | 'EU_GDPR'
+  | 'EU_AI_ACT'
+  | 'NASSCOM_DSCI'
+  | 'INDIA_DPDP_CERTIN';
 
 export type ComplianceControlStatus = 'COMPLIANT' | 'IN_PROGRESS' | 'GAP';
 
@@ -78,6 +82,38 @@ export const REGULATORY_FRAMEWORK_CATALOG: FrameworkMeta[] = [
     authority: 'ANSSI / SGDSN',
     scopeSummary: 'SIIV homologation, qualified PDIS/PRIS probes, out-of-band admin isolation & ANSSI incident reporting',
     referenceStandard: 'Code de la défense Art. L.1332-6-1',
+  },
+  {
+    id: 'EU_GDPR',
+    shortName: 'EU GDPR',
+    fullName: 'EU General Data Protection Regulation',
+    authority: 'EDPB / EU National DPAs',
+    scopeSummary: 'Art. 25 Privacy by Design, Art. 30 RoPA, Art. 32 Security, Art. 33 72h Breach Notice & Art. 44–49 SCCs/TIA',
+    referenceStandard: 'Regulation (EU) 2016/679',
+  },
+  {
+    id: 'EU_AI_ACT',
+    shortName: 'EU AI Act',
+    fullName: 'European Union Artificial Intelligence Act',
+    authority: 'European AI Office',
+    scopeSummary: 'Risk-tier AI classification, High-Risk Art. 9–14 risk/data/logging/human oversight & Art. 53 GPAI governance',
+    referenceStandard: 'Regulation (EU) 2024/1689',
+  },
+  {
+    id: 'NASSCOM_DSCI',
+    shortName: 'NASSCOM-DSCI',
+    fullName: 'NASSCOM-DSCI DSF / DPF & Responsible AI',
+    authority: 'NASSCOM / DSCI (India)',
+    scopeSummary: '16-discipline DSCI Security Framework, 9-principle Privacy Framework, GCC assurance & Responsible AI guidelines',
+    referenceStandard: 'DSCI DSF v2 · DPF · NASSCOM RAI',
+  },
+  {
+    id: 'INDIA_DPDP_CERTIN',
+    shortName: 'DPDP & CERT-In',
+    fullName: 'India DPDP Act 2023, CERT-In 6h & RBI/SEBI CSCRF',
+    authority: 'MeitY / CERT-In / DPBI / RBI / SEBI',
+    scopeSummary: '6-hour CERT-In incident reporting, 180-day India log retention, DPDP Consent Manager/DPO & RBI/SEBI governance',
+    referenceStandard: 'DPDP Act 2023 · Sec. 70B CERT-In · SEBI CSCRF',
   },
 ];
 
@@ -380,5 +416,57 @@ export const INITIAL_MULTI_FRAMEWORK_CONTROLS: MultiFrameworkControlItem[] = [
     owner: 'Incident Commander / RSSI',
     status: 'COMPLIANT',
     lastVerifiedUtc: '2026-12-09T19:05:00Z',
+  },
+  // EU GDPR
+  {
+    id: 'EU-GDPR-SCC-TIA',
+    framework: 'EU_GDPR',
+    clauseRef: 'GDPR Art. 25, 32, 33 & Art. 44–46 SCCs',
+    title: 'EU Data Protection, 72h Breach Playbook & EU↔India SCC/TIA Safeguards',
+    requirement: 'Maintain Art. 30 RoPA, 72h DPA breach notification workflow, and SCC + Transfer Impact Assessment with EU-pinned HSM keys.',
+    operationalEvidence: 'EU-pinned Nitrokey NetHSM v2 / CrypTech Open-HSM HYOK custody + signed EU-India SCC Module 2/3 & TIA v2026.4.',
+    crossMapping: 'NASSCOM-DSCI DPF · India DPDP Act 2023 · ISO/IEC 27701',
+    owner: 'EU DPO & Privacy Engineering',
+    status: 'COMPLIANT',
+    lastVerifiedUtc: '2026-12-20T09:15:00Z',
+  },
+  // EU AI Act
+  {
+    id: 'EU-AI-ACT-HITL',
+    framework: 'EU_AI_ACT',
+    clauseRef: 'EU AI Act Art. 9, 12, 14 & Art. 53',
+    title: 'High-Risk AI Inventory, Human-in-the-Loop Override & CycloneDX AIBOM',
+    requirement: 'Classify ML/AI models by risk tier, enforce Art. 14 human oversight for autonomous security actions, and preserve Art. 12 audit logs.',
+    operationalEvidence: '14 AI models classified; four-eyes human override enforced on SOAR quarantine; 2 upstream model cards pending attestation.',
+    crossMapping: 'NASSCOM Responsible AI Guidelines · ISO/IEC 42001 · EU CRA',
+    owner: 'AI Governance Officer',
+    status: 'IN_PROGRESS',
+    lastVerifiedUtc: '2026-12-22T14:20:00Z',
+  },
+  // NASSCOM-DSCI (DSF / DPF / Responsible AI)
+  {
+    id: 'NASSCOM-DSCI-GOV',
+    framework: 'NASSCOM_DSCI',
+    clauseRef: 'DSCI DSF v2 · DPF 9 Principles · NASSCOM RAI',
+    title: 'NASSCOM-DSCI 16-Discipline GCC Security, Privacy & Responsible GenAI Governance',
+    requirement: 'Enforce DSCI DSF client-isolated VRF enclaves, DPF privacy controls, and NASSCOM Responsible AI non-training isolation across Indian IT/BPM & GCC hubs.',
+    operationalEvidence: 'DSCI DSF v2 Level 4.6/5.0 maturity assessment · Zero client-data LLM training isolation · Multi-tenant VRF/VNI firewall enforcement.',
+    crossMapping: 'EU NIS2 Art. 21 · EU DORA Ch. V · EU GDPR · EU AI Act',
+    owner: 'India GCC CISO / NASSCOM Assurance Lead',
+    status: 'COMPLIANT',
+    lastVerifiedUtc: '2026-12-22T07:30:00Z',
+  },
+  // India DPDP Act 2023 & CERT-In 6h Directions
+  {
+    id: 'IN-DPDP-CERTIN-6H',
+    framework: 'INDIA_DPDP_CERTIN',
+    clauseRef: 'CERT-In 6h Mandate · DPDP Act Sec. 6–16 · RBI/SEBI CSCRF',
+    title: 'CERT-In 6-Hour Reporting SLA, 180-Day India Log Retention & DPDP Consent Governance',
+    requirement: 'Report mandated cyber incidents to CERT-In & RBI/SEBI within 6 hours, retain 180-day NPL-synced logs in India, and enforce DPDP Consent Manager workflows.',
+    operationalEvidence: 'Automated 6h SOC auto-alert triage (42m drill avg) · Mumbai 180d WORM archive active · 8th Schedule DPDP notices finalizing.',
+    crossMapping: 'EU DORA Art. 19 (4h) · EU NIS2 Art. 23 (24h) · EU GDPR Art. 33',
+    owner: 'India SOC Lead, CERT-In PoC & India DPO',
+    status: 'IN_PROGRESS',
+    lastVerifiedUtc: '2026-12-23T08:00:00Z',
   },
 ];

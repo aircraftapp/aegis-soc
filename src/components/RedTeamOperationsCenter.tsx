@@ -598,7 +598,7 @@ const ADVERSARY_PROFILES: AdversaryProfile[] = [
         defenseLayer: 'ZTNA / IAM',
         baseBlockProbability: 0.88,
         baseDetectionSeconds: 10,
-        blueTeamCountermeasure: 'Thales Luna HSM 2-of-3 M-of-N physical quorum blocks headless signing.',
+        blueTeamCountermeasure: 'Open-Source HSM (Nitrokey NetHSM / CrypTech) 2-of-3 M-of-N physical quorum blocks headless signing.',
       },
       {
         id: 'lz4',

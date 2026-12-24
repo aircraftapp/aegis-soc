@@ -133,13 +133,19 @@ export function buildComponentsForPlatform(platform: string, firmware: string): 
       { name: 'openssl', version: '3.0.13', license: 'Apache-2.0', purl: 'pkg:generic/openssl@3.0.13', supplier: 'OpenSSL Software Foundation' },
     ];
   }
-  if (lower.includes('thales') || lower.includes('luna')) {
+  if (
+    lower.includes('nethsm') ||
+    lower.includes('cryptech') ||
+    lower.includes('softhsm') ||
+    lower.includes('open-source hsm') ||
+    lower.includes('hsm')
+  ) {
     return [
-      { name: 'thales-luna-hsm-firmware', version: firmware.includes('7.8.5') ? '7.8.5-fips3' : '7.8.4-fips3', license: 'Commercial', purl: `pkg:vendor/thales/luna-hsm-fw@${firmware.includes('7.8.5') ? '7.8.5' : '7.8.4'}`, supplier: 'Thales Trusted Cyber Technologies' },
-      { name: 'luna-cryptoki-pkcs11-sdk', version: firmware.includes('10.7.2') ? '10.7.2' : '10.7.1', license: 'Commercial', purl: 'pkg:vendor/thales/luna-cryptoki@10.7.1', supplier: 'Thales Trusted Cyber Technologies' },
-      { name: 'thales-ntls-vtl-daemon', version: '10.7.1', license: 'Commercial', purl: 'pkg:vendor/thales/ntls-vtl@10.7.1', supplier: 'Thales Trusted Cyber Technologies' },
-      { name: 'luna-pqc-mlkem-mldsa-fm', version: '2.1.0', license: 'Commercial', purl: 'pkg:vendor/thales/luna-pqc-fm@2.1.0', supplier: 'Thales Trusted Cyber Technologies' },
-      { name: 'openssl-fips-provider', version: '3.1.2', license: 'Apache-2.0', purl: 'pkg:generic/openssl@3.1.2-fips', supplier: 'OpenSSL Software Foundation' },
+      { name: 'nethsm-os-firmware', version: '2.1.4-oss', license: 'Apache-2.0', purl: 'pkg:github/Nitrokey/nethsm@2.1.4', supplier: 'Nitrokey GmbH (Open Source)' },
+      { name: 'softhsmv2-pkcs11-module', version: '2.6.1', license: 'BSD-2-Clause', purl: 'pkg:github/softhsm/SoftHSMv2@2.6.1', supplier: 'OpenDNSSEC / SoftHSMv2' },
+      { name: 'cryptech-fpga-trng-core', version: '3.2.0', license: 'BSD-3-Clause', purl: 'pkg:generic/cryptech/alpha-fpga@3.2.0', supplier: 'CrypTech Open Hardware Project' },
+      { name: 'liboqs-pqc-provider', version: '0.12.0', license: 'MIT', purl: 'pkg:github/open-quantum-safe/oqs-provider@0.12.0', supplier: 'Open Quantum Safe (LF PQCA)' },
+      { name: 'openssl-pkcs11-provider', version: '3.5.0', license: 'Apache-2.0', purl: 'pkg:generic/openssl@3.5.0', supplier: 'OpenSSL Software Foundation' },
     ];
   }
   return [
@@ -163,7 +169,7 @@ export function inferManufacturer(platform: string): { manufacturer: string; aut
   if (lower.includes('cisco')) return { manufacturer: 'Cisco Systems', authority: 'Cisco Abraxas Hardware Trust Anchor' };
   if (lower.includes('moxa')) return { manufacturer: 'Moxa Inc.', authority: 'Moxa IEC 62443 Secure Boot Root' };
   if (lower.includes('thales') || lower.includes('luna')) {
-    return { manufacturer: 'Thales Trusted Cyber Technologies', authority: 'Thales Luna FIPS 140-3 L3 Hardware Root CA + PED' };
+    return { manufacturer: 'Open-Source HSM (Nitrokey NetHSM) Trusted Cyber Technologies', authority: 'Open-Source HSM (Nitrokey NetHSM / CrypTech) FIPS 140-3 L3 Hardware Root CA + PED' };
   }
   return { manufacturer: 'Belden / Hirschmann (Legacy Monitored)', authority: 'Vendor Hardware Signing Key (Proprietary)' };
 }

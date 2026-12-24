@@ -45,26 +45,26 @@ export const EXECUTIVE_SLIDES: PresentationSlide[] = [
     kicker: 'Executive Briefing · Sovereign Cyber Defense Platform',
     title: 'AegisCore XDR & Unified Multi-OS Firewall Command Center',
     subtitle:
-      'Autonomous defense across OpenBSD, FreeBSD, Linux eBPF/XDP, and commercial firewalls — unified with post-quantum cryptography, sovereign ANSSI/Atempo recovery, routing resilience, and continuous DORA/NIS2 assurance.',
+      'Deterministic defense across 15,000+ OpenBSD, FreeBSD, Linux eBPF/XDP, and NSX-T firewalls with Pre-Flight Dry-Run policy simulation, Open-Source HSM (Nitrokey NetHSM / CrypTech) ML-DSA-65 cryptographic provenance, RBAC/ABAC/PAM governance, and a 13-flow verified compliance matrix.',
     highlights: [
       {
-        heading: '+15,000 Multi-Tenant Firewalls, VXLAN & GENEVE Overlay Inspection',
-        detail: 'Orchestrates 15,000+ OpenBSD PF, FreeBSD IPFW, Linux nftables/eBPF, Cilium, VMware NSX-T 4.2, Palo Alto, and Fortinet nodes across isolated tenant VRFs/VNIs with UDP/4789 VXLAN, UDP/6081 GENEVE TLV decap, and D3 Geo-IP threat origin maps.',
+        heading: '+15,000 Multi-Tenant Firewalls & Pre-Flight Dry-Run Simulator',
+        detail: 'Orchestrates OpenBSD PF, FreeBSD IPFW, Linux nftables/eBPF, Cilium, and VMware NSX-T 4.2 across isolated VRFs/VNIs with VXLAN/GENEVE inspection and single-packet + 5-payload dry-run validation before production commit.',
       },
       {
-        heading: 'Zero Trust Agents, Purdue IT/OT Microsegmentation & PQC/QKD',
-        detail: 'Pairs SPIFFE/SPIRE Zero Trust workload agents and Purdue L3.5 conduit isolation with NIST FIPS 203–206 + HQC-192 CatKDF tunnels (<0.4 ms), ETSI GS QKD 014/015 links, and 1-click RFC 7999 BGP RTBH (65535:666).',
+        heading: 'Open-Source HSM (Nitrokey NetHSM / CrypTech) PKCS#11 v3.0 & ML-DSA-65 Provenance Export',
+        detail: 'Live dual-HA health fluctuation telemetry, 4-tier NIST FIPS 204 ML-DSA-65 certificate chain verification, NIST SP 800-88 partition zeroization logs, and SHA-256 verified JSON provenance artifacts.',
       },
       {
-        heading: 'ArchiMate 3.1 / SVG Architecture Blueprints & Board Proof',
-        detail: 'Every hyperscale fleet, VXLAN/GENEVE spine-leaf, Purdue OT, PAM, and SOAR diagram exports natively to Open Group ArchiMate 3.1 XML (.archimate.xml) or vector SVG alongside SHA-256 audit packs.',
+        heading: '13-Flow Verified Security Matrix & TOGAF 10 / ArchiMate 3.2 Blueprints',
+        detail: 'Continuously verifies 13 architectural flows across 7 EU/ISO frameworks with inline dry-run simulation and exports native TOGAF 10, ArchiMate 3.2 XML, vector SVG, and GIF89a artifacts.',
       },
     ],
     metrics: [
       { value: '15,000+', label: 'Multi-Tenant VRF/VNI Firewalls', accent: 'cyan' },
       { value: '< 1.2 s', label: 'Ransomware SOAR Containment', accent: 'emerald' },
-      { value: 'VXLAN / GENEVE', label: 'UDP 4789/6081 + D3 Geo-IP', accent: 'amber' },
-      { value: '24/7', label: 'Continuous DORA, NIS2 & PSSI', accent: 'slate' },
+      { value: 'FIPS 140-3 L3', label: 'Open-Source HSM (NetHSM / CrypTech) & ML-DSA-65', accent: 'amber' },
+      { value: '13 Flows', label: 'Verified Matrix of Flows', accent: 'slate' },
     ],
     liveModuleTab: 'overview',
     liveModuleLabel: 'Open Live SOC Overview',
@@ -112,16 +112,16 @@ export const EXECUTIVE_SLIDES: PresentationSlide[] = [
       'Full interactive 6-Tier High-Level Design (HLD) and 10-Segment Low-Level Design (LLD) covering packet fast-path, FIPS 203–206 + HQC-192 hybrid PQC, ETSI GS QKD 014/015 optical/satellite key distribution, and BSI CatKDF failover.',
     highlights: [
       {
-        heading: '+15,000 Multi-Tenant Fleet, VXLAN (4789) & GENEVE (6081) Decapsulation',
-        detail: 'Compiles validated rules across OpenBSD PF, FreeBSD IPFW, Linux nftables/eBPF, VMware NSX-T 4.2, and Cilium with 3-wave canary rollouts, 24-bit VNI tenant locks, GENEVE Critical-bit TLV enforcement, and live D3 Geo-IP threat trajectories.',
+        heading: '+15,000 Multi-Tenant Fleet, VXLAN/GENEVE & Pre-Flight Dry-Run Sandbox',
+        detail: 'Compiles validated rules across OpenBSD PF, FreeBSD IPFW, Linux nftables/eBPF, VMware NSX-T 4.2, and Cilium with pre-flight CIDR/port/SPIFFE packet simulation, 3-wave canary rollouts, and 24-bit VNI isolation.',
       },
       {
-        heading: 'Tier 6 Quantum Backbone (Optical & EuroQCI QKD)',
-        detail: 'Integrates DV/CV/MDI/TF-QKD dark-fiber links and ESA EAGLE-1 LEO satellite QKD via qg-qkd-kme (ETSI GS QKD 014/015/020), blending quantum keys with X25519 + ML-KEM-1024 + HQC-192 via BSI CatKDF.',
+        heading: 'Open-Source HSM (Nitrokey NetHSM / CrypTech) PKCS#11 v3.0 & Optical/EuroQCI QKD Backbone',
+        detail: 'Pairs FIPS 140-3 L3 HSM-7 clusters (live health fluctuation tickers, ML-DSA-65 cert chain proofs, JSON provenance exports) with ETSI GS QKD 014/015 links and ML-KEM-1024 + HQC-192 BSI CatKDF.',
       },
       {
-        heading: 'Open Group ArchiMate 3.1 XML & Vector SVG Blueprints',
-        detail: 'Export live HLD/LLD topologies, VXLAN/GENEVE spine-leaf overlays, Purdue L0–L5 IT/OT microsegmentation, and BGP RTBH pipelines directly to ArchiMate 3.1 Open Exchange XML or standalone SVG.',
+        heading: 'TOGAF 10 ADM, ArchiMate 3.2 XML, SVG & GIF89a Exports',
+        detail: 'Export live HLD/LLD topologies, EU Sovereign DC blueprints (3DS OUTSCALE, OVHcloud, Exoscale), Purdue IT/OT zones, and HSM-7 zeroization flows directly to ArchiMate 3.2 XML, SVG, or animated GIF89a.',
       },
     ],
     metrics: [

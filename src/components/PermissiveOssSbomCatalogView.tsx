@@ -306,7 +306,7 @@ interface VulnerableSbomComponent {
   version: string;
   license: string;
   assetName: string;
-  domain: 'Thales HSM' | 'Commercial NGFW' | 'OT / ICS' | 'BSD & Linux Edge' | 'EDR Sensors';
+  domain: 'Open-Source HSM' | 'Commercial NGFW' | 'OT / ICS' | 'BSD & Linux Edge' | 'EDR Sensors';
   severity: 'critical' | 'high' | 'medium';
   cvesOnAsset: number;
   targetFirmware: string;
@@ -347,7 +347,7 @@ export const PermissiveOssSbomCatalogView: React.FC<PermissiveOssSbomCatalogView
     ): VulnerableSbomComponent['domain'] => {
       if (assetKind === 'EDR_SENSOR') return 'EDR Sensors';
       const p = platform.toLowerCase();
-      if (p.includes('thales') || p.includes('luna')) return 'Thales HSM';
+      if (p.includes('thales') || p.includes('luna')) return 'Open-Source HSM';
       if (p.includes('moxa') || p.includes('tofino') || p.includes('hirschmann')) return 'OT / ICS';
       if (p.includes('openbsd') || p.includes('freebsd') || p.includes('linux')) {
         return 'BSD & Linux Edge';
@@ -360,7 +360,7 @@ export const PermissiveOssSbomCatalogView: React.FC<PermissiveOssSbomCatalogView
       VulnerableSbomComponent['domain'],
       { domain: string; hardened: number; vulnerable: number }
     > = {
-      'Thales HSM': { domain: 'Thales HSM', hardened: 0, vulnerable: 0 },
+      'Open-Source HSM': { domain: 'Open-Source HSM', hardened: 0, vulnerable: 0 },
       'Commercial NGFW': { domain: 'NGFW Fleet', hardened: 0, vulnerable: 0 },
       'OT / ICS': { domain: 'OT / ICS', hardened: 0, vulnerable: 0 },
       'BSD & Linux Edge': { domain: 'BSD / Linux', hardened: 0, vulnerable: 0 },
@@ -489,7 +489,7 @@ export const PermissiveOssSbomCatalogView: React.FC<PermissiveOssSbomCatalogView
         { label: 'Clean SBOM Components', pct: cleanComponentPct, weight: '40%' },
         { label: 'OEM Firmware SHA-256 Integrity', pct: hashIntegrityPct, weight: '25%' },
         { label: 'Permissive License Clearance', pct: permissiveClearancePct, weight: '20%' },
-        { label: 'PQC & Thales Luna HSM Readiness', pct: pqcHsmReadinessPct, weight: '15%' },
+        { label: 'PQC & Open-Source HSM (Nitrokey NetHSM / CrypTech) Readiness', pct: pqcHsmReadinessPct, weight: '15%' },
       ],
       domainChartData: Object.values(domainTotals),
       vulnerableComponents,
@@ -902,7 +902,7 @@ export const PermissiveOssSbomCatalogView: React.FC<PermissiveOssSbomCatalogView
                   Vulnerable vs. Hardened Software Components Across Fleet
                 </div>
                 <div className="text-[11px] text-slate-400">
-                  Includes Thales Luna HSM 7, NGFW appliances, OT gateways, BSD/Linux &amp; EDR nodes
+                  Includes Open-Source HSM (Nitrokey NetHSM / CrypTech), NGFW appliances, OT gateways, BSD/Linux &amp; EDR nodes
                 </div>
               </div>
               <div className="flex items-center gap-3 font-mono text-[11px] tabular-nums">

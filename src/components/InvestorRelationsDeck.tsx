@@ -127,7 +127,7 @@ const TRACTION_ROADMAP: RoadmapMilestone[] = [
     title: 'FIPS 140-3 L3 HSM Custody & Dual-Region Compliance Audits',
     capitalSharePct: 25,
     deliverables: [
-      'PKCS#11 v3.0 validation on Thales Luna 7, Utimaco SecurityServer Se & AWS CloudHSM v3',
+      'PKCS#11 v3.0 validation on Open-Source HSM (Nitrokey NetHSM / CrypTech) 7, Utimaco SecurityServer Se & AWS CloudHSM v3',
       'DORA Art. 26 TLPT evidence package, ANSSI Phase 2 dossier & CERT-In 6h automated exporter',
       'Convert first 3–5 design-partner labs into paid annual Sovereign Enterprise contracts',
     ],

@@ -1123,7 +1123,7 @@ export const AiAgentSoarCenter: React.FC<AiAgentSoarCenterProps> = ({
                       Automated Incident Response Playbooks (Multi-Firewall, PAM, Cloud &amp; Sovereign Custody)
                     </h2>
                     <p className="text-xs text-slate-400">
-                      Each playbook orchestrates OpenBSD PF, FreeBSD IPFW, Linux eBPF/nftables, NSX-T, Illumio, CyberArk/WALLIX, Thales Luna HSM, and EDR sensors
+                      Each playbook orchestrates OpenBSD PF, FreeBSD IPFW, Linux eBPF/nftables, NSX-T, Illumio, CyberArk/WALLIX, Open-Source HSM (Nitrokey NetHSM / CrypTech), and EDR sensors
                     </p>
                   </div>
                   <div className="flex items-center gap-2.5 shrink-0">

@@ -56,10 +56,10 @@ const VIDEO_CHAPTERS: VideoChapter[] = [
     index: '02',
     startSec: 4,
     endSec: 8,
-    title: 'Multi-OS SOC, RBAC/ABAC & PAM',
-    captionHeadline: 'Autonomous Containment, Zero-Standing PAM & Real-Time RBAC/ABAC Audits',
+    title: 'Firewall Dry-Run, RBAC/ABAC & PAM',
+    captionHeadline: 'Pre-Flight Policy Simulation, Four-Eyes PAM & Escalation Isolation',
     captionBody:
-      'One command plane unifies 15,000+ OpenBSD PF, Linux eBPF, and NSX-T firewalls with privilege-tier RBAC/ABAC governance, four-eyes JIT PAM bastions, and live adversary emulation.',
+      'One command plane unifies 15,000+ OpenBSD PF, Linux eBPF, and NSX-T firewalls with single-packet and 5-payload dry-run policy validation before commit, privilege-tier RBAC/ABAC switching, and WALLIX/CyberArk JIT bastions.',
     metricLabel: 'Median Containment SLA',
     metricValue: '< 1.2s Kernel Block',
   },
@@ -68,10 +68,10 @@ const VIDEO_CHAPTERS: VideoChapter[] = [
     index: '03',
     startSec: 8,
     endSec: 12,
-    title: 'Thales HSM-7, ML-DSA-65 & Zeroization',
-    captionHeadline: 'FIPS 140-3 Level 3 Hardware Root of Trust with Proof Inspector',
+    title: 'Open-Source HSM (NetHSM / CrypTech), ML-DSA-65 & JSON Proof',
+    captionHeadline: 'FIPS 140-3 Level 3 Live Telemetry & Verified JSON Provenance Export',
     captionBody:
-      'Four-node EU sovereign Thales Luna HSM 7 cluster with live pulsing health rings, 4-tier NIST FIPS 204 ML-DSA-65 signing chains, and sub-15ms NIST SP 800-88 partition zeroization proofs.',
+      'Four-node EU sovereign Open-Source HSM (Nitrokey NetHSM / CrypTech) cluster with live health fluctuation tickers, 4-tier NIST FIPS 204 ML-DSA-65 cert chains, NIST SP 800-88 partition zeroization logs, and SHA-256 verified JSON artifact export.',
     metricLabel: 'Zeroization Residual Entropy',
     metricValue: '0.000 bits · 11.4ms',
   },
@@ -92,12 +92,12 @@ const VIDEO_CHAPTERS: VideoChapter[] = [
     index: '05',
     startSec: 16,
     endSec: 20,
-    title: 'Post-Quantum & Verified Flows',
-    captionHeadline: 'ML-KEM-1024 PQC, ETSI QKD 014 & Verified Matrix of Flows',
+    title: 'Post-Quantum & 13-Flow Matrix',
+    captionHeadline: 'ML-KEM-1024 PQC, ETSI QKD 014 & 13-Flow Verified Security Matrix',
     captionBody:
-      'Every North-South, East-West, Control Plane, and Optical flow is continuously audited against NIS2, DORA, ANSSI RéCyF, LPM, ISO 27001, PCI-DSS v4.0.1, and IEC 62443.',
-    metricLabel: 'PQC Handshake Overhead',
-    metricValue: '< 0.4ms AVX-512',
+      'All 13 architectural flows—including HSM-7 PKCS#11 HA, Pre-Flight Dry-Run Sandbox, RBAC/ABAC/PAM PDP, and EU Sovereign DC interconnects—are audited continuously against 7 European and ISO frameworks.',
+    metricLabel: 'Verified Architectural Flows',
+    metricValue: '13 Flows · 7 Frameworks',
   },
   {
     id: 'investor',
@@ -119,7 +119,7 @@ const REEL_CHAPTERS = [
     index: '01',
     startSec: 0,
     endSec: 4,
-    title: 'Thales HSM-7 Pulsing Health Rings',
+    title: 'Open-Source HSM (NetHSM / CrypTech) Pulsing Health Rings',
     subtitle: '4-Node EU HA Cluster · NTLS mTLS Quorum · 1.4ms PKCS#11 v3.0 Wrap',
     accent: '#10b981',
   },
@@ -161,7 +161,7 @@ const INVESTOR_PILLARS = [
   },
   {
     metric: 'FIPS 140-3 L3',
-    label: 'Thales HSM-7 & ML-DSA-65 Moat',
+    label: 'Open-Source HSM (NetHSM / CrypTech) & ML-DSA-65 Moat',
     detail:
       'Hardware root of trust with non-extractable PQC keys, verified ML-DSA-65 signing chains, and sub-15ms partition zeroization proofs built into the control plane.',
   },
@@ -234,7 +234,7 @@ function drawLiveProductReelFrame(
   ctx.textAlign = 'left';
 
   if (phaseIdx === 0) {
-    // Scene 1: 4-Node Thales HSM-7 Cluster with Pulsing Health Rings & Orbital Sweeps
+    // Scene 1: 4-Node Open-Source HSM (NetHSM / CrypTech) Cluster with Pulsing Health Rings & Orbital Sweeps
     const nodes = [
       { id: 'HSM7-PAR-01', dc: 'OUTSCALE Paris PAR-2', score: '99%', color: '#10b981', state: 'HA SYNCED' },
       { id: 'HSM7-FRA-02', dc: 'Equinix FR5 Frankfurt', score: '98%', color: '#10b981', state: 'HA SYNCED' },
@@ -318,7 +318,7 @@ function drawLiveProductReelFrame(
     const tiers = [
       { title: 'TIER 1 · OFFLINE SOVEREIGN ROOT CA', alg: 'ML-DSA-87 · OID 2.16.840.1.101.3.4.3.19', meta: 'Air-Gapped EU Vault · 20-Year Root' },
       { title: 'TIER 2 · SECNUMCLOUD ISSUING CA', alg: 'ML-DSA-65 · OID 2.16.840.1.101.3.4.3.18', meta: 'OCSP Stapled · ANSSI / BSI Cross-Signed' },
-      { title: 'TIER 3 · THALES LUNA HSM 7 PARTITION EK', alg: 'CKA_EXTRACTABLE = FALSE · FIPS 140-3 L3', meta: 'Hardware Endorsement Attestation Verified' },
+      { title: 'TIER 3 · OPEN-SOURCE HSM (NETHSM / CRYPTECH) PARTITION EK', alg: 'CKA_EXTRACTABLE = FALSE · FIPS 140-3 L3', meta: 'Hardware Endorsement Attestation Verified' },
       { title: 'TIER 4 · ACTIVE ML-DSA-65 LEAF SIGNER', alg: '3,309B Lattice Signature · SHA-256 Chain Digest', meta: 'Signs Firewall Bundles & WORM Audit Logs' },
     ];
     const verifiedSteps = Math.min(4, Math.floor(localT * 4.5) + 1);
@@ -413,7 +413,7 @@ function drawLiveProductReelFrame(
     ctx.fillText(`RESIDUAL ENTROPY: ${residual}`, 96, 376);
     ctx.fillStyle = '#cbd5e1';
     ctx.font = '13px monospace';
-    ctx.fillText('Purge Duration: 11.4ms  |  Witness: 3-of-5 Luna PED  |  SHA-256 WORM Proof Sealed', 96, 402);
+    ctx.fillText('Purge Duration: 11.4ms  |  Witness: 3-of-5 Shamir M-of-N Quorum  |  SHA-256 WORM Proof Sealed', 96, 402);
   } else {
     // Scene 4: TOGAF 10 ADM Wheel + EU Sovereign Data Centers
     const cx = 230;
@@ -735,7 +735,7 @@ export const LandingInvestorVideoSection: React.FC<LandingInvestorVideoSectionPr
             Watch the Sovereign Defense Briefing &amp; Live HSM-7 / TOGAF 10 Product Video
           </h2>
           <p className="text-sm text-slate-400 leading-relaxed">
-            Switch between the 6-chapter executive briefing film and our real-time 60fps technical video reel demonstrating Thales HSM-7 pulsing health rings, ML-DSA-65 chain proofs, FIPS 140-3 partition zeroization, and TOGAF 10 EU Sovereign architecture.
+            Switch between the 6-chapter executive briefing film and our real-time 60fps technical video reel demonstrating Open-Source HSM (NetHSM / CrypTech) pulsing health rings, ML-DSA-65 chain proofs, FIPS 140-3 partition zeroization, and TOGAF 10 EU Sovereign architecture.
           </p>
         </div>
 
@@ -941,7 +941,7 @@ export const LandingInvestorVideoSection: React.FC<LandingInvestorVideoSectionPr
                   height={540}
                   onClick={() => setReelPlaying((p) => !p)}
                   className="w-full h-full object-contain cursor-pointer block"
-                  aria-label="Live interactive technical product video reel of Thales HSM-7 pulsing health rings, ML-DSA-65 chain, zeroization sweep, and TOGAF 10 architecture"
+                  aria-label="Live interactive technical product video reel of Open-Source HSM (NetHSM / CrypTech) pulsing health rings, ML-DSA-65 chain, zeroization sweep, and TOGAF 10 architecture"
                 />
               </div>
 
@@ -1082,7 +1082,7 @@ export const LandingInvestorVideoSection: React.FC<LandingInvestorVideoSectionPr
                   onClick={onOpenHsmConsole}
                   className="w-full px-3.5 py-2 rounded-lg bg-slate-950 hover:bg-slate-800 border border-emerald-500/40 text-emerald-200 hover:text-emerald-100 flex items-center justify-between transition-colors cursor-pointer"
                 >
-                  <span>Inspect Thales HSM-7 &amp; ML-DSA-65 Proofs</span>
+                  <span>Inspect Open-Source HSM (NetHSM / CrypTech) &amp; ML-DSA-65 Proofs</span>
                   <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                 </button>
               )}

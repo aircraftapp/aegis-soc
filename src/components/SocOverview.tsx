@@ -51,6 +51,8 @@ import { SocChronologicalThreatTimelineChart } from './SocChronologicalThreatTim
 import { SocMonthlyExecutiveSummaryPanel } from './SocMonthlyExecutiveSummaryPanel';
 import { SovereignGraphicsCommandSuite } from './SovereignGraphicsCommandSuite';
 import { VimanaSovereignSuitePanel } from './VimanaSovereignSuitePanel';
+import { PqcHybridKemFleetCard } from './PqcHybridKemFleetCard';
+import { VxlanGeneveArchitectureGraphicsCard } from './VxlanGeneveArchitectureGraphicsCard';
 import { useI18n } from '../i18n/translations';
 
 interface SocOverviewProps {
@@ -326,7 +328,7 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
                   onClick={() => onInjectScenario('scenario-luna-hsm-fault')}
                   className="px-3 py-1.5 text-xs font-medium bg-slate-850 hover:bg-slate-800 text-rose-200 border border-rose-500/45 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
                 >
-                  Thales Luna HSM 7 Tamper
+                  Open-Source HSM (Nitrokey NetHSM / CrypTech) Tamper
                 </button>
               </div>
             </div>
@@ -364,6 +366,20 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
               </button>
               <button
                 type="button"
+                onClick={() => onNavigateTab('banking_ops')}
+                className="text-cyan-100 hover:text-white bg-cyan-950/70 hover:bg-cyan-900/70 px-2.5 py-1.5 rounded-lg border border-cyan-500/60 text-xs transition-colors font-semibold whitespace-nowrap cursor-pointer"
+              >
+                Central Bank &amp; Banking SOC
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigateTab('grc_eu_nasscom')}
+                className="text-emerald-100 hover:text-white bg-emerald-950/60 hover:bg-emerald-900/70 px-2.5 py-1.5 rounded-lg border border-emerald-500/60 text-xs transition-colors font-semibold whitespace-nowrap cursor-pointer"
+              >
+                GRC · EU &amp; NASSCOM
+              </button>
+              <button
+                type="button"
                 onClick={() => onNavigateTab('nis2_recyf')}
                 className="text-slate-100 hover:text-emerald-200 bg-slate-850 hover:bg-slate-800 px-2.5 py-1.5 rounded-lg border border-slate-700 text-xs transition-colors font-medium whitespace-nowrap cursor-pointer"
               >
@@ -393,6 +409,20 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
                 className="text-slate-100 hover:text-cyan-200 bg-slate-850 hover:bg-slate-800 px-2.5 py-1.5 rounded-lg border border-slate-700 text-xs transition-colors font-medium whitespace-nowrap cursor-pointer"
               >
                 SIEM Hub
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigateTab('vpn_pqc')}
+                className="text-cyan-200 hover:text-cyan-100 bg-cyan-950/60 hover:bg-cyan-900/60 px-2.5 py-1.5 rounded-lg border border-cyan-500/50 text-xs transition-colors font-semibold whitespace-nowrap cursor-pointer"
+              >
+                OSS VPN &amp; PQC Tunnels
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigateTab('pqc_tunnel_monitor')}
+                className="text-emerald-200 hover:text-emerald-100 bg-emerald-950/60 hover:bg-emerald-900/60 px-2.5 py-1.5 rounded-lg border border-emerald-500/50 text-xs transition-colors font-semibold whitespace-nowrap cursor-pointer"
+              >
+                PQC Tunnel Monitor
               </button>
             </div>
             <button
@@ -446,6 +476,16 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
 
       {/* Real-Time PostgreSQL Forensic Database Health (Ingestion Rate · Storage · Query Latency) */}
       <ForensicDatabaseHealthPanel compact />
+
+      {/* Dedicated PQC Hybrid KEM (ML-KEM-768 / ML-KEM-1024) VPN & Tunneling Fleet Card */}
+      <PqcHybridKemFleetCard
+        onOpenVpnPqcConsole={() => onNavigateTab('vpn_pqc')}
+      />
+
+      {/* VXLAN (RFC 7348) & GENEVE (RFC 8926) Overlay Architecture Graphics */}
+      <VxlanGeneveArchitectureGraphicsCard
+        onOpenDeepRfcView={onOpenVxlanGeneveRfc}
+      />
 
       {/* KPI Numerical Strip (High-Contrast Tabular Figures & Clear Hierarchy) */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
@@ -811,7 +851,7 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
         firewalls={firewalls}
       />
 
-      {/* Active Threat Feed: Real-Time IOCs (IPv4, Domains, SHA-256, Thales Luna HSM) + MITRE & SOAR Details Modal */}
+      {/* Active Threat Feed: Real-Time IOCs (IPv4, Domains, SHA-256, Open-Source HSM (Nitrokey NetHSM / CrypTech)) + MITRE & SOAR Details Modal */}
       <SocActiveThreatFeedPanel
         telemetryEvents={telemetryEvents}
         playbooks={playbooks}

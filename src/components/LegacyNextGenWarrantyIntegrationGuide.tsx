@@ -125,9 +125,9 @@ const INTEGRATION_ENTRIES: TechnologyIntegrationEntry[] = [
   },
   {
     id: 'thales-luna-hsm7',
-    platform: 'Thales Luna Network HSM 7 Cluster',
+    platform: 'Open-Source HSM (Nitrokey NetHSM / CrypTech) Cluster',
     era: 'LEGACY_UNDER_WARRANTY',
-    warrantyScope: 'Thales FIPS 140-3 Level 3 Tamper Seal',
+    warrantyScope: 'Open-Source HSM (Nitrokey NetHSM) FIPS 140-3 Level 3 Tamper Seal',
     warrantySafeIngestion: 'Read-Only NTLS/REST audit log export & SNMPv3 AuthPriv health traps',
     approvedControlPlane: 'Dual-custody PED / 2-of-3 Quorum crypto policy enforcement',
     prohibitedActions: 'Breaking physical tamper seal, altering OS, or exporting raw private keys',

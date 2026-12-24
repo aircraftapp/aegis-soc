@@ -47,7 +47,7 @@ const DEFAULT_WATCHLIST: WatchlistComponent[] = [
   { id: 'w-cisco', label: 'Cisco ASA FTD', category: 'INFRASTRUCTURE', defaultEnabled: true },
   { id: 'w-openbsd', label: 'OpenBSD PF OpenSSH', category: 'INFRASTRUCTURE', defaultEnabled: true },
   { id: 'w-siemens', label: 'Siemens SCALANCE ECDIS', category: 'OT_MARITIME', defaultEnabled: true },
-  { id: 'w-thales', label: 'Thales Luna HSM', category: 'INFRASTRUCTURE', defaultEnabled: false },
+  { id: 'w-thales', label: 'Open-Source HSM (Nitrokey NetHSM / CrypTech)', category: 'INFRASTRUCTURE', defaultEnabled: false },
   { id: 'w-satcom', label: 'Maritime VSAT SATCOM GCF SCF', category: 'OT_MARITIME', defaultEnabled: false },
   { id: 'w-creds', label: 'Enterprise VPN SSO infostealer credentials', category: 'CREDENTIAL_DOMAIN', defaultEnabled: true },
 ];

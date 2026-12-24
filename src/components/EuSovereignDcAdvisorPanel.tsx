@@ -57,7 +57,7 @@ const EU_SOVEREIGN_PROVIDERS: EuSovereignProvider[] = [
     isColocationCage: false,
     missions: ['AIRGAP_DEFENSE', 'DORA_FINANCIAL', 'SOVEREIGN_AI'],
     datacenterLocations: 'Paris (eu-west-2), Cloudgouv-eu-west-1, Dedicated Customer DCs',
-    hsmIntegration: 'Customer-owned Thales Luna HSM-7 / HYOK via PKCS#11 v3.0 & Dedicated KMS',
+    hsmIntegration: 'Customer-owned Open-Source HSM (Nitrokey NetHSM / CrypTech) / HYOK via PKCS#11 v3.0 & Dedicated KMS',
     keyStrength:
       'First IaaS qualified SecNumCloud 3.2; full TINA OS appliance stack deployable inside customer-owned defense or OIV data centers.',
     iacCompatibility: 'AWS EC2/S3-compatible APIs (OOS), Terraform Provider, OpenShift/K8s',
@@ -95,7 +95,7 @@ const EU_SOVEREIGN_PROVIDERS: EuSovereignProvider[] = [
     isColocationCage: false,
     missions: ['DORA_FINANCIAL'],
     datacenterLocations: 'Paris (Equinix / Data4 Sovereign Suites), Lyon, Marseille',
-    hsmIntegration: 'Thales Luna HSM & SecNumCloud-isolated dedicated KMS partitions',
+    hsmIntegration: 'Open-Source HSM (Nitrokey NetHSM / CrypTech) & SecNumCloud-isolated dedicated KMS partitions',
     keyStrength:
       'Independent French sovereign IaaS/PaaS tailored for regulated finance, ministries, and enterprise VMware/OpenShift migrations.',
     iacCompatibility: 'Terraform, OpenShift, VMware Sovereign Cloud, Ansible',
@@ -133,7 +133,7 @@ const EU_SOVEREIGN_PROVIDERS: EuSovereignProvider[] = [
     isColocationCage: false,
     missions: ['DORA_FINANCIAL', 'SOVEREIGN_AI'],
     datacenterLocations: 'St. Leon-Rot (DE), Ostfildern (DE), Austria (AT) Sovereign Sites',
-    hsmIntegration: 'Utimaco / Thales German-jurisdiction HSM partitions + PKCS#11',
+    hsmIntegration: 'Utimaco / Open-Source HSM (Nitrokey NetHSM) German-jurisdiction HSM partitions + PKCS#11',
     keyStrength:
       'Battle-tested German enterprise cloud built by Europe’s largest retailer (Lidl/Kaufland) with zero non-EU shareholding.',
     iacCompatibility: 'OpenStack, SKE (Kubernetes), Terraform, S3 Object Storage, Aleph Alpha AI',
@@ -161,19 +161,19 @@ const EU_SOVEREIGN_PROVIDERS: EuSovereignProvider[] = [
   },
   {
     id: 's3ns-thales',
-    name: 'S3NS (Thales + Google Cloud)',
-    parentGroup: 'Thales SA Majority-Controlled JV (France)',
+    name: 'S3NS (Open-Source HSM (Nitrokey NetHSM) + Google Cloud)',
+    parentGroup: 'Open-Source HSM (Nitrokey NetHSM) SA Majority-Controlled JV (France)',
     hqCountry: 'France (EU)',
-    onPremModel: 'PREMI3NS SecNumCloud Trusted-Shield Regions operated solely by Thales',
+    onPremModel: 'PREMI3NS SecNumCloud Trusted-Shield Regions operated solely by Open-Source HSM (Nitrokey NetHSM)',
     certifications: ['ANSSI SecNumCloud 3.2 (PREMI3NS)', 'ISO 27001', 'DORA Ready'],
     cloudActImmunity: 'TRUSTED_SHIELD',
     airGapReady: false,
     isColocationCage: false,
     missions: ['HYBRID_HYPERSCALER', 'DORA_FINANCIAL'],
     datacenterLocations: '3 Dedicated French Data Centers (Paris Region)',
-    hsmIntegration: 'Thales CipherTrust & Luna HSM External Key Manager (EKM) in France',
+    hsmIntegration: 'Open-Source KMS (OpenBao / Vault + SoftHSMv2) & Open-Source HSM (NetHSM / SoftHSMv2) External Key Manager (EKM) in France',
     keyStrength:
-      'Combines Google Cloud engineering with French legal/operational ring-fencing and Thales-controlled external encryption keys.',
+      'Combines Google Cloud engineering with French legal/operational ring-fencing and Customer-controlled Open-Source HSM external encryption keys.',
     iacCompatibility: 'GKE, BigQuery, Cloud SQL, Terraform Google Provider',
     recommendedFor:
       'Enterprises standardizing on Google Cloud / Firebase tooling that require French SecNumCloud operational sovereignty.',
@@ -202,14 +202,14 @@ const EU_SOVEREIGN_PROVIDERS: EuSovereignProvider[] = [
     name: 'Data4 / Maincubes / Interxion Sovereign Cages',
     parentGroup: 'EU Sovereign Colocation Facilities (FR / DE / NL / LU)',
     hqCountry: 'France · Germany · Netherlands',
-    onPremModel: 'Customer-Owned Hardware Cages (OpenBSD Firewalls, Thales HSM-7, Air-Gap K8s)',
+    onPremModel: 'Customer-Owned Hardware Cages (OpenBSD Firewalls, Open-Source HSM (NetHSM / CrypTech), Air-Gap K8s)',
     certifications: ['EN 50600 Class 3/4', 'BSI C5', 'ISO 27001', 'Tier III/IV', 'HDS'],
     cloudActImmunity: 'ABSOLUTE',
     airGapReady: true,
     isColocationCage: true,
     missions: ['AIRGAP_DEFENSE', 'DORA_FINANCIAL', 'SOVEREIGN_AI'],
     datacenterLocations: 'Paris Marcoussis (Data4), Frankfurt FRA01 (Maincubes), Marseille/AMS',
-    hsmIntegration: 'Physical Customer-Owned Thales Luna HSM-7 / Utimaco Appliances (Direct Fiber)',
+    hsmIntegration: 'Physical Customer-Owned Open-Source HSM (Nitrokey NetHSM / CrypTech) / Utimaco Appliances (Direct Fiber)',
     keyStrength:
       'Maximum physical sovereignty: zero shared hypervisor, biometric mantrap cages, and direct dark-fiber optical diodes.',
     iacCompatibility: 'Bare-Metal OpenBSD/FreeBSD/Linux, Harvester/Proxmox, Ceph, Bare-Metal K8s',
@@ -254,15 +254,15 @@ resource "outscale_net" "aegiscore_enclave" {
     title: '2. Sovereign Cryptographic Control (HYOK + FIPS 140-3 L3 HSM-7)',
     regulatoryMap: 'FIPS 140-3 L3 · PKCS#11 v3.0 · NIST FIPS 203/204/205',
     summary:
-      'Keep root keys strictly inside customer-controlled Thales Luna HSM-7 or Utimaco appliances with CKA_EXTRACTABLE=FALSE and 3-of-5 PED quorum custody.',
+      'Keep root keys strictly inside customer-controlled Open-Source HSM (Nitrokey NetHSM / CrypTech) or Utimaco appliances with CKA_EXTRACTABLE=FALSE and 3-of-5 Shamir Quorum quorum custody.',
     checklist: [
       'Enforce Hold-Your-Own-Key (HYOK) so cloud hypervisors never hold plaintext DEKs or TLS private keys',
       'Enable Hybrid Post-Quantum TLS 1.3 (X25519MLKEM768) and ML-DSA-65 signed WORM audit receipts',
       'Automate 90-day PKCS#11 C_GenerateKeyPair rotation ceremonies mirrored to immutable audit storage',
     ],
-    snippetLabel: 'pkcs11-luna-hsm7.cnf',
+    snippetLabel: 'pkcs11-nethsm-softhsm2.cnf',
     snippet: `[pkcs11_sect]
-module = /usr/safenet/lunaclient/lib/libCryptoki2_64.so
+module = /usr/lib/x86_64-linux-gnu/softhsm/libsofthsm2.so
 pkcs11-module-token-label = AEGIS_PQC_ROOT_PAR01
 # Enforce FIPS 140-3 L3 non-extractable hardware seal:
 # CKA_SENSITIVE=TRUE | CKA_EXTRACTABLE=FALSE | PED_QUORUM=3-of-5`,
@@ -691,7 +691,7 @@ export const EuSovereignDcAdvisorPanel: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/80 text-[11px] font-mono text-slate-400">
           <span className="inline-flex items-center gap-1.5">
             <KeyRound className="w-3.5 h-3.5 text-cyan-400" />
-            <span>HYOK Root Custody: Thales Luna HSM-7 / Utimaco</span>
+            <span>HYOK Root Custody: Open-Source HSM (Nitrokey NetHSM / CrypTech) / Utimaco</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
             <HardDrive className="w-3.5 h-3.5 text-emerald-400" />

@@ -63,6 +63,8 @@ export interface TranslationDictionary {
       rbac_abac: string;
       file_gateway: string;
       pqc_readiness: string;
+      vpn_pqc: string;
+      pqc_tunnel_monitor: string;
       firewalls: string;
       multi_os_lab: string;
       edr: string;
@@ -75,6 +77,8 @@ export interface TranslationDictionary {
       red_team: string;
       sandbox: string;
       training: string;
+      grc_eu_nasscom: string;
+      banking_ops: string;
       dora_compliance: string;
       nis2_recyf: string;
       security_policy_ops: string;
@@ -533,6 +537,8 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         rbac_abac: 'RBAC & ABAC Policy',
         file_gateway: 'OT/IT PQC Gateway',
         pqc_readiness: 'PQC Readiness (SP 800-227)',
+        vpn_pqc: 'OSS VPN & PQC Tunnels',
+        pqc_tunnel_monitor: 'PQC Tunnel Monitor',
         firewalls: 'Multi-OS Firewalls',
         multi_os_lab: 'Multi-OS Kernel Lab',
         edr: 'EDR / XDR Sensors',
@@ -545,6 +551,8 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         red_team: 'Red Team Ops',
         sandbox: 'Virtual Sandbox',
         training: 'Model Training',
+        grc_eu_nasscom: 'GRC · EU & NASSCOM Hub',
+        banking_ops: 'Central Bank & Banking SOC',
         dora_compliance: 'DORA CISO Dashboard',
         nis2_recyf: 'NIS2 & RéCyF SI Hub',
         security_policy_ops: 'Security Policy, Controls & MCO',
@@ -600,15 +608,15 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
       },
     },
     hero: {
-      kicker: 'Sovereign Defense Architecture · LPM OIV & SecNumCloud 3.2 · NIST FIPS 203/204 & ETSI QKD 014',
-      headline: 'Military-Grade Cyber Defense for Sovereign & Critical Infrastructure',
+      kicker: 'SecNumCloud 3.2 · NIST FIPS 203/204 · NIS2 & DORA Sovereign Control Plane',
+      headline: 'Deterministic Cyber Defense for Sovereign & Critical Infrastructure',
       subheadline:
-        'AegisCore delivers hardened command-and-control security for defense enclaves, sovereign datacenters, subsea fiber corridors, energy grids, and regulated operators. Unify multi-OS firewalls, ZTNA micro-segmentation, TPM 2.0 rack hardware & bulk OOB firmware audits, ETSI GS QKD 014 optical key links, and post-quantum encrypted trunks in one European control plane.',
-      primaryCta: 'Open Live Command Console',
-      secondaryCta: 'Read White Papers & Glossary',
-      imageCaptionTitle: 'Sovereign Command Plane · Zero-Trust Across All 4 Infrastructure Domains',
+        'Unify 15,000+ multi-OS firewalls with pre-flight dry-run policy simulation, Open-Source HSM (Nitrokey NetHSM / CrypTech) ML-DSA-65 cryptographic provenance, four-eyes RBAC/ABAC/PAM governance, and a 13-flow verified compliance matrix—inside one European command console.',
+      primaryCta: 'Launch Live Console',
+      secondaryCta: 'Open 10-Slide Board Deck',
+      imageCaptionTitle: 'Sovereign Command Plane · Pre-Flight Dry-Run & Hardware Root of Trust',
       imageCaptionBody:
-        'Enterprise IT Campus, Liquid-Cooled Spine-Leaf Datacenters (PUE 1.14), Industrial DMZ, and Purdue L0–L3 OT/ICS cells.',
+        'Validate multi-OS firewall rules before commit, audit Open-Source HSM (NetHSM / CrypTech) ML-DSA-65 chains, and enforce IT/DMZ/OT Purdue microsegmentation.',
     },
     sections: {
       microsegKicker: '4-Domain Zero-Trust Microsegmentation',
@@ -1003,6 +1011,8 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         rbac_abac: 'Gouvernance RBAC & ABAC',
         file_gateway: 'Passerelle PQC OT/IT',
         pqc_readiness: 'Maturité PQC (SP 800-227)',
+        vpn_pqc: 'VPN Open-Source & PQC',
+        pqc_tunnel_monitor: 'Moniteur Tunnels PQC',
         firewalls: 'Pare-feux Multi-OS',
         multi_os_lab: 'Labo Noyaux Multi-OS',
         edr: 'Sondes EDR / XDR',
@@ -1015,6 +1025,8 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         red_team: 'Opérations Red Team',
         sandbox: 'Bac à Sable',
         training: 'Entraînement IA',
+        grc_eu_nasscom: 'GRC · Gouvernance UE & NASSCOM',
+        banking_ops: 'SOC Banques Centrales & Banques',
         dora_compliance: 'Tableau CISO DORA',
         nis2_recyf: 'NIS2, RéCyF & Audit SI',
         security_policy_ops: 'PSSI, Contrôles N1, MCO & Audits',
@@ -1070,15 +1082,15 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
       },
     },
     hero: {
-      kicker: 'Architecture Défense Souveraine · LPM OIV & SecNumCloud 3.2 · NIST FIPS 203/204 & ETSI QKD 014',
-      headline: 'Cyberdéfense de Grade Militaire pour Infrastructures Souveraines et Critiques',
+      kicker: 'SecNumCloud 3.2 · NIST FIPS 203/204 · Plan de Commande Souverain NIS2 & DORA',
+      headline: 'Cyberdéfense Déterministe pour Infrastructures Souveraines et Critiques',
       subheadline:
-        'AegisCore délivre un plan de commandement durci pour les enclaves de défense, datacenters souverains, câbles sous-marins, réseaux énergétiques et opérateurs régulés. Unifiez pare-feux multi-OS, microsegmentation ZTNA, audit matériel TPM 2.0 et firmware OOB en masse, liens optiques ETSI GS QKD 014 et liens post-quantiques.',
+        'Unifiez 15 000+ pare-feux multi-OS avec simulation dry-run avant mise en production, provenance cryptographique Open-Source HSM (Nitrokey NetHSM / CrypTech) ML-DSA-65, gouvernance RBAC/ABAC/PAM à quatre yeux et matrice vérifiée de 13 flux dans une seule console européenne.',
       primaryCta: 'Ouvrir la Console SOC',
-      secondaryCta: 'Livres Blancs & Glossaire',
-      imageCaptionTitle: 'Plan de Commande Souverain · Zero-Trust sur 4 Domaines',
+      secondaryCta: 'Présentation Direction (10 Slides)',
+      imageCaptionTitle: 'Plan de Commande Souverain · Simulation Dry-Run & Racine Matérielle HSM-7',
       imageCaptionBody:
-        'Campus IT, Datacenters Spine-Leaf refroidis par liquide (PUE 1,14), DMZ Industrielle et cellules OT/ICS Purdue L0–L3.',
+        'Validez chaque règle pare-feu avant déploiement, auditez les chaînes ML-DSA-65 et isolez vos zones IT, DMZ et OT Purdue.',
     },
     sections: {
       microsegKicker: 'Microsegmentation Zero-Trust sur 4 Domaines',
@@ -1473,6 +1485,8 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         rbac_abac: 'RBAC & ABAC Steuerung',
         file_gateway: 'OT/IT-PQC-Gateway',
         pqc_readiness: 'PQC-Reifegrad (SP 800-227)',
+        vpn_pqc: 'OSS VPN & PQC-Tunnel',
+        pqc_tunnel_monitor: 'PQC-Tunnel-Monitor',
         firewalls: 'Multi-OS-Firewalls',
         multi_os_lab: 'Multi-OS-Kernel-Labor',
         edr: 'EDR / XDR-Sensoren',
@@ -1485,6 +1499,8 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         red_team: 'Red-Team-Ops',
         sandbox: 'Virtuelle Sandbox',
         training: 'Modelltraining',
+        grc_eu_nasscom: 'GRC · EU & NASSCOM Hub',
+        banking_ops: 'Zentralbanken & Banken SOC',
         dora_compliance: 'DORA CISO-Dashboard',
         nis2_recyf: 'NIS2 & RéCyF SI-Hub',
         security_policy_ops: 'Richtlinie, Stufe-1 & Betrieb',
@@ -1943,6 +1959,8 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         rbac_abac: 'Política RBAC y ABAC',
         file_gateway: 'Pasarela PQC OT/IT',
         pqc_readiness: 'Preparación PQC (SP 800-227)',
+        vpn_pqc: 'VPN Open-Source y PQC',
+        pqc_tunnel_monitor: 'Monitor Túneles PQC',
         firewalls: 'Firewalls Multi-OS',
         multi_os_lab: 'Lab Kernel Multi-OS',
         edr: 'Sensores EDR / XDR',
@@ -1955,6 +1973,8 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         red_team: 'Operaciones Red Team',
         sandbox: 'Sandbox Virtual',
         training: 'Entrenamiento IA',
+        grc_eu_nasscom: 'GRC · Gobernanza UE y NASSCOM',
+        banking_ops: 'SOC Bancos Centrales y Banca',
         dora_compliance: 'Panel CISO DORA',
         nis2_recyf: 'Gobernanza NIS2 y RéCyF',
         security_policy_ops: 'Política, Controles N1 y MCO',
@@ -2413,6 +2433,8 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         rbac_abac: 'RBAC・ABAC アクセス制御',
         file_gateway: 'OT/IT PQCゲートウェイ',
         pqc_readiness: 'PQC対応度 (SP 800-227)',
+        vpn_pqc: 'OSS VPN & PQCトンネル',
+        pqc_tunnel_monitor: 'PQCトンネル監視',
         firewalls: 'マルチOSファイアウォール',
         multi_os_lab: 'マルチOSカーネルラボ',
         edr: 'EDR / XDRセンサー',
@@ -2425,6 +2447,8 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         red_team: 'レッドチーム演習',
         sandbox: '仮想サンドボックス',
         training: 'モデル学習',
+        grc_eu_nasscom: 'GRC・EU・NASSCOMガバナンス',
+        banking_ops: '中央銀行・銀行SOC司令部',
         dora_compliance: 'DORA CISOダッシュボード',
         nis2_recyf: 'NIS2・RéCyFガバナンス',
         security_policy_ops: 'ポリシー・L1点検・保守運用',

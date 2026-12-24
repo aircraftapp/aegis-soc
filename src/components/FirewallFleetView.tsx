@@ -26,6 +26,11 @@ import {
   Network,
   Globe,
   Building2,
+  FlaskConical,
+  BellRing,
+  Radio,
+  Download,
+  FileCheck2,
 } from 'lucide-react';
 import { FirewallNode, FirewallType, EdrSensor, AdaptiveFirewallRule } from '../types/security';
 import { NsxControlPlanePanel, NsxFleetSyncSummary } from './NsxControlPlanePanel';
@@ -41,7 +46,19 @@ import {
   ZoneSubnetFilter,
 } from './FirewallZoneMicrosegPanel';
 import { FirewallGeoOverlayIntelPanel } from './FirewallGeoOverlayIntelPanel';
+import { FirewallRuleHitMiniBarD3, MiniRuleHitDatum } from './FirewallRuleHitMiniBarD3';
+import {
+  FirewallRuleHitTrendD3,
+  SocVolumetricAlertPayload,
+  TrendWindow,
+} from './FirewallRuleHitTrendD3';
 import { SecurityZoneFilterDropdown } from './SecurityZoneFilterDropdown';
+import type { GlobalDenyListEntry } from '../data/complianceAuditLogData';
+import {
+  exportSignedFirewallPolicyAuditJson,
+  SignedFirewallAuditReceipt,
+} from '../utils/firewallPolicyAuditExport';
+import { isValidIpv4Address, isValidIpv4Cidr } from '../utils/ipCidrFilter';
 import { HyperscaleFleetCommandBar, CanaryRolloutState } from './HyperscaleFleetCommandBar';
 import { VirtualizedFirewallList } from './VirtualizedFirewallList';
 import {
@@ -70,6 +87,15 @@ interface FirewallFleetViewProps {
   edrSensors?: EdrSensor[];
   rpkiRouteMapRejections?: RpkiRouteMapRejectionRequest[];
   onRemoveRpkiRouteMapRejection?: (alertId: string) => void;
+  globalDenyList?: GlobalDenyListEntry[];
+  onQuarantineToGlobalDenyList?: (entry: {
+    indicator: string;
+    type: 'IPv4' | 'SHA256';
+    severity: 'critical' | 'high' | 'medium';
+    reason: string;
+  }) => void;
+  onRemoveFromGlobalDenyList?: (indicator: string) => void;
+  onDispatchSocVolumetricAlert?: (payload: SocVolumetricAlertPayload) => void;
 }
 
 export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
@@ -82,9 +108,19 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
   edrSensors = [],
   rpkiRouteMapRejections = [],
   onRemoveRpkiRouteMapRejection,
+  globalDenyList = [],
+  onQuarantineToGlobalDenyList,
+  onRemoveFromGlobalDenyList,
+  onDispatchSocVolumetricAlert,
 }) => {
   const { t } = useI18n();
   const { activeSubject, evaluateAndLogAccess } = useAccessControl();
+  const [focusedTrendPolicy, setFocusedTrendPolicy] = useState<{
+    id: string;
+    name: string;
+    hitCount24h: number;
+  } | null>(null);
+  const [cardSourceIpFilter, setCardSourceIpFilter] = useState<string>('');
   const [rbacDenialBanner, setRbacDenialBanner] = useState<{
     action: string;
     policyId: string;
@@ -99,6 +135,13 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
   const [newIpInput, setNewIpInput] = useState('198.51.100.187');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [cliOutput, setCliOutput] = useState<string | null>(null);
+  const [localQuarantinedIps, setLocalQuarantinedIps] = useState<string[]>([]);
+  const [cardSocAutoAlertArmed, setCardSocAutoAlertArmed] = useState<boolean>(false);
+  const [cardTrendWindow, setCardTrendWindow] = useState<TrendWindow>('24h');
+  const [cardShowThresholdLine, setCardShowThresholdLine] = useState<boolean>(true);
+  const [isExportingSignedAudit, setIsExportingSignedAudit] = useState<boolean>(false);
+  const [lastSignedAuditReceipt, setLastSignedAuditReceipt] =
+    useState<SignedFirewallAuditReceipt | null>(null);
   const [nodeMicrosegSummaries, setNodeMicrosegSummaries] = useState<
     Record<string, ZoneMicrosegSummary>
   >({});
@@ -208,6 +251,8 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
       delete syncTimersRef.current[fwId];
     }, 760);
   }, []);
+
+  const [cardDryRunOpen, setCardDryRunOpen] = useState(false);
 
   // Unified VMware NSX-T & NSX Advanced Load Balancer (Avi) Fleet Policy Synchronization State
   const [nsxAviSyncState, setNsxAviSyncState] = useState<{
@@ -742,6 +787,91 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
       selectedTenantId,
       triggerNodeRuleSync,
     ]
+  );
+
+  const quarantinedIps = useMemo(() => {
+    const set = new Set<string>(localQuarantinedIps);
+    globalDenyList.forEach((entry) => {
+      if (entry.indicator) set.add(entry.indicator);
+    });
+    return set;
+  }, [globalDenyList, localQuarantinedIps]);
+
+  const handleQuarantinePolicyIp = useCallback(
+    (ip: string, ruleId: string, ruleName: string, targetFwId?: string) => {
+      const trimmed = ip.trim();
+      if (!trimmed) return;
+      const fwId = targetFwId || activeFw?.id || firewalls[0]?.id || 'fw-core';
+      const fwName = activeFw?.name || fwId;
+      const targetTable = activeFw?.activeDynamicTables?.[0]?.tableName || '<bruteforce>';
+
+      setLocalQuarantinedIps((prev) => (prev.includes(trimmed) ? prev : [trimmed, ...prev]));
+
+      if (onQuarantineToGlobalDenyList) {
+        onQuarantineToGlobalDenyList({
+          indicator: trimmed,
+          type: 'IPv4',
+          severity: 'critical',
+          reason: `Immediate Policy Row Quarantine (${ruleId}: ${ruleName}) on ${fwName}`,
+        });
+      }
+
+      if (!firewalls.some((f) => f.id === fwId)) {
+        handleInjectActiveNodeIp(fwId, targetTable, trimmed);
+      } else if (!onQuarantineToGlobalDenyList) {
+        onInjectIpToTable(fwId, targetTable, trimmed);
+      }
+
+      triggerNodeRuleSync(fwId);
+      setCliOutput(
+        `# Immediate Source IP Quarantine -> Global Deny List (${fwName})\n` +
+          `aegiscore-cli deny-list add --ip ${trimmed} --policy "${ruleId}" --severity critical\n` +
+          `pfctl -t ${targetTable} -T add ${trimmed}\n` +
+          `[OK] ${trimmed} quarantined globally & pushed to perimeter block tables (audit logged)`
+      );
+    },
+    [
+      activeFw,
+      firewalls,
+      handleInjectActiveNodeIp,
+      onInjectIpToTable,
+      onQuarantineToGlobalDenyList,
+      triggerNodeRuleSync,
+    ]
+  );
+
+  const handleReleaseQuarantinedIp = useCallback(
+    (ip: string, ruleId: string, targetFwId?: string) => {
+      const trimmed = ip.trim();
+      if (!trimmed) return;
+      const fwId = targetFwId || activeFw?.id || firewalls[0]?.id || 'fw-core';
+      const fwName = activeFw?.name || fwId;
+      const targetTable = activeFw?.activeDynamicTables?.[0]?.tableName || '<bruteforce>';
+
+      setLocalQuarantinedIps((prev) => prev.filter((item) => item !== trimmed));
+      onRemoveFromGlobalDenyList?.(trimmed);
+      triggerNodeRuleSync(fwId);
+      setCliOutput(
+        `# Release Quarantined Source IP from Global Deny List (${fwName})\n` +
+          `aegiscore-cli deny-list remove --ip ${trimmed} --policy "${ruleId}"\n` +
+          `pfctl -t ${targetTable} -T delete ${trimmed}\n` +
+          `[OK] ${trimmed} removed from Global Deny List & synchronized across perimeter tables`
+      );
+    },
+    [activeFw, firewalls, onRemoveFromGlobalDenyList, triggerNodeRuleSync]
+  );
+
+  const handleSocVolumetricAlert = useCallback(
+    (payload: SocVolumetricAlertPayload) => {
+      onDispatchSocVolumetricAlert?.(payload);
+      setCliOutput(
+        `# Automated SOC Volumetric Threshold Escalation (${payload.alertId})\n` +
+          `aegiscore-soc notify --severity critical --node "${payload.nodeName}" --rule "${payload.ruleCode}" \\\n` +
+          `  --observed ${payload.observedHitsPerHour}/h --limit ${payload.thresholdHitsPerHour}/h --sigma ${payload.sigmaTolerance.toFixed(1)} --src-ip ${payload.sourceIp}\n` +
+          `[202 ACCEPTED] Delivered to ${payload.channel} at ${payload.dispatchedAtUtc}`
+      );
+    },
+    [onDispatchSocVolumetricAlert]
   );
 
   const handleRemoveActiveNodeIp = useCallback(
@@ -2031,6 +2161,59 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
                       <button
                         type="button"
+                        aria-pressed={cardSocAutoAlertArmed}
+                        onClick={() => {
+                          const next = !cardSocAutoAlertArmed;
+                          setCardSocAutoAlertArmed(next);
+                          if (next) {
+                            window.setTimeout(() => {
+                              document
+                                .getElementById('fw-volumetric-trend-card')
+                                ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                            }, 50);
+                          }
+                        }}
+                        className={`px-3 py-1.5 text-xs font-mono font-bold rounded-lg border flex items-center gap-1.5 transition-all whitespace-nowrap cursor-pointer ${
+                          cardSocAutoAlertArmed
+                            ? 'bg-amber-500/25 hover:bg-amber-500/35 text-amber-100 border-amber-400 shadow-[0_0_12px_rgba(245,158,11,0.35)]'
+                            : 'bg-rose-600 hover:bg-rose-500 text-white border-rose-400 shadow-[0_0_12px_rgba(244,63,94,0.38)]'
+                        }`}
+                        title="Arm automated alerting trigger to immediately notify the SOC team when volumetric traffic exceeds the 24-hour reference threshold"
+                      >
+                        {cardSocAutoAlertArmed ? (
+                          <Radio className="w-3.5 h-3.5 text-amber-300 animate-pulse" />
+                        ) : (
+                          <BellRing className="w-3.5 h-3.5" />
+                        )}
+                        <span>
+                          {cardSocAutoAlertArmed ? 'SOC Alert Armed' : 'Auto-Alert SOC'}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = !cardDryRunOpen;
+                          setCardDryRunOpen(next);
+                          if (next) {
+                            window.setTimeout(() => {
+                              document
+                                .getElementById('fw-microseg-policy-table')
+                                ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                            }, 60);
+                          }
+                        }}
+                        className={`px-3 py-1.5 text-xs font-mono font-semibold rounded-lg border flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+                          cardDryRunOpen
+                            ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400/80'
+                            : 'text-cyan-300 bg-slate-950 hover:bg-slate-800 border-cyan-700/70 hover:border-cyan-400/80'
+                        }`}
+                        title="Run pre-flight dry-run policy simulation against sample packet payloads"
+                      >
+                        <FlaskConical className="w-3.5 h-3.5 text-cyan-400" />
+                        <span>{cardDryRunOpen ? 'Close Dry-Run' : 'Pre-Flight Dry-Run'}</span>
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => triggerNodeRuleSync(activeFw.id)}
                         className="px-3 py-1.5 text-xs font-medium text-cyan-300 bg-slate-950 hover:bg-slate-800 rounded-lg border border-slate-700 flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
                       >
@@ -2040,6 +2223,52 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
                           }`}
                         />
                         Sync Rules
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isExportingSignedAudit}
+                        onClick={async () => {
+                          setIsExportingSignedAudit(true);
+                          try {
+                            const receipt = await exportSignedFirewallPolicyAuditJson({
+                              node: activeFw,
+                              exportedBy: `${activeSubject.role} (${activeSubject.clearanceLevel})`,
+                              securityZoneFilter: cardSecurityZoneFilter,
+                              syncState: activeSync.state,
+                              tenantMeta: activeRecord
+                                ? {
+                                    tenantShortCode: activeRecord.tenantShortCode,
+                                    tenantName: activeRecord.tenantName,
+                                    vrfId: activeRecord.vrfId,
+                                    vni: activeRecord.vni,
+                                    spiffeTrustDomain: activeRecord.spiffeTrustDomain,
+                                  }
+                                : null,
+                              quarantinedIps: Array.from(quarantinedIps),
+                              volumetricContext: {
+                                seedKey: `${activeFw.id}:${cardSecurityZoneFilter}`,
+                                totalHits24h: Math.max(12_400, activeFw.blockedToday * 3),
+                                dominantRuleCode: 'R-101',
+                                sigmaTolerance: 2.0,
+                              },
+                            });
+                            setLastSignedAuditReceipt(receipt);
+                          } finally {
+                            setIsExportingSignedAudit(false);
+                          }
+                        }}
+                        className="px-3 py-1.5 text-xs font-mono font-bold text-emerald-100 bg-emerald-600/25 hover:bg-emerald-600/40 rounded-lg border border-emerald-400/80 shadow-[0_0_12px_rgba(16,185,129,0.24)] flex items-center gap-1.5 transition-all whitespace-nowrap cursor-pointer disabled:opacity-60"
+                        title="Download active ruleset and 24-hour volumetric logs as a cryptographically signed (SHA-256 + ECDSA-P256) JSON audit package"
+                      >
+                        {lastSignedAuditReceipt &&
+                        lastSignedAuditReceipt.nodeName === activeFw.name ? (
+                          <FileCheck2 className="w-3.5 h-3.5 text-emerald-300" />
+                        ) : (
+                          <Download className="w-3.5 h-3.5 text-emerald-300" />
+                        )}
+                        <span>
+                          {isExportingSignedAudit ? 'Signing Audit…' : 'Export Audit JSON'}
+                        </span>
                       </button>
                       <button
                         type="button"
@@ -2053,6 +2282,124 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
                   </div>
                 );
               })()}
+
+              {/* Interactive Card Header Quick-Filter by Source IP or CIDR Range */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-3 py-2 rounded-xl bg-slate-950/90 border border-cyan-500/35 font-mono text-xs">
+                <div className="relative flex-1 min-w-[220px] flex items-center">
+                  <Network className="w-3.5 h-3.5 text-cyan-400 absolute left-2.5 pointer-events-none" />
+                  <input
+                    type="text"
+                    data-testid="fw-header-source-ip-filter"
+                    value={cardSourceIpFilter}
+                    onChange={(e) => setCardSourceIpFilter(e.target.value)}
+                    aria-label="Filter active policy rows by source IP or CIDR range"
+                    placeholder="Quick-filter active policy rows by Source IP or CIDR (e.g. 10.42.10.0/24, 172.20.40.0/24)..."
+                    className="w-full bg-slate-900/90 border border-slate-700/90 rounded-lg pl-8 pr-20 py-1.5 text-[11.5px] text-slate-100 placeholder-slate-400 focus:outline-none focus:border-cyan-400 transition-colors"
+                  />
+                  {cardSourceIpFilter.trim() && (
+                    <div className="absolute right-2 flex items-center gap-1">
+                      {isValidIpv4Cidr(cardSourceIpFilter) && (
+                        <span className="px-1.5 py-0.5 rounded bg-emerald-950/90 border border-emerald-500/70 text-[9px] font-bold uppercase text-emerald-300">
+                          CIDR
+                        </span>
+                      )}
+                      {!isValidIpv4Cidr(cardSourceIpFilter) &&
+                        isValidIpv4Address(cardSourceIpFilter) && (
+                          <span className="px-1.5 py-0.5 rounded bg-cyan-950/90 border border-cyan-500/70 text-[9px] font-bold uppercase text-cyan-200">
+                            IPv4
+                          </span>
+                        )}
+                      <button
+                        type="button"
+                        onClick={() => setCardSourceIpFilter('')}
+                        aria-label="Clear source IP or CIDR filter"
+                        className="p-0.5 text-slate-400 hover:text-white cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 shrink-0 text-[10px]">
+                  {(['10.42.0.0/16', '10.42.10.0/24', '172.20.40.0/24'] as const).map(
+                    (presetCidr) => {
+                      const isActivePreset = cardSourceIpFilter.trim() === presetCidr;
+                      return (
+                        <button
+                          key={presetCidr}
+                          type="button"
+                          onClick={() => {
+                            const nextVal = isActivePreset ? '' : presetCidr;
+                            setCardSourceIpFilter(nextVal);
+                            if (nextVal && cardSecurityZoneFilter !== 'ALL') {
+                              setCardSecurityZoneFilter('ALL');
+                            }
+                          }}
+                          className={`px-2 py-0.5 rounded border transition-colors cursor-pointer tabular-nums ${
+                            isActivePreset
+                              ? 'bg-cyan-500/25 border-cyan-400 text-cyan-100 font-bold'
+                              : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-cyan-500/60 hover:text-cyan-200'
+                          }`}
+                        >
+                          {presetCidr}
+                        </button>
+                      );
+                    }
+                  )}
+                  {cardSourceIpFilter.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        document
+                          .getElementById('fw-microseg-policy-table')
+                          ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                      }}
+                      className="px-2 py-0.5 rounded bg-cyan-600/25 hover:bg-cyan-600/40 border border-cyan-400/75 text-cyan-100 font-bold cursor-pointer"
+                    >
+                      View Matches ↓
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {lastSignedAuditReceipt && (
+                <div
+                  role="status"
+                  className="rounded-lg border border-emerald-500/60 bg-emerald-950/45 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-emerald-100"
+                >
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
+                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500 text-slate-950 text-[9.5px] font-extrabold uppercase">
+                      <FileCheck2 className="w-3 h-3" />
+                      <span>SIGNED AUDIT PACKAGE</span>
+                    </span>
+                    <span className="font-bold text-white truncate">
+                      {lastSignedAuditReceipt.filename}
+                    </span>
+                    <span className="text-cyan-200 tabular-nums">
+                      {lastSignedAuditReceipt.activeRulesExported} rules ·{' '}
+                      {lastSignedAuditReceipt.volumetricLogEntries}h logs ·{' '}
+                      {lastSignedAuditReceipt.volumetricAnomalyCount} anomalies
+                    </span>
+                    <span className="text-emerald-200/90 tabular-nums">
+                      {lastSignedAuditReceipt.signatureAlgorithm} · Sig:{' '}
+                      <strong className="text-white">
+                        {lastSignedAuditReceipt.signatureFingerprint}
+                      </strong>
+                    </span>
+                    <span className="text-emerald-300/85 tabular-nums">
+                      SHA-256: {lastSignedAuditReceipt.payloadSha256.slice(0, 14)}…
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setLastSignedAuditReceipt(null)}
+                    aria-label="Dismiss signed JSON export receipt"
+                    className="text-emerald-300 hover:text-white cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
 
               {/* Dedicated Security Zone Policy Filter Bar (IT Campus / DMZ / OT Subnets) */}
               <div
@@ -2126,6 +2473,137 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
                 </div>
               </div>
 
+              {/* Interactive D3.js 24h Historical Hit-Spike & Volumetric Anomaly Mini-Trend Chart */}
+              <div id="fw-volumetric-trend-card" className="space-y-4">
+                {focusedTrendPolicy && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-cyan-950/55 border border-cyan-500/60 text-[11px] font-mono text-cyan-100">
+                    <span>
+                      Inspecting 24h volumetric trend for active policy{' '}
+                      <strong className="text-white">{focusedTrendPolicy.id}</strong> (
+                      {focusedTrendPolicy.name})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setFocusedTrendPolicy(null)}
+                      className="px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-800 border border-cyan-500/70 text-[10px] font-bold text-cyan-200 cursor-pointer"
+                    >
+                      Reset to Node Aggregate
+                    </button>
+                  </div>
+                )}
+                <FirewallRuleHitTrendD3
+                  title={
+                    focusedTrendPolicy
+                      ? `${cardTrendWindow} Hit Spikes & Volumetric Anomalies (${focusedTrendPolicy.id} · ${activeFw.name})`
+                      : `${cardTrendWindow} Hit Spikes & Volumetric Anomalies (${activeFw.name})`
+                  }
+                  subtitle="Interactive D3.js hit trajectory with toggleable 24h anomaly threshold · Filter 1h/6h/12h/24h or click spikes to quarantine source IP"
+                  nodeName={activeFw.name}
+                  seedKey={`${activeFw.id}:${cardSecurityZoneFilter}:${focusedTrendPolicy?.id ?? 'ALL'}`}
+                  totalHits24h={
+                    focusedTrendPolicy
+                      ? Math.max(8_400, focusedTrendPolicy.hitCount24h)
+                      : Math.max(12_400, activeFw.blockedToday * 3)
+                  }
+                  dominantRuleCode={focusedTrendPolicy?.id ?? 'R-101'}
+                  quarantinedIps={quarantinedIps}
+                  externalWindowMode={cardTrendWindow}
+                  onExternalWindowModeChange={setCardTrendWindow}
+                  externalShowThresholdLine={cardShowThresholdLine}
+                  onExternalShowThresholdLineChange={setCardShowThresholdLine}
+                  externalSocAutoAlertArmed={cardSocAutoAlertArmed}
+                  onExternalSocAutoAlertArmedChange={setCardSocAutoAlertArmed}
+                  onTriggerSocVolumetricAlert={handleSocVolumetricAlert}
+                  onQuickQuarantineSpikeIp={(ip, reason) =>
+                    handleQuarantinePolicyIp(
+                      ip,
+                      focusedTrendPolicy?.id ?? 'R-101',
+                      reason,
+                      activeFw.id
+                    )
+                  }
+                />
+
+                <FirewallRuleHitMiniBarD3
+                  title={`Top Active Rules — Hit Distribution (${activeFw.name})`}
+                  subtitle={`${activeFw.activeRulesCount} active rules · ${activeFw.blockedToday.toLocaleString()} blocked today · Click any rule bar to preview CLI match`}
+                  rules={(() => {
+                    const base = Math.max(1200, activeFw.blockedToday || 14200);
+                    const dynEntries = activeFw.activeDynamicTables.reduce(
+                      (sum, tbl) => sum + tbl.entryCount,
+                      0
+                    );
+                    const nodeRules: MiniRuleHitDatum[] = [
+                      {
+                        id: `${activeFw.id}-r101`,
+                        ruleCode: 'R-101',
+                        label: 'Block C2 & Brute-Force Dynamic Table',
+                        action: 'BLOCK',
+                        hitCount24h: Math.round(base * 0.42 + dynEntries * 9),
+                        hitsPerMin: Number(((base * 0.42) / 1440).toFixed(1)),
+                      },
+                      {
+                        id: `${activeFw.id}-r104`,
+                        ruleCode: 'R-104',
+                        label: 'SYN Flood & State Table Rate-Limit',
+                        action: 'RATE_LIMIT',
+                        hitCount24h: Math.round(base * 0.24 + 420),
+                        hitsPerMin: Number(((base * 0.24) / 1440).toFixed(1)),
+                      },
+                      {
+                        id: `${activeFw.id}-r108`,
+                        ruleCode: 'R-108',
+                        label: 'PQC Hybrid ML-KEM-1024 Tunnel Ingress',
+                        action: 'PQC_ENCLAVE',
+                        hitCount24h: Math.round(base * 0.19 + 880),
+                        hitsPerMin: Number(((base * 0.19) / 1440).toFixed(1)),
+                      },
+                      {
+                        id: `${activeFw.id}-r112`,
+                        ruleCode: 'R-112',
+                        label: 'OT Purdue L3.5 Modbus/OPC-UA Guard',
+                        action: 'BLOCK',
+                        hitCount24h: Math.round(base * 0.15 + 310),
+                        hitsPerMin: Number(((base * 0.15) / 1440).toFixed(1)),
+                      },
+                      {
+                        id: `${activeFw.id}-r118`,
+                        ruleCode: 'R-118',
+                        label: 'VXLAN / GENEVE Verified Tenant VNI Pass',
+                        action: 'ALLOW',
+                        hitCount24h: Math.round(base * 0.31 + 1150),
+                        hitsPerMin: Number(((base * 0.31) / 1440).toFixed(1)),
+                      },
+                      {
+                        id: `${activeFw.id}-r125`,
+                        ruleCode: 'R-125',
+                        label: 'Geo-IP High-Risk ASN Drop Policy',
+                        action: 'BLOCK',
+                        hitCount24h: Math.round(base * 0.18 + 260),
+                        hitsPerMin: Number(((base * 0.18) / 1440).toFixed(1)),
+                      },
+                      {
+                        id: `${activeFw.id}-r131`,
+                        ruleCode: 'R-131',
+                        label: 'SPIFFE SVID mTLS East-West Allow',
+                        action: 'ALLOW',
+                        hitCount24h: Math.round(base * 0.27 + 640),
+                        hitsPerMin: Number(((base * 0.27) / 1440).toFixed(1)),
+                      },
+                    ];
+                    return nodeRules;
+                  })()}
+                  onSelectRule={(ruleId) => {
+                    const ruleCode = ruleId.split('-').slice(-2).join('-').toUpperCase();
+                    setCliOutput(
+                      `# Active Rule Hit Telemetry Inspection (${activeFw.name})\n` +
+                        `pfctl -vvs rules | grep -A 2 "${ruleCode}"\n` +
+                        `[OK] ${ruleCode} · Enforcing on ${activeFw.ip} (${activeFw.type}) · Zero shadow conflicts`
+                    );
+                  }}
+                />
+              </div>
+
               {/* OpenBSD CARP Virtual IP Sync & Master/Backup Failover Controls */}
               {activeFw.type === 'openbsd_pf' && (
                 <OpenBsdCarpHaPanel
@@ -2155,6 +2633,8 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
                 externalZoneFilter={cardSecurityZoneFilter}
                 onExternalZoneFilterChange={setCardSecurityZoneFilter}
                 onZoneCountsChange={setCardZoneCounts}
+                externalDryRunOpen={cardDryRunOpen}
+                onExternalDryRunOpenChange={setCardDryRunOpen}
                 onSyncNode={triggerNodeRuleSync}
                 onEmitCliOutput={(output) => setCliOutput(output)}
                 onSummaryChange={(fwId, summary) => {
@@ -2163,6 +2643,28 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
                     [fwId]: summary,
                   }));
                 }}
+                quarantinedIps={quarantinedIps}
+                externalSourceIpFilter={cardSourceIpFilter}
+                onExternalSourceIpFilterChange={setCardSourceIpFilter}
+                trendWindow={cardTrendWindow}
+                showThresholdLine={cardShowThresholdLine}
+                selectedTrendRuleId={focusedTrendPolicy?.id ?? null}
+                onSelectRuleForTrend={(rule) => {
+                  setFocusedTrendPolicy(rule);
+                  if (rule) {
+                    window.setTimeout(() => {
+                      document
+                        .getElementById('fw-volumetric-trend-card')
+                        ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    }, 40);
+                  }
+                }}
+                onQuarantineSourceIp={(ip, ruleId, ruleName) =>
+                  handleQuarantinePolicyIp(ip, ruleId, ruleName, activeFw.id)
+                }
+                onReleaseQuarantinedIp={(ip, ruleId) =>
+                  handleReleaseQuarantinedIp(ip, ruleId, activeFw.id)
+                }
               />
 
               {/* Dynamic Tables & IP Blacklist Ingestion */}
@@ -2238,19 +2740,64 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
 
               {/* Active Configuration Snippet */}
               <div className="space-y-2 pt-2">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
                     <Lock className="w-3.5 h-3.5 text-cyan-400" />
                     Active Production Configuration ({activeFw.type === 'openbsd_pf' ? 'pf.conf' : activeFw.type === 'freebsd_ipfw' ? 'ipfw.rules' : activeFw.type === 'linux_nftables' ? 'nftables.conf' : activeFw.type === 'stormshield_sns' ? 'Stormshield SNS Policy' : activeFw.type === 'opnsense' ? 'OPNsense REST / PF' : activeFw.type === 'checkpoint_quantum' ? 'Check Point SAM / Gaia' : activeFw.type === 'cilium_tetragon' ? 'CiliumNetworkPolicy YAML' : activeFw.type === 'vmware_nsxt' ? 'NSX-T 4.2 Policy API JSON' : activeFw.type === 'vmware_nsx_advanced' ? 'NSX Advanced ATP / Avi WAF JSON' : 'Security Policy XML'})
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => handleCopy(activeFw.configPreview, 'config')}
-                    className="text-xs text-slate-400 hover:text-slate-200 flex items-center gap-1"
-                  >
-                    {copiedKey === 'config' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                    Copy Config
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={isExportingSignedAudit}
+                      onClick={async () => {
+                        setIsExportingSignedAudit(true);
+                        try {
+                          const receipt = await exportSignedFirewallPolicyAuditJson({
+                            node: activeFw,
+                            exportedBy: `${activeSubject.role} (${activeSubject.clearanceLevel})`,
+                            securityZoneFilter: cardSecurityZoneFilter,
+                            syncState: activeRecord ? getSyncMeta(activeRecord).state : 'synced',
+                            tenantMeta: activeRecord
+                              ? {
+                                  tenantShortCode: activeRecord.tenantShortCode,
+                                  tenantName: activeRecord.tenantName,
+                                  vrfId: activeRecord.vrfId,
+                                  vni: activeRecord.vni,
+                                  spiffeTrustDomain: activeRecord.spiffeTrustDomain,
+                                }
+                              : null,
+                            quarantinedIps: Array.from(quarantinedIps),
+                            volumetricContext: {
+                              seedKey: `${activeFw.id}:${cardSecurityZoneFilter}`,
+                              totalHits24h: Math.max(12_400, activeFw.blockedToday * 3),
+                              dominantRuleCode: 'R-101',
+                              sigmaTolerance: 2.0,
+                            },
+                          });
+                          setLastSignedAuditReceipt(receipt);
+                        } finally {
+                          setIsExportingSignedAudit(false);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-400/75 text-emerald-100 text-[11px] font-mono font-bold transition-all cursor-pointer disabled:opacity-60"
+                      title="Download active ruleset and 24-hour volumetric logs as a cryptographically signed (SHA-256 + ECDSA-P256) JSON audit package"
+                    >
+                      <Download className="w-3 h-3 text-emerald-300" />
+                      <span>
+                        {isExportingSignedAudit
+                          ? 'Signing Audit…'
+                          : 'Export Ruleset & Volumetric Audit'}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy(activeFw.configPreview, 'config')}
+                      className="text-xs text-slate-400 hover:text-slate-200 flex items-center gap-1 cursor-pointer"
+                    >
+                      {copiedKey === 'config' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                      Copy Config
+                    </button>
+                  </div>
                 </div>
 
                 <pre className="bg-slate-950 border border-slate-800 rounded-lg p-3 text-xs font-mono text-cyan-300/90 overflow-x-auto leading-relaxed max-h-56">
@@ -2291,6 +2838,16 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
               onSyncNode={triggerNodeRuleSync}
               externalZoneFilter={cardSecurityZoneFilter}
               onExternalZoneFilterChange={setCardSecurityZoneFilter}
+              externalSourceIpFilter={cardSourceIpFilter}
+              onExternalSourceIpFilterChange={setCardSourceIpFilter}
+              quarantinedIps={quarantinedIps}
+              onQuarantineSourceIp={(ip, ruleId, ruleName, nodeId) =>
+                handleQuarantinePolicyIp(ip, ruleId, ruleName, nodeId)
+              }
+              onReleaseQuarantinedIp={(ip, ruleId, nodeId) =>
+                handleReleaseQuarantinedIp(ip, ruleId, nodeId)
+              }
+              onTriggerSocVolumetricAlert={handleSocVolumetricAlert}
             />
           )}
         </>

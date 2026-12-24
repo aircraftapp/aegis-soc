@@ -73,7 +73,7 @@ const HANDBOOK_PLAYBOOKS = [
     id: 'PB-ARTEX-04',
     category: 'Cryptographic Custody',
     controls: 'ARTEX-DC-04',
-    title: 'Thales Luna HSM 7 Tamper Isolation & HA Quorum Failover',
+    title: 'Open-Source HSM (Nitrokey NetHSM / CrypTech) Tamper Isolation & HA Quorum Failover',
     sla: '3.1s',
     action: 'VLAN-9 TCP/1792 NTLS allowlist pin, retry freeze (<10) & Standby02 failover',
   },
@@ -176,7 +176,7 @@ function drawFourTierTopologyDiagram(
       title: 'TIER 3: HSM & ZTNA',
       color: [16, 185, 129] as [number, number, number],
       nodes: [
-        { name: 'Thales Luna HSM 7', meta: 'EU-PQC-HA01 · FIPS L3', ok: true },
+        { name: 'Open-Source HSM (Nitrokey NetHSM / CrypTech)', meta: 'EU-PQC-HA01 · FIPS L3', ok: true },
         { name: 'ML-KEM-768 ZTNA', meta: '15m Ephemeral SVID', ok: true },
         { name: 'SLH-DSA WORM Log', meta: 'Dual-Region Merkle', ok: true },
       ],
@@ -578,7 +578,7 @@ export function generateArtexOperationalHandbookPdf(options: ArtexHandbookPdfOpt
     {
       label: 'RPKI & HSM CUSTODY',
       value: `${activeRpkiRejectionsCount} Filters`,
-      sub: `Luna HSM 7 · ${unmitigatedRpkiCount} Open BGP`,
+      sub: `Open-Source HSM (NetHSM / SoftHSMv2) · ${unmitigatedRpkiCount} Open BGP`,
     },
   ];
 
@@ -617,7 +617,7 @@ export function generateArtexOperationalHandbookPdf(options: ArtexHandbookPdfOpt
   doc.setFontSize(9.2);
   doc.setTextColor(51, 65, 85);
   const introLines = doc.splitTextToSize(
-    'This operational handbook aggregates the current AegisCore XDR sovereign reference architecture, live ARTEX defensive control primitive alignments (ARTEX-DC-01 through ARTEX-DC-06), multi-OS firewall and kernel EDR benchmarks, regional RPKI upstream route-map filtering controls, and validated architectural version history. AegisCore enforces strictly defensive threat-control correlation, behavioral burst and signature detection, short-lived ZTNA ML-KEM-768 authentication, regional RPKI route-origin validation, and hardware-backed FIPS 140-3 Level 3 Thales Luna HSM 7 root key custody.',
+    'This operational handbook aggregates the current AegisCore XDR sovereign reference architecture, live ARTEX defensive control primitive alignments (ARTEX-DC-01 through ARTEX-DC-06), multi-OS firewall and kernel EDR benchmarks, regional RPKI upstream route-map filtering controls, and validated architectural version history. AegisCore enforces strictly defensive threat-control correlation, behavioral burst and signature detection, short-lived ZTNA ML-KEM-768 authentication, regional RPKI route-origin validation, and hardware-backed FIPS 140-3 Level 3 Open-Source HSM (Nitrokey NetHSM / CrypTech) root key custody.',
     pageWidth - 28
   );
   doc.text(introLines, 14, y);
@@ -647,7 +647,7 @@ export function generateArtexOperationalHandbookPdf(options: ArtexHandbookPdfOpt
         'ARTEX Defensive · MITRE ATT&CK',
       ],
       [
-        'Thales Luna HSM 7 Cluster (EU-PQC-HA01)',
+        'Open-Source HSM (Nitrokey NetHSM / CrypTech) Cluster (EU-PQC-HA01)',
         '4-Node European HA Quorum (FR/DE/NL/LU) · ML-KEM-1024',
         'Instant slot failover',
         'FIPS 140-3 L3 · eIDAS 2.0',

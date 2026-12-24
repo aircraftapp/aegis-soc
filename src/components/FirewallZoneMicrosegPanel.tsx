@@ -19,9 +19,19 @@ import {
   Search,
   X,
   Download,
+  FlaskConical,
+  RotateCcw,
+  ShieldBan,
 } from 'lucide-react';
 import { FirewallNode } from '../types/security';
 import { SecurityZoneFilterDropdown } from './SecurityZoneFilterDropdown';
+import {
+  DryRunEvaluableRule,
+  FirewallDryRunSimulator,
+} from './FirewallDryRunSimulator';
+import { matchesSourceIpOrCidrFilter } from '../utils/ipCidrFilter';
+import { FirewallPolicyRowMiniTrendD3 } from './FirewallPolicyRowMiniTrendD3';
+import type { TrendWindow } from './FirewallRuleHitTrendD3';
 
 export type SecurityZoneId =
   | 'purdue_l35_dmz'
@@ -368,6 +378,35 @@ interface FirewallZoneMicrosegPanelProps {
     DMZ: number;
     OT_SUBNETS: number;
   }) => void;
+  externalDryRunOpen?: boolean;
+  onExternalDryRunOpenChange?: (open: boolean) => void;
+  quarantinedIps?: Set<string>;
+  selectedTrendRuleId?: string | null;
+  onSelectRuleForTrend?: (rule: { id: string; name: string; hitCount24h: number } | null) => void;
+  externalSourceIpFilter?: string;
+  onExternalSourceIpFilterChange?: (query: string) => void;
+  trendWindow?: TrendWindow;
+  showThresholdLine?: boolean;
+  onQuarantineSourceIp?: (ip: string, ruleId: string, ruleName: string) => void;
+  onReleaseQuarantinedIp?: (ip: string, ruleId: string) => void;
+}
+
+function resolveMatchingSourceIp(rule: ZoneMicrosegRule): string {
+  let hash = 2166136261;
+  const seed = `${rule.id}:${rule.sourceSubnet}`;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash ^= seed.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const host = (Math.abs(hash) % 210) + 24;
+  const third = (Math.abs(hash >> 4) % 220) + 12;
+  const clean = rule.sourceSubnet.trim().split('/')[0];
+  const octets = clean.split('.');
+  if (octets.length === 4 && octets.every((o) => /^\d+$/.test(o))) {
+    const o2 = rule.sourceSubnet.endsWith('/16') ? String(third) : octets[2];
+    return `${octets[0]}.${octets[1]}.${o2}.${host}`;
+  }
+  return `185.220.${100 + (Math.abs(hash) % 40)}.${host}`;
 }
 
 export const FirewallZoneMicrosegPanel: React.FC<FirewallZoneMicrosegPanelProps> = ({
@@ -378,12 +417,102 @@ export const FirewallZoneMicrosegPanel: React.FC<FirewallZoneMicrosegPanelProps>
   externalZoneFilter,
   onExternalZoneFilterChange,
   onZoneCountsChange,
+  externalDryRunOpen,
+  onExternalDryRunOpenChange,
+  quarantinedIps,
+  selectedTrendRuleId,
+  onSelectRuleForTrend,
+  externalSourceIpFilter = '',
+  onExternalSourceIpFilterChange,
+  trendWindow = '24h',
+  showThresholdLine = true,
+  onQuarantineSourceIp,
+  onReleaseQuarantinedIp,
 }) => {
   const [selectedZoneId, setSelectedZoneId] = useState<SecurityZoneId>('corp_it_lan');
   const [rules, setRules] = useState<ZoneMicrosegRule[]>(INITIAL_ZONE_MICROSEG_RULES);
   const [showAddForm, setShowAddForm] = useState(false);
+  const [localDryRunOpen, setLocalDryRunOpen] = useState(false);
+  const [dryRunMatchedRuleId, setDryRunMatchedRuleId] = useState<string | null>(null);
+  const [targetedDryRunRule, setTargetedDryRunRule] = useState<DryRunEvaluableRule | null>(null);
+  const [targetedDryRunTick, setTargetedDryRunTick] = useState(0);
+  const showDryRunSim = externalDryRunOpen ?? localDryRunOpen;
+  const setShowDryRunSim = (next: boolean) => {
+    setLocalDryRunOpen(next);
+    onExternalDryRunOpenChange?.(next);
+    if (!next) {
+      setDryRunMatchedRuleId(null);
+      setTargetedDryRunRule(null);
+    }
+  };
   const [copiedSnippet, setCopiedSnippet] = useState(false);
   const [lastEnforcedNotice, setLastEnforcedNotice] = useState<string | null>(null);
+  const [localQuarantinedIps, setLocalQuarantinedIps] = useState<Set<string>>(() => new Set());
+  const [releasedIps, setReleasedIps] = useState<Set<string>>(() => new Set());
+  const [quarantineNotice, setQuarantineNotice] = useState<{
+    ip: string;
+    ruleId: string;
+    action: 'quarantined' | 'released';
+  } | null>(null);
+
+  const effectiveQuarantinedIps = useMemo(() => {
+    const merged = new Set<string>(localQuarantinedIps);
+    quarantinedIps?.forEach((ip) => merged.add(ip));
+    releasedIps.forEach((ip) => merged.delete(ip));
+    return merged;
+  }, [localQuarantinedIps, quarantinedIps, releasedIps]);
+
+  const handleQuickQuarantineIp = (rule: ZoneMicrosegRule) => {
+    const sourceIp = resolveMatchingSourceIp(rule);
+    setReleasedIps((prev) => {
+      if (!prev.has(sourceIp)) return prev;
+      const next = new Set(prev);
+      next.delete(sourceIp);
+      return next;
+    });
+    setLocalQuarantinedIps((prev) => {
+      const next = new Set(prev);
+      next.add(sourceIp);
+      return next;
+    });
+    setQuarantineNotice({ ip: sourceIp, ruleId: rule.id, action: 'quarantined' });
+    if (onQuarantineSourceIp) {
+      onQuarantineSourceIp(sourceIp, rule.id, rule.name);
+    } else {
+      onEmitCliOutput?.(
+        `# Immediate Source IP Quarantine -> Global Deny List (${activeFw.name})\n` +
+          `aegiscore-cli deny-list add --ip ${sourceIp} --rule ${rule.id} --scope global\n` +
+          `[OK] ${sourceIp} quarantined globally from policy ${rule.id} (${rule.name})`
+      );
+      onSyncNode(activeFw.id);
+    }
+  };
+
+  const handleReleaseQuarantineIp = (rule: ZoneMicrosegRule) => {
+    const sourceIp = resolveMatchingSourceIp(rule);
+    setLocalQuarantinedIps((prev) => {
+      if (!prev.has(sourceIp)) return prev;
+      const next = new Set(prev);
+      next.delete(sourceIp);
+      return next;
+    });
+    setReleasedIps((prev) => {
+      const next = new Set(prev);
+      next.add(sourceIp);
+      return next;
+    });
+    setQuarantineNotice({ ip: sourceIp, ruleId: rule.id, action: 'released' });
+    if (onReleaseQuarantinedIp) {
+      onReleaseQuarantinedIp(sourceIp, rule.id);
+    } else {
+      onEmitCliOutput?.(
+        `# Release Source IP from Global Deny List (${activeFw.name})\n` +
+          `aegiscore-cli deny-list remove --ip ${sourceIp} --rule ${rule.id}\n` +
+          `[OK] ${sourceIp} released from perimeter quarantine table`
+      );
+      onSyncNode(activeFw.id);
+    }
+  };
 
   // Add-rule form state
   const [newName, setNewName] = useState('');
@@ -438,14 +567,24 @@ export const FirewallZoneMicrosegPanel: React.FC<FirewallZoneMicrosegPanelProps>
 
   const sortedZoneRules = useMemo(() => {
     const query = policySearchQuery.trim().toLowerCase();
-    const filtered = query
-      ? scopeFilteredRules.filter(
-          (r) =>
-            r.id.toLowerCase().includes(query) ||
-            r.protocolPorts.toLowerCase().includes(query) ||
-            r.name.toLowerCase().includes(query)
-        )
-      : scopeFilteredRules;
+    const srcIpFilter = externalSourceIpFilter.trim();
+
+    const filtered = scopeFilteredRules.filter((r) => {
+      if (srcIpFilter) {
+        const matchedIp = resolveMatchingSourceIp(r);
+        if (!matchesSourceIpOrCidrFilter(srcIpFilter, matchedIp, r.sourceSubnet)) {
+          return false;
+        }
+      }
+      if (!query) return true;
+      return (
+        r.id.toLowerCase().includes(query) ||
+        r.protocolPorts.toLowerCase().includes(query) ||
+        r.name.toLowerCase().includes(query) ||
+        r.sourceSubnet.toLowerCase().includes(query) ||
+        resolveMatchingSourceIp(r).toLowerCase().includes(query)
+      );
+    });
 
     const mult = sortDirection === 'asc' ? 1 : -1;
     return [...filtered].sort((a, b) => {
@@ -461,7 +600,7 @@ export const FirewallZoneMicrosegPanel: React.FC<FirewallZoneMicrosegPanelProps>
           return (a.blockedAttempts24h - b.blockedAttempts24h) * mult;
       }
     });
-  }, [scopeFilteredRules, policySearchQuery, sortColumn, sortDirection]);
+  }, [scopeFilteredRules, policySearchQuery, externalSourceIpFilter, sortColumn, sortDirection]);
 
   const zoneBucketCounts = useMemo(() => {
     const counts = { IT_CAMPUS: 0, DMZ: 0, OT_SUBNETS: 0 };
@@ -483,6 +622,23 @@ export const FirewallZoneMicrosegPanel: React.FC<FirewallZoneMicrosegPanelProps>
   const maxVisibleHits = useMemo(
     () => Math.max(1, ...sortedZoneRules.map((r) => r.blockedAttempts24h)),
     [sortedZoneRules]
+  );
+
+  const dryRunEvaluableRules = useMemo<DryRunEvaluableRule[]>(
+    () =>
+      rules.map((r) => ({
+        id: r.id,
+        name: r.name,
+        sourceSubnet: r.sourceSubnet,
+        destSubnet: r.destSubnet,
+        protocolPorts: r.protocolPorts,
+        action: r.action,
+        status: r.status,
+        identityRequirement: r.identityRequirement,
+        mitreBlocked: r.mitreBlocked,
+        zoneLabel: ZONE_SUBNET_LABELS[getZoneSubnetCategory(r.zoneId)],
+      })),
+    [rules]
   );
 
   const handleExportPoliciesCsv = () => {
@@ -698,6 +854,19 @@ export const FirewallZoneMicrosegPanel: React.FC<FirewallZoneMicrosegPanelProps>
         <div className="flex items-center gap-2 shrink-0 flex-wrap">
           <button
             type="button"
+            onClick={() => setShowDryRunSim(!showDryRunSim)}
+            className={`px-2.5 py-1.5 text-[11px] font-mono font-semibold rounded-lg border inline-flex items-center gap-1.5 transition-all whitespace-nowrap cursor-pointer ${
+              showDryRunSim
+                ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400/80 shadow-sm'
+                : 'bg-slate-900 hover:bg-slate-800 text-cyan-300 border-cyan-700/70 hover:border-cyan-400/80'
+            }`}
+            title="Test policy rule evaluation against sample packet payloads before production commit"
+          >
+            <FlaskConical className="w-3.5 h-3.5 text-cyan-400" />
+            <span>{showDryRunSim ? 'Hide Dry-Run' : 'Pre-Flight Dry-Run'}</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setShowAddForm((prev) => !prev)}
             className="px-2.5 py-1.5 text-[11px] font-semibold text-slate-200 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-lg inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
           >
@@ -844,6 +1013,29 @@ export const FirewallZoneMicrosegPanel: React.FC<FirewallZoneMicrosegPanelProps>
         </form>
       )}
 
+      {/* Interactive Pre-Flight Dry-Run Policy Simulator */}
+      {showDryRunSim && (
+        <FirewallDryRunSimulator
+          activeFw={activeFw}
+          rules={dryRunEvaluableRules}
+          targetedRule={targetedDryRunRule}
+          targetedRuleTick={targetedDryRunTick}
+          onClose={() => setShowDryRunSim(false)}
+          onMatchedRuleChange={(matchedId) => {
+            setDryRunMatchedRuleId(matchedId);
+            if (matchedId && zoneSubnetFilter !== 'ALL') {
+              const matchedRule = rules.find((r) => r.id === matchedId);
+              if (matchedRule && getZoneSubnetCategory(matchedRule.zoneId) !== zoneSubnetFilter) {
+                setZoneSubnetFilter('ALL');
+              }
+            }
+          }}
+          onEmitCliOutput={onEmitCliOutput}
+          onReadyToCommit={handleEnforceZoneLockdown}
+          commitButtonLabel="Commit IT/OT Lockdown"
+        />
+      )}
+
       {/* Real-Time Rule ID / Protocol Filter, Security Zone Dropdown & CSV Export Toolbar */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
         <div className="flex flex-col sm:flex-row sm:items-center gap-2 flex-1 min-w-0">
@@ -892,6 +1084,13 @@ export const FirewallZoneMicrosegPanel: React.FC<FirewallZoneMicrosegPanelProps>
           <span className="text-[11px] font-mono text-slate-400 tabular-nums whitespace-nowrap">
             {sortedZoneRules.length}/{rules.length} policies
           </span>
+          <span
+            className="px-2 py-1.5 rounded-lg bg-rose-950/60 border border-rose-500/60 text-[11px] font-mono font-semibold text-rose-200 inline-flex items-center gap-1.5 whitespace-nowrap tabular-nums"
+            title="Active IP indicators enforced in the Global Deny List"
+          >
+            <ShieldBan className="w-3.5 h-3.5 text-rose-400" />
+            <span>Deny List: {effectiveQuarantinedIps.size}</span>
+          </span>
           <button
             type="button"
             onClick={handleExportPoliciesCsv}
@@ -909,9 +1108,50 @@ export const FirewallZoneMicrosegPanel: React.FC<FirewallZoneMicrosegPanelProps>
         </div>
       </div>
 
+      {/* Immediate Global Deny List Quarantine Confirmation Banner */}
+      {quarantineNotice && (
+        <div
+          className={`flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg border text-[11px] font-mono ${
+            quarantineNotice.action === 'released'
+              ? 'bg-emerald-950/55 border-emerald-500/70 text-emerald-100'
+              : 'bg-rose-950/60 border-rose-500/70 text-rose-100'
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            {quarantineNotice.action === 'released' ? (
+              <RotateCcw className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            ) : (
+              <ShieldBan className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+            )}
+            <span>
+              {quarantineNotice.action === 'released' ? (
+                <>
+                  Released <strong className="text-white">{quarantineNotice.ip}</strong> from policy{' '}
+                  <strong className="text-emerald-200">{quarantineNotice.ruleId}</strong> quarantine &amp; synced perimeter tables.
+                </>
+              ) : (
+                <>
+                  Quarantined <strong className="text-white">{quarantineNotice.ip}</strong> from active policy{' '}
+                  <strong className="text-rose-200">{quarantineNotice.ruleId}</strong> into the{' '}
+                  <strong className="text-emerald-300">Global Deny List</strong> &amp; synced perimeter tables.
+                </>
+              )}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setQuarantineNotice(null)}
+            className="text-slate-200 hover:text-white p-0.5 rounded cursor-pointer"
+            aria-label="Dismiss quarantine confirmation"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* Sortable Active Policy Table (Rule ID, Action, Protocol, Hit Count) */}
-      <div className="overflow-x-auto rounded-lg bg-slate-900/95 border border-slate-800">
-        <table className="w-full text-left text-xs font-mono border-collapse">
+      <div className="overflow-x-auto rounded-lg bg-slate-900/95 border border-slate-800 px-2 py-1.5">
+        <table className="fw-policy-table-elevated w-full text-left text-xs font-mono">
           <thead>
             <tr className="border-b border-slate-800 text-[10.5px] uppercase tracking-wider text-slate-300">
               <th
@@ -1034,8 +1274,11 @@ export const FirewallZoneMicrosegPanel: React.FC<FirewallZoneMicrosegPanelProps>
                   )}
                 </button>
               </th>
-              <th scope="col" className="py-2.5 px-3 text-right whitespace-nowrap">
-                Policy State
+              <th
+                scope="col"
+                className="py-2.5 px-3 text-right whitespace-nowrap sticky right-0 z-10 bg-slate-950/95 border-l border-slate-800/90"
+              >
+                Quick Quarantine &amp; State
               </th>
             </tr>
           </thead>
@@ -1043,12 +1286,19 @@ export const FirewallZoneMicrosegPanel: React.FC<FirewallZoneMicrosegPanelProps>
             {sortedZoneRules.length === 0 ? (
               <tr>
                 <td colSpan={5} className="py-6 px-4 text-center text-xs text-slate-400 font-sans">
-                  <span>No active policies match your current security zone or Rule ID / Protocol filter.</span>{' '}
+                  <span>
+                    No active policies match your current security zone
+                    {externalSourceIpFilter.trim()
+                      ? `, source IP/CIDR (${externalSourceIpFilter.trim()})`
+                      : ''}
+                    , or Rule ID / Protocol filter.
+                  </span>{' '}
                   <button
                     type="button"
                     onClick={() => {
                       setPolicySearchQuery('');
                       setZoneSubnetFilter('ALL');
+                      onExternalSourceIpFilterChange?.('');
                     }}
                     className="text-cyan-300 hover:text-cyan-200 font-semibold underline cursor-pointer ml-1"
                   >
@@ -1066,22 +1316,60 @@ export const FirewallZoneMicrosegPanel: React.FC<FirewallZoneMicrosegPanelProps>
                   isSurgeOver50k || (hitRatio >= 0.65 && rule.blockedAttempts24h > 0);
                 const isWarmMatch = !isHeavyMatch && hitRatio >= 0.3 && rule.blockedAttempts24h > 0;
 
+                const isDryRunMatch = dryRunMatchedRuleId === rule.id;
+                const isTrendFocused = selectedTrendRuleId === rule.id;
+                const matchedSourceIp = resolveMatchingSourceIp(rule);
+                const isIpQuarantined = effectiveQuarantinedIps.has(matchedSourceIp);
+
                 return (
                 <tr
                   key={rule.id}
-                  className={`transition-colors ${
+                  onClick={() => {
+                    if (rule.status !== 'DISABLED' && onSelectRuleForTrend) {
+                      onSelectRuleForTrend(
+                        isTrendFocused
+                          ? null
+                          : {
+                              id: rule.id,
+                              name: rule.name,
+                              hitCount24h: rule.blockedAttempts24h,
+                            }
+                      );
+                    }
+                  }}
+                  className={`${
                     rule.status === 'DISABLED'
-                      ? 'opacity-60 hover:bg-slate-950/60'
-                      : isSurgeOver50k
-                        ? 'fw-rule-row-surge'
-                        : rule.status === 'AUDIT_ONLY'
-                          ? 'bg-amber-950/10 hover:bg-amber-950/20'
-                          : 'hover:bg-slate-800/40'
+                      ? 'opacity-60 hover:bg-slate-950/60 transition-colors'
+                      : `fw-policy-row-interactive ${onSelectRuleForTrend ? 'cursor-pointer' : ''} ${
+                          rule.action === 'ALLOW_BROKERED_MTLS'
+                            ? 'fw-policy-row-allow'
+                            : rule.status === 'AUDIT_ONLY'
+                              ? 'fw-policy-row-audit'
+                              : ''
+                        } ${
+                          isDryRunMatch
+                            ? 'fw-policy-row-dryrun-match'
+                            : isTrendFocused
+                              ? 'bg-cyan-950/35 ring-1 ring-inset ring-cyan-400/60'
+                              : isSurgeOver50k
+                                ? 'fw-rule-row-surge'
+                                : rule.status === 'AUDIT_ONLY'
+                                  ? 'bg-amber-950/10'
+                                  : ''
+                        }`
                   }`}
                 >
                   <td className="py-2.5 px-3 align-top">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="font-bold text-cyan-300 whitespace-nowrap">{rule.id}</span>
+                      <span className="fw-policy-row-id font-bold text-cyan-300 whitespace-nowrap">
+                        {rule.id}
+                      </span>
+                      {isDryRunMatch && (
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-cyan-400/80 bg-cyan-950/90 text-cyan-200 text-[9px] font-bold uppercase whitespace-nowrap">
+                          <FlaskConical className="w-2.5 h-2.5 text-cyan-300" />
+                          <span>Dry-Run Match</span>
+                        </span>
+                      )}
                       <span
                         className={`px-1.5 py-0.5 rounded border text-[9.5px] font-bold uppercase whitespace-nowrap ${
                           zoneCat === 'IT_CAMPUS'
@@ -1108,6 +1396,40 @@ export const FirewallZoneMicrosegPanel: React.FC<FirewallZoneMicrosegPanelProps>
                     </div>
                     <div className="font-sans text-[11px] font-medium text-slate-100 mt-0.5 leading-snug">
                       {rule.name}
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+                      <span className="text-slate-400">Matched Src IP:</span>
+                      <span
+                        className={`px-1.5 py-0.5 rounded border font-semibold tabular-nums ${
+                          isIpQuarantined
+                            ? 'bg-emerald-950/80 border-emerald-500/75 text-emerald-200'
+                            : 'bg-slate-950 border-slate-700/90 text-amber-300'
+                        }`}
+                      >
+                        {matchedSourceIp}
+                      </span>
+                      {rule.status !== 'DISABLED' &&
+                        (isIpQuarantined ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-950/90 border border-emerald-500/80 text-emerald-200 text-[10px] font-bold uppercase whitespace-nowrap">
+                            <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                            <span>Quarantined in Global Deny List</span>
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            data-testid={`fw-zone-inline-quarantine-${rule.id}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleQuickQuarantineIp(rule);
+                            }}
+                            aria-label={`Immediately quarantine source IP ${matchedSourceIp} from policy ${rule.id} into Global Deny List`}
+                            title={`Immediately quarantine matching source IP ${matchedSourceIp} into the Global Deny List`}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-500 border border-rose-400 text-white text-[10px] font-bold shadow-[0_0_12px_rgba(244,63,94,0.42)] transition-all whitespace-nowrap cursor-pointer"
+                          >
+                            <ShieldBan className="w-3 h-3 shrink-0" />
+                            <span>Quarantine {matchedSourceIp} → Global Deny List</span>
+                          </button>
+                        ))}
                     </div>
                   </td>
                   <td className="py-2.5 px-3 align-top whitespace-nowrap">
@@ -1211,39 +1533,145 @@ export const FirewallZoneMicrosegPanel: React.FC<FirewallZoneMicrosegPanelProps>
                         />
                       </div>
                     </div>
+                    {rule.status !== 'DISABLED' && (
+                      <div className="mt-1.5 flex justify-end">
+                        <FirewallPolicyRowMiniTrendD3
+                          seedKey={`${activeFw.id}:${rule.id}`}
+                          totalHits24h={Math.max(1200, rule.blockedAttempts24h)}
+                          ruleId={rule.id}
+                          windowMode={trendWindow}
+                          showThresholdLine={showThresholdLine}
+                          isSelected={isTrendFocused}
+                          onFocusTrend={
+                            onSelectRuleForTrend
+                              ? () =>
+                                  onSelectRuleForTrend({
+                                    id: rule.id,
+                                    name: rule.name,
+                                    hitCount24h: rule.blockedAttempts24h,
+                                  })
+                              : undefined
+                          }
+                        />
+                      </div>
+                    )}
                   </td>
-                  <td className="py-2.5 px-3 align-top text-right whitespace-nowrap">
-                    <div className="inline-flex items-center justify-end gap-1.5">
-                      <button
-                        key={`${rule.id}-status-${rule.status}`}
-                        type="button"
-                        onClick={() => handleCycleRuleStatus(rule.id)}
-                        title="Click to cycle policy state (ENFORCING -> AUDIT_ONLY -> DISABLED)"
-                        className={`fw-policy-status-indicator inline-flex items-center gap-1.5 px-2 py-1 rounded border text-[10px] font-mono font-bold whitespace-nowrap cursor-pointer ${
-                          rule.status === 'ENFORCING'
-                            ? 'fw-policy-status-enforcing bg-emerald-950/75 text-emerald-200 border-emerald-600/70'
-                            : rule.status === 'AUDIT_ONLY'
-                              ? 'fw-policy-status-drift bg-amber-950/70 text-amber-200 border-amber-600/70'
-                              : 'bg-slate-900 text-slate-400 border-slate-700'
-                        }`}
-                      >
-                        {rule.status === 'ENFORCING' ? (
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 fw-policy-status-dot" />
-                        ) : rule.status === 'AUDIT_ONLY' ? (
-                          <AlertTriangle className="w-3 h-3 text-amber-400" />
-                        ) : (
-                          <ShieldAlert className="w-3 h-3 text-slate-500" />
+                  <td className="py-2.5 px-3 align-top text-right whitespace-nowrap sticky right-0 z-10 bg-slate-950/95 backdrop-blur-sm border-l border-slate-800/80">
+                    <div className="flex flex-col items-end gap-1.5">
+                      {rule.status !== 'DISABLED' ? (
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            data-action="quarantine-source-ip"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleQuickQuarantineIp(rule);
+                            }}
+                            disabled={isIpQuarantined}
+                            aria-label={
+                              isIpQuarantined
+                                ? `Source IP ${matchedSourceIp} quarantined in Global Deny List for policy ${rule.id}`
+                                : `Quarantine source IP ${matchedSourceIp} into Global Deny List for policy ${rule.id}`
+                            }
+                            title={
+                              isIpQuarantined
+                                ? `${matchedSourceIp} is quarantined in the Global Deny List`
+                                : `Immediately quarantine matching source IP ${matchedSourceIp} into the Global Deny List`
+                            }
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[10.5px] font-mono font-bold whitespace-nowrap transition-all ${
+                              isIpQuarantined
+                                ? 'bg-emerald-950/90 border-emerald-500/80 text-emerald-200 cursor-default'
+                                : 'bg-rose-600 hover:bg-rose-500 border-rose-400 text-white shadow-[0_0_14px_rgba(244,63,94,0.45)] cursor-pointer'
+                            }`}
+                          >
+                            {isIpQuarantined ? (
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                            ) : (
+                              <ShieldBan className="w-3.5 h-3.5" />
+                            )}
+                            <span>
+                              {isIpQuarantined
+                                ? `Deny List · ${matchedSourceIp}`
+                                : `Quarantine ${matchedSourceIp} → Deny List`}
+                            </span>
+                          </button>
+                          {isIpQuarantined && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleReleaseQuarantineIp(rule);
+                              }}
+                              title={`Release ${matchedSourceIp} from Global Deny List`}
+                              aria-label={`Release quarantined source IP ${matchedSourceIp}`}
+                              className="inline-flex items-center gap-1 px-1.5 py-1 rounded-md border border-slate-600 bg-slate-900 hover:bg-slate-800 hover:border-amber-400/70 text-[10px] font-mono font-semibold text-slate-200 hover:text-amber-200 transition-colors cursor-pointer"
+                            >
+                              <RotateCcw className="w-3 h-3" />
+                              <span>Release</span>
+                            </button>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-[10px] font-mono text-slate-500">
+                          Inactive Policy
+                        </span>
+                      )}
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        {rule.status !== 'DISABLED' && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              const target =
+                                dryRunEvaluableRules.find((r) => r.id === rule.id) ?? null;
+                              setTargetedDryRunRule(target);
+                              setTargetedDryRunTick((t) => t + 1);
+                              setShowDryRunSim(true);
+                            }}
+                            title={`Run pre-flight dry-run packet simulation targeting ${rule.id}`}
+                            className="fw-row-dryrun-trigger inline-flex items-center gap-1 px-2 py-0.5 rounded border border-slate-700/80 bg-slate-950/75 text-[10px] font-mono font-semibold text-cyan-200 hover:text-cyan-100 whitespace-nowrap cursor-pointer"
+                          >
+                            <FlaskConical className="w-3 h-3 text-cyan-400" />
+                            <span>Dry-Run</span>
+                          </button>
                         )}
-                        <span>{rule.status.replace('_', ' ')}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteRule(rule.id)}
-                        title="Remove microsegmentation rule"
-                        className="p-1 text-slate-400 hover:text-rose-400 rounded border border-slate-800 hover:border-rose-700/60 transition-colors cursor-pointer"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                      </button>
+                        <button
+                          key={`${rule.id}-status-${rule.status}`}
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleCycleRuleStatus(rule.id);
+                          }}
+                          title="Click to cycle policy state (ENFORCING -> AUDIT_ONLY -> DISABLED)"
+                          className={`fw-policy-status-indicator inline-flex items-center gap-1.5 px-2 py-0.5 rounded border text-[10px] font-mono font-bold whitespace-nowrap cursor-pointer ${
+                            rule.status === 'ENFORCING'
+                              ? 'fw-policy-status-enforcing bg-emerald-950/75 text-emerald-200 border-emerald-600/70'
+                              : rule.status === 'AUDIT_ONLY'
+                                ? 'fw-policy-status-drift bg-amber-950/70 text-amber-200 border-amber-600/70'
+                                : 'bg-slate-900 text-slate-400 border-slate-700'
+                          }`}
+                        >
+                          {rule.status === 'ENFORCING' ? (
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 fw-policy-status-dot" />
+                          ) : rule.status === 'AUDIT_ONLY' ? (
+                            <AlertTriangle className="w-3 h-3 text-amber-400" />
+                          ) : (
+                            <ShieldAlert className="w-3 h-3 text-slate-500" />
+                          )}
+                          <span>{rule.status.replace('_', ' ')}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDeleteRule(rule.id);
+                          }}
+                          title="Remove microsegmentation rule"
+                          className="p-1 text-slate-400 hover:text-rose-400 rounded border border-slate-800 hover:border-rose-700/60 transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
                     </div>
                   </td>
                 </tr>

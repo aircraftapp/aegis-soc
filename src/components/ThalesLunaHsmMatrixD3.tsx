@@ -37,7 +37,7 @@ export interface LunaHsmClusterNode {
 const INITIAL_EU_LUNA_CLUSTER: LunaHsmClusterNode[] = [
   {
     id: 'luna-par-01',
-    hostname: 'luna-hsm7-eu-vault01',
+    hostname: 'oss-hsm-eu-vault01',
     site: 'Paris La Défense',
     countryCode: 'FR',
     role: 'Primary Vault',
@@ -46,7 +46,7 @@ const INITIAL_EU_LUNA_CLUSTER: LunaHsmClusterNode[] = [
     haReplicationLagMs: 418,
     mlKem1024WrapMs: 3.42,
     mlKemOpsPerSec: 1840,
-    pedQuorum: 'M-of-N (3 of 5 Blue/Red PED)',
+    pedQuorum: 'M-of-N (3 of 5 Shamir M-of-N Quorum Keys)',
     thermalC: 44,
     batteryState: 'NOMINAL',
     tamperTimeline: [
@@ -62,7 +62,7 @@ const INITIAL_EU_LUNA_CLUSTER: LunaHsmClusterNode[] = [
   },
   {
     id: 'luna-fra-02',
-    hostname: 'luna-hsm7-ha-standby02',
+    hostname: 'oss-hsm-ha-standby02',
     site: 'Frankfurt DE-CIX',
     countryCode: 'DE',
     role: 'HA Standby',
@@ -87,7 +87,7 @@ const INITIAL_EU_LUNA_CLUSTER: LunaHsmClusterNode[] = [
   },
   {
     id: 'luna-ams-03',
-    hostname: 'luna-hsm7-ams-edge03',
+    hostname: 'oss-hsm-ams-edge03',
     site: 'Amsterdam Equinix AM5',
     countryCode: 'NL',
     role: 'Regional Signing',
@@ -112,7 +112,7 @@ const INITIAL_EU_LUNA_CLUSTER: LunaHsmClusterNode[] = [
   },
   {
     id: 'luna-lux-04',
-    hostname: 'luna-hsm7-lux-dr04',
+    hostname: 'oss-hsm-lux-dr04',
     site: 'Luxembourg Betzdorf',
     countryCode: 'LU',
     role: 'DR Quorum',
@@ -156,7 +156,7 @@ export const ThalesLunaHsmMatrixD3: React.FC<ThalesLunaHsmMatrixD3Props> = ({
   const svgRef = useRef<SVGSVGElement | null>(null);
 
   const liveHsmEventsCount = useMemo(
-    () => telemetryEvents.filter((e) => e.platform === 'ThalesHSM').length,
+    () => telemetryEvents.filter((e) => e.platform === 'OpenHSM').length,
     [telemetryEvents]
   );
 
@@ -202,7 +202,7 @@ export const ThalesLunaHsmMatrixD3: React.FC<ThalesLunaHsmMatrixD3Props> = ({
     );
     setSelectedSlotIdx(7);
     setStatusNotice(
-      'European Thales Luna HSM 7 HA Group [EU-PQC-HA01] re-synchronized. NTLS certs verified and ML-KEM-1024 latency restored below 2.50ms SLA.'
+      'European Open-Source HSM (Nitrokey NetHSM / CrypTech) HA Group [EU-PQC-HA01] re-synchronized. NTLS certs verified and ML-KEM-1024 latency restored below 2.50ms SLA.'
     );
     setTimeout(() => setStatusNotice(null), 5000);
   };
@@ -231,7 +231,7 @@ export const ThalesLunaHsmMatrixD3: React.FC<ThalesLunaHsmMatrixD3Props> = ({
     setSelectedNodeId('luna-ams-03');
     setSelectedSlotIdx(7);
     setStatusNotice(
-      'PED tamper alert injected on luna-hsm7-ams-edge03 (Amsterdam AM5). HA failover standby monitoring elevated.'
+      'PED tamper alert injected on oss-hsm-ams-edge03 (Amsterdam AM5). HA failover standby monitoring elevated.'
     );
     setTimeout(() => setStatusNotice(null), 5000);
   };
@@ -480,7 +480,7 @@ export const ThalesLunaHsmMatrixD3: React.FC<ThalesLunaHsmMatrixD3Props> = ({
 
   return (
     <section
-      aria-label="Thales Luna HSM Health and Integrity Matrix"
+      aria-label="Open-Source HSM (Nitrokey NetHSM / CrypTech) Health and Integrity Matrix"
       className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-5"
     >
       {/* Header */}
@@ -503,10 +503,10 @@ export const ThalesLunaHsmMatrixD3: React.FC<ThalesLunaHsmMatrixD3Props> = ({
           </div>
           <h2 className="text-lg font-bold text-slate-100 flex items-center gap-2">
             <KeyRound className="w-5 h-5 text-purple-400 shrink-0" />
-            <span>Thales Luna HSM Health &amp; Integrity Matrix (D3.js)</span>
+            <span>Open-Source HSM (Nitrokey NetHSM / CrypTech) Health &amp; Integrity Matrix (D3.js)</span>
           </h2>
           <p className="text-xs text-slate-400 max-w-3xl">
-            Real-time D3.js telemetry matrix across the European FIPS 140-3 Level 3 Thales Luna Network HSM 7 cluster tracking HA synchronization state, 24-hour PED tamper alarm history, and ML-KEM-1024 envelope wrapping latency.
+            Real-time D3.js telemetry matrix across the European FIPS 140-3 Level 3 Open-Source HSM (Nitrokey NetHSM / CrypTech) cluster tracking HA synchronization state, 24-hour PED tamper alarm history, and ML-KEM-1024 envelope wrapping latency.
           </p>
         </div>
 
@@ -568,7 +568,7 @@ export const ThalesLunaHsmMatrixD3: React.FC<ThalesLunaHsmMatrixD3Props> = ({
               className="w-full block min-w-[660px]"
               height={38 + nodes.length * 56 + 22}
               role="img"
-              aria-label="D3 Thales Luna HSM European cluster health, PED tamper history, and ML-KEM-1024 latency matrix"
+              aria-label="D3 Open-Source HSM (Nitrokey NetHSM / CrypTech) European cluster health, PED tamper history, and ML-KEM-1024 latency matrix"
             />
           </div>
         </div>
@@ -698,7 +698,7 @@ export const ThalesLunaHsmMatrixD3: React.FC<ThalesLunaHsmMatrixD3Props> = ({
         </div>
       </div>
 
-      {/* Thales HSM-7 Status Cards & Cryptographic Key Rotation Audit Logs */}
+      {/* Open-Source HSM (NetHSM / CrypTech) Status Cards & Cryptographic Key Rotation Audit Logs */}
       <div className="pt-4 border-t border-slate-800/80">
         <Pkcs11ThalesHsmConsole compact />
       </div>

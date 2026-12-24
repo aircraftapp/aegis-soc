@@ -57,7 +57,7 @@ const TOGAF_ADM_PHASES: TogafAdmPhase[] = [
     sabsaLayer: 'Conceptual / Governance',
     color: '#fbbf24',
     angleDeg: -45,
-    deliverables: '3-of-5 PED Dual-Custody Ceremony SOPs & Four-Eyes Break-Glass PAM',
+    deliverables: '3-of-5 Shamir Quorum Dual-Custody Ceremony SOPs & Four-Eyes Break-Glass PAM',
     hsmBinding: 'Separates CISO, Cryptographic Officer & External eIDAS Auditor roles',
     compliance: 'ISO 27001 A.8.24 · DORA Art. 9 · LPM OIV',
   },
@@ -79,7 +79,7 @@ const TOGAF_ADM_PHASES: TogafAdmPhase[] = [
     sabsaLayer: 'Physical & Hardware',
     color: '#34d399',
     angleDeg: 45,
-    deliverables: '4-Node Thales Luna HSM-7 HA Cluster (Paris, Frankfurt, Amsterdam, Lux)',
+    deliverables: '4-Node Open-Source HSM (Nitrokey NetHSM / CrypTech) HA Cluster (Paris, Frankfurt, Amsterdam, Lux)',
     hsmBinding: 'NTLS mutual-TLS replication, active tamper mesh & optical QKD fallback',
     compliance: 'FIPS 140-3 Level 3 · BSI C5 · ETSI GS QKD 014',
   },
@@ -91,7 +91,7 @@ const TOGAF_ADM_PHASES: TogafAdmPhase[] = [
     color: '#38bdf8',
     angleDeg: 90,
     deliverables: 'Dassault Systèmes OUTSCALE, OVHcloud & Bare-Metal On-Prem HYOK Blueprints',
-    hsmBinding: 'Eliminates hyperscaler KMS lock-in with customer-owned Luna HSM-7 cages',
+    hsmBinding: 'Eliminates hyperscaler KMS lock-in with customer-owned Open-Source HSM (NetHSM / SoftHSMv2) cages',
     compliance: 'EUCS High · Gaia-X · Schrems II Immunity',
   },
   {
@@ -155,7 +155,7 @@ const ARCHIMATE_ELEMENTS: ArchiMateElement[] = [
     y: 52,
     w: 185,
     h: 52,
-    relationSummary: 'Realized by 3-of-5 PED Key Ceremony & PKCS#11 Broker',
+    relationSummary: 'Realized by 3-of-5 Shamir Quorum Key Ceremony & PKCS#11 Broker',
     description:
       'Mandates cryptographic key lifecycle governance, 90-day rotation, and verifiable provenance across EU financial entities.',
   },
@@ -197,7 +197,7 @@ const ARCHIMATE_ELEMENTS: ArchiMateElement[] = [
     y: 52,
     w: 192,
     h: 52,
-    relationSummary: 'Enforced by Thales Luna HSM-7 Tamper Mesh & Purge Audits',
+    relationSummary: 'Enforced by Open-Source HSM (Nitrokey NetHSM / CrypTech) Tamper Mesh & Purge Audits',
     description:
       'Guarantees plaintext private keys never leave FIPS 140-3 L3 boundaries and retired slots scrub to 0.000 bits residual entropy.',
   },
@@ -208,7 +208,7 @@ const ARCHIMATE_ELEMENTS: ArchiMateElement[] = [
     layer: 'BUSINESS',
     stereotype: 'Business Process',
     togafPhase: 'TOGAF Phase B',
-    name: '3-of-5 PED Key Ceremony',
+    name: '3-of-5 Shamir Quorum Key Ceremony',
     x: 56,
     y: 146,
     w: 235,
@@ -296,21 +296,21 @@ const ARCHIMATE_ELEMENTS: ArchiMateElement[] = [
     layer: 'TECHNOLOGY',
     stereotype: 'Node / HSM Device',
     togafPhase: 'TOGAF Phase D',
-    name: 'Luna HSM-7 Paris (0x0001)',
+    name: 'Open-Source HSM (NetHSM / SoftHSMv2) Paris (0x0001)',
     x: 56,
     y: 344,
     w: 192,
     h: 58,
     relationSummary: 'Primary Root & ML-KEM-1024 KEK · Paris La Défense Cage',
     description:
-      'Thales Luna Network HSM 7 A790 hosting primary PQC KEK partition inside ANSSI SecNumCloud Paris enclave.',
+      'Open-Source HSM (Nitrokey NetHSM / CrypTech) A790 hosting primary PQC KEK partition inside ANSSI SecNumCloud Paris enclave.',
   },
   {
     id: 'AM-TEC-2',
     layer: 'TECHNOLOGY',
     stereotype: 'Node / HSM Device',
     togafPhase: 'TOGAF Phase D',
-    name: 'Luna HSM-7 Frankfurt (0x0002)',
+    name: 'Open-Source HSM (NetHSM / SoftHSMv2) Frankfurt (0x0002)',
     x: 268,
     y: 344,
     w: 196,
@@ -324,7 +324,7 @@ const ARCHIMATE_ELEMENTS: ArchiMateElement[] = [
     layer: 'TECHNOLOGY',
     stereotype: 'Node / HSM Device',
     togafPhase: 'TOGAF Phase D',
-    name: 'Luna HSM-7 Amsterdam (0x0003)',
+    name: 'Open-Source HSM (NetHSM / SoftHSMv2) Amsterdam (0x0003)',
     x: 484,
     y: 344,
     w: 196,
@@ -338,7 +338,7 @@ const ARCHIMATE_ELEMENTS: ArchiMateElement[] = [
     layer: 'TECHNOLOGY',
     stereotype: 'Node / HSM Device',
     togafPhase: 'TOGAF Phase D',
-    name: 'Luna HSM-7 Luxembourg (0x0004)',
+    name: 'Open-Source HSM (NetHSM / SoftHSMv2) Luxembourg (0x0004)',
     x: 700,
     y: 344,
     w: 188,
@@ -395,7 +395,7 @@ function getLayerPalette(layer: Exclude<ArchiMateLayerFilter, 'ALL'>) {
         stroke: '#34d399',
         text: '#ecfdf5',
         sub: '#6ee7b7',
-        bandLabel: 'TECHNOLOGY & TOGAF PHASE D THALES HSM-7 HA',
+        bandLabel: 'TECHNOLOGY & TOGAF PHASE D OPEN-SOURCE HSM HA',
       };
   }
 }
@@ -448,8 +448,8 @@ function buildArchiMateOpenExchangeXml(hsmNodes: ThalesHsm7Node[]): string {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <model xmlns="http://www.opengroup.org/xsd/archimate/3.0/"
        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-       identifier="aegiscore-togaf10-thales-hsm7-archimate-32">
-  <name xml:lang="en">AegisCore TOGAF 10 ADM + ArchiMate 3.2 Thales Luna HSM-7 &amp; ML-DSA-65 Architecture</name>
+       identifier="aegiscore-togaf10-oss-hsm-archimate-32">
+  <name xml:lang="en">AegisCore TOGAF 10 ADM + ArchiMate 3.2 Open-Source HSM (Nitrokey NetHSM / CrypTech) &amp; ML-DSA-65 Architecture</name>
   <documentation xml:lang="en">Open Group TOGAF 10 ADM &amp; ArchiMate 3.2 Exchange Model generated from live AegisCore PKCS#11 Key Management Console.</documentation>
   <elements>
 ${liveNodeProps}
@@ -463,7 +463,7 @@ ${relsXml}
 }
 
 /**
- * Renders 24 crisp frames of the Thales HSM-7 HA Cluster, ML-DSA-65 Chain & Zeroization flow
+ * Renders 24 crisp frames of the Open-Source HSM (NetHSM / CrypTech) HA Cluster, ML-DSA-65 Chain & Zeroization flow
  * onto an offscreen canvas and encodes a genuine animated GIF89a Blob.
  */
 function synthesizeHsmAnimatedGif(
@@ -547,7 +547,7 @@ function synthesizeHsmAnimatedGif(
             { x: 448, y: 54, w: 168, h: 48, title: 'ZEROIZATION AUDIT', sub: 'NIST 800-88 · 0.000b', color: '#f43f5e' },
           ]
         : [
-            { x: 24, y: 54, w: 168, h: 48, title: 'TOGAF ADM / PDP', sub: '3-of-5 PED Quorum', color: '#a78bfa' },
+            { x: 24, y: 54, w: 168, h: 48, title: 'TOGAF ADM / PDP', sub: '3-of-5 Shamir Quorum Quorum', color: '#a78bfa' },
             { x: 224, y: 54, w: 192, h: 48, title: 'PKCS#11 v3.0 BROKER', sub: 'C_GenerateKeyPair / Wrap', color: '#22d3ee' },
             { x: 448, y: 54, w: 168, h: 48, title: 'WORM PROVENANCE', sub: 'SHA-256 + Firestore', color: '#34d399' },
           ];
@@ -715,7 +715,7 @@ function synthesizeHsmAnimatedGif(
           ? 'STAGE 2/3: FIPS 140-3 STANDBY PARTITION SRAM ZEROIZATION SWEEP'
           : 'STAGE 3/3: 0.000 BITS RESIDUAL ENTROPY · SHA-256 WORM SEALED'
         : t < 0.33
-        ? 'PHASE 1/3: 3-OF-5 LUNA PED QUORUM AUTHORIZATION'
+        ? 'PHASE 1/3: 3-OF-5 SHAMIR M-OF-N QUORUM AUTHORIZATION'
         : t < 0.67
         ? 'PHASE 2/3: C_GENERATEKEYPAIR (ML-KEM-1024) + NTLS HA SYNC'
         : 'PHASE 3/3: WORM SHA-256 PROVENANCE RECEIPT SEALED';
@@ -823,7 +823,7 @@ export const HsmArchitectureDiagramsPanel: React.FC<HsmArchitectureDiagramsPanel
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'aegiscore-togaf10-thales-hsm7-archimate-3.2.xml';
+    link.download = 'aegiscore-togaf10-oss-hsm-archimate-3.2.xml';
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -835,7 +835,7 @@ export const HsmArchitectureDiagramsPanel: React.FC<HsmArchitectureDiagramsPanel
     if (!gifUrl) return;
     const link = document.createElement('a');
     link.href = gifUrl;
-    link.download = `aegiscore-thales-hsm7-${gifScenario}.gif`;
+    link.download = `aegiscore-oss-hsm-${gifScenario}.gif`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -862,7 +862,7 @@ export const HsmArchitectureDiagramsPanel: React.FC<HsmArchitectureDiagramsPanel
             </span>
           </div>
           <h4 className="text-sm font-bold text-slate-100">
-            Thales HSM-7 PKCS#11, ML-DSA-65 PKI &amp; Partition Zeroization Architecture Suite
+            Open-Source HSM (NetHSM / CrypTech) PKCS#11, ML-DSA-65 PKI &amp; Partition Zeroization Architecture Suite
           </h4>
         </div>
 
@@ -949,7 +949,7 @@ export const HsmArchitectureDiagramsPanel: React.FC<HsmArchitectureDiagramsPanel
                 viewBox="0 0 820 420"
                 className="w-full min-w-[620px] h-auto"
                 role="img"
-                aria-label="TOGAF 10 Architecture Development Method cycle mapped to Thales Luna HSM-7 PKCS#11, ML-DSA-65 PKI, and Partition Zeroization"
+                aria-label="TOGAF 10 Architecture Development Method cycle mapped to Open-Source HSM (Nitrokey NetHSM / CrypTech) PKCS#11, ML-DSA-65 PKI, and Partition Zeroization"
               >
                 <rect x="0" y="0" width="820" height="420" rx="10" fill="#020617" />
 
@@ -1129,7 +1129,7 @@ export const HsmArchitectureDiagramsPanel: React.FC<HsmArchitectureDiagramsPanel
                 {[
                   {
                     tier: '1. Business & Regulatory (Ph A–B)',
-                    detail: 'DORA Art. 9 · NIS2 · 3-of-5 PED Quorum',
+                    detail: 'DORA Art. 9 · NIS2 · 3-of-5 Shamir Quorum Quorum',
                     color: '#a78bfa',
                     y: 106,
                   },
@@ -1140,7 +1140,7 @@ export const HsmArchitectureDiagramsPanel: React.FC<HsmArchitectureDiagramsPanel
                     y: 162,
                   },
                   {
-                    tier: '3. Thales HSM-7 HA (Ph D · Tech)',
+                    tier: '3. Open-Source HSM (NetHSM / CrypTech) HA (Ph D · Tech)',
                     detail: '4 EU Vaults · NTLS mTLS · CKA_EXTRACT=0',
                     color: '#34d399',
                     y: 218,
@@ -1210,7 +1210,7 @@ export const HsmArchitectureDiagramsPanel: React.FC<HsmArchitectureDiagramsPanel
 
                 <div className="rounded-lg bg-slate-900 border border-slate-800 p-3 space-y-1">
                   <div className="text-[10px] font-mono uppercase text-slate-500">
-                    Thales HSM-7 &amp; ML-DSA-65 Binding
+                    Open-Source HSM (NetHSM / CrypTech) &amp; ML-DSA-65 Binding
                   </div>
                   <div className="text-xs text-cyan-200 leading-relaxed">
                     {selectedTogafPhase.hsmBinding}
@@ -1293,7 +1293,7 @@ export const HsmArchitectureDiagramsPanel: React.FC<HsmArchitectureDiagramsPanel
                 onClick={() =>
                   handleDownloadSvg(
                     archiSvgRef.current,
-                    'aegiscore-thales-hsm7-archimate-3.2.svg'
+                    'aegiscore-oss-hsm-archimate-3.2.svg'
                   )
                 }
                 className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-mono text-slate-200 cursor-pointer"
@@ -1312,7 +1312,7 @@ export const HsmArchitectureDiagramsPanel: React.FC<HsmArchitectureDiagramsPanel
                 viewBox="0 0 920 426"
                 className="w-full min-w-[680px] h-auto"
                 role="img"
-                aria-label="Open Group ArchiMate 3.2 Architecture Diagram mapped to TOGAF 10 for Thales HSM-7 PKCS#11 Key Management"
+                aria-label="Open Group ArchiMate 3.2 Architecture Diagram mapped to TOGAF 10 for Open-Source HSM (NetHSM / CrypTech) PKCS#11 Key Management"
               >
                 <defs>
                   <marker
@@ -1469,14 +1469,14 @@ export const HsmArchitectureDiagramsPanel: React.FC<HsmArchitectureDiagramsPanel
         <div className="p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs text-slate-400">
-              Live vector schematic synced with active Thales HSM-7 telemetry, ML-DSA-65 signing
+              Live vector schematic synced with active Open-Source HSM (NetHSM / CrypTech) telemetry, ML-DSA-65 signing
               chains, and tamper zeroization sensors. Click any node to open the Cryptographic Proof
               Inspector.
             </span>
             <button
               type="button"
               onClick={() =>
-                handleDownloadSvg(liveSvgRef.current, 'aegiscore-thales-hsm7-live-topology.svg')
+                handleDownloadSvg(liveSvgRef.current, 'aegiscore-oss-hsm-live-topology.svg')
               }
               className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/45 text-[11px] font-mono font-semibold text-cyan-200 cursor-pointer"
             >
@@ -1492,7 +1492,7 @@ export const HsmArchitectureDiagramsPanel: React.FC<HsmArchitectureDiagramsPanel
               viewBox="0 0 920 356"
               className="w-full min-w-[680px] h-auto"
               role="img"
-              aria-label="Live Interactive SVG Diagram of Thales Luna HSM-7 HA Cluster, ML-DSA-65 PKI, and Zeroization Telemetry"
+              aria-label="Live Interactive SVG Diagram of Open-Source HSM (Nitrokey NetHSM / CrypTech) HA Cluster, ML-DSA-65 PKI, and Zeroization Telemetry"
             >
               <rect x="0" y="0" width="920" height="356" rx="10" fill="#020617" />
 
@@ -1510,7 +1510,7 @@ export const HsmArchitectureDiagramsPanel: React.FC<HsmArchitectureDiagramsPanel
                 TOGAF PHASE B · ZERO-TRUST
               </text>
               <text x="48" y="64" fill="#f8fafc" fontSize="11.5" fontFamily="monospace" fontWeight="bold">
-                ML-DSA-87 Root + 3-of-5 PED
+                ML-DSA-87 Root + 3-of-5 Shamir Quorum
               </text>
               <text x="48" y="78" fill="#94a3b8" fontSize="9" fontFamily="monospace">
                 FIPS 204 Chain · Dual Custody
@@ -1792,13 +1792,13 @@ export const HsmArchitectureDiagramsPanel: React.FC<HsmArchitectureDiagramsPanel
             {isEncodingGif || !gifUrl ? (
               <div className="flex items-center gap-2 text-xs font-mono text-cyan-300 py-14">
                 <RefreshCw className="w-4 h-4 animate-spin" />
-                <span>Encoding 24-frame animated GIF89a from live Thales HSM-7 state...</span>
+                <span>Encoding 24-frame animated GIF89a from live Open-Source HSM (NetHSM / CrypTech) state...</span>
               </div>
             ) : (
               <div className="w-full flex flex-col items-center gap-2">
                 <img
                   src={gifUrl}
-                  alt={`Animated GIF89a diagram showing ${gifScenario} across European Thales Luna HSM-7 HA cluster`}
+                  alt={`Animated GIF89a diagram showing ${gifScenario} across European Open-Source HSM (Nitrokey NetHSM / CrypTech) HA cluster`}
                   referrerPolicy="no-referrer"
                   className="w-full max-w-[780px] rounded-lg border border-slate-800 shadow-lg"
                 />

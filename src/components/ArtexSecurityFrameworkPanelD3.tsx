@@ -408,7 +408,7 @@ export const ArtexSecurityFrameworkPanelD3: React.FC<ArtexSecurityFrameworkPanel
           </h2>
           <p className="text-xs text-slate-400 max-w-3xl leading-relaxed">
             Real-time alignment between ARTEX defensive security primitives and live AegisCore
-            fleet enforcement across perimeter firewalls, eBPF LSM sensors, Thales Luna HSM 7,
+            fleet enforcement across perimeter firewalls, eBPF LSM sensors, Open-Source HSM (Nitrokey NetHSM / CrypTech),
             ML-KEM-768 ZTNA tunnels, and regional RPKI routing guards.
           </p>
         </div>

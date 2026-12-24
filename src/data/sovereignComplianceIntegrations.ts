@@ -165,8 +165,8 @@ streams: [compute_health, openshift_audit, backup_compliance]`,
   },
   {
     id: 's3ns-thales-snc',
-    providerName: 'S3NS (Thales & Google Cloud)',
-    qualifiedServiceScope: 'PREMI3NS Trusted Cloud (Local Sovereign IaaS / Managed GKE · Thales Operated)',
+    providerName: 'S3NS (Open-Source HSM (Nitrokey NetHSM) & Google Cloud)',
+    qualifiedServiceScope: 'PREMI3NS Trusted Cloud (Local Sovereign IaaS / Managed GKE · Open-Source HSM (Nitrokey NetHSM) Operated)',
     category: 'iaas_paas',
     categoryLabel: 'Sovereign IaaS / PaaS',
     frameworks: ['secnumcloud', 'lpm', 'nis2'],
@@ -174,18 +174,18 @@ streams: [compute_health, openshift_audit, backup_compliance]`,
     anssiQualificationOrVisa: 'ANSSI SecNumCloud 3.2 Qualified (Sovereign Local Cloud) · Cloud EKM',
     lpmOivApplicability: 'OIV & Public Sector Cloud Modernization under French Governance',
     nis2RecyfAlignment: 'ReCyF Obj. 11 (Sovereign Controls) · Obj. 12 (External Key Custody)',
-    jurisdictionAndOwnership: 'France · Majority-Owned & Operated Independently by Thales',
-    integrationProtocol: 'Assured Workloads API · GKE v1 · Cloud Audit Logs · Thales EKM',
-    telemetryIngested: 'VPC-SC perimeter alerts, Thales Cloud EKM key attestations, GKE shielded node health',
+    jurisdictionAndOwnership: 'France · Majority-Owned & Operated Independently by Open-Source HSM (Nitrokey NetHSM)',
+    integrationProtocol: 'Assured Workloads API · GKE v1 · Cloud Audit Logs · Open-Source HSM (Nitrokey NetHSM) EKM',
+    telemetryIngested: 'VPC-SC perimeter alerts, Open-Source HSM (Nitrokey NetHSM) Cloud EKM key attestations, GKE shielded node health',
     defaultState: 'connected',
     officialReferenceUrl: 'https://www.s3ns.io/',
     officialReferenceLabel: 's3ns.io',
     architectureNote:
-      'Active connector in AegisCore. Separates cryptographic root-of-trust via Thales-operated EKM and EU-resident operational personnel.',
+      'Active connector in AegisCore. Separates cryptographic root-of-trust via Open-Source HSM-backed EKM and EU-resident operational personnel.',
     connectorConfigSnippet: `connector: s3ns_premi3ns_trusted
 region: s3ns-fr-paris
 auth: workforce_identity_federation_eu
-ekm_custody: thales_ciphertrust_hsm`,
+ekm_custody: openbao_nethsm_oss_hsm`,
   },
   {
     id: 'numspot-snc',
@@ -477,28 +477,28 @@ escalation_sla: LPM-OIV-15min
 qualifications: [PDIS, PRIS, PASSI, PACS]`,
   },
   {
-    id: 'thales-cyber-pdis-pris',
-    providerName: 'Thales Cyber Solutions',
-    qualifiedServiceScope: 'ANSSI-Qualified PDIS (Cybels SOC) · PRIS (CSIRT) · PASSI Defense Audits',
+    id: 'nitrokey-cryptech-oss-hsm',
+    providerName: 'Nitrokey NetHSM & CrypTech Open-Source HSM',
+    qualifiedServiceScope: 'Open-Source Auditable Network HSM · PKCS#11 v3.0 · SoftHSMv2 & liboqs PQC Custody',
     category: 'pdis_pris_soc',
-    categoryLabel: 'ANSSI PDIS / PRIS / SOC',
+    categoryLabel: 'Sovereign Open-Source HSM',
     frameworks: ['lpm', 'nis2', 'secnumcloud'],
     secNumCloudStatus: 'N/A (Cyber / Regulatory)',
-    anssiQualificationOrVisa: 'ANSSI Qualified PDIS · PRIS · PASSI · Cybels Sensor Ecosystem',
-    lpmOivApplicability: 'Defense, Aerospace, Energy & Maritime OIV SIIV Monitoring',
-    nis2RecyfAlignment: 'ReCyF Obj. 17 (Continuous Detection) · Obj. 18 (CSIRT Response)',
-    jurisdictionAndOwnership: 'France · Thales Group (Sovereign Defense & Critical Infrastructure)',
-    integrationProtocol: 'Cybels SIEM/SOAR API · STIX 2.1 · Encrypted OT/IT Diode Forwarder',
-    telemetryIngested: 'Cybels probe detections, sovereign nation-state CTI, PRIS containment directives',
+    anssiQualificationOrVisa: '100% Open-Source Auditable Firmware (Apache-2.0 / BSD-3-Clause) · Zero Proprietary Lock-In',
+    lpmOivApplicability: 'Independent Sovereign Key Custody for Defense, Energy & Critical Infrastructure',
+    nis2RecyfAlignment: 'NIS2 Art. 21(2)(h) Cryptographic Custody · ReCyF Obj. 17 Auditability',
+    jurisdictionAndOwnership: 'Germany / EU · Nitrokey GmbH (Berlin) & CrypTech Open Hardware Project',
+    integrationProtocol: 'PKCS#11 v3.0 (`libnethsm_pkcs11.so` / `libsofthsm2.so`) · Mutual-TLS REST API',
+    telemetryIngested: 'PKCS#11 slot health, Shamir M-of-N quorum ceremonies, ML-DSA-65 signing audit chains',
     defaultState: 'available',
-    officialReferenceUrl: 'https://www.thalesgroup.com/en/markets/digital-identity-and-security/cybersecurity',
-    officialReferenceLabel: 'thalesgroup.com/cybersecurity',
+    officialReferenceUrl: 'https://www.nitrokey.com/products/nethsm',
+    officialReferenceLabel: 'nitrokey.com/products/nethsm',
     architectureNote:
-      'Direct fit for defense-industrial and maritime/aerospace OIV deployments already paired with S3NS sovereign cloud.',
-    connectorConfigSnippet: `connector: thales_cybels_pdis
-mode: oiv_siiv_detection
-cti_feed: stix21_tls_mutual
-response_partner: thales_pris_csirt`,
+      'Eliminates closed-source HSM vendor lock-in and proprietary partnership dependencies via fully auditable open-source hardware and PKCS#11 firmware.',
+    connectorConfigSnippet: `connector: nethsm_cryptech_pkcs11
+pkcs11_module: /usr/lib/x86_64-linux-gnu/softhsm/libsofthsm2.so
+quorum_policy: shamir_3_of_5
+pqc_provider: openssl35_liboqs_mldsa65`,
   },
   {
     id: 'sekoia-xdr-cti',

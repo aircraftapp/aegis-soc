@@ -197,20 +197,20 @@ export const ArtexOperationalTopologyMapD3: React.FC<ArtexOperationalTopologyMap
       });
     });
 
-    // Tier 3: Sovereign Crypto (Thales Luna HSM 7) & ZTNA Trust Nodes
+    // Tier 3: Sovereign Crypto (Open-Source HSM (Nitrokey NetHSM / CrypTech)) & ZTNA Trust Nodes
     const hsmTelemetryAlert = telemetryEvents.some(
       (e) =>
-        e.platform === 'ThalesHSM' ||
-        e.device.toLowerCase().includes('luna-hsm') ||
-        e.message.toLowerCase().includes('luna hsm')
+        e.platform === 'OpenHSM' ||
+        e.device.toLowerCase().includes('oss-hsm') ||
+        e.message.toLowerCase().includes('open-source hsm')
     );
-    const hsmVaultRemediated = remediatedNodeIds.includes('luna-hsm7-eu-vault01');
+    const hsmVaultRemediated = remediatedNodeIds.includes('oss-hsm-eu-vault01');
     const hsmVaultHasGap = !hsmVaultRemediated && hsmTelemetryAlert;
 
     builtNodes.push({
-      id: 'luna-hsm7-eu-vault01',
-      label: 'luna-hsm7-eu-vault01',
-      sublabel: 'Thales Luna HSM 7 (Paris Primary)',
+      id: 'oss-hsm-eu-vault01',
+      label: 'oss-hsm-eu-vault01',
+      sublabel: 'Open-Source HSM (Nitrokey NetHSM / CrypTech) (Paris Primary)',
       ip: '10.200.9.10',
       tier: 3,
       tierName: TIER_LABELS[3],
@@ -223,16 +223,16 @@ export const ArtexOperationalTopologyMapD3: React.FC<ArtexOperationalTopologyMap
         : 'FIPS 140-3 Level 3 HA quorum synced; VLAN-9 NTLS cert pinning and PED sensors nominal.',
       suggestedPlaybook: {
         id: 'PB-ARTEX-04',
-        title: 'Thales Luna HSM 7 Tamper Isolation & HA Quorum Failover',
+        title: 'Open-Source HSM (Nitrokey NetHSM / CrypTech) Tamper Isolation & HA Quorum Failover',
         slaSeconds: 3.1,
         immediateAction: 'Pin VLAN-9 TCP/1792 allowlist, freeze PKCS#11 retries, and fail over to Standby02',
       },
     });
 
     builtNodes.push({
-      id: 'luna-hsm7-ha-standby02',
-      label: 'luna-hsm7-ha-standby02',
-      sublabel: 'Thales Luna HSM 7 (Frankfurt HA)',
+      id: 'oss-hsm-ha-standby02',
+      label: 'oss-hsm-ha-standby02',
+      sublabel: 'Open-Source HSM (Nitrokey NetHSM / CrypTech) (Frankfurt HA)',
       ip: '10.200.9.11',
       tier: 3,
       tierName: TIER_LABELS[3],
@@ -243,7 +243,7 @@ export const ArtexOperationalTopologyMapD3: React.FC<ArtexOperationalTopologyMap
       gapSummary: 'Standby HA partition synchronized (0.14ms replication lag); ML-KEM-1024 wrapping healthy.',
       suggestedPlaybook: {
         id: 'PB-ARTEX-04',
-        title: 'Thales Luna HSM 7 Tamper Isolation & HA Quorum Failover',
+        title: 'Open-Source HSM (Nitrokey NetHSM / CrypTech) Tamper Isolation & HA Quorum Failover',
         slaSeconds: 3.1,
         immediateAction: 'Ready for instant ML-DSA-65 signing quorum promotion with zero downtime',
       },
@@ -320,9 +320,9 @@ export const ArtexOperationalTopologyMapD3: React.FC<ArtexOperationalTopologyMap
       }
     });
 
-    // HA link between Primary & Standby Thales Luna HSM
-    const hsm1 = tier3.find((n) => n.id === 'luna-hsm7-eu-vault01');
-    const hsm2 = tier3.find((n) => n.id === 'luna-hsm7-ha-standby02');
+    // HA link between Primary & Standby Open-Source HSM (Nitrokey NetHSM / CrypTech)
+    const hsm1 = tier3.find((n) => n.id === 'oss-hsm-eu-vault01');
+    const hsm2 = tier3.find((n) => n.id === 'oss-hsm-ha-standby02');
     if (hsm1 && hsm2) {
       addLink(hsm1, hsm2, 'HA Sync Quorum');
     }
@@ -560,7 +560,7 @@ export const ArtexOperationalTopologyMapD3: React.FC<ArtexOperationalTopologyMap
           </h2>
           <p className="text-xs text-slate-400 max-w-3xl leading-relaxed">
             Real-time sovereign control-plane topology tracing ARTEX defensive alignment from
-            perimeter gateways through segmentation fabrics and EDR hosts to Thales Luna HSM 7 and
+            perimeter gateways through segmentation fabrics and EDR hosts to Open-Source HSM (Nitrokey NetHSM / CrypTech) and
             ZTNA brokers. Hover any node for immediate mitigation playbook suggestions.
           </p>
         </div>

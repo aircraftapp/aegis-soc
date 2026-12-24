@@ -17,6 +17,7 @@ interface WorkspaceBreadcrumbProps {
  */
 const PARENT_DASHBOARD_MAP: Partial<Record<AppNavTab, AppNavTab>> = {
   // Operations & Maps
+  banking_ops: 'overview',
   military_defense: 'overview',
   cti_maps: 'overview',
   infra_status: 'cti_maps',
@@ -35,6 +36,8 @@ const PARENT_DASHBOARD_MAP: Partial<Record<AppNavTab, AppNavTab>> = {
   rbac_abac: 'ztna',
   file_gateway: 'ztna',
   pqc_readiness: 'ztna',
+  vpn_pqc: 'ztna',
+  pqc_tunnel_monitor: 'vpn_pqc',
 
   // Fleet & Perimeter
   firewalls: 'overview',
@@ -52,6 +55,7 @@ const PARENT_DASHBOARD_MAP: Partial<Record<AppNavTab, AppNavTab>> = {
   training: 'predictive',
 
   // Compliance, ESG & Investors
+  grc_eu_nasscom: 'overview',
   dora_compliance: 'overview',
   nis2_recyf: 'overview',
   security_policy_ops: 'overview',

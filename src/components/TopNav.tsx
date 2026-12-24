@@ -56,6 +56,7 @@ import {
   GitFork,
   Presentation,
   Fingerprint,
+  Landmark,
 } from 'lucide-react';
 import { useI18n, SUPPORTED_LANGUAGES, LanguageCode } from '../i18n/translations';
 import { useFirebase } from '../context/FirebaseContext';
@@ -75,6 +76,7 @@ import {
 
 export type AppNavTab =
   | 'overview'
+  | 'banking_ops'
   | 'military_defense'
   | 'cti_maps'
   | 'infra_status'
@@ -90,11 +92,14 @@ export type AppNavTab =
   | 'telemetry_matrix'
   | 'file_gateway'
   | 'pqc_readiness'
+  | 'vpn_pqc'
+  | 'pqc_tunnel_monitor'
   | 'ztna'
   | 'zero_trust_agents'
   | 'pam_microseg_hub'
   | 'rbac_abac'
   | 'discovery'
+  | 'grc_eu_nasscom'
   | 'dora_compliance'
   | 'nis2_recyf'
   | 'security_policy_ops'
@@ -168,6 +173,7 @@ const NAV_GROUPS: NavGroupConfig[] = [
     groupKey: 'operations',
     items: [
       { id: 'overview', icon: Home, iconColor: 'text-cyan-400', accent: 'cyan', keywords: 'home dashboard soc overview kpi summary graphics studio 6-engine 3d webgl threejs blackops stealth radar ring exploded canvas particle packet flow chord d3 spectral waterfall spectrogram oscilloscope sunburst svg png vimana pqc hsm ml-dsa slh-dsa project finance ot it quantum gateway qgw qg-ot-rupture-qgw catkdf qkd qber protocol rupture modbus scada isa62443 clearance messenger ml-kem freeipa keycloak pam legal evidence export signed pdf audit trail forensic' },
+      { id: 'banking_ops', icon: Landmark, iconColor: 'text-emerald-400', accent: 'emerald', keywords: 'central bank banking financial tier-1 ecb target2 t2s swift csp iso 20022 rbi rtgs neft fedwire cls cbdc bis cpmi iosco tiber-eu dora nis2 nasscom policy diff rollback four-eyes global deny list bulk cidr stix 2.1 fs-isac cert-eu cert-in incident war room shift handoff compliance evidence scheduler alert routing escalation matrix quiet hours' },
       { id: 'military_defense', icon: ShieldAlert, iconColor: 'text-amber-400', accent: 'amber', keywords: 'military defense infocon roe black ops blackops deception radar mitre engage canary tarpit sinkhole worm pcap openstack neutron ovn keystone barbican hsm ironic tpm ptp stratum-1 gnss holdover csac cds optical diode tlp nato secret tempest sdip-27 emcon stix 2.1 taxii 2.1 ovhcloud otc' },
       { id: 'cti_maps', icon: Globe, iconColor: 'text-cyan-400', accent: 'cyan', keywords: 'cti map globe 3d geo radar threat intelligence caribbean gcf scf nap of the americas miami arcos amx sam monet pccs maya brusa' },
       { id: 'infra_status', icon: Satellite, iconColor: 'text-sky-400', accent: 'cyan', keywords: 'satellite leo meo geo subsea fiber cable infrastructure status global caribbean fiber southern caribbean fiber nap of the americas miami guadeloupe arcos-1 amx-1 sam-1 monet pccs maya-1 brusa aero maritime security overlay satcom ais adsb spoofing firmware ml-dsa ecdis flight control' },
@@ -191,6 +197,8 @@ const NAV_GROUPS: NavGroupConfig[] = [
       { id: 'rbac_abac', icon: ShieldCheck, iconColor: 'text-purple-400', accent: 'purple', keywords: 'rbac abac role based attribute access control policy decision point pdp xacml opa rego nist 800-162 permissions clearance tenant zone governance' },
       { id: 'file_gateway', icon: ArrowRightLeft, iconColor: 'text-purple-400', accent: 'purple', keywords: 'ot it quantum gateway diode air-gap file gateway quarantine pqc ml-kem-768 ml-kem-1024 qkd protocol rupture tunnel lifespan emergency rekey transatlantic gcf scf nap' },
       { id: 'pqc_readiness', icon: KeyRound, iconColor: 'text-purple-400', accent: 'purple', keywords: 'pqc readiness scorecard nist sp 800-227 fips 203 ml-kem ml-dsa quantum resistance encrypted tunnels migration hndl rsa ecdh anssi hybrid' },
+      { id: 'vpn_pqc', icon: Lock, iconColor: 'text-cyan-400', accent: 'cyan', keywords: 'open source vpn pqc tunneling strongswan rfc 9370 ikev2 wireguard rosenpass classic mceliece openvpn dco openssl 3.5 liboqs oqsprovider openbsd iked sntrup761 libreswan nss ml-kem-1024 ml-dsa-65 swanctl wg0' },
+      { id: 'pqc_tunnel_monitor', icon: Activity, iconColor: 'text-emerald-400', accent: 'emerald', keywords: 'pqc tunnel monitor ml-kem-768 ml-kem-1024 hybrid encapsulation keys quantum-safe handshake latency wireguard openvpn peers rosenpass tls 1.3 real-time telemetry' },
     ],
   },
   {
@@ -218,6 +226,7 @@ const NAV_GROUPS: NavGroupConfig[] = [
   {
     groupKey: 'governanceInvestors',
     items: [
+      { id: 'grc_eu_nasscom', icon: Scale, iconColor: 'text-emerald-400', accent: 'emerald', keywords: 'grc governance risk compliance eu nasscom dsci dsf dpf responsible ai genai gdpr eu ai act nis2 dora cra data act csrd esrs dpdp act 2023 cert-in 6h 6-hour rbi it governance sebi cscrf gcc india scc tia cross-border corridor roi waiver charter' },
       { id: 'dora_compliance', icon: FileCheck2, iconColor: 'text-emerald-400', accent: 'emerald', keywords: 'dora compliance ciso regulatory reporting eu 2022/2554 system uptime incident response times mttd mttc pqc key rotation audit logs ml-kem-768 pdf export dora risk matrix business functions outage impact rto recovery time objectives security budget allocation rosi' },
       { id: 'nis2_recyf', icon: ClipboardCheck, iconColor: 'text-cyan-400', accent: 'cyan', keywords: 'nis2 recyf anssi conformite reglementaire sensibilisation formation phishing utilisateurs tableaux de bord indicateurs kpi alertes incidents anomalies audit si interne projets security by design linux windows proxmox docker terraform veeam backup cisco fortinet fortigate' },
       { id: 'security_policy_ops', icon: ShieldCheck, iconColor: 'text-emerald-400', accent: 'emerald', keywords: 'pssi politique securite controle niveau 1 derogations exceptions mco maintien conditions operationnelles supervision incidents problemes audits internes externes recommandations remise conformite guides standards referent solutions innovantes veille technologique preconisation architectures techniques pilotage equipes outils environnement pqc qkd' },
