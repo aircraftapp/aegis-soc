@@ -901,6 +901,148 @@ html.soc-light .cti-blackops-radar-sweep {
   background-size: 48px 48px;
 }
 
+/* ============================================================================
+   TELEMETRY SURFACE MATRIX — HIGH-PERFORMANCE CSS PACKET SPIKE PARTICLES
+   Compositor-only transform/opacity animations for live DPI inspection spikes.
+   ============================================================================ */
+@keyframes tsmSpikeParticleBurst {
+  0% {
+    transform: translate3d(0, 6px, 0) scale(0.45);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.95;
+  }
+  72% {
+    opacity: 0.72;
+  }
+  100% {
+    transform: translate3d(var(--tsm-dx, 0px), var(--tsm-dy, -30px), 0) scale(1.15);
+    opacity: 0;
+  }
+}
+
+@keyframes tsmPacketStreamDrift {
+  0% {
+    transform: translate3d(-16px, 0, 0) scaleX(0.7);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.85;
+  }
+  80% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: translate3d(110px, 0, 0) scaleX(1.15);
+    opacity: 0;
+  }
+}
+
+@keyframes tsmDpiSweepBeam {
+  0% {
+    transform: translate3d(-120%, 0, 0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.7;
+  }
+  85% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translate3d(220%, 0, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes tsmSpikeShockwave {
+  0% {
+    transform: translate3d(-50%, -50%, 0) scale(0.35);
+    opacity: 0.75;
+  }
+  100% {
+    transform: translate3d(-50%, -50%, 0) scale(1.75);
+    opacity: 0;
+  }
+}
+
+.tsm-particle-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  contain: layout style paint;
+}
+
+.tsm-spike-particle {
+  position: absolute;
+  bottom: 4px;
+  border-radius: 9999px;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: tsmSpikeParticleBurst var(--tsm-dur, 1.35s) cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  animation-delay: var(--tsm-delay, 0s);
+}
+
+.tsm-spike-particle-critical {
+  width: 4px;
+  height: 4px;
+  background: #fda4af;
+  box-shadow: 0 0 8px rgba(244, 63, 94, 0.95);
+}
+
+.tsm-spike-particle-warning {
+  width: 3.5px;
+  height: 3.5px;
+  background: #fcd34d;
+  box-shadow: 0 0 7px rgba(245, 158, 11, 0.85);
+}
+
+.tsm-packet-micro-stream {
+  position: absolute;
+  left: 0;
+  width: 10px;
+  height: 2px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, rgba(6, 182, 212, 0), rgba(34, 211, 238, 0.9), rgba(207, 250, 254, 1));
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: tsmPacketStreamDrift var(--tsm-dur, 2.2s) linear infinite;
+  animation-delay: var(--tsm-delay, 0s);
+}
+
+.tsm-dpi-sweep-beam {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 36%;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: tsmDpiSweepBeam var(--tsm-sweep-dur, 1.9s) cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.tsm-dpi-sweep-critical {
+  background: linear-gradient(90deg, transparent, rgba(248, 113, 113, 0.3), transparent);
+}
+
+.tsm-dpi-sweep-warning {
+  background: linear-gradient(90deg, transparent, rgba(251, 191, 36, 0.24), transparent);
+}
+
+.tsm-spike-shockwave-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 42px;
+  height: 42px;
+  border-radius: 9999px;
+  border: 1.5px solid rgba(248, 113, 113, 0.72);
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: tsmSpikeShockwave 1.85s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .telemetry-event-slide-in,
   .telemetry-card-pulse-critical,
@@ -938,7 +1080,11 @@ html.soc-light .cti-blackops-radar-sweep {
   .cti-arc-energy-stream-focused,
   .cti-hub-shield-ring,
   .cti-target-lock-ring,
-  .cti-blackops-radar-sweep {
+  .cti-blackops-radar-sweep,
+  .tsm-spike-particle,
+  .tsm-packet-micro-stream,
+  .tsm-dpi-sweep-beam,
+  .tsm-spike-shockwave-ring {
     animation: none;
   }
 
@@ -4495,5 +4641,129 @@ html:not(.soc-light) main .font-mono.font-extrabold {
   }
 }
 
+/* ============================================================================
+   GLOBAL LAYOUT SAFETY, KEYBOARD FOCUS RINGS & SOC LIGHT PARTICLE PARITY
+   ============================================================================ */
+html,
+body {
+  overflow-x: clip;
+}
 
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #22d3ee;
+  outline-offset: 2px;
+}
 
+html.soc-light button:focus-visible,
+html.soc-light a:focus-visible,
+html.soc-light input:focus-visible,
+html.soc-light select:focus-visible,
+html.soc-light textarea:focus-visible {
+  outline-color: #0284c7;
+}
+
+/* Ensure Telemetry Surface Matrix spike particles stay crisp in SOC Light daylight mode */
+html.soc-light .tsm-spike-particle {
+  filter: saturate(1.25) brightness(0.82);
+}
+
+html.soc-light .tsm-dpi-sweep-beam {
+  opacity: 0.42;
+}
+
+html.soc-light .tsm-spike-shockwave-ring {
+  border-color: rgba(225, 29, 72, 0.72);
+}
+
+/* ============================================================================
+   HSM SHA-256 / SHA-512 AUDIT VERIFIER & STIX/TAXII SCHEDULER POLISH
+   ============================================================================ */
+@keyframes hsmTamperBorderPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(244, 63, 94, 0.14);
+  }
+}
+
+.hsm-audit-verify-bar {
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.hsm-hash-tamper-pulse {
+  animation: hsmTamperBorderPulse 1.8s ease-in-out infinite;
+}
+
+.taxii-sync-card {
+  transition:
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 160ms ease,
+    background-color 160ms ease;
+}
+
+.taxii-sync-card:hover {
+  transform: translateY(-1px);
+  border-color: rgba(34, 211, 238, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hsm-hash-tamper-pulse {
+    animation: none;
+  }
+
+  .taxii-sync-card,
+  .taxii-sync-card:hover,
+  .hsm-audit-verify-bar {
+    transition: none;
+    transform: none;
+  }
+}
+
+/* SOC Light daylight contrast parity for HSM SHA-256/SHA-512 verifier & STIX/TAXII scheduler */
+html.soc-light .bg-slate-950\/85,
+html.soc-light .bg-slate-900\/85 {
+  background-color: #f8fafc !important;
+}
+
+html.soc-light .bg-cyan-950\/60 {
+  background-color: #ecfeff !important;
+}
+
+html.soc-light .bg-fuchsia-950\/50 {
+  background-color: #fdf4ff !important;
+}
+
+html.soc-light .border-fuchsia-500\/60 {
+  border-color: #d946ef !important;
+}
+
+html.soc-light .text-fuchsia-200,
+html.soc-light .text-fuchsia-300 {
+  color: #a21caf !important;
+}
+
+html.soc-light .text-violet-300 {
+  color: #6d28d9 !important;
+}
+
+html.soc-light .border-amber-800\/80 {
+  border-color: #d97706 !important;
+}
+
+html.soc-light .bg-rose-950\/35,
+html.soc-light .bg-rose-950\/25 {
+  background-color: #fff1f2 !important;
+}
+
+html.soc-light .taxii-sync-card:hover {
+  border-color: rgba(2, 132, 199, 0.5) !important;
+}

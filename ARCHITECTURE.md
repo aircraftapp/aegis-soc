@@ -12,8 +12,8 @@ flowchart TB
         LP["Executive Landing Page & C-Suite Bankability"]
         SOC["SOC Operations · Threat Intel · Global ASN Map · SIEM Hub"]
         ARCH["HLD / LLD Blueprints · Full-Circle EPC (360°) · VXLAN / GENEVE / EVPN"]
-        DEF["Multi-OS Firewalls · EDR / XDR · ZTNA / IAM / PAM · Red Team TLPT"]
-        GOV["DORA · NIS2 / RéCyF · Cyber Insurance & Assurance CCM · Legal Vault"]
+        DEF["15,000+ Multi-OS Firewalls · 20-Flow Matrix · EDR/XDR · ZTNA/PAM · TLPT"]
+        GOV["Central Banks, Banks, Insurance & MNC Ops · DORA RoI · Residency · Legal Vault"]
     end
 
     subgraph Server["Unified Express Server (server.ts · Port 3000)"]
@@ -39,14 +39,15 @@ flowchart TB
 | :--- | :--- | :--- |
 | **1. Operations & Threat Intelligence** | `SocOverview`, `ThreatIntelFeed`, `ThreatIntelAsnLookupTool`, `SiemIntegrationHub`, `TelecomCarrierSecurityHub` | Automated ASN/BGP carrier telemetry sweeps, interactive world routing map, warranty-safe SIEM JSON compliance exports (ECS, Splunk HEC, Sentinel ASIM, QRadar LEEF), 5G SA carrier defense. |
 | **2. Architecture, Overlay & Turnkey EPC** | `SystemArchitectureView`, `ArchitectureHldLldBlueprintPanel`, `FullCircleEpcHub`, `VxlanGeneveRfcDiagrams`, `GeneveTlvNegotiationInspector` | 5-tier HLD & LLD blueprints, 360° 8-phase closed-loop EPC lifecycle (FIDIC + NIST SP 800-88 circularity), RFC 7348 VXLAN / RFC 8926 GENEVE / EVPN overlay engineering. |
-| **3. Perimeter, Endpoint & Zero Trust** | `FirewallFleetView`, `EdrXdrTelemetryView`, `ZtnaManagementConsole`, `OtItPqcFileGateway`, `RedTeamOperationsCenter` | Multi-OS firewall orchestration (OpenBSD PF, FreeBSD IPFW, Linux nftables/eBPF, NSX-T, Palo Alto, Fortinet, Cisco), ML-KEM-1024 PQC enclaves, JIT PAM, and DORA TLPT emulation. |
-| **4. Governance, Assurance & Insurance** | `CyberInsuranceAssuranceHub`, `DoraComplianceDashboard`, `Nis2RecyfGovernanceHub`, `LegalEvidenceVault`, `ForensicChainOfCustodyDashboard` | Continuous Control Monitoring (CCM) across 7 cyber insurance underwriting controls, top 6 carrier comparison, Lloyd's LMA5567 defense, Ed25519 / SHA-256 judicial chain of custody. |
+| **3. Perimeter, 15,000+ Fleet & Zero Trust** | `FirewallFleetView`, `SecuritySolutionsFlowMatrix`, `MatrixOfFlowsComplianceVerifier`, `EdrXdrTelemetryView`, `ZtnaManagementConsole`, `OtItPqcFileGateway` | 15,000+ multi-tenant firewall orchestration across 6 regions/32 shards/10 OS platforms, 20-flow verified Matrix of Flows with VRF anti-leak audit, synchronized D3.js volumetric crosshairs & one-click IP quarantine, signed JSON audit packages, ML-KEM-1024 PQC enclaves, and DORA TLPT emulation. |
+| **4. Central Bank, Banking, Insurance & MNC Resilience** | `CentralBankOpsCommandView`, `ThirdPartyIctConcentrationPanel`, `CrossBorderResidencySanctionsPanel`, `CrossSectorStressTestPanel`, `CyberInsuranceAssuranceHub`, `DoraComplianceDashboard`, `Nis2RecyfGovernanceHub`, `LegalEvidenceVault` | Four-eyes policy diff/rollback, global deny-list fan-out, statutory war room clocks, DORA Art. 28–30 ICT Concentration Risk Register of Information (RoI), cross-border data residency & sanctions guard (GDPR, RBI, FINMA, PIPL, OFAC), cross-sector stress testing (TIBER-EU, Solvency II, SEC Reg SCI, MNC ERP), cyber insurance CCM, and Ed25519/SHA-256 judicial chain of custody. |
 | **5. Supply Chain, Lifecycle & ESG** | `PhysicalHardwareAuditView`, `HardwareInventoryLifecycleTracker`, `PermissiveOssSbomCatalogView`, `GreenDataCenterDashboard` | CycloneDX/SPDX SBOM vulnerability paths, TPM 2.0 PCR0/7 attestation, OEM warranty tracking, PUE/carbon-aware green datacenter governance. |
 
 ---
 
 ## Detailed Engineering Specifications (`/docs`)
 
+- **[Central Bank, Banking, Insurance, Financial Institutions & MNC Resilience Spec](docs/FINANCIAL_MNC_RESILIENCE_SPEC.md)** — Six-sector institutional controls (Central Banks, Tier-1 Banks, Insurers/Reinsurers, Asset Managers/CCPs, Global MNCs), DORA Art. 28 RoI ICT concentration risk, cross-border data residency/sanctions guard, stress testing, and 20-flow 15,000+ firewall matrix.
 - **[ANSSI Certified & Atempo Sovereign Backup & Restore Guide](docs/ANSSI_CERTIFIED_BACKUP_AND_RESTORE_GUIDE.md)** — ANSSI 3-2-1-1-0 non-AD-joined topology, Atempo (Tina/Miria/Lina), SecNumCloud 3.2 Compliance-Mode WORM, Eviden Trustway Proteccio / Prim'X CSPN, and Clean-Room AD Forest Recovery.
 - **[ARTEX Defensive Architecture Guide](docs/ARTEX_ARCHITECTURE_GUIDE.md)** — Defensive control categories, Coverage Delta computation, and D3 operational topology.
 - **[HLD & LLD Architecture Specification](docs/HLD_AND_LLD_ARCHITECTURE_SPEC.md)** — 5-tier High-Level Design, VLAN/VNI/port/daemon/crypto Low-Level Design, and traceability matrix.

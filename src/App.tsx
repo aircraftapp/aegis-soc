@@ -61,6 +61,7 @@ const ExecutivePresentationDeck = lazyWithRetry(() => import('./components/Execu
 const SiemIntegrationHub = lazyWithRetry(() => import('./components/SiemIntegrationHub').then((m) => ({ default: m.SiemIntegrationHub })));
 const TelecomCarrierSecurityHub = lazyWithRetry(() => import('./components/TelecomCarrierSecurityHub').then((m) => ({ default: m.TelecomCarrierSecurityHub })));
 const LegalEvidenceVault = lazyWithRetry(() => import('./components/LegalEvidenceVault').then((m) => ({ default: m.LegalEvidenceVault })));
+const UsptoIpOfficeCommandView = lazyWithRetry(() => import('./components/UsptoIpOfficeCommandView').then((m) => ({ default: m.UsptoIpOfficeCommandView })));
 const ForensicChainOfCustodyDashboard = lazyWithRetry(() => import('./components/ForensicChainOfCustodyDashboard').then((m) => ({ default: m.ForensicChainOfCustodyDashboard })));
 const PqcReadinessScorecard = lazyWithRetry(() => import('./components/PqcReadinessScorecard').then((m) => ({ default: m.PqcReadinessScorecard })));
 const OpenSourceVpnPqcConsole = lazyWithRetry(() => import('./components/OpenSourceVpnPqcConsole').then((m) => ({ default: m.OpenSourceVpnPqcConsole })));
@@ -148,6 +149,7 @@ const VALID_TABS: AppNavTab[] = [
   'cyber_insurance',
   'anssi_backup',
   'legal_vault',
+  'uspto_ip_office',
   'chain_of_custody',
   'six_sigma_qc',
   'crisis_sectors',
@@ -2322,6 +2324,12 @@ function AppContent() {
           />
         )}
 
+        {activeTab === 'uspto_ip_office' && (
+          <UsptoIpOfficeCommandView
+            onLogComplianceAudit={appendComplianceAuditEntry}
+          />
+        )}
+
         {activeTab === 'chain_of_custody' && (
           <ForensicChainOfCustodyDashboard
             latestAnalysis={latestAnalysis}
@@ -2432,7 +2440,7 @@ function AppContent() {
               </div>
             </div>
             {matrixSubView === 'flow_matrix' ? (
-              <SecuritySolutionsFlowMatrix />
+              <SecuritySolutionsFlowMatrix firewalls={firewalls} />
             ) : (
               <TelemetrySurfaceMatrix
                 telemetryEvents={telemetryEvents}
@@ -2743,7 +2751,10 @@ function AppContent() {
         )}
           </Suspense>
         </main>
-        <TrademarkPatentFooterBar compact />
+        <TrademarkPatentFooterBar
+          compact
+          onOpenUsptoIpCenter={() => handleSetActiveTab('uspto_ip_office')}
+        />
       </TopNav>
 
       {/* Real-time Streaming Packet & Log Drawer */}

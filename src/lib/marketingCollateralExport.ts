@@ -157,7 +157,7 @@ export const downloadExecutiveOnePagerHtml = () => {
       <h1>Sovereign Cyber Defense for Multi-OS Firewalls, Post-Quantum HSMs &amp; Critical Infrastructure</h1>
       <p class="subtitle">
         One deterministic European command plane unifying 15,000+ multi-tenant firewalls with Pre-Flight Dry-Run policy simulation,
-        Open-Source HSM (Nitrokey NetHSM / CrypTech) FIPS 140-3 L3 &amp; ML-DSA-65 cryptographic provenance, RBAC/ABAC/PAM governance, and a 13-flow verified compliance matrix.
+        Open-Source HSM (Nitrokey NetHSM / CrypTech) FIPS 140-3 L3 &amp; ML-DSA-65 cryptographic provenance, RBAC/ABAC/PAM governance, and a 20-flow verified compliance matrix.
       </p>
     </header>
 
@@ -172,11 +172,11 @@ export const downloadExecutiveOnePagerHtml = () => {
       </div>
       <div>
         <div class="metric-val">FIPS 140-3 L3</div>
-        <div class="metric-lbl">Open-Source HSM (NetHSM / CrypTech) &amp; ML-DSA-65</div>
+        <div class="metric-lbl">Thales Luna HSM-7 / NetHSM Encrypted Vault</div>
       </div>
       <div>
-        <div class="metric-val">13 Flows</div>
-        <div class="metric-lbl">Verified Matrix of Flows</div>
+        <div class="metric-val">20 Flows</div>
+        <div class="metric-lbl">Verified Matrix of Flows &amp; USPTO IP</div>
       </div>
     </section>
 
@@ -186,25 +186,25 @@ export const downloadExecutiveOnePagerHtml = () => {
         <div class="card">
           <h3>Multi-Tenant Firewall Fleet &amp; Pre-Flight Dry-Run Simulator</h3>
           <p>
-            Orchestrates OpenBSD PF, FreeBSD IPFW, Linux nftables/eBPF, VMware NSX-T 4.2, and Cilium across isolated VRFs/VNIs with VXLAN (UDP/4789) and GENEVE (UDP/6081) TLV inspection. Every rule change is tested against single-packet and 5-payload batch simulations before production commit.
+            Orchestrates OpenBSD PF, FreeBSD IPFW, Linux nftables/eBPF, VMware NSX-T 4.2, and Cilium across isolated VRFs/VNIs with VXLAN (UDP/4789) and GENEVE (UDP/6081) TLV inspection, live rule-sync status badges, and 60fps encrypted tunnel particle telemetry.
           </p>
         </div>
         <div class="card">
-          <h3>Open-Source HSM (Nitrokey NetHSM / CrypTech) PKCS#11 v3.0 &amp; ML-DSA-65 Provenance</h3>
+          <h3>Thales Luna HSM-7 / Nitrokey NetHSM Cluster &amp; Encrypted Backup Vault</h3>
           <p>
-            Continuous health fluctuation telemetry, automated partition zeroization audit trails (NIST SP 800-88), 4-tier NIST FIPS 204 ML-DSA-65 certificate chain verification, and one-click SHA-256 verified JSON provenance artifact export.
+            Automated cryptographic partition key rotation, PBKDF2 + AES-256-GCM encrypted backup vault viewer with tamper-detection verification, 3-of-5 Shamir custodian recovery logs, and 4-tier NIST FIPS 204 ML-DSA-65 provenance export.
           </p>
         </div>
         <div class="card">
-          <h3>RBAC / ABAC &amp; Four-Eyes PAM Governance</h3>
+          <h3>Autonomous CVE / Zero-Day / Dark-Web Agents &amp; MISP/STIX/TAXII Scheduler</h3>
           <p>
-            Enforces strict privilege separation across Tier-1 SOC, Tier-3 Lead, CISO, and Auditor roles with live escalation isolation, chronological audit streams, and native WALLIX Bastion v3 / CyberArk JIT integration.
+            Server-side synchronization agents continuously ingest NVD/CISA KEV CVEs, Zero-Day PoCs, and Dark-Web leak feeds, dispatching verified indicators on automated MISP 2.4 / STIX 2.1 / TAXII 2.1 schedules while auto-adjusting behavioral ZTNA policies.
           </p>
         </div>
         <div class="card">
-          <h3>EU Sovereign Cloud &amp; On-Premises Blueprints</h3>
+          <h3>USPTO Patent Office Documentation Suite &amp; EU Sovereign Blueprints</h3>
           <p>
-            Qualified reference architectures for Dassault Systèmes 3DS OUTSCALE (SecNumCloud 3.2), OVHcloud Sovereign, Exoscale, Scaleway, and air-gapped on-premises facilities—exported in TOGAF 10 ADM, ArchiMate 3.2 XML, SVG, and GIF89a.
+            Full 35 U.S.C. § 111 / 37 C.F.R. patent filing specification, drawing reference sheets (FIG. 1–3), PTO/SB/08a IDS &amp; PTO/AIA/14 ADS packages with SHA-256 signing, alongside qualified blueprints for 3DS OUTSCALE, OVHcloud, Exoscale, and Scaleway.
           </p>
         </div>
       </div>
@@ -221,18 +221,18 @@ export const downloadExecutiveOnePagerHtml = () => {
         <tbody>
           <tr>
             <td><strong>EU NIS2 &amp; DORA (2022/2554)</strong></td>
-            <td>24h/72h incident timeline, Chapter IV TLPT &amp; continuous control monitoring</td>
+            <td>24h/72h incident timeline, Chapter IV TLPT &amp; automated MISP/STIX/TAXII Art. 45 sharing</td>
             <td>SHA-256 sealed DORA &amp; NIS2 resilience dossier</td>
           </tr>
           <tr>
             <td><strong>ANSSI SecNumCloud 3.2 &amp; LPM OIV</strong></td>
-            <td>Non-AD 3-2-1-1-0 Atempo WORM backup, sovereign HSM key custody</td>
-            <td>Verified Matrix of Flows (13 flows) &amp; HLD/LLD packs</td>
+            <td>Non-AD 3-2-1-1-0 Atempo WORM backup, sovereign HSM-7 / NetHSM vault key custody</td>
+            <td>Verified Matrix of Flows (20 flows) &amp; HLD/LLD packs</td>
           </tr>
           <tr>
             <td><strong>NIST FIPS 203 / 204 / 205 &amp; ETSI QKD 014</strong></td>
             <td>Hybrid ML-KEM-1024 + X25519 tunnels, ML-DSA-65 signing, optical QKD failover</td>
-            <td>JSON Cryptographic Provenance &amp; Cert Chain Bundle</td>
+            <td>JSON Cryptographic Provenance &amp; Encrypted Vault Manifest</td>
           </tr>
           <tr>
             <td><strong>PCI-DSS v4.0.1 &amp; IEC 62443</strong></td>
@@ -270,9 +270,9 @@ Critical infrastructure CISOs typically operate 5 to 7 disconnected security con
 | Capability Dimension | Legacy Fragmented Stack (5+ Vendors) | AegisCore Sovereign Command Plane | Operational Impact |
 | --- | --- | --- | --- |
 | **Multi-OS Firewall Policy Push** | Separate consoles for BSD, Linux, NSX-T, appliances; blind production commits | Unified 15,000+ node VRF/VNI fleet with **Pre-Flight Dry-Run Simulator** (single + 5-payload batch) | Eliminates outage-inducing rule regressions before commit |
-| **Post-Quantum & HSM Custody** | Unmonitored PKCS#11 scripts; manual cert renewals; no zeroization ledger | **Open-Source HSM (Nitrokey NetHSM / CrypTech)** telemetry ticker, 4-tier **ML-DSA-65** inspector & SHA-256 JSON provenance export | Immediate NIST FIPS 203/204 & SecNumCloud 3.2 audit evidence |
-| **Privileged Access & RBAC** | Static role lists with delayed SIEM log correlation | Live **RBAC / ABAC / PAM** four-eyes enforcement with privilege-escalation filter & WALLIX/CyberArk sync | Isolates insider & lateral credential abuse in real time |
-| **Compliance & Architecture Flows** | Annual Visio diagrams & manual Excel questionnaires | **13-Flow Verified Matrix of Flows** + live ArchiMate 3.2 XML / TOGAF 10 / SVG / GIF89a exports | Cuts NIS2, DORA & ANSSI audit prep by up to 70% |
+| **Post-Quantum & HSM Custody** | Unmonitored PKCS#11 scripts; manual cert renewals; no encrypted recovery ledger | **Thales Luna HSM-7 & Nitrokey NetHSM** automated key rotation, **PBKDF2 + AES-256-GCM Encrypted Vault Viewer** & 3-of-5 Shamir quorum logs | Immediate NIST FIPS 203/204 & SecNumCloud 3.2 audit evidence |
+| **Threat Intel & Behavioral ZTNA** | Manual IOC CSV exports & static identity permissions | **Autonomous CVE / Zero-Day / Dark-Web Sync Agents**, **Scheduled MISP/STIX/TAXII Exporter** & continuous behavioral ZTNA auto-adjustment | Real-time verified indicator sharing & zero-trust containment |
+| **Compliance, IP & Architecture Flows** | Annual Visio diagrams & disconnected legal IP spreadsheets | **20-Flow Verified Matrix** + ArchiMate 3.2 / SVG exports + **USPTO 35 U.S.C. § 111 Patent Documentation Suite** | Cuts NIS2, DORA & Patent Center prep by up to 70% |
 | **Ransomware Survivability** | AD-joined backup catalogs exposed to wiper lateral movement | **ANSSI 3-2-1-1-0** Atempo WORM clean-room restore + **< 1.2 s** SOAR multi-OS isolation | Preserves Tier-0 recovery & unlocks 18%–35% cyber insurance credits |
 
 ## Commercial & Procurement Fast-Track
@@ -315,23 +315,24 @@ export const downloadTechnicalDatasheetJson = () => {
       containmentSla: '< 1.2 seconds cross-fleet ransomware SOAR isolation & RFC 7999 BGP RTBH (65535:666)',
     },
     cryptographyAndHsm: {
-      hardwareModule: 'Open-Source HSM (Nitrokey NetHSM / CrypTech) (FIPS 140-3 Level 3, Common Criteria EAL4+)',
-      interface: 'PKCS#11 v3.0 · Dual-HA Active/Active Cluster with Live Health Fluctuation Telemetry',
+      hardwareModule: 'Thales Luna HSM-7 & Nitrokey NetHSM Hybrid Cluster (FIPS 140-3 Level 3, Common Criteria EAL4+)',
+      interface: 'PKCS#11 v3.0 · Dual-HA Active/Active Cluster with Automated TTL Key Rotation & Encrypted Backup Vault Viewer',
+      vaultEncryption: 'Web Crypto PBKDF2-SHA256 + AES-256-GCM Partition Backup Verification & Shamir 3-of-5 Custodian Recovery Logs',
       postQuantumStandards: ['NIST FIPS 203 (ML-KEM-1024)', 'NIST FIPS 204 (ML-DSA-65)', 'NIST FIPS 205 (SLH-DSA)', 'HQC-192 BSI CatKDF'],
       quantumKeyDistribution: 'ETSI GS QKD 014 / 015 / 020 optical fiber & ESA EAGLE-1 LEO failover (< 20 ms at QBER > 11%)',
       provenanceExport: 'SHA-256 verified JSON artifact with 4-tier ML-DSA-65 certificate chain & NIST SP 800-88 partition zeroization logs',
     },
+    autonomousThreatSyncAndSharing: {
+      syncAgents: ['CVE & CISA KEV Agent (NVD 2.0 / MITRE 5.0)', 'Zero-Day & Exploit PoC Agent (ZDI / Project Zero / PSIRT)', 'Dark Web & Ransomware Leak Agent (Tor DLS / IAB / Stealer Logs)'],
+      automatedExportScheduler: ['MISP 2.4 Event JSON', 'STIX 2.1 Bundle JSON', 'TAXII 2.1 Push Envelope (SSRF-validated HTTPS)'],
+      ztnaAutoAdjustment: 'Continuous behavioral risk scoring with automated privilege tightening & session isolation',
+      visualTelemetryEngines: ['60fps Geodesic Cross-Border Surge Particle Canvas', 'High-FPS SVG Multi-Gigabit Encrypted Tunnel Streams', 'GPU-Composited CSS Telemetry Surface Spike Particles'],
+    },
     governanceAndMatrixOfFlows: {
       rbacAbacPam: ['Tier-1 SOC Analyst', 'Tier-3 Incident Lead', 'CISO Executive', 'External Auditor'],
       pamIntegrations: ['WALLIX Bastion v3 (ANSSI/BSI)', 'CyberArk Privileged Cloud', 'Four-Eyes JIT Approval'],
-      verifiedArchitecturalFlows: 13,
-      includedFlowDomains: [
-        'Open-Source HSM (NetHSM / CrypTech) PKCS#11 v3.0 HA Cluster',
-        'Pre-Flight Firewall Policy Dry-Run Sandbox',
-        'RBAC / ABAC / PAM Policy Decision Point',
-        'EU Sovereign On-Premises DC Interconnects (3DS OUTSCALE, OVHcloud, Exoscale)',
-        'Purdue L0-L5 IT/DMZ/OT Conduits & ANSSI 3-2-1-1-0 WORM Backup',
-      ],
+      verifiedArchitecturalFlows: 20,
+      usptoPatentDocumentationSuite: '35 U.S.C. § 111(a) / 37 C.F.R. Specification, FIG. 1–3 Vector Drawings, PTO/SB/08a IDS, PTO/AIA/14 ADS & Server-Signed SHA-256 Dossier',
     },
     complianceAndArchitectureExports: {
       frameworks: ['EU NIS2', 'EU DORA (2022/2554)', 'ANSSI SecNumCloud 3.2 & RéCyF', 'LPM OIV', 'ISO/IEC 27001', 'PCI-DSS v4.0.1', 'IEC 62443'],

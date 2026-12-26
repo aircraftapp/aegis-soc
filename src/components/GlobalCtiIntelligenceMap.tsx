@@ -16,6 +16,8 @@ import {
   CheckCircle2,
   Ticket,
   Radar,
+  Zap,
+  GitFork,
 } from 'lucide-react';
 import { TelemetryEvent } from '../types/security';
 import { factualWorldLand, factualCountryBorders } from '../utils/geoCartography';
@@ -472,6 +474,74 @@ const SEVERITY_RANK: Record<'critical' | 'high' | 'medium', number> = {
   medium: 1,
 };
 
+interface BgpPrefixHijackEvent {
+  id: string;
+  prefix: string;
+  hijackType: 'ORIGIN_HIJACK' | 'SUBPREFIX_24' | 'AS_PATH_LEAK';
+  legitimateAsn: string;
+  rogueAsn: string;
+  originCity: string;
+  rogueCity: string;
+  targetHubLabel: string;
+  sourceCoords: [number, number];
+  rogueCoords: [number, number];
+  targetCoords: [number, number];
+  divertedGbps: number;
+  rpkiStatus: 'INVALID_ORIGIN' | 'INVALID_MAXLEN';
+  rfcRef: string;
+}
+
+const BGP_PREFIX_HIJACK_EVENTS: BgpPrefixHijackEvent[] = [
+  {
+    id: 'bgp-hijack-de-fr',
+    prefix: '198.51.100.0/24',
+    hijackType: 'SUBPREFIX_24',
+    legitimateAsn: 'AS6695 (DE-CIX)',
+    rogueAsn: 'AS49505 (Rogue Transit)',
+    originCity: 'Frankfurt FR5',
+    rogueCity: 'St. Petersburg Collector',
+    targetHubLabel: 'Paris PA4',
+    sourceCoords: [8.6821, 50.1109],
+    rogueCoords: [30.3351, 59.9343],
+    targetCoords: [2.3522, 48.8566],
+    divertedGbps: 42.8,
+    rpkiStatus: 'INVALID_MAXLEN',
+    rfcRef: 'RFC 6811 / RFC 8481',
+  },
+  {
+    id: 'bgp-hijack-sg-eu',
+    prefix: '203.0.113.0/24',
+    hijackType: 'ORIGIN_HIJACK',
+    legitimateAsn: 'AS4657 (SGIX)',
+    rogueAsn: 'AS4837 (Cross-Border Leak)',
+    originCity: 'Singapore SGIX',
+    rogueCity: 'Beijing Transit Hub',
+    targetHubLabel: 'Frankfurt FR5',
+    sourceCoords: [103.8198, 1.3521],
+    rogueCoords: [116.4074, 39.9042],
+    targetCoords: [8.6821, 50.1109],
+    divertedGbps: 31.4,
+    rpkiStatus: 'INVALID_ORIGIN',
+    rfcRef: 'RFC 6811 / RFC 8205',
+  },
+  {
+    id: 'bgp-hijack-us-nl',
+    prefix: '192.0.2.0/24',
+    hijackType: 'AS_PATH_LEAK',
+    legitimateAsn: 'AS7018 (Equinix Ashburn)',
+    rogueAsn: 'AS200019 (Chisinau Relay)',
+    originCity: 'Miami NAP',
+    rogueCity: 'Chisinau Transit',
+    targetHubLabel: 'Amsterdam AMS-IX',
+    sourceCoords: [-80.1918, 25.7617],
+    rogueCoords: [28.8638, 47.0105],
+    targetCoords: [4.9041, 52.3676],
+    divertedGbps: 19.6,
+    rpkiStatus: 'INVALID_ORIGIN',
+    rfcRef: 'RFC 7908 / RFC 9234',
+  },
+];
+
 const SVG_WIDTH = 960;
 const SVG_HEIGHT = 470;
 
@@ -481,13 +551,22 @@ export const GlobalCtiIntelligenceMap: React.FC<GlobalCtiIntelligenceMapProps> =
 }) => {
   const { isSocLight } = useTheme();
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const surgeCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const zoomBehaviorRef = useRef<d3.ZoomBehavior<SVGSVGElement, unknown> | null>(null);
+  const zoomTransformRef = useRef<d3.ZoomTransform>(d3.zoomIdentity);
 
   const { user, createSupportTicket, updateSupportTicket } = useFirebase();
   const [selectedActorId, setSelectedActorId] = useState<string>('all');
   const [clusterRadiusPx, setClusterRadiusPx] = useState<number>(38);
   const [showArcs, setShowArcs] = useState<boolean>(true);
+  const [showBgpHijacks, setShowBgpHijacks] = useState<boolean>(true);
   const [showTicketsOnMap, setShowTicketsOnMap] = useState<boolean>(true);
+  const [surgeIntensity, setSurgeIntensity] = useState<'normal' | 'elevated' | 'critical'>('elevated');
+  const [surgeWaveActive, setSurgeWaveActive] = useState<boolean>(false);
+  const [bgpHijackBurstActive, setBgpHijackBurstActive] = useState<boolean>(false);
+  const [mitigatedHijackIds, setMitigatedHijackIds] = useState<string[]>([]);
+  const surgeWaveUntilRef = useRef<number>(0);
+  const bgpHijackBurstUntilRef = useRef<number>(0);
   const [zoomK, setZoomK] = useState<number>(1);
   const [selectedClusterId, setSelectedClusterId] = useState<string | null>(null);
   const [hoveredClusterId, setHoveredClusterId] = useState<string | null>(null);
@@ -694,6 +773,7 @@ export const GlobalCtiIntelligenceMap: React.FC<GlobalCtiIntelligenceMapProps> =
         [SVG_WIDTH + 60, SVG_HEIGHT + 40],
       ])
       .on('zoom', (event) => {
+        zoomTransformRef.current = event.transform;
         zoomGroup.attr('transform', event.transform.toString());
         setZoomK(Number(event.transform.k.toFixed(2)));
       });
@@ -1108,6 +1188,479 @@ export const GlobalCtiIntelligenceMap: React.FC<GlobalCtiIntelligenceMapProps> =
     }
   }, [clusters, activeCluster, geoPath, projection, showArcs, showTelemetryFx, showTicketsOnMap, ctiTickets, isSocLight, zoomK]);
 
+  // High-FPS smooth Canvas particle animations for cross-border traffic surges
+  useEffect(() => {
+    const canvas = surgeCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    if (!showTelemetryFx || !showArcs || reducedMotion) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      return;
+    }
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = SVG_WIDTH * dpr;
+    canvas.height = SVG_HEIGHT * dpr;
+
+    interface SurgeCorridor {
+      points: [number, number][];
+      color: string;
+      velocityPps: number;
+      severity: 'critical' | 'high' | 'medium';
+      isFocused: boolean;
+    }
+
+    const corridors: SurgeCorridor[] = [];
+    clusters.forEach((cluster) => {
+      const actor = THREAT_ACTORS.find((a) => a.id === cluster.dominantActorId);
+      const color = actor
+        ? isSocLight
+          ? actor.lightColor
+          : actor.darkColor
+        : isSocLight
+          ? '#be123c'
+          : '#f43f5e';
+      const isFocused = activeCluster?.id === cluster.id;
+
+      cluster.targetHubIds.forEach((hubId) => {
+        const hub = MONITORED_INFRA_HUBS.find((h) => h.id === hubId);
+        if (!hub) return;
+        const interp = d3.geoInterpolate(cluster.lngLat, hub.coords);
+        const pts: [number, number][] = [];
+        const steps = 32;
+        for (let i = 0; i <= steps; i++) {
+          const p = projection(interp(i / steps));
+          if (p) pts.push(p);
+        }
+        if (pts.length >= 2) {
+          corridors.push({
+            points: pts,
+            color,
+            velocityPps: cluster.totalVelocityPps,
+            severity: cluster.severity,
+            isFocused,
+          });
+        }
+      });
+    });
+
+    const densityMultiplier =
+      surgeIntensity === 'critical' ? 3 : surgeIntensity === 'elevated' ? 2 : 1;
+    const speedMultiplier =
+      surgeIntensity === 'critical' ? 1.75 : surgeIntensity === 'elevated' ? 1.25 : 0.85;
+
+    interface SurgeParticle {
+      corridorIdx: number;
+      t: number;
+      speed: number;
+      size: number;
+      trailLen: number;
+      lateralOffset: number;
+    }
+
+    const particles: SurgeParticle[] = [];
+    corridors.forEach((c, cIdx) => {
+      const baseCount =
+        (c.severity === 'critical' ? 6 : c.severity === 'high' ? 4 : 3) * densityMultiplier +
+        (c.isFocused ? 4 : 0);
+      for (let i = 0; i < baseCount; i++) {
+        const baseSpeed =
+          (0.14 + Math.min(0.22, c.velocityPps / 22000)) *
+          speedMultiplier *
+          (0.82 + ((i * 37) % 35) / 100);
+        particles.push({
+          corridorIdx: cIdx,
+          t: (i / baseCount + (cIdx * 0.13) % 1) % 1,
+          speed: baseSpeed,
+          size: (c.isFocused ? 2.8 : c.severity === 'critical' ? 2.4 : 1.9) * (0.85 + (i % 3) * 0.15),
+          trailLen: 0.055 + (c.severity === 'critical' ? 0.035 : 0.015),
+          lateralOffset: (((i % 5) - 2) * 1.15),
+        });
+      }
+    });
+
+    const samplePoint = (pts: [number, number][], u: number): [number, number] => {
+      const clamped = Math.max(0, Math.min(1, u));
+      const scaled = clamped * (pts.length - 1);
+      const idx = Math.min(pts.length - 2, Math.floor(scaled));
+      const frac = scaled - idx;
+      return [
+        pts[idx][0] + (pts[idx + 1][0] - pts[idx][0]) * frac,
+        pts[idx][1] + (pts[idx + 1][1] - pts[idx][1]) * frac,
+      ];
+    };
+
+    // Precompute BGP prefix hijack detour paths (source -> rogue ASN -> target hub)
+    interface ProjectedBgpHijack {
+      event: BgpPrefixHijackEvent;
+      leg1: [number, number][];
+      leg2: [number, number][];
+      roguePt: [number, number];
+      mitigated: boolean;
+    }
+
+    const bgpHijackPaths: ProjectedBgpHijack[] = [];
+    if (showBgpHijacks) {
+      BGP_PREFIX_HIJACK_EVENTS.forEach((ev) => {
+        const roguePt = projection(ev.rogueCoords);
+        if (!roguePt) return;
+        const interp1 = d3.geoInterpolate(ev.sourceCoords, ev.rogueCoords);
+        const interp2 = d3.geoInterpolate(ev.rogueCoords, ev.targetCoords);
+        const leg1: [number, number][] = [];
+        const leg2: [number, number][] = [];
+        const segSteps = 22;
+        for (let s = 0; s <= segSteps; s++) {
+          const p1 = projection(interp1(s / segSteps));
+          const p2 = projection(interp2(s / segSteps));
+          if (p1) leg1.push(p1);
+          if (p2) leg2.push(p2);
+        }
+        if (leg1.length >= 2 && leg2.length >= 2) {
+          bgpHijackPaths.push({
+            event: ev,
+            leg1,
+            leg2,
+            roguePt,
+            mitigated: mitigatedHijackIds.includes(ev.id),
+          });
+        }
+      });
+    }
+
+    interface BgpHijackParticle {
+      hijackIdx: number;
+      t: number; // 0..1 across leg1, 1..2 across leg2
+      speed: number;
+      size: number;
+      lateral: number;
+    }
+
+    const bgpParticles: BgpHijackParticle[] = [];
+    bgpHijackPaths.forEach((hp, hIdx) => {
+      const count = hp.mitigated ? 3 : 8 * densityMultiplier;
+      for (let i = 0; i < count; i++) {
+        bgpParticles.push({
+          hijackIdx: hIdx,
+          t: (i / count) * 2,
+          speed: (hp.mitigated ? 0.22 : 0.42) * speedMultiplier * (0.88 + ((i * 29) % 25) / 100),
+          size: hp.mitigated ? 1.8 : 2.5 + (i % 2) * 0.5,
+          lateral: ((i % 3) - 1) * 1.4,
+        });
+      }
+    });
+
+    let rafId = 0;
+    let lastTs = performance.now();
+
+    const renderFrame = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0.004, (now - lastTs) / 1000));
+      lastTs = now;
+
+      // Smoothly ease cross-border surge burst boost over 6 seconds
+      const waveRemainingMs = Math.max(0, surgeWaveUntilRef.current - now);
+      const waveFactor = waveRemainingMs > 0 ? Math.sin(Math.min(1, waveRemainingMs / 6000) * Math.PI) : 0;
+      const dynamicSpeedBoost = 1 + waveFactor * 1.35;
+      const dynamicTrailBoost = 1 + waveFactor * 0.7;
+
+      // Smoothly ease BGP prefix hijack diversion burst over 7 seconds
+      const hijackBurstRem = Math.max(0, bgpHijackBurstUntilRef.current - now);
+      const hijackBurstFactor =
+        hijackBurstRem > 0 ? Math.sin(Math.min(1, hijackBurstRem / 7000) * Math.PI) : 0;
+
+      ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, SVG_WIDTH, SVG_HEIGHT);
+
+      const tr = zoomTransformRef.current;
+      ctx.translate(tr.x, tr.y);
+      ctx.scale(tr.k, tr.k);
+      const invScale = 1 / Math.sqrt(Math.max(1, tr.k));
+
+      // Subtle glowing cross-border surge pulse wave along each active corridor during bursts
+      if (waveFactor > 0.04) {
+        const waveFront = 1 - waveRemainingMs / 6000;
+        for (let cIdx = 0; cIdx < corridors.length; cIdx++) {
+          const corridor = corridors[cIdx];
+          const wfPos = samplePoint(corridor.points, waveFront);
+          const ringR = (5 + waveFactor * 10) * invScale;
+          ctx.beginPath();
+          ctx.arc(wfPos[0], wfPos[1], ringR, 0, Math.PI * 2);
+          ctx.strokeStyle = corridor.color;
+          ctx.globalAlpha = waveFactor * 0.52;
+          ctx.lineWidth = 1.6 * invScale;
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+      }
+
+      // 1. Render Cross-Border Traffic Surge Particles
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        p.t = (p.t + p.speed * dynamicSpeedBoost * dt) % 1;
+        const corridor = corridors[p.corridorIdx];
+        if (!corridor) continue;
+
+        const effectiveTrail = p.trailLen * dynamicTrailBoost;
+        const head = samplePoint(corridor.points, p.t);
+        const tail = samplePoint(corridor.points, Math.max(0, p.t - effectiveTrail));
+
+        const dx = head[0] - tail[0];
+        const dy = head[1] - tail[1];
+        const len = Math.hypot(dx, dy) || 1;
+        const nx = (-dy / len) * p.lateralOffset * invScale;
+        const ny = (dx / len) * p.lateralOffset * invScale;
+
+        const hx = head[0] + nx;
+        const hy = head[1] + ny;
+        const tx = tail[0] + nx;
+        const ty = tail[1] + ny;
+
+        // Multi-segment curved geodesic ribbon trail (stays tangent along long trans-oceanic arcs)
+        const grad = ctx.createLinearGradient(tx, ty, hx, hy);
+        grad.addColorStop(0, 'rgba(34, 211, 238, 0)');
+        grad.addColorStop(0.45, `${corridor.color}66`);
+        grad.addColorStop(0.85, `${corridor.color}cc`);
+        grad.addColorStop(1, isSocLight ? corridor.color : '#ffffff');
+
+        ctx.beginPath();
+        const trailSteps = 5;
+        for (let s = 0; s <= trailSteps; s++) {
+          const frac = s / trailSteps;
+          const u = Math.max(0, p.t - effectiveTrail * (1 - frac));
+          const sp = samplePoint(corridor.points, u);
+          const px = sp[0] + nx;
+          const py = sp[1] + ny;
+          if (s === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = (p.size * (1.1 + waveFactor * 0.45)) * invScale;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+
+        // Luminous outer photon halo on dark mode
+        if (!isSocLight) {
+          ctx.beginPath();
+          ctx.arc(hx, hy, p.size * (2.1 + waveFactor * 0.7) * invScale, 0, Math.PI * 2);
+          ctx.fillStyle = `${corridor.color}33`;
+          ctx.fill();
+        }
+
+        // Bright surge head photon
+        ctx.beginPath();
+        ctx.arc(hx, hy, p.size * (1 + waveFactor * 0.25) * invScale, 0, Math.PI * 2);
+        ctx.fillStyle = isSocLight ? corridor.color : '#ffffff';
+        ctx.fill();
+
+        // Mid-corridor cross-border transit checkpoint flare (t near 0.5)
+        if (Math.abs(p.t - 0.5) < 0.025 && (corridor.severity === 'critical' || waveFactor > 0.1)) {
+          ctx.beginPath();
+          ctx.arc(hx, hy, (4.2 + waveFactor * 4) * invScale, 0, Math.PI * 2);
+          ctx.strokeStyle = corridor.color;
+          ctx.globalAlpha = 0.45;
+          ctx.lineWidth = 1.0 * invScale;
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+
+        // Dual-ring impact arrival ripple at sovereign hub border
+        if (p.t > 0.90) {
+          const arrivalPct = (p.t - 0.90) / 0.10;
+          ctx.beginPath();
+          ctx.arc(
+            head[0],
+            head[1],
+            (3 + arrivalPct * 12) * invScale,
+            0,
+            Math.PI * 2
+          );
+          ctx.strokeStyle = corridor.color;
+          ctx.globalAlpha = (1 - arrivalPct) * 0.7;
+          ctx.lineWidth = 1.3 * invScale;
+          ctx.stroke();
+
+          if (corridor.severity === 'critical' || waveFactor > 0.15) {
+            ctx.beginPath();
+            ctx.arc(
+              head[0],
+              head[1],
+              (6 + arrivalPct * 18) * invScale,
+              0,
+              Math.PI * 2
+            );
+            ctx.strokeStyle = isSocLight ? corridor.color : '#22d3ee';
+            ctx.globalAlpha = (1 - arrivalPct) * 0.35;
+            ctx.lineWidth = 0.9 * invScale;
+            ctx.stroke();
+          }
+          ctx.globalAlpha = 1;
+        }
+      }
+
+      // 2. Render BGP Prefix Hijack Detour Curves, Rogue ASN Shockwaves & Diverted Particles
+      if (bgpHijackPaths.length > 0) {
+        const pulsePhase = (now / 1200) % 1;
+        for (let hIdx = 0; hIdx < bgpHijackPaths.length; hIdx++) {
+          const hp = bgpHijackPaths[hIdx];
+          const hijackStroke = hp.mitigated
+            ? isSocLight
+              ? '#047857'
+              : '#10b981'
+            : isSocLight
+              ? '#b45309'
+              : '#f59e0b';
+          const hijackAccent = hp.mitigated ? '#34d399' : '#e879f9';
+
+          // Dashed BGP hijack detour trajectory (source -> rogue ASN -> victim hub)
+          ctx.save();
+          ctx.setLineDash([4 * invScale, 3.5 * invScale]);
+          ctx.lineDashOffset = -(now / 45) * invScale;
+          ctx.strokeStyle = hijackStroke;
+          ctx.globalAlpha = hp.mitigated ? 0.35 : 0.62 + hijackBurstFactor * 0.25;
+          ctx.lineWidth = (hp.mitigated ? 1.0 : 1.45 + hijackBurstFactor * 0.6) * invScale;
+
+          for (const leg of [hp.leg1, hp.leg2]) {
+            ctx.beginPath();
+            for (let k = 0; k < leg.length; k++) {
+              if (k === 0) ctx.moveTo(leg[k][0], leg[k][1]);
+              else ctx.lineTo(leg[k][0], leg[k][1]);
+            }
+            ctx.stroke();
+          }
+          ctx.restore();
+
+          // Pulsing RPKI-INVALID hijack collector beacon at rogue ASN
+          const [rx, ry] = hp.roguePt;
+          const shockR = (6 + pulsePhase * (hp.mitigated ? 8 : 16 + hijackBurstFactor * 10)) * invScale;
+          ctx.beginPath();
+          ctx.arc(rx, ry, shockR, 0, Math.PI * 2);
+          ctx.strokeStyle = hijackAccent;
+          ctx.globalAlpha = (1 - pulsePhase) * (hp.mitigated ? 0.45 : 0.8);
+          ctx.lineWidth = 1.3 * invScale;
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+
+          // Diamond BGP Hijacker marker
+          const dSize = (hp.mitigated ? 4.2 : 5.6 + hijackBurstFactor * 1.4) * invScale;
+          ctx.beginPath();
+          ctx.moveTo(rx, ry - dSize);
+          ctx.lineTo(rx + dSize, ry);
+          ctx.lineTo(rx, ry + dSize);
+          ctx.lineTo(rx - dSize, ry);
+          ctx.closePath();
+          ctx.fillStyle = hijackStroke;
+          ctx.fill();
+          ctx.strokeStyle = isSocLight ? '#ffffff' : '#020617';
+          ctx.lineWidth = 1.1 * invScale;
+          ctx.stroke();
+
+          // Compact prefix tag beside active hijacker
+          ctx.font = `700 ${Math.max(7.5, 8.5 * invScale)}px "JetBrains Mono", monospace`;
+          ctx.fillStyle = isSocLight ? '#0f172a' : hp.mitigated ? '#6ee7b7' : '#fde68a';
+          ctx.fillText(
+            `${hp.event.prefix} ${hp.mitigated ? 'ROV OK' : 'HIJACK'}`,
+            rx + dSize + 4 * invScale,
+            ry + 3 * invScale
+          );
+        }
+
+        // Diverted BGP hijack traffic particles streaming through the rogue ASN
+        for (let i = 0; i < bgpParticles.length; i++) {
+          const bp = bgpParticles[i];
+          const hp = bgpHijackPaths[bp.hijackIdx];
+          if (!hp) continue;
+          bp.t = (bp.t + bp.speed * (1 + hijackBurstFactor * 1.1) * dt) % 2;
+          const isLeg1 = bp.t < 1;
+          const localU = isLeg1 ? bp.t : bp.t - 1;
+          const activeLeg = isLeg1 ? hp.leg1 : hp.leg2;
+          const trailSpan = 0.14 + hijackBurstFactor * 0.06;
+
+          const head = samplePoint(activeLeg, localU);
+          const tail = samplePoint(activeLeg, Math.max(0, localU - trailSpan));
+          const dx = head[0] - tail[0];
+          const dy = head[1] - tail[1];
+          const len = Math.hypot(dx, dy) || 1;
+          const nx = (-dy / len) * bp.lateral * invScale;
+          const ny = (dx / len) * bp.lateral * invScale;
+
+          const color = hp.mitigated
+            ? '#10b981'
+            : isLeg1
+              ? '#f59e0b'
+              : '#e879f9';
+
+          const grad = ctx.createLinearGradient(tail[0] + nx, tail[1] + ny, head[0] + nx, head[1] + ny);
+          grad.addColorStop(0, 'rgba(245, 158, 11, 0)');
+          grad.addColorStop(0.75, `${color}cc`);
+          grad.addColorStop(1, isSocLight ? color : '#ffffff');
+
+          ctx.beginPath();
+          ctx.moveTo(tail[0] + nx, tail[1] + ny);
+          ctx.lineTo(head[0] + nx, head[1] + ny);
+          ctx.strokeStyle = grad;
+          ctx.lineWidth = bp.size * invScale;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(head[0] + nx, head[1] + ny, bp.size * 0.9 * invScale, 0, Math.PI * 2);
+          ctx.fillStyle = isSocLight ? color : '#ffffff';
+          ctx.fill();
+        }
+      }
+
+      ctx.restore();
+      rafId = window.requestAnimationFrame(renderFrame);
+    };
+
+    rafId = window.requestAnimationFrame(renderFrame);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [
+    clusters,
+    activeCluster,
+    projection,
+    showArcs,
+    showBgpHijacks,
+    mitigatedHijackIds,
+    showTelemetryFx,
+    surgeIntensity,
+    isSocLight,
+  ]);
+
+  const handleTriggerSurgeWave = () => {
+    surgeWaveUntilRef.current = performance.now() + 6000;
+    setSurgeWaveActive(true);
+    setSurgeIntensity('critical');
+    window.setTimeout(() => {
+      setSurgeWaveActive(false);
+    }, 6100);
+  };
+
+  const handleTriggerBgpHijackBurst = () => {
+    setShowBgpHijacks(true);
+    setMitigatedHijackIds([]);
+    bgpHijackBurstUntilRef.current = performance.now() + 7000;
+    setBgpHijackBurstActive(true);
+    window.setTimeout(() => {
+      setBgpHijackBurstActive(false);
+    }, 7100);
+  };
+
+  const handleToggleRpkiRovMitigation = (hijackId: string) => {
+    setMitigatedHijackIds((prev) =>
+      prev.includes(hijackId) ? prev.filter((id) => id !== hijackId) : [...prev, hijackId]
+    );
+  };
+
   const handleZoomStep = (factor: number) => {
     if (!svgRef.current || !zoomBehaviorRef.current) return;
     d3.select(svgRef.current)
@@ -1298,6 +1851,71 @@ export const GlobalCtiIntelligenceMap: React.FC<GlobalCtiIntelligenceMapProps> =
           >
             <Radar className="w-3.5 h-3.5 shrink-0" />
             <span>{showTelemetryFx ? 'Pulses & Particles: ON' : 'Pulses & Particles: OFF'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              setSurgeIntensity((prev) =>
+                prev === 'normal' ? 'elevated' : prev === 'elevated' ? 'critical' : 'normal'
+              )
+            }
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border transition-colors whitespace-nowrap cursor-pointer ${
+              surgeIntensity === 'critical'
+                ? 'bg-rose-950 border-rose-700 text-rose-200 font-semibold'
+                : surgeIntensity === 'elevated'
+                ? 'bg-amber-950/70 border-amber-700 text-amber-200 font-semibold'
+                : 'bg-slate-950 border-slate-800 text-slate-300 hover:text-white'
+            }`}
+          >
+            <Activity className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              Surge Particles:{' '}
+              {surgeIntensity === 'critical'
+                ? '3x Surge'
+                : surgeIntensity === 'elevated'
+                ? '2x Elevated'
+                : '1x Baseline'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleTriggerSurgeWave}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border transition-colors whitespace-nowrap cursor-pointer ${
+              surgeWaveActive
+                ? 'bg-rose-950 border-rose-500 text-rose-200 font-semibold'
+                : 'bg-slate-950 border-cyan-800/80 text-cyan-300 hover:bg-cyan-950/60'
+            }`}
+          >
+            <Zap className="w-3.5 h-3.5 shrink-0" />
+            <span>{surgeWaveActive ? 'Cross-Border Surge Active' : 'Simulate Surge Wave'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowBgpHijacks((prev) => !prev)}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border transition-colors whitespace-nowrap cursor-pointer ${
+              showBgpHijacks
+                ? 'bg-amber-950/75 border-amber-600 text-amber-200 font-semibold'
+                : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <GitFork className="w-3.5 h-3.5 shrink-0" />
+            <span>{showBgpHijacks ? 'BGP Hijacks: ON' : 'BGP Hijacks: OFF'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleTriggerBgpHijackBurst}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border transition-colors whitespace-nowrap cursor-pointer ${
+              bgpHijackBurstActive
+                ? 'bg-fuchsia-950 border-fuchsia-500 text-fuchsia-200 font-semibold'
+                : 'bg-slate-950 border-amber-800/80 text-amber-300 hover:bg-amber-950/50'
+            }`}
+          >
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+            <span>{bgpHijackBurstActive ? 'BGP Hijack Diverting' : 'Simulate BGP Hijack'}</span>
           </button>
 
           <button
@@ -1680,6 +2298,13 @@ export const GlobalCtiIntelligenceMap: React.FC<GlobalCtiIntelligenceMapProps> =
                 <g className="layer-tickets" />
               </g>
             </svg>
+
+            {/* 60fps Canvas Cross-Border Traffic Surge Particle Stream Overlay */}
+            <canvas
+              ref={surgeCanvasRef}
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 w-full h-full z-10"
+            />
           </div>
 
           {/* Hover Tooltip Overlay */}
@@ -1712,9 +2337,63 @@ export const GlobalCtiIntelligenceMap: React.FC<GlobalCtiIntelligenceMapProps> =
                 <span className="w-4 h-0.5 inline-block bg-amber-400" />
                 <span>Live Photon Strike Vector</span>
               </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-4 h-0.5 inline-block border-t-2 border-dashed border-fuchsia-400" />
+                <span>BGP Prefix Hijack Detour (RPKI ROV)</span>
+              </span>
             </div>
             <span>Drag pan · Scroll zoom</span>
           </div>
+
+          {/* Live BGP Prefix Hijack & RPKI ROV Interception Telemetry Strip */}
+          {showBgpHijacks && (
+            <div className="border-t border-slate-800 bg-slate-950/90 px-3.5 py-2.5 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+                <span className="text-amber-300 font-semibold flex items-center gap-1.5">
+                  <GitFork className="w-3.5 h-3.5 shrink-0" />
+                  <span>Active Cross-Border BGP Prefix Hijacks (RFC 6811 / RFC 8481)</span>
+                </span>
+                <span className="text-slate-400 tabular-nums">
+                  {BGP_PREFIX_HIJACK_EVENTS.length - mitigatedHijackIds.length} active ·{' '}
+                  {mitigatedHijackIds.length} RPKI ROV dropped
+                </span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+                {BGP_PREFIX_HIJACK_EVENTS.map((ev) => {
+                  const isMitigated = mitigatedHijackIds.includes(ev.id);
+                  return (
+                    <div
+                      key={ev.id}
+                      className="rounded-lg border border-slate-800 bg-slate-900/80 px-2.5 py-2 flex items-center justify-between gap-2 text-[11px] font-mono"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-slate-100 font-semibold truncate">
+                          {ev.prefix} ·{' '}
+                          <span className={isMitigated ? 'text-emerald-400' : 'text-amber-300'}>
+                            {isMitigated ? 'ROV DROPPED' : ev.rpkiStatus}
+                          </span>
+                        </div>
+                        <div className="text-[10px] text-slate-400 truncate tabular-nums">
+                          {ev.rogueAsn} · {ev.divertedGbps.toFixed(1)} Gbps · {ev.rfcRef}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleRpkiRovMitigation(ev.id)}
+                        className={`px-2 py-1 rounded border text-[10px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                          isMitigated
+                            ? 'border-emerald-700 bg-emerald-950/60 text-emerald-300 hover:bg-emerald-900/60'
+                            : 'border-amber-700 bg-amber-950/60 text-amber-200 hover:bg-amber-900/60'
+                        }`}
+                      >
+                        {isMitigated ? 'ROV Active' : 'Enforce ROV'}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Right: Attributed Cluster Dossier Panel */}

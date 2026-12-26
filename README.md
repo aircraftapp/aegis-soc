@@ -1,6 +1,6 @@
 # AegisCore XDR & Unified Multi-OS Firewall Command Center
 
-Enterprise autonomous SOC orchestration platform uniting **OpenBSD PF**, **FreeBSD IPFW/dummynet**, **Linux eBPF/nftables**, **Cilium/Tetragon**, **Stormshield SNS**, **OPNsense**, **VMware NSX-T 4.2 (DFW + Tier-0/T1)**, **VMware NSX Advanced (ATP Distributed IDS/IPS + NSX-ALB / Avi WAF)**, **Thales Luna Network HSM 7**, **Quantum Key Distribution (ETSI GS QKD 014)**, **NIST FIPS 203–206 Post-Quantum Cryptography**, and commercial perimeter appliances with real-time **D3.js** and **Recharts** telemetry visualizations, an **AI Agent Automated Threat-Hunting Rule Engine**, **ARTEX Defensive Framework alignment**, **Firebase Firestore**, **PostgreSQL 16 (Drizzle ORM)**, and a **GraphQL API**.
+Enterprise autonomous SOC orchestration platform uniting **15,000+ multi-tenant firewalls** across **OpenBSD PF**, **FreeBSD IPFW/dummynet**, **Linux eBPF/nftables**, **Cilium/Tetragon**, **Stormshield SNS**, **OPNsense**, **VMware NSX-T 4.2 (DFW + Tier-0/T1)**, **VMware NSX Advanced (ATP Distributed IDS/IPS + NSX-ALB / Avi WAF)**, **Thales Luna Network HSM 7 & Open-Source HSMs (Nitrokey NetHSM / CrypTech)**, **Quantum Key Distribution (ETSI GS QKD 014)**, and **NIST FIPS 203–206 Post-Quantum Cryptography**—purpose-built for **Central Banks & FMIs**, **Tier-1 & Commercial Banks**, **Insurance & Reinsurance Carriers**, **Asset Managers / CCPs**, and **Global Multinational Corporations (MNCs)** with a **20-Flow Verified Matrix of Flows**, synchronized **D3.js** volumetric telemetry, **AI Agent Threat-Hunting**, **ARTEX Defensive Framework**, **Firebase Firestore**, **PostgreSQL 16 (Drizzle ORM)**, and a **GraphQL API**.
 
 ---
 
@@ -255,6 +255,17 @@ Enterprise autonomous SOC orchestration platform uniting **OpenBSD PF**, **FreeB
 - **GENEVE RFC 8926 §3.5 Option-TLV Negotiation Inspector (`GeneveTlvNegotiationInspector`)**: Live egress NVE peer capability negotiation (VMware NSX-T 4.2, Cilium eBPF/OVN, AWS GWLB, Legacy ASIC), fail-closed Critical (`C=1`) TLV drop evaluation, custom TLV composer, 32-bit wire hex dump, and JSON manifest export.
 - **IETF RFC & IEEE 802/1588 Normative Standards Matrix (`OverlayRfcIeeeStandardsMatrix`)**: Filterable 26-specification matrix covering **17 IETF RFCs** (RFC 7348, 8926, 8927, 7637, 8300, 8986, 6935/6936, 8200/8201, 7432, 8365, 9135/9136, 5880/8971, 6811/8205/5082, 7938, 4303/7296, 9370, 8446) and **9 IEEE standards** (802.1Q, 802.1ad, 802.1AE MACsec, 802.1X/MKA, 802.1AX, 802.1Qbb/Qaz, 802.1AB, 802.3bs/ck/df, 1588v2 PTP) with SOC enforcement controls and CSV export.
 
+### Central Bank, Banking, Insurance, Financial Institutions & Global MNC Resilience Suite
+- **6-Sector Institutional Operations Command (`CentralBankOpsCommandView`)**: Scoped operational controls across **Central Banks & FMIs** (ECB TARGET2/T2S, Fedwire, RBI RTGS, Wholesale CBDC), **Tier-1 & Commercial Banks** (SWIFT CSP, DORA, Basel III, NYDFS), **Insurance & Reinsurance Carriers** (Solvency II, EIOPA, NAIC, IFRS 17), **Asset Managers / CCPs / Payment Processors** (SEC Reg SCI 2h RTO, MiFID II RTS 25, FIX/Margining), and **Multinational Corporations (MNCs)** (SAP S/4HANA Global Treasury, 40+ subsidiary VRF isolation, SEC Form 8-K).
+- **DORA Art. 28–30 Third-Party ICT Concentration Risk & Register of Information (`ThirdPartyIctConcentrationPanel`)**: Tracks Critical & Important Functions (CIFs), LEI identifiers, fourth-party subcontractor chains, `>=35%` SPOF concentration alerts, live **72-hour sovereign failover exit drills**, custom provider onboarding, and SHA-256 sealed **ESA DORA RoI JSON** exports.
+- **Cross-Border Data Residency & Sanctions Firewall Guard (`CrossBorderResidencySanctionsPanel`)**: Pre-flight transfer evaluator across **EU GDPR/Schrems II, India RBI Data Localization/DPDP, Switzerland FINMA Art. 47, China PIPL, US NYDFS/SEC, UK PRA, Singapore MAS, and OFAC/EU/UN Sanctions**, synthesizing OpenBSD PF / nftables directives and pushing one-click geo-egress blocks to the Global Deny List.
+- **Cross-Sector Cyber Resilience Stress Testing & Systemic Contagion Simulator (`CrossSectorStressTestPanel`)**: Interactive disruption drills across all 5 institutional sectors measuring achieved RTO vs. statutory Maximum Tolerable Downtime (MTD), financial/solvency loss avoided ($M), contagion nodes shielded, and SHA-256 signed supervisory attestations.
+- **Four-Eyes Policy Diff/Rollback, Global Deny-List, War Room & Settlement-Aware Escalation (`src/components/banking/*`)**: Cryptographically signed firewall snapshots, `<850ms` global deny-list fan-out, live DORA/ECB/RBI statutory countdown timers, 10-framework recurring compliance evidence scheduler, and settlement-window quiet-hour overrides.
+
+### 15,000+ Hyperscale Fleet 20-Flow Matrix & Interactive D3.js Firewall Card Telemetry
+- **20-Flow Verified Matrix of Flows for 15,000+ Firewalls (`SecuritySolutionsFlowMatrix`, `MatrixOfFlowsComplianceVerifier`)**: Binds 20 architectural flows (including 15,000+ Fleet Control-Plane Sync across 32 shards, Multi-Tenant VRF/VXLAN EVPN Anti-Leak `VRF-1010..6060`, Sub-Second Global Deny-List Fan-Out, Central Bank Clearing Rails, Insurance Solvency II Claims Guard, and MNC Global Treasury/ERP Conduit) directly to deterministic 15,000+ fleet telemetry with `0` cross-tenant leaks, interactive Tenant VRF scoping, per-row node coverage & shard fan-out SLAs, and 7-framework compliance verification with Advisories-Only filtering.
+- **Interactive D3.js Firewall Card Telemetry & Direct Quarantine (`FirewallRuleHitTrendD3`, `FirewallPolicyRowMiniTrendD3`, `FirewallZoneMicrosegPanel`, `firewallPolicyAuditExport.ts`)**: Synchronized dual-axis D3.js crosshairs and exact hit-count coordinate readouts across card trends and per-row mini-trends, dynamic `1h / 6h / 12h / 24h` time-window toggles, toggleable 24-hour volumetric anomaly threshold lines, glowing anomaly peak pulses, header quick-filter IP/CIDR inputs, one-click per-row source IP quarantine into the Global Deny List, and SHA-256 + ECDSA-P256 signed JSON ruleset & volumetric log audit exports.
+
 ### Threat Intelligence, Hyperscale 1 GW Waterless EPC & Sovereign Cloud Governance
 - **Automated ASN & BGP Routing Origin Lookup (`ThreatIntelAsnLookupTool`)**: Automatically sweeps active ThreatIntelFeed IPv4/CIDR indicators to resolve origin ASNs, RPKI ROA validity, DFZ visibility, and upstream Tier-1 transit carriers, with interactive AS-Path SVG graphing, batch JSON export, and Firestore history sync.
 - **Warranty-Safe Structured SIEM JSON Compliance Export (`ThreatIntelFeed`)**: Dedicated SIEM JSON compliance exporter supporting **Elastic ECS 8.11**, **Splunk HEC JSON**, **Microsoft Sentinel ASIM**, and **IBM QRadar LEEF-JSON**—embedding SHA-256 payload digests, automated BGP carrier telemetry, and a `ZERO_VOID_COMPLIANT` OEM warranty ingestion envelope.
@@ -265,7 +276,7 @@ Enterprise autonomous SOC orchestration platform uniting **OpenBSD PF**, **FreeB
 - **ECMP, IS-IS, OSPF & 26 Router Protocols Engineering Hub (`RoutingProtocolsEcmpHub`)**: Interactive catalog of **26 standardized routing and IEEE 802 fabric protocols** (IS-IS, OSPFv2/v3, OpenFabric, EIGRP, RIFT, Babel, RIPv2/ng, OLSRv2, BGP-4, MP-BGP/EVPN, FlowSpec, LISP, SR-MPLS, SRv6, LDP, RSVP-TE, BFD, VRRPv3/CARP, PIM-SM/SSM, BGP-LS, PCEP, IEEE 802.1aq SPB, TRILL, 802.1Q/MSTP, 802.1AX LACP, 802.1AE MACsec), 5-tuple ECMP/HRW/DLB hash & polarization simulator, IS-IS NSAP/NET Builder, SR-MPLS TI-LFA (<50ms) SVG failover diagram, OSPF Reference Bandwidth Cost Calculator (`100M`–`1Tbps`), OSPF 7-State Machine & LSA 1–11 matrix, MANRS/RFC 7454 security audit, and a **25-term Technical Glossary** with verified **IEEE DOIs, IETF RFC DOIs, and textbook ISBN-13s**.
 - **Executive Marketing Showcase & 10-Slide Boardroom Presentation Deck (`ExecutivePresentationDeck`)**: Fullscreen widescreen 10-slide presentation suite launched from the landing page or TopNav with keyboard controls, speaker notes, slide overview grid, projector light/dark mode, live module jump links, and offline 16:9 PDF export.
 
-For full defensive control mapping and Coverage Delta architecture details, see [`docs/ARTEX_ARCHITECTURE_GUIDE.md`](docs/ARTEX_ARCHITECTURE_GUIDE.md). For VXLAN/GENEVE bit-level wire layouts, TLV negotiation rules, and the complete IETF RFC & IEEE standards matrix, see [`docs/OVERLAY_RFC_IEEE_STANDARDS_GUIDE.md`](docs/OVERLAY_RFC_IEEE_STANDARDS_GUIDE.md). For integrating legacy systems under active OEM warranty with next-generation technologies and SIEM ingestion pipelines, see [`docs/LEGACY_AND_NEXTGEN_WARRANTY_INTEGRATION_GUIDE.md`](docs/LEGACY_AND_NEXTGEN_WARRANTY_INTEGRATION_GUIDE.md). For the full 5-tier High-Level Design (HLD), Low-Level Design (LLD) VLAN/VNI/port/crypto tables, and traceability matrix, see [`docs/HLD_AND_LLD_ARCHITECTURE_SPEC.md`](docs/HLD_AND_LLD_ARCHITECTURE_SPEC.md). For cyber insurance carrier research, underwriting control requirements, and CCM assurance framework mapping, see [`docs/CYBER_ASSURANCE_AND_INSURANCE_GUIDE.md`](docs/CYBER_ASSURANCE_AND_INSURANCE_GUIDE.md). For the 8-phase closed-loop turnkey EPC delivery specification and FIDIC cyber-covenant schedule, see [`docs/FULL_CIRCLE_EPC_DELIVERY_SPEC.md`](docs/FULL_CIRCLE_EPC_DELIVERY_SPEC.md). For ANSSI 3-2-1-1-0, Atempo (Tina/Miria/Lina), SecNumCloud 3.2, CSPN, and Clean-Room AD Forest Recovery architecture, see [`docs/ANSSI_CERTIFIED_BACKUP_AND_RESTORE_GUIDE.md`](docs/ANSSI_CERTIFIED_BACKUP_AND_RESTORE_GUIDE.md). For the complete 26-protocol ECMP/WCMP/DLB, IS-IS, OSPF, and IEEE/DOI/ISBN technical glossary research guide, see [`docs/ROUTING_PROTOCOLS_ECMP_ISIS_RESEARCH.md`](docs/ROUTING_PROTOCOLS_ECMP_ISIS_RESEARCH.md).
+For Central Bank, Commercial Bank, Insurance/Reinsurance, CCP, and Global MNC operational resilience controls, see [`docs/FINANCIAL_MNC_RESILIENCE_SPEC.md`](docs/FINANCIAL_MNC_RESILIENCE_SPEC.md). For full defensive control mapping and Coverage Delta architecture details, see [`docs/ARTEX_ARCHITECTURE_GUIDE.md`](docs/ARTEX_ARCHITECTURE_GUIDE.md). For VXLAN/GENEVE bit-level wire layouts, TLV negotiation rules, and the complete IETF RFC & IEEE standards matrix, see [`docs/OVERLAY_RFC_IEEE_STANDARDS_GUIDE.md`](docs/OVERLAY_RFC_IEEE_STANDARDS_GUIDE.md). For integrating legacy systems under active OEM warranty with next-generation technologies and SIEM ingestion pipelines, see [`docs/LEGACY_AND_NEXTGEN_WARRANTY_INTEGRATION_GUIDE.md`](docs/LEGACY_AND_NEXTGEN_WARRANTY_INTEGRATION_GUIDE.md). For the full 5-tier High-Level Design (HLD), Low-Level Design (LLD) VLAN/VNI/port/crypto tables, and traceability matrix, see [`docs/HLD_AND_LLD_ARCHITECTURE_SPEC.md`](docs/HLD_AND_LLD_ARCHITECTURE_SPEC.md). For cyber insurance carrier research, underwriting control requirements, and CCM assurance framework mapping, see [`docs/CYBER_ASSURANCE_AND_INSURANCE_GUIDE.md`](docs/CYBER_ASSURANCE_AND_INSURANCE_GUIDE.md). For the 8-phase closed-loop turnkey EPC delivery specification and FIDIC cyber-covenant schedule, see [`docs/FULL_CIRCLE_EPC_DELIVERY_SPEC.md`](docs/FULL_CIRCLE_EPC_DELIVERY_SPEC.md). For ANSSI 3-2-1-1-0, Atempo (Tina/Miria/Lina), SecNumCloud 3.2, CSPN, and Clean-Room AD Forest Recovery architecture, see [`docs/ANSSI_CERTIFIED_BACKUP_AND_RESTORE_GUIDE.md`](docs/ANSSI_CERTIFIED_BACKUP_AND_RESTORE_GUIDE.md). For the complete 26-protocol ECMP/WCMP/DLB, IS-IS, OSPF, and IEEE/DOI/ISBN technical glossary research guide, see [`docs/ROUTING_PROTOCOLS_ECMP_ISIS_RESEARCH.md`](docs/ROUTING_PROTOCOLS_ECMP_ISIS_RESEARCH.md).
 
 ---
 
@@ -833,6 +844,7 @@ npm run start
 │   ├── ANSSI_CERTIFIED_BACKUP_AND_RESTORE_GUIDE.md       # ANSSI 3-2-1-1-0, Atempo (Tina/Miria/Lina), SecNumCloud 3.2 & Clean-Room
 │   ├── ARTEX_ARCHITECTURE_GUIDE.md                       # ARTEX defensive primitives, Coverage Delta & topology guide
 │   ├── CYBER_ASSURANCE_AND_INSURANCE_GUIDE.md            # Top cyber insurers, 7 underwriting controls, CCM & LMA5567 guide
+│   ├── FINANCIAL_MNC_RESILIENCE_SPEC.md                  # Central Banks, Banks, Insurance, CCPs & MNCs resilience + 20-flow 15k+ matrix
 │   ├── FULL_CIRCLE_EPC_DELIVERY_SPEC.md                  # 8-phase 360° closed-loop EPC, FIDIC milestones & NIST 800-88 circularity
 │   ├── HLD_AND_LLD_ARCHITECTURE_SPEC.md                  # 5-tier High-Level Design (HLD), LLD VLAN/VNI/port/crypto & traceability
 │   ├── LEGACY_AND_NEXTGEN_WARRANTY_INTEGRATION_GUIDE.md  # Zero-void OEM warranty legacy & next-gen SIEM integration guide
@@ -849,36 +861,54 @@ npm run start
 └── src/
     ├── data/
     │   ├── anssiAtempoTelemetryData.ts       # Atempo Tina/Miria/Lina connectors, validation checks & SHA-256 log data
+    │   ├── centralBankOpsData.ts             # 6-sector institutional policy diff, war room, evidence & escalation models
+    │   ├── enterpriseFinancialResilienceData.ts # DORA RoI ICT concentration, cross-border residency & stress-test models
     │   ├── routingProtocolsData.ts           # 26 standardized routing & IEEE 802 protocols, ECMP/WCMP/DLB & MANRS controls
     │   └── routingGlossaryAndStandards.ts    # 25-term glossary, verified IEEE/RFC DOIs, textbook ISBN-13s & OSPF tables
     ├── db/                                   # Drizzle ORM schema, pg.Pool client & repository
     ├── utils/
     │   ├── artexDefenseFramework.ts          # ARTEX defensive control correlation & fleet alignment engine
-    │   └── firmwareIntegrity.ts              # Firmware SHA-256 & CycloneDX SBOM builder
+    │   ├── firewallPolicyAuditExport.ts      # SHA-256 + ECDSA-P256 signed firewall ruleset & volumetric log exporter
+    │   ├── firmwareIntegrity.ts              # Firmware SHA-256 & CycloneDX SBOM builder
+    │   └── hyperscaleFirewallFleet.ts        # Deterministic 15,000+ multi-tenant, 6-region, 10-OS firewall fleet engine
     └── components/
-        ├── SocActiveThreatFeedPanel.tsx      # Active Threat Feed with ARTEX Mapping & Mitigation tab
-        ├── ArtexPlaybookRepository.tsx       # SOAR ARTEX category filter & Automated Efficacy Score ranking
-        ├── ArtexSecurityFrameworkPanelD3.tsx # D3.js ARTEX defensive radar chart & gap inspector
-        ├── ArtexGapAnalysisOverlayD3.tsx     # D3.js Coverage Delta matrix, radar & drill-down drawer
-        ├── ArtexOperationalTopologyMapD3.tsx # D3.js node-to-node ARTEX coverage map with hover playbooks
-        ├── ThalesLunaHsmMatrixD3.tsx         # D3.js European Luna HSM 7 HA, PED tamper & ML-KEM-1024 matrix
-        ├── SbomDependencyVulnerabilityPath.tsx # Recharts Sankey OSS-to-Hardware vulnerability path graph
-        ├── HardwareInventoryLifecycleTracker.tsx # Fleet hardware, HSM & EOL lifecycle tracker
-        ├── RegionalRpkiTrustMatrixD3.tsx     # D3.js APAC/EMEA/AMER RPKI trust matrix & ASN drill-down
-        ├── VxlanGeneveMultiTenancyGuide.tsx  # Multi-tenant overlay workbench (4-tier topologies & blueprints)
-        ├── VxlanGeneveRfcDiagrams.tsx        # 32-bit RFC 7348/8926 SVG headers, MTU & BUM replication breakdown
-        ├── GeneveTlvNegotiationInspector.tsx # Interactive RFC 8926 §3.5 Option-TLV peer negotiation inspector
-        ├── OverlayRfcIeeeStandardsMatrix.tsx # Filterable 26-spec IETF RFC & IEEE 802/1588 standards catalog
-        ├── ArchitectureHldLldBlueprintPanel.tsx # Interactive 5-tier HLD SVG, LLD network/daemon/crypto specs & traceability
-        ├── AnssiBackupRestorePanel.tsx         # ANSSI 3-2-1-1-0, Atempo telemetry connectors, validation & SHA-256 log
-        ├── RoutingProtocolsEcmpHub.tsx         # 26-protocol ECMP/WCMP/DLB, IS-IS, OSPF & IEEE/DOI/ISBN Glossary Hub
-        ├── ExecutivePresentationDeck.tsx       # Fullscreen 10-slide boardroom presentation deck & widescreen PDF export
-        ├── CyberInsuranceAssuranceHub.tsx      # Live CCM underwriting readiness, top 6 insurers, LMA5567 & broker binder
-        ├── FullCircleEpcHub.tsx                # Interactive 360° Full-Circle EPC wheel, stage gates, FIDIC & circular exports
-        ├── LegacyNextGenWarrantyIntegrationGuide.tsx # Interactive Legacy (Under Warranty) & Next-Gen SIEM integration hub
-        ├── ThreatIntelAsnLookupTool.tsx        # Automated ASN/BGP routing origin & upstream carrier telemetry sweep
-        ├── SystemArchitectureView.tsx          # Multi-plane HLD/LLD, HA, PQC-ZTNA, eBPF & ARTEX blueprints
-        └── TogafSocArchitectureMapPanel.tsx    # TOGAF / SABSA enterprise architecture governance map
+        ├── banking/
+        │   ├── ThirdPartyIctConcentrationPanel.tsx     # DORA Art. 28–30 RoI, 4th-party SPOF alerts & 72h exit drills
+        │   ├── CrossBorderResidencySanctionsPanel.tsx  # GDPR/RBI/FINMA/PIPL/OFAC transfer evaluator & fleet egress blocker
+        │   ├── CrossSectorStressTestPanel.tsx          # TIBER-EU / Solvency II / SEC Reg SCI / MNC ERP contagion simulator
+        │   ├── PolicyDiffRollbackPanel.tsx             # Four-eyes signed firewall snapshot diff & instant rollback
+        │   ├── GlobalDenyListManagerPanel.tsx          # Bulk IOC ingestion & sub-second 15,000+ fleet deny-list fan-out
+        │   ├── IncidentWarRoomPanel.tsx                # Statutory 2h/4h/6h/72h reporting clocks & shift handoff briefs
+        │   ├── ComplianceEvidenceSchedulerPanel.tsx    # 10-framework recurring supervisory evidence scheduler
+        │   └── AlertRoutingEscalationPanel.tsx         # Settlement-window & SWIFT quiet-hour override escalation matrix
+        ├── CentralBankOpsCommandView.tsx               # Unified Central Bank, Banking, Insurance, CCP & MNC Command Suite
+        ├── SecuritySolutionsFlowMatrix.tsx             # 20-flow 15,000+ fleet Matrix of Flows, VRF anti-leak & QKD widget
+        ├── MatrixOfFlowsComplianceVerifier.tsx         # 7-framework automated flow compliance engine & advisories filter
+        ├── FirewallRuleHitTrendD3.tsx                  # Synchronized D3.js volumetric trend crosshairs & threshold toggles
+        ├── FirewallPolicyRowMiniTrendD3.tsx            # Per-row interactive D3.js mini-trend sparklines & XY hover readout
+        ├── SocActiveThreatFeedPanel.tsx                # Active Threat Feed with ARTEX Mapping & Mitigation tab
+        ├── ArtexPlaybookRepository.tsx                 # SOAR ARTEX category filter & Automated Efficacy Score ranking
+        ├── ArtexSecurityFrameworkPanelD3.tsx           # D3.js ARTEX defensive radar chart & gap inspector
+        ├── ArtexGapAnalysisOverlayD3.tsx               # D3.js Coverage Delta matrix, radar & drill-down drawer
+        ├── ArtexOperationalTopologyMapD3.tsx           # D3.js node-to-node ARTEX coverage map with hover playbooks
+        ├── ThalesLunaHsmMatrixD3.tsx                   # D3.js European Luna HSM 7 HA, PED tamper & ML-KEM-1024 matrix
+        ├── SbomDependencyVulnerabilityPath.tsx         # Recharts Sankey OSS-to-Hardware vulnerability path graph
+        ├── HardwareInventoryLifecycleTracker.tsx       # Fleet hardware, HSM & EOL lifecycle tracker
+        ├── RegionalRpkiTrustMatrixD3.tsx               # D3.js APAC/EMEA/AMER RPKI trust matrix & ASN drill-down
+        ├── VxlanGeneveMultiTenancyGuide.tsx            # Multi-tenant overlay workbench (4-tier topologies & blueprints)
+        ├── VxlanGeneveRfcDiagrams.tsx                  # 32-bit RFC 7348/8926 SVG headers, MTU & BUM replication breakdown
+        ├── GeneveTlvNegotiationInspector.tsx           # Interactive RFC 8926 §3.5 Option-TLV peer negotiation inspector
+        ├── OverlayRfcIeeeStandardsMatrix.tsx           # Filterable 26-spec IETF RFC & IEEE 802/1588 standards catalog
+        ├── ArchitectureHldLldBlueprintPanel.tsx        # Interactive 5-tier HLD SVG, LLD network/daemon/crypto specs & traceability
+        ├── AnssiBackupRestorePanel.tsx                 # ANSSI 3-2-1-1-0, Atempo telemetry connectors, validation & SHA-256 log
+        ├── RoutingProtocolsEcmpHub.tsx                 # 26-protocol ECMP/WCMP/DLB, IS-IS, OSPF & IEEE/DOI/ISBN Glossary Hub
+        ├── ExecutivePresentationDeck.tsx               # Fullscreen 10-slide boardroom presentation deck & widescreen PDF export
+        ├── CyberInsuranceAssuranceHub.tsx              # Live CCM underwriting readiness, top 6 insurers, LMA5567 & broker binder
+        ├── FullCircleEpcHub.tsx                        # Interactive 360° Full-Circle EPC wheel, stage gates, FIDIC & circular exports
+        ├── LegacyNextGenWarrantyIntegrationGuide.tsx   # Interactive Legacy (Under Warranty) & Next-Gen SIEM integration hub
+        ├── ThreatIntelAsnLookupTool.tsx                # Automated ASN/BGP routing origin & upstream carrier telemetry sweep
+        ├── SystemArchitectureView.tsx                  # Multi-plane HLD/LLD, HA, PQC-ZTNA, eBPF & ARTEX blueprints
+        └── TogafSocArchitectureMapPanel.tsx            # TOGAF / SABSA enterprise architecture governance map
 ```
 
 ---

@@ -46,6 +46,7 @@ import {
 import { useAccessControl } from '../context/AccessControlContext';
 import { RBAC_ROLES, RbacRoleId } from '../lib/accessControl';
 import { Pkcs11ThalesHsmConsole } from './Pkcs11ThalesHsmConsole';
+import { HsmClusterCommandPanel } from './HsmClusterCommandPanel';
 
 type PamIamSubTab = 'pam_jit' | 'iam_lifecycle' | 'pkcs11_hsm';
 
@@ -1670,7 +1671,12 @@ export const PamIamGovernancePanel: React.FC = () => {
       {/* ===================================================================== */}
       {/* SUB-TAB 3: PKCS#11 v3.0 KEY MANAGEMENT · OPEN-SOURCE HSM (NETHSM / CRYPTECH)            */}
       {/* ===================================================================== */}
-      {subTab === 'pkcs11_hsm' && <Pkcs11ThalesHsmConsole />}
+      {subTab === 'pkcs11_hsm' && (
+        <div className="space-y-6">
+          <HsmClusterCommandPanel />
+          <Pkcs11ThalesHsmConsole />
+        </div>
+      )}
     </div>
   );
 };

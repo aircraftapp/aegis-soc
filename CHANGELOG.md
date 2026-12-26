@@ -8,6 +8,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.5.0] — Central Bank, Banking, Insurance & MNC Resilience Suite + 15,000+ Fleet 20-Flow Matrix
+
+### Added
+- **Central Bank, Banking, Insurance, Asset Manager & MNC Resilience Operations (`CentralBankOpsCommandView`, `src/data/enterpriseFinancialResilienceData.ts`)**:
+  - Expanded institutional scope across **6 entity tiers**: Central Banks & FMIs, Tier-1 & Commercial Banks, Insurance & Reinsurance (Solvency II / EIOPA / NAIC / IFRS 17), Multinational Corporations (MNC Global SAP/ERP Treasury), and Non-Bank FIs (Asset Managers, CCPs, FIX Trading & SEC Reg SCI).
+  - **DORA Art. 28–30 Third-Party ICT Concentration Risk & Register of Information (`ThirdPartyIctConcentrationPanel`)**: Tracks Critical & Important Functions (CIFs), LEIs, 4th-party subcontractors, `>=35%` single-provider SPOF concentration alerts, live **72-hour sovereign exit failover drills**, custom provider onboarding, and SHA-256 sealed **ESA DORA RoI JSON** exports.
+  - **Cross-Border Data Residency & Sanctions Firewall Guard (`CrossBorderResidencySanctionsPanel`)**: Pre-flight evaluator across **EU GDPR/Schrems II, India RBI Localization/DPDP, Switzerland FINMA Art. 47, China PIPL, US NYDFS/SEC, UK PRA, Singapore MAS, and OFAC/EU/UN Sanctions**, synthesizing OpenBSD PF / nftables rules and pushing one-click geo-egress blocks directly to the Global Deny List.
+  - **Cross-Sector Cyber Resilience Stress Testing & Systemic Contagion Simulator (`CrossSectorStressTestPanel`)**: 5 severe-but-plausible scenarios (TARGET2/CBDC freeze, SWIFT Alliance wiper, Solvency II claims ransomware, MNC 42-subsidiary SAP lateral ransomware, CCP FIX/margin-call dislocation) with toggleable countermeasures, RTO vs. statutory MTD scoring, avoided financial loss ($M), and signed supervisory JSON attestations.
+  - **Institutional Operations Specification**: Added `docs/FINANCIAL_MNC_RESILIENCE_SPEC.md`.
+- **20-Flow Verified Matrix of Flows for 15,000+ Firewalls (`SecuritySolutionsFlowMatrix`, `MatrixOfFlowsComplianceVerifier`)**:
+  - Added 6 hyperscale & institutional flows: 15,000+ Fleet Policy Sync & CARP/pfsync HA (32 shards), Multi-Tenant VRF/VXLAN EVPN & BGP FlowSpec Anti-Leak (`VRF-1010..6060`), Sub-Second Global Deny-List Fan-Out (`<850ms` p99), Central Bank & Interbank Payment Rails Guard, Insurance/Solvency II Claims Enclave Guard, and MNC Global Treasury/ERP Data-Residency Conduit.
+  - Added live deterministic 15,000+ fleet capacity verification strip (`15,012` nodes, `0` cross-tenant leaks), interactive Tenant VRF scoping, per-row firewall coverage & shard fan-out SLAs, and fixed compliance verifier framework filtering, advisories-only toggling, and PQC/telemetry checks.
+- **Interactive D3.js Firewall Card Volumetric Telemetry & Direct Quarantine (`FirewallRuleHitTrendD3`, `FirewallPolicyRowMiniTrendD3`, `FirewallZoneMicrosegPanel`, `firewallPolicyAuditExport.ts`)**:
+  - Added synchronized dual-axis D3.js hover crosshairs and exact comma-formatted coordinate readouts across card trends and per-row mini-trends, dynamic `1h / 6h / 12h / 24h` time-window toggles, toggleable 24-hour volumetric anomaly threshold lines, glowing anomaly peak pulses, header quick-filter IP/CIDR inputs, per-row one-click source IP quarantine into the Global Deny List, and SHA-256 + ECDSA-P256 signed JSON ruleset & volumetric log audit exports.
+
+---
+
+## [2.4.1] — Routing Protocols Hub, Boardroom Presentation Deck & ANSSI Atempo Backup
+
 ### Added
 - **ECMP, IS-IS, OSPF & 26 Router Protocols Engineering Hub (`RoutingProtocolsEcmpHub`, `src/data/routingProtocolsData.ts`, `src/data/routingGlossaryAndStandards.ts`)**:
   - Cataloged **26 standardized protocols** across 6 families: IGP Link-State (`IS-IS`, `OSPFv2`, `OSPFv3`, `OpenFabric`), IGP Distance-Vector & Fabric (`EIGRP`, `RIFT`, `Babel`, `RIPv2/RIPng`, `OLSRv2`), EGP & Overlay (`BGP-4`, `MP-BGP/EVPN`, `BGP FlowSpec`, `LISP`), MPLS & Segment Routing (`SR-MPLS`, `SRv6`, `MPLS LDP`, `RSVP-TE`), Fast Failover/First-Hop/Multicast (`BFD`, `VRRPv3/CARP`, `PIM-SM/SSM`), and IEEE 802/SDN (`BGP-LS`, `PCEP`, `IEEE 802.1aq SPB`, `TRILL`, `IEEE 802.1Q/RSTP/MSTP`, `IEEE 802.1AX LACP`, `IEEE 802.1AE MACsec`).

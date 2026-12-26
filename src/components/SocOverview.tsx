@@ -30,6 +30,7 @@ import {
   AiAgentStatus,
 } from '../types/security';
 import { MultiTenantTopologyGraph } from './MultiTenantTopologyGraph';
+import { HsmClusterCommandPanel } from './HsmClusterCommandPanel';
 import { GlobalThreatGeoHeatmap } from './GlobalThreatGeoHeatmap';
 import { TelemetrySurfaceMatrix } from './TelemetrySurfaceMatrix';
 import { NetworkStabilityTrend } from './NetworkStabilityTrend';
@@ -1103,6 +1104,9 @@ export const SocOverview: React.FC<SocOverviewProps> = ({
         latestAnalysis={latestAnalysis}
         edrSensors={edrSensors}
       />
+
+      {/* Dedicated Thales Luna HSM-7 / Nitrokey NetHSM Cluster Status, Auto-Rotation & Encrypted Backup Panel */}
+      <HsmClusterCommandPanel compact />
 
       {/* D3 Global Threat Geo-Heatmap */}
       <GlobalThreatGeoHeatmap telemetryEvents={telemetryEvents} />

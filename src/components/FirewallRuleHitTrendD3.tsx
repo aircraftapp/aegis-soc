@@ -276,6 +276,8 @@ interface FirewallRuleHitTrendD3Props {
   onExternalWindowModeChange?: (win: TrendWindow) => void;
   externalShowThresholdLine?: boolean;
   onExternalShowThresholdLineChange?: (show: boolean) => void;
+  externalSyncedSlotIndex?: number | null;
+  onExternalSyncedSlotChange?: (slotIndex: number | null) => void;
   externalSocAutoAlertArmed?: boolean;
   onExternalSocAutoAlertArmedChange?: (armed: boolean) => void;
   onTriggerSocVolumetricAlert?: (payload: SocVolumetricAlertPayload) => void;
@@ -485,6 +487,8 @@ export const FirewallRuleHitTrendD3: React.FC<FirewallRuleHitTrendD3Props> = ({
   onExternalWindowModeChange,
   externalShowThresholdLine,
   onExternalShowThresholdLineChange,
+  externalSyncedSlotIndex = null,
+  onExternalSyncedSlotChange,
   externalSocAutoAlertArmed,
   onExternalSocAutoAlertArmedChange,
   onTriggerSocVolumetricAlert,
@@ -538,6 +542,9 @@ export const FirewallRuleHitTrendD3: React.FC<FirewallRuleHitTrendD3Props> = ({
     setLocalShowThresholdLine(resolved);
     onExternalShowThresholdLineChange?.(resolved);
   };
+
+  const syncSlotCallbackRef = useRef(onExternalSyncedSlotChange);
+  syncSlotCallbackRef.current = onExternalSyncedSlotChange;
 
   const isSocAutoArmed = externalSocAutoAlertArmed ?? localSocAutoArmed;
   const setSocAutoArmed = (next: boolean) => {
@@ -650,6 +657,12 @@ export const FirewallRuleHitTrendD3: React.FC<FirewallRuleHitTrendD3Props> = ({
     return () => ro.disconnect();
   }, []);
 
+  const externallySyncedPoint = useMemo(() => {
+    if (externalSyncedSlotIndex === null || externalSyncedSlotIndex === undefined) return null;
+    if (externalSyncedSlotIndex < 0 || externalSyncedSlotIndex >= visibleSeries.length) return null;
+    return visibleSeries[externalSyncedSlotIndex] ?? null;
+  }, [externalSyncedSlotIndex, visibleSeries]);
+
   const activeTooltipPoint = useMemo(() => {
     if (hoveredHourIndex !== null) {
       return visibleSeries.find((p) => p.hourIndex === hoveredHourIndex) ?? null;
@@ -660,7 +673,23 @@ export const FirewallRuleHitTrendD3: React.FC<FirewallRuleHitTrendD3Props> = ({
     return null;
   }, [hoveredHourIndex, pinnedHourIndex, visibleSeries]);
 
-  const inspectedPoint = activeTooltipPoint ?? peakPoint;
+  const inspectedPoint = activeTooltipPoint ?? externallySyncedPoint ?? peakPoint;
+
+  // Broadcast active crosshair slot index to synchronized sibling mini-trend charts
+  useEffect(() => {
+    if (!syncSlotCallbackRef.current) return;
+    if (hoveredHourIndex !== null) {
+      const idx = visibleSeries.findIndex((p) => p.hourIndex === hoveredHourIndex);
+      syncSlotCallbackRef.current(idx >= 0 ? idx : null);
+      return;
+    }
+    if (pinnedHourIndex !== null) {
+      const idx = visibleSeries.findIndex((p) => p.hourIndex === pinnedHourIndex);
+      syncSlotCallbackRef.current(idx >= 0 ? idx : null);
+      return;
+    }
+    // Only clear if we previously drove a local hover/pin; external hover owns its own lifecycle
+  }, [hoveredHourIndex, pinnedHourIndex, visibleSeries]);
 
   const peakBreachPoint = useMemo(() => {
     if (anomalies.length === 0) return null;
@@ -1522,7 +1551,12 @@ export const FirewallRuleHitTrendD3: React.FC<FirewallRuleHitTrendD3Props> = ({
       setHoverCursorY(null);
       if (leaveTimerRef.current !== null) window.clearTimeout(leaveTimerRef.current);
       leaveTimerRef.current = window.setTimeout(() => {
-        if (!tooltipHoverRef.current) setHoveredHourIndex(null);
+        if (!tooltipHoverRef.current) {
+          setHoveredHourIndex(null);
+          if (pinnedHourIndex === null) {
+            syncSlotCallbackRef.current?.(null);
+          }
+        }
       }, 120);
     };
 
@@ -2259,6 +2293,7 @@ export const FirewallRuleHitTrendD3: React.FC<FirewallRuleHitTrendD3Props> = ({
       {/* Live Hover Crosshair Coordinate Readout Strip (X Timestamp · Y Hit Count · Cursor Y · Δ Threshold) */}
       {inspectedPoint && (() => {
         const isLiveHover = hoveredHourIndex !== null;
+        const isExternalSync = !isLiveHover && externallySyncedPoint !== null;
         const isPinnedCoord = pinnedHourIndex === inspectedPoint.hourIndex;
         const isAnomalyCoord = showThresholdLine && inspectedPoint.isAnomaly;
         const deltaFromThreshold = inspectedPoint.hits - inspectedPoint.threshold;
@@ -2267,8 +2302,9 @@ export const FirewallRuleHitTrendD3: React.FC<FirewallRuleHitTrendD3Props> = ({
         return (
           <div
             data-testid="fw-trend-coordinate-readout"
+            data-crosshair-mode={isLiveHover ? 'hover' : isExternalSync ? 'synced' : isPinnedCoord ? 'pinned' : 'peak'}
             className={`rounded-lg border px-3 py-2 font-mono text-[10.5px] flex flex-wrap items-center justify-between gap-2 transition-colors ${
-              isLiveHover
+              isLiveHover || isExternalSync
                 ? isAnomalyCoord
                   ? 'bg-rose-950/55 border-rose-400/80 shadow-[0_0_16px_rgba(244,63,94,0.22)]'
                   : 'bg-cyan-950/45 border-cyan-400/75 shadow-[0_0_14px_rgba(34,211,238,0.18)]'
@@ -2280,7 +2316,7 @@ export const FirewallRuleHitTrendD3: React.FC<FirewallRuleHitTrendD3Props> = ({
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 min-w-0">
               <span
                 className={`inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded text-[9.5px] font-extrabold uppercase tracking-wide ${
-                  isLiveHover
+                  isLiveHover || isExternalSync
                     ? isAnomalyCoord
                       ? 'bg-rose-600 text-white'
                       : 'bg-cyan-500 text-slate-950'
@@ -2289,9 +2325,15 @@ export const FirewallRuleHitTrendD3: React.FC<FirewallRuleHitTrendD3Props> = ({
                       : 'bg-slate-800 text-cyan-200 border border-slate-700'
                 }`}
               >
-                <Crosshair className={`w-3 h-3 ${isLiveHover ? 'animate-pulse' : ''}`} />
+                <Crosshair className={`w-3 h-3 ${isLiveHover || isExternalSync ? 'animate-pulse' : ''}`} />
                 <span>
-                  {isLiveHover ? 'LIVE HOVER' : isPinnedCoord ? 'PINNED XY' : 'PEAK XY'}
+                  {isLiveHover
+                    ? 'LIVE HOVER'
+                    : isExternalSync
+                      ? 'SYNCED XY'
+                      : isPinnedCoord
+                        ? 'PINNED XY'
+                        : 'PEAK XY'}
                 </span>
               </span>
 

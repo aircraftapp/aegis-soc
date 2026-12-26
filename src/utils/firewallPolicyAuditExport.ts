@@ -3,6 +3,7 @@ import {
   generate24hTrendSeries,
   HourlyHitTrendPoint,
   ToleranceSigma,
+  TrendWindow,
 } from '../components/FirewallRuleHitTrendD3';
 
 export interface SignedFirewallAuditReceipt {
@@ -50,6 +51,7 @@ export interface SignedFirewallAuditExportOptions {
     totalHits24h?: number;
     dominantRuleCode?: string;
     sigmaTolerance?: ToleranceSigma;
+    windowMode?: TrendWindow;
     customSeries?: HourlyHitTrendPoint[];
   };
 }
@@ -290,6 +292,7 @@ export async function exportSignedFirewallPolicyAuditJson(
     },
     volumetricLogs: {
       window: '24h',
+      activeViewWindow: volumetricContext?.windowMode ?? '24h',
       granularity: '1h',
       sigmaTolerance,
       dominantRuleCode: volDominantRule,

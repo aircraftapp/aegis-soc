@@ -106,6 +106,7 @@ export type AppNavTab =
   | 'cyber_insurance'
   | 'anssi_backup'
   | 'legal_vault'
+  | 'uspto_ip_office'
   | 'chain_of_custody'
   | 'six_sigma_qc'
   | 'crisis_sectors'
@@ -233,6 +234,7 @@ const NAV_GROUPS: NavGroupConfig[] = [
       { id: 'cyber_insurance', icon: ShieldCheck, iconColor: 'text-emerald-400', accent: 'emerald', keywords: 'cyber insurance assurance underwriting chubb beazley axa xl coalition active insurance travelers munich re lloyds lma5567 lma5569 war exclusion attestation gap ccm continuous control monitoring nist csf 2.0 iso 27001 soc 2 type ii cyber essentials plus broker binder premium estimator fido2 mfa worm backup pam' },
       { id: 'anssi_backup', icon: HardDrive, iconColor: 'text-cyan-400', accent: 'emerald', keywords: 'anssi certified backup restore sauvegarde restauration atempo tina miria lina secnumcloud 3.2 cspn eviden trustway proteccio primx outscale cloud temple ovhcloud worm compliance mode 3-2-1-1-0 air gap lto-9 clean room active directory forest recovery pra pca' },
       { id: 'legal_vault', icon: Scale, iconColor: 'text-amber-400', accent: 'amber', keywords: 'legal evidence vault witness statement forensic screenshot upload ed25519 sha256 sha3 eidas cpc 202 iso 27037 judicial admissibility pdf export attestation' },
+      { id: 'uspto_ip_office', icon: Award, iconColor: 'text-cyan-400', accent: 'cyan', keywords: 'uspto us patent office intellectual property ip patent docket provisional non-provisional utility 35 usc 101 alice 112 111 287a virtual patent marking ids form pto sb 08a rule 56 ads pto aia 14 track one fee calculator micro small large entity trademark tsdr teas nice class 009 042 dtsa trade secret prior art cpc art unit' },
       { id: 'chain_of_custody', icon: Link2, iconColor: 'text-cyan-400', accent: 'cyan', keywords: 'forensic chain of custody sha-256 hash chain incident lifecycle initial detection resolution court evidence digital signature ed25519 pdf tamper audit' },
       { id: 'six_sigma_qc', icon: Award, iconColor: 'text-emerald-400', accent: 'emerald', keywords: 'six sigma quality control black belt cp cpk pp ppk spc control chart i-mr histogram dpmo yield dmaic incident response time firewall throughput' },
       { id: 'crisis_sectors', icon: ShieldAlert, iconColor: 'text-rose-400', accent: 'purple', keywords: 'postgresql acid pitr rollback checkpoint sql github schema scaleway tls hardening dora nis2 nist pci-dss anssi bsi c5 finma mas trm fedramp country jurisdiction blood bank train rail ertms aeronautics maritime subsea water power grid nuclear smr space gnss critical infrastructure crisis' },

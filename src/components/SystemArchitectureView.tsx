@@ -2296,7 +2296,7 @@ flowchart TB
       <DefenseInDepthQualitiesConsole />
 
       {/* Security Solutions Network Flow & Feature-Set Matrix */}
-      <SecuritySolutionsFlowMatrix />
+      <SecuritySolutionsFlowMatrix firewalls={firewalls} />
 
       {/* On-Premises Private Cloud Security (OpenStack & VMware VCF / NSX-T) */}
       <OnPremCloudSecurityConsole />

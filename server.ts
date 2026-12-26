@@ -7,6 +7,27 @@ import * as openpgp from 'openpgp';
 import { GoogleGenAI, Type, ThinkingLevel } from '@google/genai';
 import { requireAuth, requireRbacAbac, type AuthRequest } from './src/middleware/auth.ts';
 import {
+  createExportSchedule,
+  deleteExportSchedule,
+  executeAllEnabledSchedulesAsync,
+  executeScheduleNowAsync,
+  generateSignedUsptoDossier,
+  getSchedulerState,
+  getSyncAgentsState,
+  probeExternalTaxiiServer,
+  triggerAgentSync,
+  triggerAllAgentsSync,
+  updateExportSchedule,
+  updateSyncAgent,
+} from './src/server/threatSyncAndSchedulerStore.ts';
+import {
+  appendHsmAuditEntryOnServer,
+  getHsmAuditLedgerState,
+  type ServerHsmAuditEntry,
+  type ServerHsmHashAlgorithm,
+  verifyHsmAuditEntriesOnServer,
+} from './src/server/hsmRotationAuditStore.ts';
+import {
   ALL_PERMISSIONS,
   INITIAL_ABAC_POLICIES,
   RBAC_ROLES,
@@ -8077,6 +8098,204 @@ app.post('/api/openstack/simulate-drift', (req, res) => {
     tenantId,
     injectedAtZ,
   });
+});
+
+// ---------------------------------------------------------------------------
+// Autonomous CVE, Zero-Day & Dark-Web Feed Synchronization Agents API
+// ---------------------------------------------------------------------------
+app.get('/api/feed-sync-agents', (_req, res) => {
+  return res.json({ ok: true, ...getSyncAgentsState() });
+});
+
+app.post('/api/feed-sync-agents/sync-all', (_req, res) => {
+  const result = triggerAllAgentsSync();
+  return res.json({ ok: true, ...result });
+});
+
+app.patch('/api/feed-sync-agents/:id', (req, res) => {
+  const id = String(req.params.id || '').trim();
+  if (!id || id.length > 64) {
+    return res.status(400).json({ ok: false, error: 'Invalid agent ID.' });
+  }
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const enabled = typeof body.enabled === 'boolean' ? body.enabled : undefined;
+  const intervalSeconds =
+    body.intervalSeconds !== undefined && Number.isFinite(Number(body.intervalSeconds))
+      ? Number(body.intervalSeconds)
+      : undefined;
+
+  const { agent, error } = updateSyncAgent(id, { enabled, intervalSeconds });
+  if (error || !agent) {
+    return res.status(404).json({ ok: false, error: error || 'Sync agent not found.' });
+  }
+  return res.json({ ok: true, agent, state: getSyncAgentsState() });
+});
+
+app.post('/api/feed-sync-agents/:id/sync', (req, res) => {
+  const id = String(req.params.id || '').trim();
+  if (!id || id.length > 64) {
+    return res.status(400).json({ ok: false, error: 'Invalid agent ID.' });
+  }
+  const { agent, newRecord, error } = triggerAgentSync(id);
+  if (error || !agent) {
+    return res.status(404).json({ ok: false, error: error || 'Sync agent not found.' });
+  }
+  return res.json({ ok: true, agent, newRecord, state: getSyncAgentsState() });
+});
+
+// ---------------------------------------------------------------------------
+// Automated MISP & STIX/TAXII Threat Feed Export Scheduler API
+// ---------------------------------------------------------------------------
+app.get('/api/threat-sharing/schedules', (_req, res) => {
+  return res.json({ ok: true, ...getSchedulerState() });
+});
+
+app.post('/api/threat-sharing/schedules', (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const { schedule, error } = createExportSchedule({
+    name: body.name,
+    format: body.format,
+    cadence: body.cadence,
+    livePush: typeof body.livePush === 'boolean' ? body.livePush : false,
+    authMode: typeof body.authMode === 'string' ? body.authMode : 'SERVER_ENV_TOKEN',
+    digestAlgorithm: typeof body.digestAlgorithm === 'string' ? body.digestAlgorithm : 'SHA-512',
+    maxRetries:
+      body.maxRetries !== undefined && Number.isFinite(Number(body.maxRetries))
+        ? Number(body.maxRetries)
+        : 2,
+    minConfidence: body.minConfidence,
+    onlyVerifiedFeeds: body.onlyVerifiedFeeds,
+    includeSyncedAgents: body.includeSyncedAgents,
+    tlpMarking: body.tlpMarking,
+    targetEndpoint: body.targetEndpoint,
+    taxiiCollectionId: body.taxiiCollectionId,
+    orgName: body.orgName,
+  });
+  if (error || !schedule) {
+    return res.status(400).json({ ok: false, error: error || 'Failed to create export schedule.' });
+  }
+  return res.status(201).json({ ok: true, schedule, state: getSchedulerState() });
+});
+
+app.post('/api/threat-sharing/schedules/sync-all', async (_req, res) => {
+  const result = await executeAllEnabledSchedulesAsync();
+  return res.json({ ok: true, ...result, state: getSchedulerState() });
+});
+
+app.patch('/api/threat-sharing/schedules/:id', (req, res) => {
+  const id = String(req.params.id || '').trim();
+  if (!id || id.length > 64) {
+    return res.status(400).json({ ok: false, error: 'Invalid schedule ID.' });
+  }
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const { schedule, error } = updateExportSchedule(id, {
+    enabled: typeof body.enabled === 'boolean' ? body.enabled : undefined,
+    livePush: typeof body.livePush === 'boolean' ? body.livePush : undefined,
+    authMode: typeof body.authMode === 'string' ? body.authMode : undefined,
+    digestAlgorithm: typeof body.digestAlgorithm === 'string' ? body.digestAlgorithm : undefined,
+    cadence: typeof body.cadence === 'string' ? body.cadence : undefined,
+    minConfidence:
+      body.minConfidence !== undefined && Number.isFinite(Number(body.minConfidence))
+        ? Number(body.minConfidence)
+        : undefined,
+    tlpMarking: typeof body.tlpMarking === 'string' ? body.tlpMarking : undefined,
+  });
+  if (error || !schedule) {
+    return res.status(400).json({ ok: false, error: error || 'Failed to update schedule.' });
+  }
+  return res.json({ ok: true, schedule, state: getSchedulerState() });
+});
+
+app.delete('/api/threat-sharing/schedules/:id', (req, res) => {
+  const id = String(req.params.id || '').trim();
+  if (!id || id.length > 64) {
+    return res.status(400).json({ ok: false, error: 'Invalid schedule ID.' });
+  }
+  const { deleted } = deleteExportSchedule(id);
+  if (!deleted) {
+    return res.status(404).json({ ok: false, error: 'Export schedule not found.' });
+  }
+  return res.json({ ok: true, deleted: true, state: getSchedulerState() });
+});
+
+app.post('/api/threat-sharing/schedules/:id/run', async (req, res) => {
+  const id = String(req.params.id || '').trim();
+  if (!id || id.length > 64) {
+    return res.status(400).json({ ok: false, error: 'Invalid schedule ID.' });
+  }
+  const { run, schedule, error } = await executeScheduleNowAsync(id, 'MANUAL');
+  if (error || !run) {
+    return res.status(404).json({ ok: false, error: error || 'Export schedule not found.' });
+  }
+  return res.json({ ok: true, run, schedule, state: getSchedulerState() });
+});
+
+app.post('/api/threat-sharing/probe-taxii', async (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const targetEndpoint = String(body.targetEndpoint || '').trim();
+  if (!targetEndpoint) {
+    return res.status(400).json({ ok: false, error: 'targetEndpoint is required.' });
+  }
+  const probe = await probeExternalTaxiiServer(targetEndpoint);
+  return res.json(probe);
+});
+
+// ---------------------------------------------------------------------------
+// Thales Luna HSM-7 & Nitrokey NetHSM Automated Audit Ledger (SHA-256 / SHA-512)
+// ---------------------------------------------------------------------------
+app.get('/api/hsm/audit-logs', (req, res) => {
+  const rawAlg = String(req.query.algorithm || 'SHA-256').toUpperCase();
+  const alg: ServerHsmHashAlgorithm = rawAlg === 'SHA-512' ? 'SHA-512' : 'SHA-256';
+  return res.json({ ok: true, ...getHsmAuditLedgerState(alg) });
+});
+
+app.post('/api/hsm/audit-logs', (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+  const { entry, error } = appendHsmAuditEntryOnServer(body);
+  if (error || !entry) {
+    return res.status(400).json({ ok: false, error: error || 'Failed to record HSM audit entry.' });
+  }
+  const rawAlg = String(body.algorithm || 'SHA-256').toUpperCase();
+  const alg: ServerHsmHashAlgorithm = rawAlg === 'SHA-512' ? 'SHA-512' : 'SHA-256';
+  return res.status(201).json({ ok: true, entry, state: getHsmAuditLedgerState(alg) });
+});
+
+app.post('/api/hsm/audit-logs/verify', (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+  const rawAlg = String(body.algorithm || 'SHA-512').toUpperCase();
+  const alg: ServerHsmHashAlgorithm = rawAlg === 'SHA-512' ? 'SHA-512' : 'SHA-256';
+  const customEntries = Array.isArray(body.entries)
+    ? (body.entries.slice(0, 80) as ServerHsmAuditEntry[])
+    : undefined;
+  const report = verifyHsmAuditEntriesOnServer(alg, customEntries);
+  return res.json({ ok: true, report });
+});
+
+// ---------------------------------------------------------------------------
+// US Patent Office (USPTO) Signed Filing Dossier Generator API
+// ---------------------------------------------------------------------------
+app.post('/api/uspto/dossier', (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const { dossier, error } = generateSignedUsptoDossier({
+    docketId: String(body.docketId || ''),
+    title: String(body.title || ''),
+    applicationNumber: String(body.applicationNumber || ''),
+    filingType: String(body.filingType || 'NON_PROVISIONAL_111A'),
+    entityStatus: String(body.entityStatus || 'SMALL_ENTITY'),
+    assignee: String(body.assignee || 'AegisCore Systems Inc.'),
+    inventors: Array.isArray(body.inventors) ? body.inventors : [],
+    cpcClasses: Array.isArray(body.cpcClasses) ? body.cpcClasses : [],
+    artUnit: String(body.artUnit || '2491'),
+    techCenter: String(body.techCenter || 'TC 2400'),
+    abstractText: String(body.abstractText || ''),
+    technicalImprovement101: String(body.technicalImprovement101 || ''),
+    claims: Array.isArray(body.claims) ? body.claims : [],
+    priorArtCitations: Array.isArray(body.priorArtCitations) ? body.priorArtCitations : [],
+  });
+  if (error || !dossier) {
+    return res.status(400).json({ ok: false, error: error || 'Failed to generate USPTO dossier.' });
+  }
+  return res.json({ ok: true, dossier });
 });
 
 // Ensure unmatched API routes always return JSON 404 instead of SPA HTML

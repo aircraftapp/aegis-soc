@@ -49,6 +49,10 @@ import { ZtnaTrustPathVisualizerD3 } from './ZtnaTrustPathVisualizerD3';
 import { AutomatedZtnaPolicyAuditor } from './AutomatedZtnaPolicyAuditor';
 import { ZtnaDeviceHealthDrawer } from './ZtnaDeviceHealthDrawer';
 import { ZeroTrustAgentsHub } from './ZeroTrustAgentsHub';
+import {
+  ZtnaBehavioralAutoAdjustPanel,
+  PolicyAutoAdjustmentEvent,
+} from './ZtnaBehavioralAutoAdjustPanel';
 
 // ZTNA Policy Interface
 export interface ZtnaAccessPolicy {
@@ -607,6 +611,78 @@ export const ZtnaManagementConsole: React.FC<ZtnaManagementConsoleProps> = ({
     setTimeout(() => setSessionActionNotification(null), 4500);
   };
 
+  const handleApplyBehavioralAutoAdjustment = (payload: {
+    policyId: string;
+    nextAction: ZtnaAccessPolicy['action'];
+    nextReEvalSec: number;
+    nextMaxAnomalyScore: number;
+    sessionId: string;
+    nextSessionStatus: ZtnaLiveSession['sessionStatus'];
+    nextTrustScore: number;
+    notification: string;
+  }) => {
+    setPolicies((prev) =>
+      prev.map((p) =>
+        p.id === payload.policyId
+          ? {
+              ...p,
+              action: payload.nextAction,
+              reEvaluationIntervalSec: payload.nextReEvalSec,
+              status: 'ACTIVE',
+              lastEvaluated: 'Just now (Behavioral Auto-Adjust)',
+              postureRequirements: {
+                ...p.postureRequirements,
+                maxEdrAnomalyScore: payload.nextMaxAnomalyScore,
+              },
+            }
+          : p
+      )
+    );
+    setSessions((prev) =>
+      prev.map((s) =>
+        s.sessionId === payload.sessionId
+          ? {
+              ...s,
+              sessionStatus: payload.nextSessionStatus,
+              trustScore: payload.nextTrustScore,
+            }
+          : s
+      )
+    );
+    setSessionActionNotification(payload.notification);
+    setTimeout(() => setSessionActionNotification(null), 5000);
+  };
+
+  const handleRollbackBehavioralAdjustment = (event: PolicyAutoAdjustmentEvent) => {
+    setPolicies((prev) =>
+      prev.map((p) =>
+        p.id === event.policyId
+          ? {
+              ...p,
+              action: event.previousAction,
+              reEvaluationIntervalSec: event.previousReEvalSec,
+              lastEvaluated: 'Rolled back to baseline',
+            }
+          : p
+      )
+    );
+    setSessions((prev) =>
+      prev.map((s) =>
+        s.sessionId === event.sessionId
+          ? {
+              ...s,
+              sessionStatus: 'AUTHENTICATED',
+              trustScore: Math.max(s.trustScore, 88),
+            }
+          : s
+      )
+    );
+    setSessionActionNotification(
+      `Rolled back ${event.policyId} to ${event.previousAction} (${event.previousReEvalSec}s re-eval) for ${event.userEmail}.`
+    );
+    setTimeout(() => setSessionActionNotification(null), 4500);
+  };
+
   const handleHardenZtnaPolicy = (policyId: string) => {
     setPolicies(prev => prev.map(p => {
       if (p.id === policyId) {
@@ -868,6 +944,14 @@ export const ZtnaManagementConsole: React.FC<ZtnaManagementConsoleProps> = ({
           setSessionActionNotification(msg);
           setTimeout(() => setSessionActionNotification(null), 4500);
         }}
+      />
+
+      {/* Continuous Behavioral Risk Scoring & ZTNA Policy Auto-Adjustment Engine */}
+      <ZtnaBehavioralAutoAdjustPanel
+        policies={policies}
+        sessions={sessions}
+        onApplyAutoAdjustment={handleApplyBehavioralAutoAdjustment}
+        onRollbackAdjustment={handleRollbackBehavioralAdjustment}
       />
 
       {/* Quantum-Safe Downgrade Guard, Active PQC Tunnels Widget & D3.js Latency Overhead Comparison */}

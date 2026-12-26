@@ -1292,13 +1292,38 @@ export const MultiTenantTopologyGraph: React.FC<MultiTenantTopologyGraphProps> =
   const [showGlobalConnectivity, setShowGlobalConnectivity] = useState<boolean>(true);
   const [subseaFailoverMode, setSubseaFailoverMode] = useState<SubseaFailoverMode>('DUAL_ACTIVE_NOMINAL');
 
-  // Periodic flow animation ticker
+  // High-FPS Multi-Gigabit Encrypted Tunnel SVG Particle Engine state
+  const [tunnelBandwidthProfile, setTunnelBandwidthProfile] = useState<'10g' | '40g' | '100g'>('40g');
+  const [isTunnelParticlesRunning, setIsTunnelParticlesRunning] = useState<boolean>(true);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const sync = () => setPrefersReducedMotion(mq.matches);
+    sync();
+    mq.addEventListener?.('change', sync);
+    return () => mq.removeEventListener?.('change', sync);
+  }, []);
+
+  // Periodic anomaly halo pulse (packet streams run natively at 60-120fps via SVG animateMotion)
   useEffect(() => {
     const timer = setInterval(() => {
       setPulseCounter(p => (p + 1) % 100);
-    }, 120);
+    }, 280);
     return () => clearInterval(timer);
   }, []);
+
+  const tunnelProfileMultiplier =
+    tunnelBandwidthProfile === '100g' ? 2.5 : tunnelBandwidthProfile === '40g' ? 1.5 : 1.0;
+
+  const parseThroughputGbps = (label: string): number => {
+    const gbpsMatch = label.match(/([\d.]+)\s*gbps/i);
+    if (gbpsMatch) return parseFloat(gbpsMatch[1]) || 10;
+    const mbpsMatch = label.match(/([\d.]+)\s*mbps/i);
+    if (mbpsMatch) return Math.max(0.5, (parseFloat(mbpsMatch[1]) || 500) / 1000);
+    return 10;
+  };
 
   const isViewAllTenants = selectedTenantFilter === 'all';
   const currentTenant = tenants.find(t => t.id === selectedTenantFilter) || tenants[0];
@@ -2004,6 +2029,23 @@ export const MultiTenantTopologyGraph: React.FC<MultiTenantTopologyGraphProps> =
                     <feGaussianBlur stdDeviation="3" result="blur" />
                     <feComposite in="SourceGraphic" in2="blur" operator="over" />
                   </filter>
+                  <filter id="msspParticleGlow" x="-60%" y="-60%" width="220%" height="220%">
+                    <feGaussianBlur stdDeviation="2.2" result="blur" />
+                    <feMerge>
+                      <feMergeNode in="blur" />
+                      <feMergeNode in="SourceGraphic" />
+                    </feMerge>
+                  </filter>
+                  <linearGradient id="msspPacketCyan" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor="#06b6d4" stopOpacity="0.1" />
+                    <stop offset="65%" stopColor="#22d3ee" stopOpacity="0.95" />
+                    <stop offset="100%" stopColor="#ecfeff" stopOpacity="1" />
+                  </linearGradient>
+                  <linearGradient id="msspPacketRed" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor="#dc2626" stopOpacity="0.15" />
+                    <stop offset="65%" stopColor="#f87171" stopOpacity="0.95" />
+                    <stop offset="100%" stopColor="#fef2f2" stopOpacity="1" />
+                  </linearGradient>
                 </defs>
 
                 {/* Central MSSP Security Operations Core */}
@@ -2012,7 +2054,7 @@ export const MultiTenantTopologyGraph: React.FC<MultiTenantTopologyGraphProps> =
                 <text x="500" y="117" textAnchor="middle" fill="#38bdf8" fontSize="10" fontWeight="bold">MSSP SOC</text>
                 <text x="500" y="130" textAnchor="middle" fill="#94a3b8" fontSize="7.5">CENTRAL HUB</text>
 
-                {/* 5 Tenant Spokes */}
+                {/* 5 Tenant Spokes with High-FPS Multi-Gigabit Encrypted Tunnel Particles */}
                 {tenants.map((t, i) => {
                   const angle = (i * 2 * Math.PI) / tenants.length - Math.PI / 2;
                   const spokeRadius = 180;
@@ -2021,6 +2063,10 @@ export const MultiTenantTopologyGraph: React.FC<MultiTenantTopologyGraphProps> =
                   const isAirGapped = t.airgapState !== 'Connected';
                   const tenantAnomalies = t.nodes.filter(n => nodeAnomalyMap[n.id]?.isHighAnomaly);
                   const hasTenantAnomalies = tenantAnomalies.length > 0;
+                  const spokePathId = `mssp-spoke-tunnel-${t.id}`;
+                  const spokeD = `M 500 120 L ${x.toFixed(1)} ${y.toFixed(1)}`;
+                  const baseDur = (hasTenantAnomalies ? 1.15 : 1.75) / tunnelProfileMultiplier;
+                  const forwardParticles = tunnelBandwidthProfile === '100g' ? 5 : tunnelBandwidthProfile === '40g' ? 4 : 3;
 
                   return (
                     <g 
@@ -2031,12 +2077,22 @@ export const MultiTenantTopologyGraph: React.FC<MultiTenantTopologyGraphProps> =
                       }}
                       className="cursor-pointer"
                     >
-                      {/* Spoke Line */}
-                      <line
-                        x1="500"
-                        y1="120"
-                        x2={x}
-                        y2={y}
+                      {/* Encrypted Tunnel Outer Sheath */}
+                      {!isAirGapped && (
+                        <path
+                          d={spokeD}
+                          fill="none"
+                          stroke={hasTenantAnomalies ? '#ef4444' : '#06b6d4'}
+                          strokeWidth="6"
+                          strokeOpacity="0.16"
+                        />
+                      )}
+
+                      {/* Spoke Tunnel Conduit Path */}
+                      <path
+                        id={spokePathId}
+                        d={spokeD}
+                        fill="none"
                         stroke={hasTenantAnomalies ? '#ef4444' : isAirGapped ? '#f97316' : '#0e7490'}
                         strokeWidth="2"
                         strokeDasharray={isAirGapped ? '4 4' : undefined}
@@ -2049,14 +2105,60 @@ export const MultiTenantTopologyGraph: React.FC<MultiTenantTopologyGraphProps> =
                         }
                       />
 
-                      {/* Traveling Telemetry Particles */}
-                      {!isAirGapped && (
-                        <circle
-                          cx={500 + ((x - 500) * (pulseCounter % 100)) / 100}
-                          cy={120 + ((y - 120) * (pulseCounter % 100)) / 100}
-                          r="3"
-                          fill={hasTenantAnomalies ? '#ef4444' : '#22d3ee'}
-                        />
+                      {/* High-FPS Native SVG Multi-Gigabit Encrypted Tunnel Particles */}
+                      {!isAirGapped && isTunnelParticlesRunning && !prefersReducedMotion && (
+                        <g filter="url(#msspParticleGlow)" pointerEvents="none">
+                          {Array.from({ length: forwardParticles }).map((_, pIdx) => {
+                            const phaseDelay = -((baseDur / forwardParticles) * pIdx);
+                            return (
+                              <g key={`fwd-${pIdx}`}>
+                                <ellipse
+                                  rx="7"
+                                  ry="2.1"
+                                  fill={hasTenantAnomalies ? 'url(#msspPacketRed)' : 'url(#msspPacketCyan)'}
+                                />
+                                <circle
+                                  cx="4.5"
+                                  cy="0"
+                                  r="1.4"
+                                  fill={hasTenantAnomalies ? '#fecaca' : '#ecfeff'}
+                                />
+                                <animateMotion
+                                  dur={`${baseDur.toFixed(2)}s`}
+                                  begin={`${phaseDelay.toFixed(2)}s`}
+                                  repeatCount="indefinite"
+                                  rotate="auto"
+                                >
+                                  <mpath href={`#${spokePathId}`} />
+                                </animateMotion>
+                              </g>
+                            );
+                          })}
+                          {/* Full-Duplex Reverse Telemetry / Rekey ACK Micro-Pulses */}
+                          {[0, 1].map((ackIdx) => {
+                            const revDur = baseDur * 1.25;
+                            const revDelay = -((revDur / 2) * ackIdx);
+                            return (
+                              <circle
+                                key={`rev-${ackIdx}`}
+                                r="1.9"
+                                fill={hasTenantAnomalies ? '#fca5a5' : '#34d399'}
+                                opacity="0.85"
+                              >
+                                <animateMotion
+                                  dur={`${revDur.toFixed(2)}s`}
+                                  begin={`${revDelay.toFixed(2)}s`}
+                                  repeatCount="indefinite"
+                                  keyPoints="1;0"
+                                  keyTimes="0;1"
+                                  calcMode="linear"
+                                >
+                                  <mpath href={`#${spokePathId}`} />
+                                </animateMotion>
+                              </circle>
+                            );
+                          })}
+                        </g>
                       )}
 
                       {/* Pulsing Red Halo for Tenant Enclave with High Anomaly */}
@@ -2270,7 +2372,34 @@ export const MultiTenantTopologyGraph: React.FC<MultiTenantTopologyGraphProps> =
             </div>
 
             {/* Action Controls */}
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Multi-Gigabit Encrypted Tunnel SVG Particle Engine Controls */}
+              <div className="flex items-center gap-1 p-0.5 bg-slate-950 border border-slate-800 rounded-lg text-[11px] font-mono">
+                <span className="px-2 text-slate-400 whitespace-nowrap">Tunnel Flow</span>
+                {(['10g', '40g', '100g'] as const).map((tier) => (
+                  <button
+                    key={tier}
+                    type="button"
+                    onClick={() => setTunnelBandwidthProfile(tier)}
+                    className={`px-2 py-0.5 rounded transition-colors whitespace-nowrap cursor-pointer ${
+                      tunnelBandwidthProfile === tier
+                        ? 'bg-cyan-500/20 text-cyan-200 font-semibold border border-cyan-500/40'
+                        : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    {tier.toUpperCase()}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setIsTunnelParticlesRunning((v) => !v)}
+                  className="px-2 py-0.5 rounded text-slate-300 hover:text-white hover:bg-slate-800 transition-colors whitespace-nowrap cursor-pointer"
+                  title="Pause or resume high-FPS SVG tunnel particle streams"
+                >
+                  {isTunnelParticlesRunning ? 'Pause' : 'Resume'}
+                </button>
+              </div>
+
               {currentTenantAnomalies.length > 0 && (
                 <button
                   type="button"
@@ -2321,11 +2450,35 @@ export const MultiTenantTopologyGraph: React.FC<MultiTenantTopologyGraphProps> =
             </div>
           </div>
 
-          {/* ACTUAL INTERACTIVE SVG TOPOLOGY GRAPH CANVAS WITH DIRECTIONAL TELEMETRY PATHS */}
+          {/* ACTUAL INTERACTIVE SVG TOPOLOGY GRAPH CANVAS WITH HIGH-FPS MULTI-GIGABIT ENCRYPTED TUNNEL PARTICLES */}
           <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 overflow-hidden relative shadow-inner">
+            {/* Compact Multi-Gigabit Encrypted Tunnel Telemetry Strip */}
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 mb-3 border-b border-slate-800/80 text-xs font-mono text-slate-400">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-slate-200 font-semibold">Encrypted Tunnel Mesh</span>
+                <span aria-hidden="true">·</span>
+                <span className="text-cyan-300 tabular-nums">
+                  {(
+                    currentTenant.links.reduce((acc, l) => acc + parseThroughputGbps(l.throughput), 0) *
+                    tunnelProfileMultiplier
+                  ).toFixed(1)}{' '}
+                  Gbps Aggregate
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>ML-KEM-1024 + ChaCha20-Poly1305 / IPsec IKEv2</span>
+              </div>
+              <div className="flex items-center gap-3 text-[11px]">
+                <span className="text-cyan-300">Forward Payload Stream</span>
+                <span aria-hidden="true">·</span>
+                <span className="text-emerald-300">Reverse Rekey / ACK</span>
+                <span aria-hidden="true">·</span>
+                <span className="text-violet-300">PQC Tunnel Encap</span>
+              </div>
+            </div>
+
             {/* Air Gap Demarcation Banner */}
             {currentTenant.airgapState === 'Air-Gapped (Quarantined)' && (
-              <div className="absolute top-28 left-1/2 -translate-x-1/2 z-20 px-3 py-1 bg-red-950/90 border border-red-700 text-red-300 text-xs font-mono rounded-full shadow-lg flex items-center gap-2 animate-pulse">
+              <div className="absolute top-28 left-1/2 -translate-x-1/2 z-20 px-3 py-1 bg-red-950/90 border border-red-700 text-red-300 text-xs font-mono rounded-full shadow-lg flex items-center gap-2">
                 <Lock className="w-3.5 h-3.5 text-red-400" />
                 <span>PHYSICAL AIR-GAP ENFORCED: ALL TRANSIT CIRCUITS ISOLATED</span>
               </div>
@@ -2365,6 +2518,36 @@ export const MultiTenantTopologyGraph: React.FC<MultiTenantTopologyGraphProps> =
                     <feGaussianBlur stdDeviation="3" result="blur" />
                     <feComposite in="SourceGraphic" in2="blur" operator="over" />
                   </filter>
+
+                  <filter id="tunnelParticleGlow" x="-80%" y="-80%" width="260%" height="260%">
+                    <feGaussianBlur stdDeviation="2.4" result="blur" />
+                    <feMerge>
+                      <feMergeNode in="blur" />
+                      <feMergeNode in="SourceGraphic" />
+                    </feMerge>
+                  </filter>
+
+                  {/* Directional Multi-Gigabit Encrypted Tunnel Capsule Gradients */}
+                  <linearGradient id="tunnelCometCyan" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor="#0891b2" stopOpacity="0.08" />
+                    <stop offset="55%" stopColor="#22d3ee" stopOpacity="0.92" />
+                    <stop offset="100%" stopColor="#f0fdfa" stopOpacity="1" />
+                  </linearGradient>
+                  <linearGradient id="tunnelCometViolet" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor="#7c3aed" stopOpacity="0.1" />
+                    <stop offset="55%" stopColor="#a78bfa" stopOpacity="0.94" />
+                    <stop offset="100%" stopColor="#f5f3ff" stopOpacity="1" />
+                  </linearGradient>
+                  <linearGradient id="tunnelCometEmerald" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor="#059669" stopOpacity="0.1" />
+                    <stop offset="55%" stopColor="#34d399" stopOpacity="0.94" />
+                    <stop offset="100%" stopColor="#ecfdf5" stopOpacity="1" />
+                  </linearGradient>
+                  <linearGradient id="tunnelCometRed" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor="#b91c1c" stopOpacity="0.15" />
+                    <stop offset="55%" stopColor="#f87171" stopOpacity="0.95" />
+                    <stop offset="100%" stopColor="#fef2f2" stopOpacity="1" />
+                  </linearGradient>
 
                   {/* Directional Arrowheads for Directional Telemetry Flows */}
                   <marker id="arrowCyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
@@ -2413,8 +2596,8 @@ export const MultiTenantTopologyGraph: React.FC<MultiTenantTopologyGraphProps> =
                 <text x="28" y="415" fill="#fbbf24" fontSize="11" fontWeight="bold">LEVEL 1 & 0: FIELD PLC, RTU & PHYSICAL ACTUATORS</text>
                 <text x="28" y="430" fill="#f59e0b" fontSize="9">Hirschmann Tofino Xenon DPI · Modbus FC 01-04 · Distillation & Turbines</text>
 
-                {/* INTERCONNECTING TOPOLOGY LINKS & ANIMATED DIRECTIONAL TELEMETRY PATHS */}
-                {currentTenant.links.map((link) => {
+                {/* INTERCONNECTING TOPOLOGY LINKS & HIGH-FPS MULTI-GIGABIT ENCRYPTED TUNNEL STREAMS */}
+                {currentTenant.links.map((link, linkIdx) => {
                   const src = getNode(link.sourceId);
                   const dst = getNode(link.targetId);
                   if (!src || !dst) return null;
@@ -2433,56 +2616,158 @@ export const MultiTenantTopologyGraph: React.FC<MultiTenantTopologyGraphProps> =
                   const pathD = `M ${src.x} ${src.y} C ${src.x} ${midY}, ${dst.x} ${midY}, ${dst.x} ${dst.y}`;
 
                   const isBlocked = activeFlow?.action === 'BLOCK' || isAttackPath;
-                  const linkStrokeColor = isAirGapCut ? '#ef4444' : isBlocked ? '#f87171' : activeFlow ? '#06b6d4' : '#0e7490';
+                  const baseGbps = parseThroughputGbps(link.throughput);
+                  const scaledGbps = baseGbps * tunnelProfileMultiplier;
+                  const isPqcTunnel = link.protocol.toLowerCase().includes('ipsec') || link.protocol.toLowerCase().includes('wg') || link.protocol.toLowerCase().includes('pqc') || linkIdx % 3 === 0;
+                  const isMtlsTunnel = link.protocol.toLowerCase().includes('tls') || link.protocol.toLowerCase().includes('opc') || linkIdx % 3 === 2;
+
+                  const linkStrokeColor = isAirGapCut
+                    ? '#ef4444'
+                    : isBlocked
+                      ? '#f87171'
+                      : isPqcTunnel
+                        ? '#818cf8'
+                        : isMtlsTunnel
+                          ? '#10b981'
+                          : activeFlow
+                            ? '#06b6d4'
+                            : '#0e7490';
+
+                  const cometFill = isBlocked
+                    ? 'url(#tunnelCometRed)'
+                    : isPqcTunnel
+                      ? 'url(#tunnelCometViolet)'
+                      : isMtlsTunnel
+                        ? 'url(#tunnelCometEmerald)'
+                        : 'url(#tunnelCometCyan)';
+
+                  const tipFill = isBlocked ? '#fecaca' : isPqcTunnel ? '#ede9fe' : isMtlsTunnel ? '#d1fae5' : '#ecfeff';
+                  const ackFill = isBlocked ? '#f87171' : isPqcTunnel ? '#38bdf8' : '#34d399';
+
+                  const particleCount = Math.min(
+                    6,
+                    Math.max(
+                      3,
+                      Math.round(2 + Math.log2(Math.max(1, scaledGbps)) * 0.65)
+                    )
+                  );
+                  const forwardDur = Math.max(
+                    0.78,
+                    Math.min(2.35, (2.15 - Math.min(1.1, Math.log10(Math.max(1, scaledGbps)) * 0.52)) / (activeFlow ? 1.2 : 1))
+                  );
+                  const reverseDur = forwardDur * 1.32;
+                  const formattedThroughput =
+                    scaledGbps >= 1
+                      ? `${scaledGbps >= 100 ? scaledGbps.toFixed(0) : scaledGbps.toFixed(1)} Gbps`
+                      : `${Math.round(scaledGbps * 1000)} Mbps`;
 
                   return (
                     <g key={link.id}>
-                      {/* Base Link Line */}
+                      {/* Multi-Gigabit Encrypted Tunnel Outer Fiber Sheath */}
+                      {!isAirGapCut && (
+                        <path
+                          d={pathD}
+                          fill="none"
+                          stroke={linkStrokeColor}
+                          strokeWidth={activeFlow ? '8' : '6'}
+                          strokeOpacity="0.16"
+                          strokeLinecap="round"
+                        />
+                      )}
+
+                      {/* Base Encrypted Conduit Path (Reference Geometry for Native SMIL mpath) */}
                       <path
                         id={`path-${link.id}`}
                         d={pathD}
                         fill="none"
                         stroke={linkStrokeColor}
-                        strokeWidth={isAirGapCut ? '2' : activeFlow ? '3' : '2'}
+                        strokeWidth={isAirGapCut ? '2' : activeFlow ? '2.6' : '2'}
                         strokeDasharray={isAirGapCut ? '4 6' : 'none'}
-                        strokeOpacity={isAirGapCut ? '0.4' : '0.8'}
-                        markerEnd={!isAirGapCut ? (isBlocked ? 'url(#arrowRed)' : 'url(#arrowCyan)') : undefined}
+                        strokeOpacity={isAirGapCut ? '0.45' : '0.78'}
+                        markerEnd={!isAirGapCut ? (isBlocked ? 'url(#arrowRed)' : isMtlsTunnel ? 'url(#arrowEmerald)' : 'url(#arrowCyan)') : undefined}
                       />
 
-                      {/* ANIMATED DIRECTIONAL TELEMETRY FLOW: Particles moving along the path */}
-                      {!isAirGapCut && (
+                      {/* Subtle Compositor Carrier Wave */}
+                      {!isAirGapCut && isTunnelParticlesRunning && !prefersReducedMotion && (
                         <path
                           d={pathD}
                           fill="none"
-                          stroke={isBlocked ? '#ef4444' : '#22d3ee'}
-                          strokeWidth={activeFlow ? '3.5' : '2.5'}
-                          strokeDasharray="8 26"
-                          strokeDashoffset={-pulseCounter * 3.5}
-                          filter={isBlocked ? 'url(#glowRed)' : 'url(#glowCyan)'}
+                          stroke={isBlocked ? '#ef4444' : isPqcTunnel ? '#a78bfa' : '#22d3ee'}
+                          strokeWidth="1.4"
+                          strokeOpacity="0.45"
+                          className={scaledGbps >= 25 || activeFlow ? 'packet-flow-stream-fast' : 'packet-flow-stream'}
                         />
                       )}
 
-                      {/* Directional Flow Tag & Protocol Pill */}
+                      {/* HIGH-FPS NATIVE SVG PARTICLE ANIMATIONS (60-120 FPS COMPOSITOR MULTI-GIGABIT TUNNEL TRAFFIC) */}
+                      {!isAirGapCut && isTunnelParticlesRunning && !prefersReducedMotion && (
+                        <g filter="url(#tunnelParticleGlow)" pointerEvents="none">
+                          {/* Forward Multi-Gigabit Encrypted Payload Capsules */}
+                          {Array.from({ length: particleCount }).map((_, pIdx) => {
+                            const beginOffset = -((forwardDur / particleCount) * pIdx);
+                            const rx = scaledGbps >= 40 ? 8.5 : scaledGbps >= 10 ? 7 : 5.5;
+                            const ry = scaledGbps >= 40 ? 2.4 : 2.0;
+                            return (
+                              <g key={`pkt-fwd-${pIdx}`}>
+                                <ellipse rx={rx} ry={ry} fill={cometFill} />
+                                <circle cx={rx * 0.62} cy="0" r={ry * 0.72} fill={tipFill} />
+                                <animateMotion
+                                  dur={`${forwardDur.toFixed(2)}s`}
+                                  begin={`${beginOffset.toFixed(2)}s`}
+                                  repeatCount="indefinite"
+                                  rotate="auto"
+                                >
+                                  <mpath href={`#path-${link.id}`} />
+                                </animateMotion>
+                              </g>
+                            );
+                          })}
+
+                          {/* Reverse Full-Duplex Encrypted ACK & Session Rekey Micro-Particles */}
+                          {[0, 1].map((ackIdx) => {
+                            const revBegin = -((reverseDur / 2) * ackIdx + 0.2);
+                            return (
+                              <g key={`pkt-rev-${ackIdx}`}>
+                                <ellipse rx="4.2" ry="1.5" fill={ackFill} opacity="0.88" />
+                                <animateMotion
+                                  dur={`${reverseDur.toFixed(2)}s`}
+                                  begin={`${revBegin.toFixed(2)}s`}
+                                  repeatCount="indefinite"
+                                  rotate="auto"
+                                  keyPoints="1;0"
+                                  keyTimes="0;1"
+                                  calcMode="linear"
+                                >
+                                  <mpath href={`#path-${link.id}`} />
+                                </animateMotion>
+                              </g>
+                            );
+                          })}
+                        </g>
+                      )}
+
+                      {/* Directional Flow Tag & Encrypted Throughput Readout */}
                       <g transform={`translate(${(src.x + dst.x) / 2}, ${(src.y + dst.y) / 2})`}>
                         <rect
-                          x="-48"
-                          y="-9"
-                          width="96"
-                          height="18"
+                          x="-54"
+                          y="-9.5"
+                          width="108"
+                          height="19"
                           rx="4"
                           fill="#020617"
-                          stroke={isAirGapCut ? '#ef4444' : isBlocked ? '#ef4444' : '#1e293b'}
-                          strokeWidth="0.8"
+                          fillOpacity="0.92"
+                          stroke={isAirGapCut ? '#ef4444' : isBlocked ? '#ef4444' : isPqcTunnel ? '#4f46e5' : '#1e293b'}
+                          strokeWidth="0.9"
                         />
                         <text
                           x="0"
-                          y="4"
+                          y="3.5"
                           textAnchor="middle"
-                          fill={isAirGapCut ? '#ef4444' : isBlocked ? '#f87171' : '#38bdf8'}
+                          fill={isAirGapCut ? '#ef4444' : isBlocked ? '#f87171' : isPqcTunnel ? '#c4b5fd' : '#38bdf8'}
                           fontSize="8"
                           fontWeight="bold"
                         >
-                          {isAirGapCut ? 'AIR-GAP CUT' : isBlocked ? 'DROPPED ✕' : link.throughput}
+                          {isAirGapCut ? 'AIR-GAP CUT' : isBlocked ? 'DROPPED ✕' : `${formattedThroughput} · ENC`}
                         </text>
                       </g>
                     </g>

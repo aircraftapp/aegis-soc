@@ -84,12 +84,12 @@ const TRACTION_ROADMAP: RoadmapMilestone[] = [
     title: 'Interactive Pre-Seed MVP & QuantumGate v3.0 Sovereign Suite',
     capitalSharePct: 0,
     deliverables: [
-      'Multi-OS SOC console (OpenBSD PF, FreeBSD IPFW, Linux eBPF/nftables, PAN-OS), ZTNA Micro-Segmentation Rule Builder & segregated IT/OT perimeter radar with 2D/3D SOC ticketing',
-      'Physical Hardware Audit suite: Bulk OOB Vendor Firmware Scan, ≤90-day Warranty Expiry Alerts, 24-month Monte Carlo Predictive Failure Engine, NIS2 Supply Chain Graph, Equinix Fabric <15ms Monitor & Signed Audit Trail PDF',
-      'Quantum & Optical Backbone (6-Tier HLD/LLD): NIST FIPS 203–206 + HQC-192 PQC, BSI CatKDF triple-hybrid combiner, live ETSI GS QKD 014/015/020 & EuroQCI/ESA EAGLE-1 LEO QKD Monitor (<20ms QBER failover), Subsea Consortium Health & VXLAN/GENEVE Dark Fiber Topology',
-      'Multi-Cloud Sovereignty, EPC & PSSI Governance: 48h Predictive SLA Forecasting across Oracle OCI EU, Microsoft Azure Bleu, Google Cloud / S3NS, 3DS OUTSCALE, Scaleway, OVHcloud, IONOS & IONIS; 1 GW Waterless (WUE 0.00 L/kWh) Turnkey AI Campus EPC; 14-workflow Security Policy (PSSI) & MCO Hub in 5 languages',
+      'Multi-OS SOC console (OpenBSD PF, FreeBSD IPFW, Linux eBPF/nftables, PAN-OS) with fleet-wide rule-sync telemetry, continuous behavioral ZTNA risk auto-adjustment, 60fps cross-border surge particle maps & GPU-composited DPI spike surface matrix',
+      'Hybrid Thales Luna HSM-7 & Nitrokey NetHSM Cluster Command Panel with automated TTL key rotation, Web Crypto PBKDF2 + AES-256-GCM Encrypted Backup Vault Viewer, Shamir 3-of-5 custodian logs & NIST FIPS 203–206 + EuroQCI/ESA EAGLE-1 LEO QKD monitor',
+      'Autonomous backend synchronization agents (CVE/CISA KEV, Zero-Day PoC, Dark-Web DLS leaks) wired to an Automated MISP 2.4 / STIX 2.1 / TAXII 2.1 Verified Indicator Export Scheduler with SHA-256 dispatch receipts',
+      'USPTO Patent Office IP Command Center & 37 CFR § 1.77 Filing Documentation Suite (vector FIG. 1–3 drawings, § 101/§ 112 Claim Architect, PTO/SB/08a IDS, PTO/AIA/14 ADS & server-signed SHA-256 dossier) alongside Multi-Cloud Sovereignty, 1 GW Waterless EPC & 14-workflow PSSI/MCO Hub',
     ],
-    exitGateKpi: 'Live verifiable MVP with 0 fabricated clients & full technical diligence dossier.',
+    exitGateKpi: 'Live verifiable MVP with 0 fabricated clients, signed USPTO IP dossier & full technical diligence room.',
   },
   {
     id: 'm1-pqc-core',

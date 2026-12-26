@@ -38,15 +38,33 @@ import {
   Check,
   FlaskConical,
 } from 'lucide-react';
-import { MatrixOfFlowsComplianceVerifier } from './MatrixOfFlowsComplianceVerifier';
+import {
+  MatrixOfFlowsComplianceVerifier,
+  type FleetScaleAttestationSummary,
+} from './MatrixOfFlowsComplianceVerifier';
 import {
   DryRunEvaluableRule,
   FirewallDryRunSimulator,
 } from './FirewallDryRunSimulator';
-import type { FirewallNode } from '../types/security';
+import type { FirewallNode, FirewallType } from '../types/security';
+import { INITIAL_FIREWALL_NODES } from '../data/mockSecurityData';
+import {
+  buildHyperscaleFirewallFleet,
+  FLEET_REGIONS,
+  INITIAL_TENANTS,
+} from '../utils/hyperscaleFirewallFleet';
 
 export type FlowDirection = 'NORTH_SOUTH' | 'EAST_WEST' | 'CONTROL_PLANE' | 'QUANTUM_OPTICAL';
 export type SolutionLicenseModel = 'COMMERCIAL' | 'OPEN_SOURCE' | 'HYBRID';
+
+export interface FlowFleetScaleProfile {
+  scopeLabel: string;
+  tenantCodes: string[] | 'ALL';
+  platformFilter?: FirewallType[];
+  shardFanoutSla: string;
+  controlPlaneMsgPerSec: number;
+  vrfIsolationMode: string;
+}
 
 export interface SecuritySolutionFlowRow {
   id: string;
@@ -70,9 +88,10 @@ export interface SecuritySolutionFlowRow {
     otIcsSupport: boolean;
   };
   architectureNotes: string;
+  fleetScale: FlowFleetScaleProfile;
 }
 
-const SECURITY_SOLUTION_FLOWS: SecuritySolutionFlowRow[] = [
+export const SECURITY_SOLUTION_FLOWS: SecuritySolutionFlowRow[] = [
   {
     id: 'flow-ngfw-perimeter',
     solutionCategory: 'Perimeter NGFW & Sovereign Edge',
@@ -96,6 +115,14 @@ const SECURITY_SOLUTION_FLOWS: SecuritySolutionFlowRow[] = [
     },
     architectureNotes:
       'Enforces first-hop DDoS rate limiting, RPKI BGP edge validation, geo-fencing, and hardware TLS decryption before handing traffic to internal ZTNA proxies.',
+    fleetScale: {
+      scopeLabel: 'All 6 Regions · Edge & Perimeter Tier',
+      tenantCodes: 'ALL',
+      platformFilter: ['openbsd_pf', 'linux_nftables', 'freebsd_ipfw', 'stormshield_sns', 'opnsense', 'palo_alto', 'fortinet'],
+      shardFanoutSla: '<3.1s across 32 edge shards',
+      controlPlaneMsgPerSec: 12400,
+      vrfIsolationMode: 'Per-Tenant Edge rdomain / VRF Ingress ACL',
+    },
   },
   {
     id: 'flow-ztna-sdp',
@@ -120,6 +147,13 @@ const SECURITY_SOLUTION_FLOWS: SecuritySolutionFlowRow[] = [
     },
     architectureNotes:
       'Eliminates inbound VPN attack surfaces using outbound-only encrypted broker connectors; verifies hardware FIDO2 + TPM 2.0 posture per session.',
+    fleetScale: {
+      scopeLabel: 'Enterprise & Sovereign Access Brokers',
+      tenantCodes: ['OIV-GRID', 'FIN-DORA', 'TEL-5G', 'BIO-HDS'],
+      shardFanoutSla: '<1.8s SPIFFE SVID revocation',
+      controlPlaneMsgPerSec: 6800,
+      vrfIsolationMode: 'SPIFFE Trust Domain + Dedicated Tenant Broker VRF',
+    },
   },
   {
     id: 'flow-ebpf-microseg',
@@ -144,6 +178,14 @@ const SECURITY_SOLUTION_FLOWS: SecuritySolutionFlowRow[] = [
     },
     architectureNotes:
       'Enforces kernel-level default-deny East-West ACLs keyed by workload identity/labels rather than static IPs, stopping lateral movement inside datacenters.',
+    fleetScale: {
+      scopeLabel: 'Linux eBPF / Cilium / NSX-T Workload Nodes',
+      tenantCodes: 'ALL',
+      platformFilter: ['linux_nftables', 'cilium_tetragon', 'vmware_nsxt', 'vmware_nsx_advanced'],
+      shardFanoutSla: '<1.2s eBPF map & NSX DFW push',
+      controlPlaneMsgPerSec: 15600,
+      vrfIsolationMode: 'Dedicated K8s Namespace + VXLAN/GENEVE VNI Binding',
+    },
   },
   {
     id: 'flow-edr-xdr',
@@ -168,6 +210,13 @@ const SECURITY_SOLUTION_FLOWS: SecuritySolutionFlowRow[] = [
     },
     architectureNotes:
       'Streams syscall, process-tree, memory-injection, and FIM telemetry; triggers sub-second host network containment when anomaly score exceeds threshold.',
+    fleetScale: {
+      scopeLabel: 'All 15,000+ Fleet Host Sensors & Collectors',
+      tenantCodes: 'ALL',
+      shardFanoutSla: '<950ms host containment trigger',
+      controlPlaneMsgPerSec: 21500,
+      vrfIsolationMode: 'Tenant-Partitioned Kafka TLS Topics + mTLS Client Cert',
+    },
   },
   {
     id: 'flow-ndr-ids',
@@ -192,6 +241,13 @@ const SECURITY_SOLUTION_FLOWS: SecuritySolutionFlowRow[] = [
     },
     architectureNotes:
       'Passively dissects Modbus/TCP, S7comm, DNP3, IEC 60870-5-104, JA4 TLS fingerprints, and DNS tunneling without adding latency to production paths.',
+    fleetScale: {
+      scopeLabel: 'All 6 Regions · Passive Optical TAP & SPAN Tier',
+      tenantCodes: 'ALL',
+      shardFanoutSla: '0ms inline latency (OOB TAP)',
+      controlPlaneMsgPerSec: 19200,
+      vrfIsolationMode: 'Out-of-Band Sensor VLAN Tagged by Tenant VNI',
+    },
   },
   {
     id: 'flow-siem-soar',
@@ -216,6 +272,13 @@ const SECURITY_SOLUTION_FLOWS: SecuritySolutionFlowRow[] = [
     },
     architectureNotes:
       'Correlates cross-domain alerts into MITRE ATT&CK kill chains and dispatches authenticated containment calls back to PF, nftables, NSX, and EDR agents.',
+    fleetScale: {
+      scopeLabel: 'All 15,000+ Firewalls · Regional Log Aggregators',
+      tenantCodes: 'ALL',
+      shardFanoutSla: '<1.5s cross-region correlation',
+      controlPlaneMsgPerSec: 48000,
+      vrfIsolationMode: 'Per-Tenant WORM Index Partition + Merkle Seal',
+    },
   },
   {
     id: 'flow-iam-pam-kms',
@@ -240,6 +303,13 @@ const SECURITY_SOLUTION_FLOWS: SecuritySolutionFlowRow[] = [
     },
     architectureNotes:
       'Issues ephemeral JIT credentials (15-min TTL) and manages Customer-Held HYOK encryption keys for sovereign cloud and on-premises OpenStack/VMware clusters.',
+    fleetScale: {
+      scopeLabel: 'All 15,000+ Nodes · Privileged Bastion & HYOK Plane',
+      tenantCodes: 'ALL',
+      shardFanoutSla: '<2.0s JIT token revocation',
+      controlPlaneMsgPerSec: 4200,
+      vrfIsolationMode: 'Dedicated HSM Partition & KMS Vault per Tenant VRF',
+    },
   },
   {
     id: 'flow-qkd-dci',
@@ -264,6 +334,13 @@ const SECURITY_SOLUTION_FLOWS: SecuritySolutionFlowRow[] = [
     },
     architectureNotes:
       'Feeds fresh quantum-derived symmetric keys via ETSI GS QKD 014 REST API into Layer-1 DWDM/MACsec encryptors and IPsec gateways; aborts immediately if QBER > 11%.',
+    fleetScale: {
+      scopeLabel: 'Sovereign Inter-DC Backbone (OIV / FIN / DEF)',
+      tenantCodes: ['OIV-GRID', 'FIN-DORA', 'DEF-SEC'],
+      shardFanoutSla: '<25ms ETSI QKD-014 key rollover',
+      controlPlaneMsgPerSec: 1600,
+      vrfIsolationMode: 'Dedicated Dark Fiber Wavelength + Tenant KME Context',
+    },
   },
   {
     id: 'flow-ot-diode',
@@ -288,6 +365,13 @@ const SECURITY_SOLUTION_FLOWS: SecuritySolutionFlowRow[] = [
     },
     architectureNotes:
       'Physically prevents IT-to-OT attack propagation while streaming read-only telemetry to enterprise SOC monitoring.',
+    fleetScale: {
+      scopeLabel: 'OT/SCADA Enclaves (OIV-GRID · DEF-SEC · PORT-OT)',
+      tenantCodes: ['OIV-GRID', 'DEF-SEC', 'PORT-OT'],
+      shardFanoutSla: 'Hardware 1-way TX (0 return path)',
+      controlPlaneMsgPerSec: 3400,
+      vrfIsolationMode: 'Purdue L3.5 Galvanic Air-Gap + Dedicated PF Anchors',
+    },
   },
   {
     id: 'flow-oss-hsm-pkcs11',
@@ -312,6 +396,13 @@ const SECURITY_SOLUTION_FLOWS: SecuritySolutionFlowRow[] = [
     },
     architectureNotes:
       'Anchors 4-tier NIST FIPS 204 ML-DSA-65 certificate chains inside FIPS 140-3 L3 tamper-responsive partitions with live health fluctuation telemetry and cryptographic JSON provenance export.',
+    fleetScale: {
+      scopeLabel: 'All 15,000+ Nodes · Policy Bundle Root-of-Trust',
+      tenantCodes: 'ALL',
+      shardFanoutSla: '<45ms ML-DSA-65 policy signing',
+      controlPlaneMsgPerSec: 2800,
+      vrfIsolationMode: 'Hardware Partition Isolation per Tenant VRF Keyring',
+    },
   },
   {
     id: 'flow-preflight-dryrun-sandbox',
@@ -322,7 +413,7 @@ const SECURITY_SOLUTION_FLOWS: SecuritySolutionFlowRow[] = [
     destinationZone: 'Zero-Impact Pre-Commit Kernel Shadow Evaluator (IT Campus / DMZ / OT)',
     flowDirection: 'EAST_WEST',
     portsAndProtocols: 'Shadow Probe Loopback (TCP 445, 4840, 502, 443 · UDP 51820 · SPIFFE mTLS)',
-    transportCrypto: 'Signed Pre-Commit Policy Diffs + SPIFFE SVID + ML-KEM-768 Tunnel Verification',
+    transportCrypto: 'mTLS 1.3 Signed Pre-Commit Policy Diffs + SPIFFE SVID + ML-KEM-768 Tunnel Verification',
     telemetryExport: 'Pre-Flight Evaluation JSON Trace, Microsecond Latency Profile & 5-Vector Batch Suite',
     licenseModel: 'OPEN_SOURCE',
     featureSet: {
@@ -336,6 +427,13 @@ const SECURITY_SOLUTION_FLOWS: SecuritySolutionFlowRow[] = [
     },
     architectureNotes:
       'Validates candidate firewall & Purdue L1–L4 microsegmentation policies against sample lateral SMB, Modbus FC06 write, and OPC-UA mTLS packet payloads before production commit.',
+    fleetScale: {
+      scopeLabel: 'All 15,000+ Nodes · Pre-Commit Canary Validator',
+      tenantCodes: 'ALL',
+      shardFanoutSla: '<120ms pre-flight diff verification',
+      controlPlaneMsgPerSec: 5400,
+      vrfIsolationMode: 'Shadow Evaluation Scoped per Tenant VRF & OS Syntax',
+    },
   },
   {
     id: 'flow-rbac-abac-pam',
@@ -347,7 +445,7 @@ const SECURITY_SOLUTION_FLOWS: SecuritySolutionFlowRow[] = [
     flowDirection: 'CONTROL_PLANE',
     portsAndProtocols: 'TCP 443 (OIDC / FIDO2 WebAuthn), gRPC 8181 (ABAC PDP), TCP 6514 (Syslog TLS)',
     transportCrypto: 'Hardware FIDO2 + TPM 2.0 Device Trust Attestation + mTLS 1.3 Signed Audit Trail',
-    telemetryExport: 'Real-Time Privilege Escalation Feed & Signed CSV Governance Audit Export',
+    telemetryExport: 'Real-Time Privilege Escalation Feed, Syslog TLS & Signed WORM CSV/JSON Governance Export',
     licenseModel: 'HYBRID',
     featureSet: {
       l7Dpi: false,
@@ -360,6 +458,13 @@ const SECURITY_SOLUTION_FLOWS: SecuritySolutionFlowRow[] = [
     },
     architectureNotes:
       'Enforces least-privilege tiering and dynamic ABAC context (clearance, TPM trust score, geofence) across all firewall mutations, HSM ceremonies, and Break-Glass PAM escalations.',
+    fleetScale: {
+      scopeLabel: 'All 15,000+ Nodes · Four-Eyes Mutation Gate',
+      tenantCodes: 'ALL',
+      shardFanoutSla: '<18ms OPA ABAC decision latency',
+      controlPlaneMsgPerSec: 7100,
+      vrfIsolationMode: 'Tenant-Scoped ABAC Claims + Dual-Approval Lock',
+    },
   },
   {
     id: 'flow-eu-sovereign-dc',
@@ -384,6 +489,13 @@ const SECURITY_SOLUTION_FLOWS: SecuritySolutionFlowRow[] = [
     },
     architectureNotes:
       'Guarantees EU jurisdictional immunity (zero CLOUD Act exposure) for on-premises Dassault Systèmes OUTSCALE and Tier-IV sovereign datacenters with encrypted PQC/QKD replication.',
+    fleetScale: {
+      scopeLabel: 'EU Sovereign Core Regions (OIV / FIN / DEF / BIO)',
+      tenantCodes: ['OIV-GRID', 'FIN-DORA', 'DEF-SEC', 'BIO-HDS'],
+      shardFanoutSla: '<1.4s inter-DC sovereign sync',
+      controlPlaneMsgPerSec: 6200,
+      vrfIsolationMode: 'SecNumCloud 3.2 Sovereign VRF + Zero Cross-Jurisdiction Route',
+    },
   },
   {
     id: 'flow-oss-vpn-pqc-tunnels',
@@ -394,7 +506,7 @@ const SECURITY_SOLUTION_FLOWS: SecuritySolutionFlowRow[] = [
     destinationZone: 'Remote Sovereign Site Gateways, OT Purdue Conduits & HDS Remote Access',
     flowDirection: 'QUANTUM_OPTICAL',
     portsAndProtocols: 'UDP 500/4500 (IKEv2 RFC 9370 + ESP), UDP 51820/9999 (WireGuard + Rosenpass), UDP/TCP 1194 (OpenVPN DCO)',
-    transportCrypto: 'X25519 + ML-KEM-1024 / Classic McEliece-460896 / sntrup761 + ML-DSA-65/87 + AES-256-GCM / ChaCha20-Poly1305',
+    transportCrypto: 'IPsec RFC 9370 / WireGuard + X25519 + ML-KEM-1024 / Classic McEliece + ML-DSA-65 + AES-256-GCM',
     telemetryExport: 'swanctl / wg show / ikectl SA Telemetry & PQC Rekey Audit Ledger (JSON / Syslog TLS)',
     licenseModel: 'OPEN_SOURCE',
     featureSet: {
@@ -408,6 +520,200 @@ const SECURITY_SOLUTION_FLOWS: SecuritySolutionFlowRow[] = [
     },
     architectureNotes:
       '100% open-source dual-plane VPN tunneling combining RFC 9370 multi-exchange IPsec, Rosenpass 120s PQ PSK rotation for kernel WireGuard, and OpenSSL 3.5 TLS 1.3 PQC for OpenVPN DCO.',
+    fleetScale: {
+      scopeLabel: 'Open-Source BSD / Linux / OPNsense Tunnel Nodes',
+      tenantCodes: 'ALL',
+      platformFilter: ['openbsd_pf', 'linux_nftables', 'freebsd_ipfw', 'opnsense', 'cilium_tetragon'],
+      shardFanoutSla: '120s Rosenpass PQ PSK rollover',
+      controlPlaneMsgPerSec: 8900,
+      vrfIsolationMode: 'Dedicated WireGuard / XFRM Interface per Tenant VRF',
+    },
+  },
+  {
+    id: 'flow-hyperscale-fleet-sync',
+    solutionCategory: '15,000+ Hyperscale Fleet Policy Sync, Canary Rollout & HA State (CARP/pfsync)',
+    commercialVendors: 'Panorama Scale-Out, FortiManager HA, VMware NSX Federation, Stormshield SMC',
+    openSourceOptions: 'NATS JetStream mTLS Shards, gRPC Control Plane, OpenBSD CARP + pfsync, Linux conntrackd, GitOps Bundle Signer',
+    sourceZone: 'AegisCore Regional Control Shards (32 Active Shards · 6 Regions)',
+    destinationZone: '15,000+ Managed Multi-OS Firewalls (PF / nftables / IPFW / Cilium / NSX-T)',
+    flowDirection: 'CONTROL_PLANE',
+    portsAndProtocols: 'TCP 4222 (NATS JetStream mTLS), TCP 7443 (gRPC Policy Push), IP Proto 112 (CARP) / 240 (pfsync)',
+    transportCrypto: 'mTLS 1.3 + ML-KEM-1024 + ML-DSA-65 Signed Policy Bundles (Canary 1%→10%→50%→100%)',
+    telemetryExport: 'Shard Convergence Ledger, Drift SHA-256 Digest & OpenTelemetry gRPC (TCP 4317)',
+    licenseModel: 'HYBRID',
+    featureSet: {
+      l7Dpi: false,
+      mtlsZeroTrust: true,
+      ebpfKernel: true,
+      microsegmentation: true,
+      pqcOrQkd: true,
+      autoQuarantine: true,
+      otIcsSupport: true,
+    },
+    architectureNotes:
+      'Orchestrates atomic signed ruleset distribution, drift reconciliation, and active-passive HA state sync across 15,000+ heterogeneous firewalls via 32 regional NATS/gRPC shards (~470 nodes/shard) with automatic canary rollback on latency or drop-rate anomalies.',
+    fleetScale: {
+      scopeLabel: 'Full 15,000+ Fleet · All 32 Regional Shards',
+      tenantCodes: 'ALL',
+      shardFanoutSla: '<4.2s global convergence (32 shards)',
+      controlPlaneMsgPerSec: 18400,
+      vrfIsolationMode: 'Signed Per-Tenant Policy Artifact + Shard ACL Isolation',
+    },
+  },
+  {
+    id: 'flow-multitenant-vrf-evpn',
+    solutionCategory: 'Multi-Tenant VRF / VXLAN EVPN / SRv6 & BGP FlowSpec Anti-Leak Fabric',
+    commercialVendors: 'Arista EOS EVPN, Cisco NX-OS / IOS-XR SRv6, Juniper Junos FlowSpec, VMware NSX-T VRF Lite',
+    openSourceOptions: 'FRRouting (FRR) BGP EVPN + FlowSpec, Bird2 + Routinator RPKI, OpenBSD rdomain/vxlan(4), Linux VRF + SRv6',
+    sourceZone: '6 Isolated Tenant VRFs (VRF-1010..6060 · VNI 10100..60600)',
+    destinationZone: 'Multi-Region Underlay Spines, IXP Peers & Cross-Tenant Anti-Leak Guards',
+    flowDirection: 'EAST_WEST',
+    portsAndProtocols: 'UDP 4789 (VXLAN EVPN), UDP 6081 (GENEVE), TCP 179 (BGP EVPN/FlowSpec RFC 8955), TCP 323 (RPKI-RTR)',
+    transportCrypto: 'mTLS 1.3 + WireGuard/IPsec AES-256-GCM Underlay + SPIFFE SVID Trust Domains',
+    telemetryExport: 'Zero Cross-Tenant Leak Attestation, BGP RPKI Validation & IPFIX Flow Export (Syslog TLS)',
+    licenseModel: 'HYBRID',
+    featureSet: {
+      l7Dpi: true,
+      mtlsZeroTrust: true,
+      ebpfKernel: true,
+      microsegmentation: true,
+      pqcOrQkd: true,
+      autoQuarantine: true,
+      otIcsSupport: true,
+    },
+    architectureNotes:
+      'Enforces cryptographic and data-plane isolation across all 6 multi-tenant VRFs (OIV-GRID, FIN-DORA, TEL-5G, DEF-SEC, BIO-HDS, PORT-OT) spanning 15,000+ nodes, blocking route leaks with RPKI ROA validation and hardware VNI/rdomain separation.',
+    fleetScale: {
+      scopeLabel: 'Full 15,000+ Fleet · 6 Tenant VRFs (VNI 10100–60600)',
+      tenantCodes: 'ALL',
+      shardFanoutSla: '<12ms EVPN route & FlowSpec update',
+      controlPlaneMsgPerSec: 14200,
+      vrfIsolationMode: 'Strict VRF-1010..6060 Hardware VNI + 0 Cross-Tenant Leak Guard',
+    },
+  },
+  {
+    id: 'flow-global-denylist-fanout',
+    solutionCategory: 'Global Deny-List Fan-Out & Sub-Second Edge IP Quarantine Bus',
+    commercialVendors: 'Palo Alto EDL, Fortinet External Threat Feed, Stormshield Global Blacklist, NSX-T DAG API',
+    openSourceOptions: 'AegisCore Quarantine Bus (gRPC / NATS), OpenBSD pfctl <bruteforce>, Linux eBPF/XDP Maps, FreeBSD IPFW Tables, ExaBGP RTBH',
+    sourceZone: 'SOC Quarantine Console, SOAR & D3 Volumetric Anomaly Detectors',
+    destinationZone: '15,000+ Edge & Core Dynamic Block Tables (PF / XDP / IPFW / NSX-T)',
+    flowDirection: 'CONTROL_PLANE',
+    portsAndProtocols: 'TCP 7443 (gRPC IOC Delta Stream), TCP 4222 (NATS Fan-Out), TCP 179 (BGP RTBH / FlowSpec)',
+    transportCrypto: 'mTLS 1.3 + ML-DSA-65 / Ed25519 Signed Quarantine Delta Frames + WORM Receipt',
+    telemetryExport: 'Signed Global Quarantine Receipt JSON, Table Saturation Metrics & Syslog TLS (TCP 6514)',
+    licenseModel: 'HYBRID',
+    featureSet: {
+      l7Dpi: false,
+      mtlsZeroTrust: true,
+      ebpfKernel: true,
+      microsegmentation: true,
+      pqcOrQkd: true,
+      autoQuarantine: true,
+      otIcsSupport: true,
+    },
+    architectureNotes:
+      'Broadcasts operator and autonomous SOAR source-IP quarantine actions into kernel-level PF tables, Linux eBPF/XDP drop maps, FreeBSD IPFW tables, and NSX-T dynamic address groups across 15,000+ firewalls in under 850ms p99.',
+    fleetScale: {
+      scopeLabel: 'Full 15,000+ Fleet · Global Deny-List Enforcement',
+      tenantCodes: 'ALL',
+      shardFanoutSla: '<850ms p99 global IP ban propagation',
+      controlPlaneMsgPerSec: 24000,
+      vrfIsolationMode: 'Global Emergency RTBH + Tenant-Scoped Override Tables',
+    },
+  },
+  {
+    id: 'flow-central-bank-clearing',
+    solutionCategory: 'Central Bank & Tier-1 Interbank Payment Rails Guard (SWIFT CSP / TARGET2 / RTGS / Fedwire)',
+    commercialVendors: 'SWIFT Alliance Gateway HSM, Thales payShield 10K, Stormshield SNS (FIN), Palo Alto PA-7500',
+    openSourceOptions: 'OpenBSD PF Financial Enclave, Linux nftables VRF-2020 Guard, Nitrokey NetHSM PKCS#11, Suricata ISO 20022 DPI',
+    sourceZone: 'FIN-DORA Clearing Enclave (VRF-2020 · VNI 20200 · Core Banking HSMs)',
+    destinationZone: 'Central Bank Settlement Rails (ECB TARGET2/T2S, SWIFTNet, Fedwire, RBI RTGS, CLS)',
+    flowDirection: 'NORTH_SOUTH',
+    portsAndProtocols: 'TCP 443 / 48002 (SWIFTNet Link mTLS), TCP 8443 (ISO 20022 Clearing gRPC), TCP 1792 (HSM NTLS)',
+    transportCrypto: 'mTLS 1.3 + FIPS 140-3 Level 3 HSM + ML-KEM-1024 + WORM Merkle Audit Chain',
+    telemetryExport: 'DORA / SWIFT CSP v2025 / Basel III Immutable WORM JSON Audit & Syslog TLS (TCP 6514)',
+    licenseModel: 'HYBRID',
+    featureSet: {
+      l7Dpi: true,
+      mtlsZeroTrust: true,
+      ebpfKernel: true,
+      microsegmentation: true,
+      pqcOrQkd: true,
+      autoQuarantine: true,
+      otIcsSupport: false,
+    },
+    architectureNotes:
+      'Isolates sovereign central-bank and Tier-1 commercial bank settlement traffic (ISO 20022 pacs.008/009, SWIFT FINplus, TARGET2/T2S, Fedwire, RTGS) inside dedicated FIN-DORA VRF-2020 hardware-attested conduits with dual-custody HSM signing and instant rail circuit-breakers.',
+    fleetScale: {
+      scopeLabel: 'FIN-DORA Clearing Enclave (VRF-2020 · VNI 20200)',
+      tenantCodes: ['FIN-DORA'],
+      shardFanoutSla: '<180ms HSM-attested payment rail gate',
+      controlPlaneMsgPerSec: 3200,
+      vrfIsolationMode: 'Strict FIN-DORA VRF-2020 + Dedicated Clearing HSM Partition',
+    },
+  },
+  {
+    id: 'flow-insurance-solvency-claims',
+    solutionCategory: 'Insurance & Reinsurance Actuarial, Claims & Solvency II / EIOPA Enclave Guard',
+    commercialVendors: 'Guidewire / Duck Creek Sovereign Gateways, Palo Alto PAN-OS DLP, VMware NSX-T DFW, Thales Luna HSM 7',
+    openSourceOptions: 'OpenBSD PF Insurance Enclave, Cilium eBPF Policyholder PHI Guard, Nitrokey NetHSM PKCS#11, Suricata TLS/DLP',
+    sourceZone: 'Policyholder Claims Intake, Broker Portals & Actuarial Catastrophe Grids',
+    destinationZone: 'Solvency II / IFRS 17 Reserve Vaults & Reinsurance Treaty Enclaves (FIN-DORA / BIO-HDS)',
+    flowDirection: 'EAST_WEST',
+    portsAndProtocols: 'TCP 443 (mTLS Claims API), TCP 8443 (Actuarial gRPC), TCP 5432 (Encrypted Policyholder DB)',
+    transportCrypto: 'mTLS 1.3 + Customer-Held HYOK FIPS 140-3 HSM + ML-KEM-1024 + WORM Claims Integrity Seal',
+    telemetryExport: 'EIOPA / Solvency II / NAIC / GDPR Art. 32 Immutable WORM JSON Audit & Syslog TLS (TCP 6514)',
+    licenseModel: 'HYBRID',
+    featureSet: {
+      l7Dpi: true,
+      mtlsZeroTrust: true,
+      ebpfKernel: true,
+      microsegmentation: true,
+      pqcOrQkd: true,
+      autoQuarantine: true,
+      otIcsSupport: false,
+    },
+    architectureNotes:
+      'Protects high-sensitivity policyholder PHI/PII claims workflows, IFRS 17 actuarial reserving engines, and Lloyd’s/reinsurance treaty vaults with zero-trust micro-segmentation, DLP egress fencing, and clean-room ransomware isolation.',
+    fleetScale: {
+      scopeLabel: 'Insurance & Reinsurance Enclaves (FIN-DORA · BIO-HDS)',
+      tenantCodes: ['FIN-DORA', 'BIO-HDS'],
+      shardFanoutSla: '<420ms policyholder enclave quarantine',
+      controlPlaneMsgPerSec: 4600,
+      vrfIsolationMode: 'Dedicated Solvency II / HDS VRF + Tokenized PHI Egress Gate',
+    },
+  },
+  {
+    id: 'flow-mnc-treasury-erp-guard',
+    solutionCategory: 'MNC Global Treasury, SAP S/4HANA ERP & Cross-Border Subsidiary Data-Residency Conduit',
+    commercialVendors: 'SAP Sovereign Cloud Connector, SWIFT Corporate Score, Fortinet SD-WAN, Palo Alto Prisma Access',
+    openSourceOptions: 'WireGuard + Rosenpass PQC Mesh, OpenBSD PF Geo-Egress Guard, FRR BGP EVPN, Linux nftables VRF Isolation',
+    sourceZone: 'Regional MNC Subsidiaries (EU / US / UK / India / APAC / LATAM)',
+    destinationZone: 'Global Corporate Treasury Hub, SAP S/4HANA Core & Jurisdictional Data Vaults',
+    flowDirection: 'NORTH_SOUTH',
+    portsAndProtocols: 'UDP 51820 (WireGuard PQC SD-WAN), TCP 443/3300 (SAP RFC/mTLS), TCP 8443 (Treasury SWIFT Score)',
+    transportCrypto: 'mTLS 1.3 + WireGuard Rosenpass ML-KEM-1024 + Jurisdictional HYOK HSM (GDPR/RBI/PIPL)',
+    telemetryExport: 'NIS2 / SEC Form 8-K / GDPR Ch. V / RBI DPDP Signed Transfer Ledger & Syslog TLS (TCP 6514)',
+    licenseModel: 'HYBRID',
+    featureSet: {
+      l7Dpi: true,
+      mtlsZeroTrust: true,
+      ebpfKernel: true,
+      microsegmentation: true,
+      pqcOrQkd: true,
+      autoQuarantine: true,
+      otIcsSupport: true,
+    },
+    architectureNotes:
+      'Enforces subsidiary-to-HQ VRF isolation across multinational corporations (preventing regional M&A ransomware from reaching global SAP Treasury) while automatically blocking illegal cross-border PII/payment egress under GDPR, RBI, FINMA, and PIPL.',
+    fleetScale: {
+      scopeLabel: 'Global 6-Region MNC Subsidiary & Treasury Fabric',
+      tenantCodes: 'ALL',
+      shardFanoutSla: '<1.1s subsidiary VRF circuit-breaker',
+      controlPlaneMsgPerSec: 9400,
+      vrfIsolationMode: 'Per-Jurisdiction MNC Subsidiary VRF + Geo-Egress Sanctions Guard',
+    },
   },
 ];
 
@@ -1003,11 +1309,163 @@ const INITIAL_QKD_LATENCY_HISTORY: QkdLatencyHistoryPoint[] = [
   { tick: 'Now', idqPa4Pa8: 14.2, toshibaPa4Fr5: 19.8, idqMrs2Lyon: 23.4, toshibaFr5Zh4: 36.8, avgRotationLatencyMs: 23.6, avgPacketLossPct: 0.21, idqPa4Pa8Loss: 0.05, toshibaPa4Fr5Loss: 0.13, idqMrs2LyonLoss: 0.18, toshibaFr5Zh4Loss: 0.46 },
 ];
 
-export const SecuritySolutionsFlowMatrix: React.FC = () => {
+export interface SecuritySolutionsFlowMatrixProps {
+  firewalls?: FirewallNode[];
+}
+
+export const SecuritySolutionsFlowMatrix: React.FC<SecuritySolutionsFlowMatrixProps> = ({
+  firewalls = INITIAL_FIREWALL_NODES,
+}) => {
   const [directionFilter, setDirectionFilter] = useState<'ALL' | FlowDirection>('ALL');
   const [featureFilter, setFeatureFilter] = useState<'ALL' | FeatureKey>('ALL');
+  const [tenantFilter, setTenantFilter] = useState<'ALL' | string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedRowId, setSelectedRowId] = useState<string>(SECURITY_SOLUTION_FLOWS[0].id);
+
+  // Deterministic 15,000+ hyperscale multi-tenant fleet verification & flow-scale metrics
+  const fleetScaleAnalytics = useMemo(() => {
+    const fleet = buildHyperscaleFirewallFleet(firewalls, 15000, INITIAL_TENANTS);
+    const tenantCanonical = new Map(INITIAL_TENANTS.map((t) => [t.id, t]));
+    const tenantBuckets = new Map<
+      string,
+      {
+        shortCode: string;
+        name: string;
+        vrfId: string;
+        vni: number;
+        total: number;
+        enforcing: number;
+        throughputMbps: number;
+        byPlatform: Map<FirewallType, { count: number; throughputMbps: number }>;
+      }
+    >();
+    const platformSet = new Set<FirewallType>();
+
+    let enforcingNodes = 0;
+    let driftNodes = 0;
+    let totalThroughputMbps = 0;
+    let totalActiveRules = 0;
+    let totalBlockedToday = 0;
+    let crossTenantLeaks = 0;
+
+    for (const rec of fleet) {
+      if (rec.status === 'enforcing') enforcingNodes++;
+      if (rec.initialSyncState === 'drift') driftNodes++;
+      totalThroughputMbps += rec.throughputMbps;
+      totalActiveRules += rec.activeRulesCount;
+      totalBlockedToday += rec.blockedToday;
+      platformSet.add(rec.type);
+
+      const expected = tenantCanonical.get(rec.tenantId);
+      if (!expected || expected.vrfId !== rec.vrfId || expected.vni !== rec.vni) {
+        crossTenantLeaks++;
+      }
+
+      let bucket = tenantBuckets.get(rec.tenantShortCode);
+      if (!bucket) {
+        bucket = {
+          shortCode: rec.tenantShortCode,
+          name: rec.tenantName,
+          vrfId: rec.vrfId,
+          vni: rec.vni,
+          total: 0,
+          enforcing: 0,
+          throughputMbps: 0,
+          byPlatform: new Map(),
+        };
+        tenantBuckets.set(rec.tenantShortCode, bucket);
+      }
+      bucket.total++;
+      if (rec.status === 'enforcing') bucket.enforcing++;
+      bucket.throughputMbps += rec.throughputMbps;
+
+      const platEntry = bucket.byPlatform.get(rec.type) ?? { count: 0, throughputMbps: 0 };
+      platEntry.count++;
+      platEntry.throughputMbps += rec.throughputMbps;
+      bucket.byPlatform.set(rec.type, platEntry);
+    }
+
+    const totalNodes = fleet.length;
+    const regionalShards = 32;
+    const totalThroughputTbps = Number((totalThroughputMbps / 1_000_000).toFixed(2));
+    const aggregateControlPlaneMsgPerSec = SECURITY_SOLUTION_FLOWS.reduce(
+      (sum, f) => sum + f.fleetScale.controlPlaneMsgPerSec,
+      0
+    );
+
+    const attestationSummary: FleetScaleAttestationSummary = {
+      totalFirewalls: totalNodes,
+      enforcingFirewalls: enforcingNodes,
+      driftFirewalls: driftNodes,
+      regionsCount: FLEET_REGIONS.length,
+      tenantVrfsCount: INITIAL_TENANTS.length,
+      platformsCount: platformSet.size,
+      regionalShards,
+      totalThroughputTbps,
+      crossTenantLeaks,
+      globalDenyListFanoutSlaMs: 850,
+      globalPolicyConvergenceSec: 4.2,
+    };
+
+    return {
+      totalNodes,
+      enforcingNodes,
+      driftNodes,
+      totalThroughputTbps,
+      totalActiveRules,
+      totalBlockedToday,
+      crossTenantLeaks,
+      regionsCount: FLEET_REGIONS.length,
+      platformsCount: platformSet.size,
+      regionalShards,
+      nodesPerShard: Math.ceil(totalNodes / regionalShards),
+      aggregateControlPlaneMsgPerSec,
+      tenantBuckets,
+      attestationSummary,
+    };
+  }, [firewalls]);
+
+  const computeFlowCoverage = (row: SecuritySolutionFlowRow) => {
+    const allowedTenants =
+      row.fleetScale.tenantCodes === 'ALL'
+        ? INITIAL_TENANTS.map((t) => t.shortCode)
+        : row.fleetScale.tenantCodes;
+
+    const scopedTenants =
+      tenantFilter === 'ALL'
+        ? allowedTenants
+        : allowedTenants.filter((code) => code === tenantFilter);
+
+    let nodes = 0;
+    let throughputMbps = 0;
+    const platformSet = row.fleetScale.platformFilter
+      ? new Set<FirewallType>(row.fleetScale.platformFilter)
+      : null;
+
+    for (const code of scopedTenants) {
+      const bucket = fleetScaleAnalytics.tenantBuckets.get(code);
+      if (!bucket) continue;
+      if (!platformSet) {
+        nodes += bucket.total;
+        throughputMbps += bucket.throughputMbps;
+      } else {
+        for (const [plat, stats] of bucket.byPlatform.entries()) {
+          if (platformSet.has(plat)) {
+            nodes += stats.count;
+            throughputMbps += stats.throughputMbps;
+          }
+        }
+      }
+    }
+
+    const baseTotal =
+      tenantFilter === 'ALL'
+        ? fleetScaleAnalytics.totalNodes
+        : fleetScaleAnalytics.tenantBuckets.get(tenantFilter)?.total || 1;
+    const pct = Math.min(100, Math.round((nodes / Math.max(1, baseTotal)) * 100));
+    const throughputTbps = Number((throughputMbps / 1_000_000).toFixed(2));
+    return { nodes, pct, throughputTbps };
+  };
 
   const [qkdLinks, setQkdLinks] = useState<QkdBackboneLinkStatus[]>(INITIAL_QKD_BACKBONE_LINKS);
   const [qkdLatencyHistory, setQkdLatencyHistory] = useState<QkdLatencyHistoryPoint[]>(
@@ -1371,6 +1829,13 @@ export const SecuritySolutionsFlowMatrix: React.FC = () => {
     return SECURITY_SOLUTION_FLOWS.filter((row) => {
       if (directionFilter !== 'ALL' && row.flowDirection !== directionFilter) return false;
       if (featureFilter !== 'ALL' && !row.featureSet[featureFilter]) return false;
+      if (
+        tenantFilter !== 'ALL' &&
+        row.fleetScale.tenantCodes !== 'ALL' &&
+        !row.fleetScale.tenantCodes.includes(tenantFilter)
+      ) {
+        return false;
+      }
       if (!q) return true;
       return (
         row.solutionCategory.toLowerCase().includes(q) ||
@@ -1378,10 +1843,12 @@ export const SecuritySolutionsFlowMatrix: React.FC = () => {
         row.openSourceOptions.toLowerCase().includes(q) ||
         row.portsAndProtocols.toLowerCase().includes(q) ||
         row.sourceZone.toLowerCase().includes(q) ||
-        row.destinationZone.toLowerCase().includes(q)
+        row.destinationZone.toLowerCase().includes(q) ||
+        row.fleetScale.scopeLabel.toLowerCase().includes(q) ||
+        row.fleetScale.vrfIsolationMode.toLowerCase().includes(q)
       );
     });
-  }, [directionFilter, featureFilter, searchQuery]);
+  }, [directionFilter, featureFilter, tenantFilter, searchQuery]);
 
   const [showFlowDryRun, setShowFlowDryRun] = useState(false);
   const [dryRunMatchedFlowId, setDryRunMatchedFlowId] = useState<string | null>(null);
@@ -1391,11 +1858,11 @@ export const SecuritySolutionsFlowMatrix: React.FC = () => {
   const flowMatrixVirtualFw = useMemo<FirewallNode>(
     () => ({
       id: 'fw-flow-matrix-validator',
-      name: 'AegisCore Matrix-of-Flows Policy Validator',
+      name: `AegisCore ${fleetScaleAnalytics.totalNodes.toLocaleString()}-Firewall Matrix Validator`,
       type: 'linux_nftables',
-      osVersion: 'Linux 6.12 LTS · nftables 1.1 / eBPF',
+      osVersion: 'Linux 6.12 LTS · nftables 1.1 / eBPF · 32 Regional Shards',
       ip: '10.42.0.1',
-      location: 'EU-Sovereign-Core (PA4/FR5)',
+      location: 'Global 6-Region Fleet (EU/US/APAC/LATAM · 32 Shards)',
       status: 'enforcing',
       uptime: '412d 09h 14m',
       uptimeSeconds: 35630040,
@@ -1404,14 +1871,14 @@ export const SecuritySolutionsFlowMatrix: React.FC = () => {
       latencyMs: 1.4,
       packetLossPct: 0.0,
       activeRulesCount: SECURITY_SOLUTION_FLOWS.length,
-      blockedToday: 184920,
-      throughputMbps: 9400,
+      blockedToday: fleetScaleAnalytics.totalBlockedToday,
+      throughputMbps: Math.round(fleetScaleAnalytics.totalThroughputTbps * 1_000_000),
       interfaces: [],
       activeDynamicTables: [],
-      configPreview: '# Matrix of Flows Pre-Flight Policy Evaluator',
+      configPreview: `# Matrix of Flows Pre-Flight Policy Evaluator (${fleetScaleAnalytics.totalNodes.toLocaleString()} Firewalls · ${SECURITY_SOLUTION_FLOWS.length} Flows)`,
       cliCommandSample: 'nft list ruleset inet aegis_flow_matrix',
     }),
-    []
+    [fleetScaleAnalytics.totalBlockedToday, fleetScaleAnalytics.totalNodes, fleetScaleAnalytics.totalThroughputTbps]
   );
 
   const dryRunFlowRules = useMemo<DryRunEvaluableRule[]>(
@@ -1428,7 +1895,9 @@ export const SecuritySolutionsFlowMatrix: React.FC = () => {
         destSubnet:
           row.id === 'flow-ot-diode' || row.id === 'flow-preflight-dryrun-sandbox'
             ? '172.20.40.0/20'
-            : 'any',
+            : row.id === 'flow-central-bank-clearing'
+              ? '10.20.20.0/24'
+              : 'any',
         protocolPorts: row.portsAndProtocols,
         action: row.featureSet.mtlsZeroTrust ? 'ALLOW_BROKERED_MTLS' : 'DENY_LATERAL',
         status: 'ENFORCING',
@@ -1448,6 +1917,8 @@ export const SecuritySolutionsFlowMatrix: React.FC = () => {
     [filteredFlows, selectedRowId]
   );
 
+  const selectedFlowCoverage = computeFlowCoverage(selectedFlow);
+
   const handleExportCsv = () => {
     const header = [
       'Category',
@@ -1459,9 +1930,14 @@ export const SecuritySolutionsFlowMatrix: React.FC = () => {
       'Ports & Protocols',
       'Transport Crypto',
       'Telemetry Export',
+      'Fleet Nodes Enforced',
+      'Tenant VRF Scope',
+      'Shard Fan-Out SLA',
+      'VRF Isolation Mode',
     ].join(',');
-    const rows = filteredFlows.map((r) =>
-      [
+    const rows = filteredFlows.map((r) => {
+      const cov = computeFlowCoverage(r);
+      return [
         r.solutionCategory,
         r.commercialVendors,
         r.openSourceOptions,
@@ -1471,15 +1947,21 @@ export const SecuritySolutionsFlowMatrix: React.FC = () => {
         r.portsAndProtocols,
         r.transportCrypto,
         r.telemetryExport,
+        `${cov.nodes} (${cov.pct}%)`,
+        r.fleetScale.tenantCodes === 'ALL'
+          ? 'ALL 6 TENANTS (VRF-1010..6060)'
+          : r.fleetScale.tenantCodes.join(' | '),
+        r.fleetScale.shardFanoutSla,
+        r.fleetScale.vrfIsolationMode,
       ]
         .map((v) => `"${v.replace(/"/g, '""')}"`)
-        .join(',')
-    );
+        .join(',');
+    });
     const blob = new Blob([[header, ...rows].join('\n')], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'aegiscore-security-solutions-flow-matrix.csv';
+    a.download = `aegiscore-15k-fleet-flow-matrix-${filteredFlows.length}flows.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -1510,7 +1992,8 @@ export const SecuritySolutionsFlowMatrix: React.FC = () => {
             Security Solutions Network Flow &amp; Feature-Set Matrix
           </h2>
           <p className="text-xs text-slate-400 max-w-4xl leading-relaxed">
-            Complete port, protocol, encryption, telemetry, and capability matrix across NGFW, ZTNA, East-West Micro-Segmentation, Pre-Flight Dry-Run Sandbox, Open-Source HSM (NetHSM / CrypTech) PKCS#11/ML-DSA-65, RBAC/ABAC/PAM PDP, EU Sovereign On-Premises DCs, QKD Optical Links, and OT/ICS Diodes.
+            Complete {SECURITY_SOLUTION_FLOWS.length}-flow port, protocol, encryption, telemetry, and multi-tenant VRF matrix validated across{' '}
+            <strong className="text-slate-200">{fleetScaleAnalytics.totalNodes.toLocaleString()} firewalls</strong> (6 global regions · 32 control shards · 10 OS platforms), covering Hyperscale Policy Sync, VXLAN EVPN/FlowSpec Anti-Leak, Sub-Second Global Deny-List Fan-Out, Central Bank Clearing Rails, NGFW, ZTNA, East-West Micro-Segmentation, NetHSM PKCS#11/ML-DSA-65, QKD Optical Links, and OT/ICS Diodes.
           </p>
         </div>
 
@@ -1552,8 +2035,124 @@ export const SecuritySolutionsFlowMatrix: React.FC = () => {
         </div>
       </div>
 
+      {/* 15,000+ Hyperscale Fleet Flow Capacity & Multi-Tenant VRF Verification Strip */}
+      <div
+        data-testid="hyperscale-flow-matrix-verification"
+        className="bg-slate-950 border border-cyan-900/50 rounded-xl p-4 space-y-3.5"
+      >
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 pb-3 border-b border-slate-800">
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-2 text-[11px] font-mono text-cyan-300 font-semibold">
+              <Server className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+              <span>15,000+ Hyperscale Firewall Fleet Flow Verification &amp; Control-Plane Capacity</span>
+            </div>
+            <p className="text-[11px] text-slate-400">
+              Deterministic topology audit binding all {SECURITY_SOLUTION_FLOWS.length} network flows across{' '}
+              {fleetScaleAnalytics.totalNodes.toLocaleString()} firewalls, {fleetScaleAnalytics.regionsCount} regions,{' '}
+              {fleetScaleAnalytics.platformsCount} OS platforms, and {fleetScaleAnalytics.regionalShards} regional control-plane shards.
+            </p>
+          </div>
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold text-emerald-400 shrink-0">
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            <span>
+              VRF Anti-Leak Audit: {fleetScaleAnalytics.crossTenantLeaks} /{' '}
+              {fleetScaleAnalytics.totalNodes.toLocaleString()} leaks
+            </span>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 font-mono">
+          <div className="bg-slate-900/80 border border-slate-800 rounded-lg p-3">
+            <div className="text-[10px] text-slate-400">Managed Fleet Nodes</div>
+            <div className="text-lg font-bold text-slate-100 tabular-nums mt-0.5">
+              {fleetScaleAnalytics.totalNodes.toLocaleString()}
+            </div>
+            <div className="text-[10px] text-emerald-400 tabular-nums">
+              {fleetScaleAnalytics.enforcingNodes.toLocaleString()} enforcing · {fleetScaleAnalytics.driftNodes} drift
+            </div>
+          </div>
+
+          <div className="bg-slate-900/80 border border-slate-800 rounded-lg p-3">
+            <div className="text-[10px] text-slate-400">Verified Flows &amp; Shards</div>
+            <div className="text-lg font-bold text-cyan-300 tabular-nums mt-0.5">
+              {SECURITY_SOLUTION_FLOWS.length} Flows · {fleetScaleAnalytics.regionalShards} Shards
+            </div>
+            <div className="text-[10px] text-slate-400 tabular-nums">
+              ~{fleetScaleAnalytics.nodesPerShard} firewalls / shard
+            </div>
+          </div>
+
+          <div className="bg-slate-900/80 border border-slate-800 rounded-lg p-3">
+            <div className="text-[10px] text-slate-400">Aggregate Fleet Capacity</div>
+            <div className="text-lg font-bold text-slate-100 tabular-nums mt-0.5">
+              {fleetScaleAnalytics.totalThroughputTbps.toFixed(2)} Tbps
+            </div>
+            <div className="text-[10px] text-slate-400 tabular-nums">
+              {(fleetScaleAnalytics.totalActiveRules / 1_000_000).toFixed(2)}M active rules
+            </div>
+          </div>
+
+          <div className="bg-slate-900/80 border border-slate-800 rounded-lg p-3">
+            <div className="text-[10px] text-slate-400">Control-Plane Fan-Out</div>
+            <div className="text-lg font-bold text-emerald-300 tabular-nums mt-0.5">
+              &lt;850ms Ban · &lt;4.2s Sync
+            </div>
+            <div className="text-[10px] text-slate-400 tabular-nums">
+              {(fleetScaleAnalytics.aggregateControlPlaneMsgPerSec / 1000).toFixed(1)}k msg/s bus ceiling
+            </div>
+          </div>
+
+          <div className="bg-slate-900/80 border border-slate-800 rounded-lg p-3 col-span-2 lg:col-span-1">
+            <div className="text-[10px] text-slate-400">Multi-Tenant VRF Isolation</div>
+            <div className="text-lg font-bold text-emerald-400 tabular-nums mt-0.5">
+              6 VRFs · 0 Leaks
+            </div>
+            <div className="text-[10px] text-slate-400 tabular-nums">
+              VRF-1010..6060 · VNI 10100..60600
+            </div>
+          </div>
+        </div>
+
+        {/* Interactive Tenant VRF Scope Bar */}
+        <div className="flex flex-wrap items-center gap-1.5 pt-1 font-mono text-[10.5px]">
+          <span className="text-slate-500 mr-1">Scope by Tenant VRF:</span>
+          <button
+            type="button"
+            onClick={() => setTenantFilter('ALL')}
+            className={`px-2.5 py-1 rounded-md border transition-colors cursor-pointer ${
+              tenantFilter === 'ALL'
+                ? 'bg-cyan-500/20 border-cyan-500/60 text-cyan-200 font-semibold'
+                : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            All Tenants ({fleetScaleAnalytics.totalNodes.toLocaleString()})
+          </button>
+          {INITIAL_TENANTS.map((t) => {
+            const bucket = fleetScaleAnalytics.tenantBuckets.get(t.shortCode);
+            const isActive = tenantFilter === t.shortCode;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTenantFilter(isActive ? 'ALL' : t.shortCode)}
+                className={`px-2.5 py-1 rounded-md border transition-colors cursor-pointer tabular-nums ${
+                  isActive
+                    ? 'bg-cyan-500/20 border-cyan-500/60 text-cyan-200 font-semibold'
+                    : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {t.shortCode} · {t.vrfId} ({(bucket?.total ?? 0).toLocaleString()})
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Automated Regulatory Compliance Verification Engine for Matrix of Flows */}
-      <MatrixOfFlowsComplianceVerifier rows={SECURITY_SOLUTION_FLOWS} />
+      <MatrixOfFlowsComplianceVerifier
+        rows={SECURITY_SOLUTION_FLOWS}
+        fleetScale={fleetScaleAnalytics.attestationSummary}
+      />
 
       {/* QKD QUANTUM LINK STATUS WIDGET (ID Quantique & Toshiba Backbone Heartbeat + Key Rotation Latency) */}
       <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-4">
@@ -2485,6 +3084,9 @@ export const SecuritySolutionsFlowMatrix: React.FC = () => {
                 <th className="py-3 px-3 font-semibold min-w-[200px]">Security Solution</th>
                 <th className="py-3 px-3 font-semibold min-w-[210px]">Network Flow Path</th>
                 <th className="py-3 px-3 font-semibold min-w-[180px]">Ports &amp; Protocols</th>
+                <th className="py-3 px-3 font-semibold min-w-[150px] whitespace-nowrap">
+                  15k+ Fleet Coverage
+                </th>
                 {FEATURE_KEYS.map((f) => (
                   <th key={f.key} className="py-3 px-2 font-semibold text-center whitespace-nowrap">
                     {f.label}
@@ -2498,7 +3100,7 @@ export const SecuritySolutionsFlowMatrix: React.FC = () => {
             <tbody>
               {filteredFlows.length === 0 ? (
                 <tr>
-                  <td colSpan={4 + FEATURE_KEYS.length} className="py-8 text-center text-slate-400">
+                  <td colSpan={5 + FEATURE_KEYS.length} className="py-8 text-center text-slate-400">
                     No security flows match the current filters.
                   </td>
                 </tr>
@@ -2508,6 +3110,7 @@ export const SecuritySolutionsFlowMatrix: React.FC = () => {
                   const isSelected = selectedFlow.id === row.id;
                   const normalizedFlowRuleId = row.id.replace(/^flow-/, 'FLW-').toUpperCase();
                   const isDryRunMatch = dryRunMatchedFlowId === normalizedFlowRuleId;
+                  const coverage = computeFlowCoverage(row);
                   return (
                     <tr
                       key={row.id}
@@ -2547,6 +3150,14 @@ export const SecuritySolutionsFlowMatrix: React.FC = () => {
                       </td>
                       <td className="py-3 px-3 align-top font-mono text-[10.5px] text-cyan-200 tabular-nums">
                         {row.portsAndProtocols}
+                      </td>
+                      <td className="py-3 px-3 align-top font-mono text-[10.5px] tabular-nums">
+                        <div className="text-emerald-300 font-semibold whitespace-nowrap">
+                          {coverage.nodes.toLocaleString()} nodes ({coverage.pct}%)
+                        </div>
+                        <div className="text-slate-400 text-[10px] mt-0.5">
+                          {row.fleetScale.shardFanoutSla}
+                        </div>
                       </td>
                       {FEATURE_KEYS.map((f) => {
                         const supported = row.featureSet[f.key];
@@ -2599,6 +3210,18 @@ export const SecuritySolutionsFlowMatrix: React.FC = () => {
             <span>{selectedFlow.solutionCategory}</span>
           </div>
           <p className="text-slate-400 leading-relaxed">{selectedFlow.architectureNotes}</p>
+          <div className="pt-1.5 border-t border-slate-800/80 grid grid-cols-2 gap-2 font-mono text-[10.5px]">
+            <div>
+              <div className="text-slate-500 text-[10px]">15k+ Fleet Enforcement</div>
+              <div className="text-emerald-300 font-semibold tabular-nums">
+                {selectedFlowCoverage.nodes.toLocaleString()} firewalls ({selectedFlowCoverage.pct}%) · {selectedFlowCoverage.throughputTbps.toFixed(2)} Tbps
+              </div>
+            </div>
+            <div>
+              <div className="text-slate-500 text-[10px]">Shard Fan-Out &amp; Isolation</div>
+              <div className="text-cyan-300">{selectedFlow.fleetScale.shardFanoutSla}</div>
+            </div>
+          </div>
         </div>
         <div className="lg:col-span-4 space-y-2 font-mono text-[11px]">
           <div>
@@ -2608,6 +3231,10 @@ export const SecuritySolutionsFlowMatrix: React.FC = () => {
           <div>
             <div className="text-slate-500 text-[10px]">Open-Source Stack</div>
             <div className="text-emerald-400">{selectedFlow.openSourceOptions}</div>
+          </div>
+          <div>
+            <div className="text-slate-500 text-[10px]">VRF / Tenant Isolation Control</div>
+            <div className="text-slate-300">{selectedFlow.fleetScale.vrfIsolationMode}</div>
           </div>
         </div>
         <div className="lg:col-span-3 space-y-2 font-mono text-[11px]">

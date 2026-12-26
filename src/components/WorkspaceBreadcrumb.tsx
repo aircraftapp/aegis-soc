@@ -62,6 +62,7 @@ const PARENT_DASHBOARD_MAP: Partial<Record<AppNavTab, AppNavTab>> = {
   cyber_insurance: 'overview',
   anssi_backup: 'nis2_recyf',
   legal_vault: 'dora_compliance',
+  uspto_ip_office: 'legal_vault',
   chain_of_custody: 'legal_vault',
   six_sigma_qc: 'dora_compliance',
   crisis_sectors: 'dora_compliance',

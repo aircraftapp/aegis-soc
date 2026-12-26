@@ -366,6 +366,21 @@ export const SystemArchitectureForceTopologyD3: React.FC<
         .attr('fill', LINK_COLORS[state]);
     });
 
+    const particleGlow = defs
+      .append('filter')
+      .attr('id', 'force-tunnel-particle-glow')
+      .attr('x', '-80%')
+      .attr('y', '-80%')
+      .attr('width', '260%')
+      .attr('height', '260%');
+    particleGlow
+      .append('feGaussianBlur')
+      .attr('stdDeviation', 2)
+      .attr('result', 'blur');
+    const glowMerge = particleGlow.append('feMerge');
+    glowMerge.append('feMergeNode').attr('in', 'blur');
+    glowMerge.append('feMergeNode').attr('in', 'SourceGraphic');
+
     // Background grid
     svg
       .append('rect')
@@ -442,6 +457,58 @@ export const SystemArchitectureForceTopologyD3: React.FC<
         setSelectedLinkId(d.id);
         setSelectedNodeId(null);
       });
+
+    // High-FPS Multi-Gigabit Encrypted Tunnel SVG Particles layer
+    interface ForceTunnelParticle {
+      link: TopologyGraphLink;
+      phase: number;
+      speed: number;
+      direction: 1 | -1;
+      isAck: boolean;
+      color: string;
+    }
+
+    const activeParticles: ForceTunnelParticle[] = [];
+    simLinks.forEach((lnk, idx) => {
+      if (lnk.state === 'isolated') return;
+      if (linkStateFilter !== 'all' && lnk.state !== linkStateFilter) return;
+      const forwardCount = lnk.state === 'active' ? 3 : 2;
+      const baseSpeed = lnk.state === 'active' ? 0.38 + (idx % 3) * 0.08 : 0.22;
+      const fwdColor = lnk.state === 'active' ? (idx % 2 === 0 ? '#22d3ee' : '#a78bfa') : '#fbbf24';
+      for (let p = 0; p < forwardCount; p++) {
+        activeParticles.push({
+          link: lnk,
+          phase: p / forwardCount,
+          speed: baseSpeed,
+          direction: 1,
+          isAck: false,
+          color: fwdColor,
+        });
+      }
+      activeParticles.push({
+        link: lnk,
+        phase: 0.5,
+        speed: baseSpeed * 0.78,
+        direction: -1,
+        isAck: true,
+        color: lnk.state === 'active' ? '#34d399' : '#f59e0b',
+      });
+    });
+
+    const particleGroup = rootG
+      .append('g')
+      .attr('class', 'tunnel-particles-layer')
+      .attr('filter', 'url(#force-tunnel-particle-glow)')
+      .style('pointer-events', 'none');
+
+    const particleSelection = particleGroup
+      .selectAll<SVGEllipseElement, ForceTunnelParticle>('ellipse')
+      .data(activeParticles)
+      .join('ellipse')
+      .attr('rx', (p) => (p.isAck ? 3.2 : 5.8))
+      .attr('ry', (p) => (p.isAck ? 1.3 : 2.0))
+      .attr('fill', (p) => p.color)
+      .attr('fill-opacity', (p) => (p.isAck ? 0.8 : 0.94));
 
     // Link midpoint latency/state badges
     const linkLabelGroup = rootG.append('g').attr('class', 'link-labels-layer');
@@ -663,8 +730,45 @@ export const SystemArchitectureForceTopologyD3: React.FC<
       simulation.stop();
     }
 
+    // 60fps requestAnimationFrame SVG encrypted tunnel particle animator
+    let particleRafId = 0;
+    let lastTs = performance.now();
+    const reduceMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    const animateTunnelParticles = (now: number) => {
+      const dtSec = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+      lastTs = now;
+
+      particleSelection.attr('transform', (p) => {
+        p.phase = (p.phase + dtSec * p.speed) % 1;
+        const t = p.direction === 1 ? p.phase : 1 - p.phase;
+        const src = p.link.source as TopologyGraphNode;
+        const dst = p.link.target as TopologyGraphNode;
+        const x1 = src.x ?? 0;
+        const y1 = src.y ?? 0;
+        const x2 = dst.x ?? 0;
+        const y2 = dst.y ?? 0;
+        const px = x1 + (x2 - x1) * t;
+        const py = y1 + (y2 - y1) * t;
+        const angleDeg =
+          (Math.atan2((y2 - y1) * p.direction, (x2 - x1) * p.direction) * 180) / Math.PI;
+        return `translate(${px.toFixed(2)},${py.toFixed(2)}) rotate(${angleDeg.toFixed(1)})`;
+      });
+
+      particleRafId = requestAnimationFrame(animateTunnelParticles);
+    };
+
+    if (!reduceMotion && activeParticles.length > 0) {
+      particleRafId = requestAnimationFrame(animateTunnelParticles);
+    } else {
+      particleGroup.attr('display', 'none');
+    }
+
     return () => {
       simulation.stop();
+      if (particleRafId) cancelAnimationFrame(particleRafId);
     };
   }, [allNodes, allLinks, tierFilter, linkStateFilter, selectedNodeId, selectedLinkId, layoutSeed, isPhysicsPaused]);
 

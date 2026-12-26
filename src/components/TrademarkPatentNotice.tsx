@@ -1,49 +1,28 @@
 import React, { useEffect, useState } from 'react';
 import { Award, Scale, ShieldCheck, X } from 'lucide-react';
+import { INITIAL_USPTO_PATENT_DOCKETS } from '../data/usptoIpData';
+import { getStandardsSummaryCounts } from '../data/standardsComplianceMatrix';
+import { RfcIeeeIsoStandardsMatrixPanel } from './RfcIeeeIsoStandardsMatrixPanel';
 
-interface PatentMarkingEntry {
-  docketId: string;
-  title: string;
-  jurisdiction: string;
-  status: string;
-  scope: string;
-}
-
-const PATENT_MARKING_ENTRIES: PatentMarkingEntry[] = [
-  {
-    docketId: 'AEGIS-PAT-2026-001',
-    title: 'Hybrid Post-Quantum Key Encapsulation (ML-KEM-768/1024 + X25519) Tunnel Orchestration',
-    jurisdiction: 'EP / PCT / US (35 U.S.C. § 287(a))',
-    status: 'Patent Pending',
-    scope: 'Automated WireGuard & OpenVPN quantum-safe handshake rotation and latency telemetry.',
-  },
-  {
-    docketId: 'AEGIS-PAT-2026-002',
-    title: 'Adaptive Volumetric Z-Score Anomaly Thresholding & Real-Time Firewall Quarantine Engine',
-    jurisdiction: 'EP / US (35 U.S.C. § 287(a))',
-    status: 'Patent Pending',
-    scope: 'Dynamic diurnal baseline deviation detection with one-click Global Deny List enforcement and automated SOC escalation.',
-  },
-  {
-    docketId: 'AEGIS-PAT-2026-003',
-    title: 'RFC-8785 Canonicalized & Cryptographically Signed Firewall Policy Audit Packaging',
-    jurisdiction: 'EP / PCT',
-    status: 'Patent Pending',
-    scope: 'Deterministic client/server policy snapshot canonicalization with SHA-256 + ECDSA-P256 verifiable audit proof.',
-  },
-  {
-    docketId: 'AEGIS-PAT-2026-004',
-    title: 'Zero-Export Open-Source PKCS#11 HSM Root Custody & Multi-Tenant VXLAN/GENEVE Microsegmentation',
-    jurisdiction: 'EP / US (EPC Art. 67)',
-    status: 'Patent Pending',
-    scope: 'Vendor-neutral hardware root-of-trust attestation across Nitrokey NetHSM v2, CrypTech Open-HSM, and SoftHSMv2 vaults.',
-  },
-];
+const PATENT_MARKING_ENTRIES = INITIAL_USPTO_PATENT_DOCKETS.map((d) => ({
+  docketId: d.docketId,
+  applicationNumber: d.applicationNumber,
+  title: d.title,
+  jurisdiction: d.jurisdiction,
+  status:
+    d.stage === 'NOTICE_OF_ALLOWANCE'
+      ? 'Notice of Allowance'
+      : d.stage === 'ISSUED_PATENT'
+      ? 'Issued Patent'
+      : 'Patent Pending',
+  scope: d.shortScope,
+}));
 
 export const TrademarkPatentModal: React.FC<{
   isOpen: boolean;
   onClose: () => void;
-}> = ({ isOpen, onClose }) => {
+  onOpenUsptoIpCenter?: () => void;
+}> = ({ isOpen, onClose, onOpenUsptoIpCenter }) => {
   useEffect(() => {
     if (!isOpen) return;
     const handleKey = (e: KeyboardEvent) => {
@@ -64,7 +43,7 @@ export const TrademarkPatentModal: React.FC<{
       onClick={onClose}
     >
       <div
-        className="w-full max-w-3xl max-h-[88vh] overflow-y-auto rounded-2xl border border-slate-700 bg-[#070d19] text-slate-100 shadow-2xl"
+        className="w-full max-w-4xl max-h-[88vh] overflow-y-auto rounded-2xl border border-slate-700 bg-[#070d19] text-slate-100 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="sticky top-0 z-10 flex items-center justify-between gap-3 px-6 py-4 border-b border-slate-800 bg-[#070d19]/95 backdrop-blur-md">
@@ -74,10 +53,10 @@ export const TrademarkPatentModal: React.FC<{
             </div>
             <div>
               <h2 id="aegiscore-legal-ip-title" className="text-base font-bold text-white">
-                Trademarks, Patents &amp; Open-Source IP Notices
+                Trademarks, Patents, Open-Source IP &amp; RFC / IEEE / ISO Legal Notices
               </h2>
               <p className="text-[11px] font-mono text-slate-400">
-                AegisCore® Systems · Virtual Patent Marking (35 U.S.C. § 287(a) &amp; EPC Art. 67)
+                AegisCore® Systems · Virtual Patent Marking (35 U.S.C. § 287(a) &amp; EPC Art. 67) · Normative Standards Schedule
               </p>
             </div>
           </div>
@@ -188,17 +167,68 @@ export const TrademarkPatentModal: React.FC<{
               documented in the Permissive OSS &amp; SBOM Catalog.
             </p>
           </section>
+
+          {/* Section 4: Normative IETF RFC, IEEE & ISO/IEC Standards Legal Mapping */}
+          <section className="space-y-3">
+            <div className="rounded-xl border border-slate-800 bg-slate-950/85 p-4 space-y-2 text-slate-300">
+              <div className="font-bold text-cyan-200 text-xs">
+                4. Normative IETF RFC, IEEE &amp; ISO/IEC Technical Standards Attribution &amp; Legal Scope
+              </div>
+              <p>
+                AegisCore® maps{' '}
+                <strong className="text-white tabular-nums">
+                  {getStandardsSummaryCounts().total} normative standards
+                </strong>{' '}
+                ({getStandardsSummaryCounts().rfc} IETF RFCs, {getStandardsSummaryCounts().ieee} IEEE
+                standards, and {getStandardsSummaryCounts().iso} ISO/IEC standards) across routing
+                security (RFC 4271/6811/8481/8205/9234), link &amp; timing security (IEEE
+                802.1AE/802.1X/1588/1686), cryptographic modules (ISO/IEC 19790 / FIPS 140-3, CC
+                EAL4+ ISO/IEC 15408), judicial evidence custody (ISO/IEC 27037, RFC 3161, RFC 8032),
+                and privacy/continuity governance (ISO/IEC 27001/27002/27017/27018/27701/22301/62443).
+              </p>
+              <p className="text-slate-400">
+                <strong className="text-slate-200">Standards Bodies Non-Endorsement Notice:</strong>{' '}
+                IETF® and RFC designations are published by the IETF Trust. IEEE® is a registered
+                trademark of the Institute of Electrical and Electronics Engineers, Inc. ISO® and
+                IEC® are registered trademarks of the International Organization for Standardization
+                and the International Electrotechnical Commission. Technical alignment with these
+                specifications does not constitute official certification or endorsement by IETF,
+                IEEE, ISO, or IEC; customer organizational certification remains governed by Section
+                9 of the Commercial Purchase Terms.
+              </p>
+            </div>
+
+            <RfcIeeeIsoStandardsMatrixPanel
+              compact
+              title="Mapped IETF RFC, IEEE & ISO/IEC Requirements"
+              subtitle="Filterable legal schedule binding platform security controls to published IETF RFC, IEEE, and ISO/IEC specifications."
+            />
+          </section>
         </div>
 
         <div className="px-6 py-3.5 border-t border-slate-800 bg-slate-950/90 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-400">
           <span>© 2026 AegisCore® Systems. All Rights Reserved.</span>
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-3 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/60 text-cyan-200 font-semibold cursor-pointer transition-colors"
-          >
-            Close Notice
-          </button>
+          <div className="flex items-center gap-2">
+            {onOpenUsptoIpCenter && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenUsptoIpCenter();
+                }}
+                className="px-3 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/60 text-emerald-200 font-semibold cursor-pointer transition-colors"
+              >
+                Open USPTO IP Command Center
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-3 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/60 text-cyan-200 font-semibold cursor-pointer transition-colors"
+            >
+              Close Notice
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -207,7 +237,8 @@ export const TrademarkPatentModal: React.FC<{
 
 export const TrademarkPatentFooterBar: React.FC<{
   compact?: boolean;
-}> = ({ compact = false }) => {
+  onOpenUsptoIpCenter?: () => void;
+}> = ({ compact = false, onOpenUsptoIpCenter }) => {
   const [isLegalOpen, setIsLegalOpen] = useState(false);
 
   return (
@@ -229,24 +260,38 @@ export const TrademarkPatentFooterBar: React.FC<{
             </span>
             <span className="text-slate-600 hidden md:inline">|</span>
             <span className="text-slate-400 hidden md:inline">
-              All third-party trademarks belong to their respective owners · Apache-2.0 / BSD / MIT OSS Notices
+              RFC · IEEE · ISO/IEC Legal Conformance Matrix · Apache-2.0 / BSD / MIT OSS Notices
             </span>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {onOpenUsptoIpCenter && (
+              <button
+                type="button"
+                onClick={onOpenUsptoIpCenter}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-slate-700 hover:border-emerald-500/70 bg-slate-900/90 hover:bg-slate-800 text-emerald-300 hover:text-emerald-200 font-semibold transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Award className="w-3 h-3" />
+                <span>USPTO IP Office</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setIsLegalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-slate-700 hover:border-cyan-500/70 bg-slate-900/90 hover:bg-slate-800 text-cyan-300 hover:text-cyan-200 font-semibold transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-slate-700 hover:border-cyan-500/70 bg-slate-900/90 hover:bg-slate-800 text-cyan-300 hover:text-cyan-200 font-semibold transition-colors cursor-pointer whitespace-nowrap"
             >
               <Scale className="w-3 h-3" />
-              <span>Trademarks &amp; Patents</span>
+              <span>Legal, IP &amp; Standards</span>
             </button>
           </div>
         </div>
       </footer>
 
-      <TrademarkPatentModal isOpen={isLegalOpen} onClose={() => setIsLegalOpen(false)} />
+      <TrademarkPatentModal
+        isOpen={isLegalOpen}
+        onClose={() => setIsLegalOpen(false)}
+        onOpenUsptoIpCenter={onOpenUsptoIpCenter}
+      />
     </>
   );
 };

@@ -93,6 +93,15 @@ import {
 } from '../utils/triTeamThreatSync';
 import { resolveFrameworkCrosswalk } from '../data/mitreNistEbiosCatalog';
 import { resolveAsnReputationProfile } from '../utils/asnReputation';
+import { MispStixTaxiiExportDrawer } from './MispStixTaxiiExportDrawer';
+import { MispStixExportSchedulerPanel } from './MispStixExportSchedulerPanel';
+import { ThreatFeedSyncAgentsPanel } from './ThreatFeedSyncAgentsPanel';
+import {
+  buildMispEventPayload,
+  DEFAULT_THREAT_SHARING_OPTIONS,
+  filterVerifiedIndicators,
+  ThreatExportFormat,
+} from '../utils/mispStixTaxiiGenerator';
 
 type SiemTargetSchema = 'ELASTIC_ECS' | 'SPLUNK_HEC' | 'SENTINEL_ASIM' | 'QRADAR_JSON';
 
@@ -2112,6 +2121,40 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
     document.body.appendChild(downloadAnchor);
     downloadAnchor.click();
     downloadAnchor.remove();
+  };
+
+  const [isMispStixDrawerOpen, setIsMispStixDrawerOpen] = useState(false);
+  const [mispStixInitialFormat, setMispStixInitialFormat] =
+    useState<ThreatExportFormat>('STIX_21_BUNDLE');
+  const [mispExportToast, setMispExportToast] = useState<string | null>(null);
+
+  const handleQuickExportMispJson = () => {
+    const verified = filterVerifiedIndicators(
+      iocs,
+      DEFAULT_THREAT_SHARING_OPTIONS.minConfidence,
+      DEFAULT_THREAT_SHARING_OPTIONS.onlyVerifiedFeeds
+    );
+    const mispPayload = buildMispEventPayload(iocs, DEFAULT_THREAT_SHARING_OPTIONS);
+    const jsonString = JSON.stringify(mispPayload, null, 2);
+    const filename = `aegiscore-misp-verified-event-${new Date().toISOString().slice(0, 10)}.json`;
+    const blob = new Blob([jsonString], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+    setMispExportToast(
+      `Exported MISP 2.4 Event JSON (${verified.length} verified indicators · ${DEFAULT_THREAT_SHARING_OPTIONS.tlpMarking})`
+    );
+    window.setTimeout(() => setMispExportToast(null), 4000);
+  };
+
+  const handleOpenStixTaxiiGenerator = (fmt: ThreatExportFormat = 'STIX_21_BUNDLE') => {
+    setMispStixInitialFormat(fmt);
+    setIsMispStixDrawerOpen(true);
   };
 
   const handleQuickExportFilteredIocsJson = async () => {
@@ -4221,14 +4264,53 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
 
           <button
             type="button"
-            onClick={handleExportJson}
+            onClick={handleQuickExportMispJson}
+            className="px-3 py-1.5 text-xs font-mono font-bold text-emerald-100 bg-emerald-700 hover:bg-emerald-600 border border-emerald-500/70 rounded-lg shadow-sm flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
+          >
+            <Share2 className="w-3.5 h-3.5 shrink-0" />
+            <span>Export MISP JSON</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleOpenStixTaxiiGenerator('STIX_21_BUNDLE')}
             className="px-3.5 py-1.5 text-xs font-mono font-bold text-slate-950 bg-cyan-400 hover:bg-cyan-300 rounded-lg shadow-sm flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
           >
             <Download className="w-3.5 h-3.5 shrink-0" />
-            <span>Export STIX 2.1 / JSON</span>
+            <span>STIX / TAXII 2.1 Generator</span>
           </button>
         </div>
       </div>
+
+      {mispExportToast && (
+        <div
+          role="status"
+          className="px-3.5 py-2 rounded-lg bg-emerald-950/60 border border-emerald-600/60 text-emerald-200 text-xs font-mono flex items-center justify-between gap-2"
+        >
+          <span className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            {mispExportToast}
+          </span>
+          <button
+            type="button"
+            onClick={() => handleOpenStixTaxiiGenerator('MISP_EVENT')}
+            className="text-cyan-300 hover:text-cyan-200 underline cursor-pointer shrink-0"
+          >
+            Customize TLP &amp; TAXII
+          </button>
+        </div>
+      )}
+
+      <MispStixTaxiiExportDrawer
+        isOpen={isMispStixDrawerOpen}
+        onClose={() => setIsMispStixDrawerOpen(false)}
+        iocs={iocs}
+        initialFormat={mispStixInitialFormat}
+        onExportSuccess={(summary) => {
+          setMispExportToast(summary);
+          window.setTimeout(() => setMispExportToast(null), 4000);
+        }}
+      />
 
       {/* Live Severity Breakdown Recharts Donut Chart & Dedicated Originating ASN Filter */}
       <ThreatSeverityDonutAndAsnFilterBar
@@ -4815,6 +4897,12 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
 
       {/* Proactive Zero-Day & Darkweb OSINT Radar + Full Open-Source & Commercial Brand Audit */}
       <ZeroDayDarkwebAndBrandAudit />
+
+      {/* Autonomous CVE, Zero-Day & Dark-Web Synchronization Agents */}
+      <ThreatFeedSyncAgentsPanel />
+
+      {/* Automated MISP 2.4 & STIX 2.1 / TAXII 2.1 Verified Indicator Export Scheduler */}
+      <MispStixExportSchedulerPanel />
 
       {/* Live Upstream CTI Feed Provenance Strip */}
       {liveFeedMeta && (

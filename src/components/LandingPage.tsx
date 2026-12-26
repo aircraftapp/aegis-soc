@@ -64,8 +64,8 @@ const NAV_ITEMS = [
 const HERO_PROOF_METRICS = [
   { value: '15,000+', label: 'Multi-OS VRF/VNI Firewalls' },
   { value: '< 1.2 s', label: 'Cross-Fleet SOAR Isolation' },
-  { value: 'FIPS 140-3 L3', label: 'Open-Source HSM (NetHSM / CrypTech) & ML-DSA-65' },
-  { value: '13 Flows', label: 'Verified Security Matrix' },
+  { value: 'FIPS 140-3 L3', label: 'Luna HSM-7 / NetHSM Vault & ML-DSA-65' },
+  { value: '20 Flows', label: 'Verified Security Matrix & USPTO IP' },
 ];
 
 export const LandingPage: React.FC<LandingPageProps> = ({
@@ -474,10 +474,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <div className="p-6 space-y-4">
                 <div className="space-y-2">
                   <h3 className="text-lg font-bold text-slate-100">
-                    Open-Source HSM (Nitrokey NetHSM / CrypTech) &amp; ML-DSA-65 Cryptographic Provenance
+                    Hybrid Thales Luna HSM-7 &amp; Nitrokey NetHSM Vault + ML-DSA-65 Custody
                   </h3>
                   <p className="text-sm text-slate-400 leading-relaxed">
-                    Monitor dual-HA HSM clusters with live health fluctuation telemetry tickers, inspect 4-tier ML-DSA-65 certificate chains and NIST SP 800-88 partition zeroization logs, and export SHA-256 verified JSON provenance artifacts.
+                    Operate dual-HA FIPS 140-3 L3 HSM partitions with automated TTL key rotation, PBKDF2 + AES-256-GCM encrypted backup vault verification, 3-of-5 Shamir custodian recovery logs, and SHA-256 cryptographic provenance exports.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-800/80 text-xs">
@@ -494,69 +494,77 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     onClick={() => onLaunchApp('pqc_readiness')}
                     className="inline-flex items-center gap-1 font-semibold text-cyan-400 hover:text-cyan-300 cursor-pointer"
                   >
-                    <span>Inspect HSM-7 Console</span>
+                    <span>Inspect HSM-7 Vault</span>
                     <ArrowUpRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>
             </article>
 
-            {/* Pillar 3: 5-col RBAC / ABAC & Four-Eyes PAM Governance */}
+            {/* Pillar 3: 5-col Autonomous Threat Sync Agents, MISP/STIX Scheduler & Behavioral ZTNA */}
             <article className="lg:col-span-5 rounded-xl border border-slate-800 bg-slate-900/45 p-6 flex flex-col justify-between space-y-5 hover:border-slate-700 transition-colors">
               <div className="space-y-3">
                 <div className="flex items-center justify-between text-xs font-mono text-cyan-400">
                   <span className="inline-flex items-center gap-1.5">
                     <Lock className="w-3.5 h-3.5" />
-                    <span>Zero-Standing Privilege</span>
+                    <span>Autonomous Intel &amp; ZTNA</span>
                   </span>
-                  <span className="text-slate-400">WALLIX · CyberArk · SPIFFE</span>
+                  <span className="text-slate-400">MISP 2.4 · STIX/TAXII 2.1</span>
                 </div>
                 <h3 className="text-lg font-bold text-slate-100">
-                  RBAC / ABAC Governance &amp; Four-Eyes PAM Bastions
+                  CVE / Zero-Day / Dark-Web Sync Agents, Automated MISP Scheduler &amp; Behavioral ZTNA
                 </h3>
                 <p className="text-sm text-slate-400 leading-relaxed">
-                  Enforce real-time role boundaries across Tier-1 SOC, Tier-3 Lead, CISO, and Auditor personas. Isolate privilege escalation events inside the chronological audit trail, trigger JIT session revocation, and export signed CSV ledgers.
+                  Three backend synchronization agents continuously harvest NVD/CISA KEV CVEs, Zero-Day PoCs, and Dark-Web leak indicators, dispatching verified feeds on scheduled MISP/STIX/TAXII cadences while auto-adjusting ZTNA identity risk scores and 60fps cross-border surge maps.
                 </p>
               </div>
               <div className="space-y-3 pt-3 border-t border-slate-800/80">
                 <div className="grid grid-cols-2 gap-3 text-xs">
                   <div className="p-3 rounded-lg bg-slate-950/70 border border-slate-800/80">
-                    <div className="font-mono text-slate-100 font-semibold">4 Personas</div>
-                    <div className="text-slate-400 mt-0.5">Live Policy Switcher</div>
+                    <div className="font-mono text-slate-100 font-semibold">3 Sync Agents</div>
+                    <div className="text-slate-400 mt-0.5">CVE · Zero-Day · Dark Web</div>
                   </div>
                   <div className="p-3 rounded-lg bg-slate-950/70 border border-slate-800/80">
-                    <div className="font-mono text-emerald-400 font-semibold">4-Eyes JIT</div>
-                    <div className="text-slate-400 mt-0.5">Escalation Isolation</div>
+                    <div className="font-mono text-emerald-400 font-semibold">Auto ZTNA</div>
+                    <div className="text-slate-400 mt-0.5">Continuous Risk Scoring</div>
                   </div>
                 </div>
-                <div className="flex justify-end">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onLaunchApp('threat_intel')}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-cyan-400 hover:text-cyan-300 cursor-pointer"
+                  >
+                    <span>Open Sync Agents &amp; Scheduler</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </button>
                   <button
                     type="button"
                     onClick={() => onLaunchApp('rbac_abac')}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-cyan-400 hover:text-cyan-300 cursor-pointer"
+                    className="inline-flex items-center gap-1 text-xs font-mono text-emerald-400 hover:text-emerald-300 cursor-pointer"
                   >
-                    <span>Open RBAC / ABAC &amp; PAM Module</span>
+                    <span>ZTNA &amp; PAM</span>
                     <ArrowUpRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>
             </article>
 
-            {/* Pillar 4: 7-col Verified 13-Flow Matrix & Automated Compliance */}
+            {/* Pillar 4: 7-col Verified 20-Flow Matrix, USPTO IP Documentation & Automated Compliance */}
             <article className="lg:col-span-7 rounded-xl border border-slate-800 bg-slate-900/45 p-6 flex flex-col justify-between space-y-5 hover:border-slate-700 transition-colors">
               <div className="space-y-3">
                 <div className="flex items-center justify-between text-xs font-mono text-cyan-400">
                   <span className="inline-flex items-center gap-1.5">
                     <Network className="w-3.5 h-3.5" />
-                    <span>Security Solutions Matrix of Flows</span>
+                    <span>20-Flow Matrix &amp; USPTO Patent Office Suite</span>
                   </span>
-                  <span className="text-emerald-400 tabular-nums">13 Verified Architectural Flows</span>
+                  <span className="text-emerald-400 tabular-nums">20 Verified Flows · 37 CFR Ready</span>
                 </div>
                 <h3 className="text-lg font-bold text-slate-100">
-                  End-to-End Matrix of Flows With Inline Pre-Flight Simulation &amp; 7-Framework Compliance
+                  20-Flow Sovereign Compliance Matrix &amp; USPTO Patent Office Documentation Vault
                 </h3>
                 <p className="text-sm text-slate-400 leading-relaxed">
-                  Maps every encrypted east-west and north-south conduit—including Open-Source HSM (NetHSM / CrypTech) PKCS#11 HA links, Pre-Flight Dry-Run Sandbox pipelines, RBAC/ABAC/PAM decision points, and EU Sovereign On-Premises DC interconnects—directly against NIS2, DORA, ANSSI RéCyF, LPM OIV, ISO 27001, PCI-DSS v4.0.1, and IEC 62443.
+                  Maps every encrypted conduit—Thales Luna HSM-7 / NetHSM PKCS#11 HA links, Pre-Flight Dry-Run pipelines, behavioral ZTNA/PAM boundaries, and EU Sovereign DC interconnects—against NIS2, DORA, ANSSI RéCyF, PCI-DSS v4.0.1, and IEC 62443, backed by a full 35 U.S.C. § 111 USPTO patent filing documentation suite with SHA-256 signed dossiers and 37 CFR § 1.84 drawings.
                 </p>
               </div>
 
@@ -1127,7 +1135,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <span className="font-mono">© 2026 AegisCore® Systems · AegisCore XDR™</span>
           </div>
         </div>
-        <TrademarkPatentFooterBar compact />
+        <TrademarkPatentFooterBar
+          compact
+          onOpenUsptoIpCenter={() => onLaunchApp('uspto_ip_office')}
+        />
       </footer>
     </div>
   );

@@ -1,10 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Activity,
   BellRing,
   Building2,
   CalendarClock,
   GitCompare,
+  Globe,
   Landmark,
+  Layers,
   ShieldAlert,
   ShieldBan,
 } from 'lucide-react';
@@ -31,18 +34,28 @@ import {
   type QuietHoursConfig,
   type WarRoomCase,
 } from '../data/centralBankOpsData';
+import {
+  INITIAL_ICT_PROVIDERS,
+  type IctThirdPartyProvider,
+} from '../data/enterpriseFinancialResilienceData';
 import { PolicyDiffRollbackPanel } from './banking/PolicyDiffRollbackPanel';
 import { GlobalDenyListManagerPanel } from './banking/GlobalDenyListManagerPanel';
 import { IncidentWarRoomPanel } from './banking/IncidentWarRoomPanel';
 import { ComplianceEvidenceSchedulerPanel } from './banking/ComplianceEvidenceSchedulerPanel';
 import { AlertRoutingEscalationPanel } from './banking/AlertRoutingEscalationPanel';
+import { ThirdPartyIctConcentrationPanel } from './banking/ThirdPartyIctConcentrationPanel';
+import { CrossBorderResidencySanctionsPanel } from './banking/CrossBorderResidencySanctionsPanel';
+import { CrossSectorStressTestPanel } from './banking/CrossSectorStressTestPanel';
 
 type BankingOpsSubTab =
   | 'policy_diff'
   | 'deny_list'
   | 'war_room'
   | 'evidence_scheduler'
-  | 'alert_routing';
+  | 'alert_routing'
+  | 'third_party_ict'
+  | 'sovereign_data_residency'
+  | 'sector_stress_testing';
 
 interface CentralBankOpsCommandViewProps {
   firewalls: FirewallNode[];
@@ -76,6 +89,7 @@ const STORAGE_KEYS = {
   schedules: 'aegiscore.banking_ops.v1.schedules',
   escalationRules: 'aegiscore.banking_ops.v1.escalation_rules',
   quietHours: 'aegiscore.banking_ops.v1.quiet_hours',
+  ictProviders: 'aegiscore.banking_ops.v2.ict_providers',
 };
 
 function readPersisted<T>(key: string, fallback: () => T): T {
@@ -119,6 +133,18 @@ export const CentralBankOpsCommandView: React.FC<CentralBankOpsCommandViewProps>
   const [complianceSchedules, setComplianceSchedules] = useState<ComplianceScheduleItem[]>(() =>
     readPersisted(STORAGE_KEYS.schedules, createInitialComplianceSchedules)
   );
+
+  const [ictProviders, setIctProviders] = useState<IctThirdPartyProvider[]>(() =>
+    readPersisted(STORAGE_KEYS.ictProviders, () => INITIAL_ICT_PROVIDERS)
+  );
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.ictProviders, JSON.stringify(ictProviders));
+    } catch {
+      // Ignore storage quota errors in sandboxed iframes
+    }
+  }, [ictProviders]);
 
   const [escalationRules, setEscalationRules] = useState<EscalationRule[]>(() =>
     readPersisted(STORAGE_KEYS.escalationRules, () => INITIAL_ESCALATION_RULES)
@@ -391,7 +417,107 @@ export const CentralBankOpsCommandView: React.FC<CentralBankOpsCommandViewProps>
       metric: `${kpis.activeRules} rules`,
       icon: BellRing,
     },
+    {
+      id: 'third_party_ict',
+      label: 'DORA RoI & ICT Risk',
+      metric: `${ictProviders.length} CTPPs`,
+      icon: Layers,
+    },
+    {
+      id: 'sovereign_data_residency',
+      label: 'Data Residency & Sanctions',
+      metric: '6 corridors',
+      icon: Globe,
+    },
+    {
+      id: 'sector_stress_testing',
+      label: 'Cross-Sector Stress Tests',
+      metric: '5 drills',
+      icon: Activity,
+    },
   ];
+
+  const handleRunIctExitDrill = (providerId: string) => {
+    const nowUtc = new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
+    let targetName = providerId;
+    setIctProviders((prev) =>
+      prev.map((p) => {
+        if (p.id !== providerId) return p;
+        targetName = p.providerName;
+        return {
+          ...p,
+          exitStrategyStatus: 'VERIFIED_72H',
+          lastExitDrillUtc: nowUtc,
+        };
+      })
+    );
+    onAppendAuditEntry({
+      actionType: 'PLAYBOOK_EXECUTION',
+      actorType: 'SOC_ENGINEER',
+      actorId: 'DORA-ROI-OPS',
+      actorName: 'Resilience Engineering Lead',
+      targetAsset: `${providerId} (${targetName})`,
+      summary: `Executed 72-hour sovereign exit failover drill for ${targetName} (DORA Art. 28 RoI).`,
+      complianceRef: 'EU DORA Art. 28–30 · Solvency II · PRA SS2/21',
+      outcome: 'VERIFIED',
+    });
+  };
+
+  const handleAddIctProvider = (provider: IctThirdPartyProvider) => {
+    setIctProviders((prev) => [provider, ...prev]);
+    onAppendAuditEntry({
+      actionType: 'PLAYBOOK_EXECUTION',
+      actorType: 'SOC_ENGINEER',
+      actorId: 'DORA-ROI-OPS',
+      actorName: 'Third-Party Risk Officer',
+      targetAsset: `${provider.id} (${provider.providerName})`,
+      summary: `Registered ICT provider ${provider.providerName} (${provider.dependentCriticalSharePct}% CIF share) into DORA Register of Information.`,
+      complianceRef: 'EU DORA Art. 28(3) RoI',
+      outcome: 'VERIFIED',
+    });
+  };
+
+  const handleEnforceGeoEgressBlock = (payload: {
+    cidr: string;
+    jurisdictionLabel: string;
+    reason: string;
+  }) => {
+    onAddToGlobalDenyList({
+      indicator: payload.cidr,
+      type: 'IPv4',
+      severity: 'critical',
+      reason: `Data Residency / Sanctions Guard (${payload.jurisdictionLabel}): ${payload.reason}`,
+    });
+    onAppendAuditEntry({
+      actionType: 'QUARANTINE_ACTION',
+      actorType: 'SOC_ENGINEER',
+      actorId: 'GEO-RESIDENCY-GUARD',
+      actorName: 'Sovereign Residency Controller',
+      targetAsset: `${payload.cidr} (${payload.jurisdictionLabel})`,
+      summary: `Enforced cross-border egress block for ${payload.cidr}: ${payload.reason}`,
+      complianceRef: 'GDPR Ch. V · RBI Localization · OFAC/EU Sanctions',
+      outcome: 'ENFORCED',
+    });
+  };
+
+  const handleRecordStressDrillAudit = (payload: {
+    scenarioId: string;
+    title: string;
+    achievedRtoHours: number;
+    meetsStatutoryMtd: boolean;
+    frameworkRef: string;
+  }) => {
+    onAppendAuditEntry({
+      actionType: 'PLAYBOOK_EXECUTION',
+      actorType: 'SOC_ENGINEER',
+      actorId: 'STRESS-TEST-SIM',
+      actorName: 'Operational Resilience Director',
+      targetAsset: `${payload.scenarioId} (${payload.title})`,
+      summary: `Completed cross-sector cyber resilience stress test (${payload.achievedRtoHours}h RTO · ${payload.meetsStatutoryMtd ? 'MTD PASS' : 'MTD BREACH'}).`,
+      complianceRef: payload.frameworkRef,
+      outcome: payload.meetsStatutoryMtd ? 'VERIFIED' : 'ENFORCED',
+    });
+  };
 
   return (
     <div className="space-y-6" data-testid="central-bank-ops-command-view">
@@ -401,29 +527,32 @@ export const CentralBankOpsCommandView: React.FC<CentralBankOpsCommandViewProps>
           <div className="space-y-1.5 max-w-3xl">
             <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
               <Landmark className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-              <span>Central Banks &amp; Tier-1 Financial Institutions</span>
+              <span>Central Banks, Banks, Insurance, Asset Mgrs &amp; Global MNCs</span>
               <span aria-hidden="true">·</span>
-              <span>TARGET2 / T2S · SWIFT CSP · RBI RTGS · Fedwire · DORA · NIS2 · NASSCOM</span>
+              <span>TARGET2 · SWIFT CSP · Solvency II · DORA RoI · RBI · SEC Reg SCI · GDPR/PIPL</span>
             </div>
             <h1 className="text-2xl font-bold tracking-tight text-slate-100">
-              Central Bank &amp; Banking Resilience Operations
+              Central Bank, Banking, Insurance &amp; MNC Resilience Operations
             </h1>
             <p className="text-sm text-slate-400 leading-relaxed">
-              Unified four-eyes firewall change control, global financial deny-list synchronization, statutory incident war room with live regulatory countdowns, automated supervisory evidence scheduling, and settlement-aware alert escalation.
+              Unified four-eyes firewall change control, global deny-list synchronization, statutory incident war room, DORA Art. 28 third-party ICT concentration register, cross-border data residency &amp; sanctions guard, and cross-sector resilience stress testing.
             </p>
           </div>
 
-          {/* Institutional Scope Segmented Switcher */}
+          {/* 6-Sector Institutional Scope Segmented Switcher */}
           <div
             role="group"
-            aria-label="Filter by financial institution tier"
-            className="inline-flex items-center p-1 rounded-lg bg-slate-950 border border-slate-800 self-start shrink-0"
+            aria-label="Filter by financial and enterprise institution tier"
+            className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-slate-950 border border-slate-800 self-start shrink-0"
           >
             {(
               [
                 { id: 'ALL', label: 'All Entities', icon: Building2 },
                 { id: 'CENTRAL_BANK', label: 'Central Banks & FMIs', icon: Landmark },
                 { id: 'TIER1_BANK', label: 'Tier-1 Banks', icon: Building2 },
+                { id: 'INSURANCE', label: 'Insurance & Reins.', icon: Building2 },
+                { id: 'MNC_TREASURY', label: 'Global MNCs', icon: Globe },
+                { id: 'NON_BANK_FI', label: 'Asset Mgrs / CCPs', icon: Activity },
               ] as const
             ).map((opt) => {
               const active = institutionScope === opt.id;
@@ -432,7 +561,7 @@ export const CentralBankOpsCommandView: React.FC<CentralBankOpsCommandViewProps>
                   key={opt.id}
                   type="button"
                   onClick={() => setInstitutionScope(opt.id)}
-                  className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     active
                       ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-500/40'
                       : 'text-slate-400 hover:text-slate-200 border border-transparent'
@@ -630,6 +759,29 @@ export const CentralBankOpsCommandView: React.FC<CentralBankOpsCommandViewProps>
             }
             onUpdateQuietHours={setQuietHours}
             onDispatchSimulatedAlert={handleDispatchSimulatedAlert}
+          />
+        )}
+
+        {activeSubTab === 'third_party_ict' && (
+          <ThirdPartyIctConcentrationPanel
+            providers={ictProviders}
+            institutionScope={institutionScope}
+            onRunExitDrill={handleRunIctExitDrill}
+            onAddProvider={handleAddIctProvider}
+          />
+        )}
+
+        {activeSubTab === 'sovereign_data_residency' && (
+          <CrossBorderResidencySanctionsPanel
+            institutionScope={institutionScope}
+            onEnforceGeoEgressBlock={handleEnforceGeoEgressBlock}
+          />
+        )}
+
+        {activeSubTab === 'sector_stress_testing' && (
+          <CrossSectorStressTestPanel
+            institutionScope={institutionScope}
+            onRecordStressDrillAudit={handleRecordStressDrillAudit}
           />
         )}
       </div>

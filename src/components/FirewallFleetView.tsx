@@ -60,6 +60,7 @@ import {
 } from '../utils/firewallPolicyAuditExport';
 import { isValidIpv4Address, isValidIpv4Cidr } from '../utils/ipCidrFilter';
 import { HyperscaleFleetCommandBar, CanaryRolloutState } from './HyperscaleFleetCommandBar';
+import { MultiOsFleetSyncStatusBar } from './MultiOsFleetSyncStatusBar';
 import { VirtualizedFirewallList } from './VirtualizedFirewallList';
 import {
   INITIAL_TENANTS,
@@ -139,6 +140,7 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
   const [cardSocAutoAlertArmed, setCardSocAutoAlertArmed] = useState<boolean>(false);
   const [cardTrendWindow, setCardTrendWindow] = useState<TrendWindow>('24h');
   const [cardShowThresholdLine, setCardShowThresholdLine] = useState<boolean>(true);
+  const [cardSyncedCrosshairSlot, setCardSyncedCrosshairSlot] = useState<number | null>(null);
   const [isExportingSignedAudit, setIsExportingSignedAudit] = useState<boolean>(false);
   const [lastSignedAuditReceipt, setLastSignedAuditReceipt] =
     useState<SignedFirewallAuditReceipt | null>(null);
@@ -1798,6 +1800,14 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
             onExportFleetDriftCsv={handleExportFleetDriftCsv}
           />
 
+          {/* Live Animated Multi-OS Kernel Firewall Rule Synchronization Bar (OpenBSD PF · FreeBSD IPFW · Linux nftables) */}
+          <MultiOsFleetSyncStatusBar
+            firewalls={firewalls}
+            nodeSyncStates={nodeSyncStates}
+            onTriggerNodeRuleSync={triggerNodeRuleSync}
+            onSelectOsFilter={(osType) => setFilterType(osType)}
+          />
+
           {/* Filter Tabs and Search Bar */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-slate-900 border border-slate-800 rounded-xl p-2.5">
             <div className="flex flex-wrap items-center gap-1">
@@ -2226,6 +2236,7 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
                       </button>
                       <button
                         type="button"
+                        data-testid="fw-card-export-signed-audit"
                         disabled={isExportingSignedAudit}
                         onClick={async () => {
                           setIsExportingSignedAudit(true);
@@ -2246,10 +2257,13 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
                                 : null,
                               quarantinedIps: Array.from(quarantinedIps),
                               volumetricContext: {
-                                seedKey: `${activeFw.id}:${cardSecurityZoneFilter}`,
-                                totalHits24h: Math.max(12_400, activeFw.blockedToday * 3),
-                                dominantRuleCode: 'R-101',
+                                seedKey: `${activeFw.id}:${cardSecurityZoneFilter}:${focusedTrendPolicy?.id ?? 'ALL'}`,
+                                totalHits24h: focusedTrendPolicy
+                                  ? Math.max(8_400, focusedTrendPolicy.hitCount24h)
+                                  : Math.max(12_400, activeFw.blockedToday * 3),
+                                dominantRuleCode: focusedTrendPolicy?.id ?? 'R-101',
                                 sigmaTolerance: 2.0,
+                                windowMode: cardTrendWindow,
                               },
                             });
                             setLastSignedAuditReceipt(receipt);
@@ -2257,8 +2271,8 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
                             setIsExportingSignedAudit(false);
                           }
                         }}
-                        className="px-3 py-1.5 text-xs font-mono font-bold text-emerald-100 bg-emerald-600/25 hover:bg-emerald-600/40 rounded-lg border border-emerald-400/80 shadow-[0_0_12px_rgba(16,185,129,0.24)] flex items-center gap-1.5 transition-all whitespace-nowrap cursor-pointer disabled:opacity-60"
-                        title="Download active ruleset and 24-hour volumetric logs as a cryptographically signed (SHA-256 + ECDSA-P256) JSON audit package"
+                        className="px-3 py-1.5 text-xs font-mono font-bold text-emerald-50 bg-emerald-600/30 hover:bg-emerald-500/40 rounded-lg border border-emerald-400 shadow-[0_0_14px_rgba(16,185,129,0.28)] flex items-center gap-1.5 transition-all whitespace-nowrap cursor-pointer disabled:opacity-60"
+                        title="Download active ruleset and volumetric logs as a cryptographically signed (SHA-256 + ECDSA-P256) JSON audit package"
                       >
                         {lastSignedAuditReceipt &&
                         lastSignedAuditReceipt.nodeName === activeFw.name ? (
@@ -2267,7 +2281,7 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
                           <Download className="w-3.5 h-3.5 text-emerald-300" />
                         )}
                         <span>
-                          {isExportingSignedAudit ? 'Signing Audit…' : 'Export Audit JSON'}
+                          {isExportingSignedAudit ? 'Signing Audit…' : 'Export Signed Audit JSON'}
                         </span>
                       </button>
                       <button
@@ -2508,9 +2522,14 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
                   dominantRuleCode={focusedTrendPolicy?.id ?? 'R-101'}
                   quarantinedIps={quarantinedIps}
                   externalWindowMode={cardTrendWindow}
-                  onExternalWindowModeChange={setCardTrendWindow}
+                  onExternalWindowModeChange={(win) => {
+                    setCardTrendWindow(win);
+                    setCardSyncedCrosshairSlot(null);
+                  }}
                   externalShowThresholdLine={cardShowThresholdLine}
                   onExternalShowThresholdLineChange={setCardShowThresholdLine}
+                  externalSyncedSlotIndex={cardSyncedCrosshairSlot}
+                  onExternalSyncedSlotChange={setCardSyncedCrosshairSlot}
                   externalSocAutoAlertArmed={cardSocAutoAlertArmed}
                   onExternalSocAutoAlertArmedChange={setCardSocAutoAlertArmed}
                   onTriggerSocVolumetricAlert={handleSocVolumetricAlert}
@@ -2648,6 +2667,8 @@ export const FirewallFleetView: React.FC<FirewallFleetViewProps> = ({
                 onExternalSourceIpFilterChange={setCardSourceIpFilter}
                 trendWindow={cardTrendWindow}
                 showThresholdLine={cardShowThresholdLine}
+                syncedCrosshairSlot={cardSyncedCrosshairSlot}
+                onSyncedCrosshairSlotChange={setCardSyncedCrosshairSlot}
                 selectedTrendRuleId={focusedTrendPolicy?.id ?? null}
                 onSelectRuleForTrend={(rule) => {
                   setFocusedTrendPolicy(rule);

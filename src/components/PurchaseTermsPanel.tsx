@@ -10,6 +10,7 @@ import {
   ChevronDown,
   ChevronUp,
 } from 'lucide-react';
+import { RfcIeeeIsoStandardsMatrixPanel } from './RfcIeeeIsoStandardsMatrixPanel';
 
 interface PurchaseTermsPanelProps {
   accepted?: boolean;
@@ -17,7 +18,7 @@ interface PurchaseTermsPanelProps {
 }
 
 const FULL_TERMS_MARKDOWN = `# AEGISCORE XDR / QUANTUMGATE — COMMERCIAL TERMS AND CONDITIONS OF PURCHASE
-Effective Date: 2026-11-27 | Document Version: v3.0-EU-SOVEREIGN
+Effective Date: 2026-12-26 | Document Version: v3.1-EU-SOVEREIGN
 
 > IMPORTANT LEGAL NOTICE: This document is a commercial enterprise software and security appliance purchase template designed to allocate operational risk and limit vendor liability to the maximum extent permitted by applicable law. Before commercial execution, both parties should have qualified legal counsel review and adapt these terms to the specific governing jurisdiction and mandatory statutory rules (including EU, French, UK, or US commercial codes).
 
@@ -60,6 +61,12 @@ Effective Date: 2026-11-27 | Document Version: v3.0-EU-SOVEREIGN
 ## 8. EXPORT CONTROLS, DATA SOVEREIGNTY & GOVERNING LAW
 8.1 Cryptographic modules (including NIST FIPS 203/204 Post-Quantum Cryptography) may be subject to EU Dual-Use Regulation (EU 2021/821), French ANSSI, and US EAR export controls. Customer warrants it is not located in, or acting on behalf of, any sanctioned jurisdiction or restricted entity.
 8.2 Governing Law & Venue: This Agreement is governed by the laws of France (excluding conflict-of-law rules). Any dispute not resolved amicably within thirty (30) days shall be submitted to the exclusive jurisdiction of the Commercial Court of Paris (Tribunal de Commerce de Paris) or, for international enterprise contracts, final arbitration under the ICC Rules in Paris, France.
+
+## 9. NORMATIVE TECHNICAL STANDARDS CONFORMANCE & LEGAL ALLOCATION (IETF RFC, IEEE & ISO/IEC)
+9.1 IETF RFC Protocol Conformance: The Platform implements protocol-level security controls aligned with published IETF specifications including BGP-4 & RPKI Route Origin Validation (RFC 4271, RFC 6811, RFC 8481, RFC 8205), BGP Route Leak Prevention (RFC 7908, RFC 9234), RTBH BLACKHOLE mitigation (RFC 7999), TCP-AO (RFC 5925), TLS 1.3 (RFC 8446), VXLAN/GENEVE overlays (RFC 7348, RFC 8926), Syslog & IPFIX telemetry (RFC 5424, RFC 7011), OAuth 2.0 / PKCE (RFC 6749, RFC 7636), Ed25519 digital signatures (RFC 8032), and RFC 3161 Trusted Timestamping.
+9.2 IEEE Network, Time & OT Standards: Where integrated with Customer switching, optical, or substation infrastructure, the Platform supports interoperability and audit logging for IEEE 802.1AE (MACsec), IEEE 802.1X (PNAC), IEEE 802.1Q (VLAN segmentation), IEEE 802.1AX (LACP), IEEE 802.1aq (SPB), IEEE 802.3 (Carrier Ethernet), IEEE 1588 (PTP v2.1 forensic clock synchronization), and IEEE 1686 (IED cybersecurity).
+9.3 ISO/IEC Governance, Forensics & Cryptographic Modules: Technical control mappings for ISO/IEC 27001:2022, ISO/IEC 27002:2022, ISO/IEC 27005, ISO/IEC 27017, ISO/IEC 27018, ISO/IEC 27035, ISO/IEC 27037 (Digital Evidence), ISO/IEC 27701, ISO/IEC 19790 / FIPS 140-3 (HSM hardware boundary), ISO/IEC 15408 (Common Criteria EAL4+), ISO/IEC 22301 (Business Continuity), ISO/IEC 62443 (Industrial OT/SCADA), ISO/IEC 10589 (IS-IS), and ISO 20022 (Financial Messaging) are supplied as technical compliance enablers. Customer retains sole responsibility for obtaining and maintaining third-party organizational audits or certifications.
+9.4 Standards Body Non-Endorsement: References to IETF, IEEE, ISO, and IEC standards are strictly descriptive of technical interoperability and do not imply endorsement, warranty, or certification by any standards organization.
 `;
 
 const CLAUSE_SUMMARIES = [
@@ -93,6 +100,12 @@ const CLAUSE_SUMMARIES = [
     summary:
       'Fees are non-refundable upon provisioning; zero raw PAN card data stored (PCI-DSS SAQ-A). Dual-use PQC export compliance applies. Governed by French/EU commercial law with exclusive venue in Paris.',
   },
+  {
+    number: '06',
+    title: 'IETF RFC, IEEE & ISO/IEC Normative Standards Allocation',
+    summary:
+      'Maps 40 normative RFC (BGP/RPKI/TLS 1.3/RFC 3161), IEEE (802.1AE/1588/1686), and ISO/IEC (27001/27037/19790/62443/22301) controls as technical enablers while assigning formal organizational audit certification to Customer.',
+  },
 ];
 
 export const PurchaseTermsPanel: React.FC<PurchaseTermsPanelProps> = ({
@@ -113,7 +126,7 @@ export const PurchaseTermsPanel: React.FC<PurchaseTermsPanelProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `AegisCore-Terms-and-Conditions-of-Purchase-v3.0.md`;
+    a.download = `AegisCore-Terms-and-Conditions-of-Purchase-v3.1.md`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -131,7 +144,7 @@ export const PurchaseTermsPanel: React.FC<PurchaseTermsPanelProps> = ({
               Terms and Conditions of Purchase &amp; Limitation of Liability
             </h2>
             <p className="text-xs text-slate-400 font-mono mt-0.5">
-              Enterprise Commercial Purchase Agreement · v3.0-EU-SOVEREIGN · Risk Allocation, Indemnification &amp; Liability Cap
+              Enterprise Commercial Purchase Agreement · v3.1-EU-SOVEREIGN · Liability Cap &amp; RFC / IEEE / ISO Conformance Schedule
             </p>
           </div>
         </div>
@@ -192,7 +205,7 @@ export const PurchaseTermsPanel: React.FC<PurchaseTermsPanelProps> = ({
                 onChange={(e) => onAcceptanceChange(e.target.checked)}
                 className="mt-0.5 rounded border-slate-600 bg-slate-950 text-emerald-500"
               />
-              <span>I accept the Terms &amp; Conditions of Purchase and Limitation of Liability (v3.0).</span>
+              <span>I accept the Terms &amp; Conditions of Purchase, Liability Cap &amp; Standards Schedule (v3.1).</span>
             </label>
           )}
         </div>
@@ -203,10 +216,10 @@ export const PurchaseTermsPanel: React.FC<PurchaseTermsPanelProps> = ({
         <button
           type="button"
           onClick={() => setShowFullText((v) => !v)}
-          className="text-xs font-mono text-cyan-400 hover:text-cyan-300 flex items-center gap-1.5 font-semibold"
+          className="text-xs font-mono text-cyan-400 hover:text-cyan-300 flex items-center gap-1.5 font-semibold cursor-pointer"
         >
           <FileText className="w-3.5 h-3.5" />
-          <span>{showFullText ? 'Hide Full Legal Contract Text' : 'Read Complete 8-Section Legal Contract Text'}</span>
+          <span>{showFullText ? 'Hide Full Legal Contract Text' : 'Read Complete 9-Section Legal Contract Text'}</span>
           {showFullText ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
         </button>
 
@@ -216,6 +229,13 @@ export const PurchaseTermsPanel: React.FC<PurchaseTermsPanelProps> = ({
           </pre>
         )}
       </div>
+
+      {/* Contractual Schedule A: Mapped RFC, IEEE & ISO/IEC Standards */}
+      <RfcIeeeIsoStandardsMatrixPanel
+        compact
+        title="Schedule A — Mapped IETF RFC, IEEE & ISO/IEC Conformance Matrix"
+        subtitle="Incorporated by reference under Section 9 of the Commercial Terms of Purchase (v3.1-EU-SOVEREIGN)."
+      />
     </div>
   );
 };

@@ -45,7 +45,7 @@ const BATTLECARD_ROWS = [
   {
     dimension: 'Compliance & Flow Mapping',
     legacy: 'Annual Visio charts & manual NIS2/DORA spreadsheets',
-    aegis: '13-flow verified Matrix of Flows + ArchiMate 3.2 / TOGAF 10 exports',
+    aegis: '20-flow verified Matrix of Flows + ArchiMate 3.2 / TOGAF 10 exports',
     impact: 'Up to 70% faster audit readiness',
   },
   {
@@ -137,7 +137,7 @@ export const LandingMarketingKitSection: React.FC<LandingMarketingKitSectionProp
         {(
           [
             { id: 'one_pager', label: 'Executive Solution Brief', icon: FileText },
-            { id: 'deck', label: '10-Slide Board Deck', icon: Presentation },
+            { id: 'deck', label: '12-Slide Board Deck', icon: Presentation },
             { id: 'battlecard', label: 'CISO & Procurement Battlecard', icon: Scale },
             { id: 'datasheet', label: 'Technical Datasheet', icon: FileCode2 },
           ] as const
@@ -228,19 +228,19 @@ export const LandingMarketingKitSection: React.FC<LandingMarketingKitSectionProp
               <ul className="space-y-2.5 text-xs text-slate-300">
                 <li className="flex items-start gap-2.5">
                   <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                  <span>Quantified executive scorecard (15,000+ nodes, &lt; 1.2 s containment, FIPS 140-3 L3, 13 verified flows)</span>
+                  <span>Quantified executive scorecard (15,000+ nodes, &lt; 1.2 s containment, FIPS 140-3 L3 HSM Vault, 20 verified flows)</span>
                 </li>
                 <li className="flex items-start gap-2.5">
                   <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                  <span>Multi-OS Firewall Pre-Flight Dry-Run &amp; VXLAN/GENEVE overlay guard summary</span>
+                  <span>Autonomous CVE / Zero-Day / Dark-Web sync agents &amp; scheduled MISP 2.4 / STIX 2.1 / TAXII 2.1 feed exports</span>
                 </li>
                 <li className="flex items-start gap-2.5">
                   <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                  <span>Open-Source HSM (NetHSM / CrypTech) PKCS#11 v3.0, ML-DSA-65 chain &amp; partition zeroization assurance</span>
+                  <span>Hybrid Thales Luna HSM-7 &amp; Nitrokey NetHSM TTL key rotation, PBKDF2 + AES-256-GCM encrypted backup vault &amp; Shamir 3-of-5 recovery</span>
                 </li>
                 <li className="flex items-start gap-2.5">
                   <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                  <span>7-framework compliance matrix (NIS2, DORA, SecNumCloud 3.2, LPM OIV, ISO 27001, PCI-DSS, IEC 62443)</span>
+                  <span>7-framework compliance matrix (NIS2, DORA, SecNumCloud 3.2, PCI-DSS v4.0.1, IEC 62443) + USPTO 37 CFR filing documentation</span>
                 </li>
               </ul>
             </div>
@@ -251,13 +251,13 @@ export const LandingMarketingKitSection: React.FC<LandingMarketingKitSectionProp
           <div className="p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             <div className="lg:col-span-7 space-y-4">
               <div className="text-xs font-mono text-cyan-400">
-                Interactive 10-Slide Boardroom Presentation · Fullscreen &amp; PDF Export
+                Interactive 12-Slide Boardroom Presentation · Fullscreen &amp; PDF Export
               </div>
               <h3 className="text-xl font-bold text-slate-100">
-                Walk Executive Committees Through Architecture, Risk Reduction &amp; Sovereign Deployment
+                Walk Executive Committees Through Architecture, HSM Custody, Threat Sync &amp; IP Moat
               </h3>
               <p className="text-sm text-slate-300 leading-relaxed">
-                Includes presenter speaker notes, live deep-links from every slide directly into the matching console module, and one-click vector PDF export for offline board distribution.
+                Includes presenter speaker notes, live deep-links from every slide directly into the matching console module, and one-click vector PDF export for offline board and investor distribution.
               </p>
               <div className="flex flex-wrap items-center gap-4 pt-2">
                 {onOpenPresentation && (
@@ -267,12 +267,12 @@ export const LandingMarketingKitSection: React.FC<LandingMarketingKitSectionProp
                     className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold text-slate-950 bg-cyan-400 hover:bg-cyan-300 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
                   >
                     <Presentation className="w-4 h-4" />
-                    <span>Launch Interactive 10-Slide Deck</span>
+                    <span>Launch Interactive 12-Slide Deck</span>
                   </button>
                 )}
                 <button
                   type="button"
-                  onClick={() => handleDownload('10-Slide Executive Deck (PDF)', exportExecutiveDeckPdf)}
+                  onClick={() => handleDownload('12-Slide Executive Deck (PDF)', exportExecutiveDeckPdf)}
                   className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-slate-200 border border-slate-700 hover:border-cyan-500/60 hover:text-cyan-300 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
                 >
                   <Download className="w-4 h-4" />
@@ -283,19 +283,19 @@ export const LandingMarketingKitSection: React.FC<LandingMarketingKitSectionProp
 
             <div className="lg:col-span-5 grid grid-cols-2 gap-3 text-xs">
               {[
-                { num: '01', name: 'Sovereign Defense Thesis' },
-                { num: '02', name: 'Converging Threat Risks' },
-                { num: '03', name: '6-Tier Firewall & Dry-Run' },
-                { num: '04', name: 'Open-Source HSM (NetHSM / CrypTech) & ML-DSA-65' },
-                { num: '05', name: 'ECMP, IS-IS & Routing Lab' },
-                { num: '06', name: 'ANSSI & Atempo Recovery' },
-                { num: '07', name: 'Cyber Insurance Readiness' },
-                { num: '08–10', name: 'Matrix, ROI & 90-Day Pilot' },
+                { num: '01', idx: 0, name: 'Sovereign Defense Thesis' },
+                { num: '03', idx: 2, name: '6-Tier Firewall & Dry-Run' },
+                { num: '04', idx: 3, name: 'Behavioral ZTNA & AI SOAR' },
+                { num: '05', idx: 4, name: 'ECMP, IS-IS & Routing Lab' },
+                { num: '06', idx: 5, name: 'ANSSI & Atempo Recovery' },
+                { num: '08', idx: 7, name: '1 GW Waterless AI EPC' },
+                { num: '11', idx: 10, name: 'HSM Vault, Sync Agents & USPTO' },
+                { num: '12', idx: 11, name: '90-Day Pilot & Enterprise ROI' },
               ].map((slide) => (
                 <button
                   key={slide.num}
                   type="button"
-                  onClick={() => onOpenPresentation?.(Math.min(Number.parseInt(slide.num, 10) - 1 || 0, 9))}
+                  onClick={() => onOpenPresentation?.(slide.idx)}
                   className="text-left p-3 rounded-lg bg-slate-950/75 border border-slate-800 hover:border-cyan-500/50 transition-colors cursor-pointer"
                 >
                   <div className="font-mono text-[11px] text-cyan-400 tabular-nums">Slide {slide.num}</div>

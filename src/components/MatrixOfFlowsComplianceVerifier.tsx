@@ -54,15 +54,31 @@ interface FlowVerificationResult {
   hardenedByOperator: boolean;
 }
 
+export interface FleetScaleAttestationSummary {
+  totalFirewalls: number;
+  enforcingFirewalls: number;
+  driftFirewalls: number;
+  regionsCount: number;
+  tenantVrfsCount: number;
+  platformsCount: number;
+  regionalShards: number;
+  totalThroughputTbps: number;
+  crossTenantLeaks: number;
+  globalDenyListFanoutSlaMs: number;
+  globalPolicyConvergenceSec: number;
+}
+
 interface MatrixOfFlowsComplianceVerifierProps {
   rows: SecuritySolutionFlowRow[];
+  fleetScale?: FleetScaleAttestationSummary;
 }
 
 export const MatrixOfFlowsComplianceVerifier: React.FC<
   MatrixOfFlowsComplianceVerifierProps
-> = ({ rows }) => {
+> = ({ rows, fleetScale }) => {
   const [selectedFramework, setSelectedFramework] =
     useState<ComplianceFrameworkId>('ALL');
+  const [advisoriesOnly, setAdvisoriesOnly] = useState<boolean>(false);
   const [hardenedFlowIds, setHardenedFlowIds] = useState<string[]>([]);
   const [lastAuditUtc, setLastAuditUtc] = useState<string>(
     () => new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC'
@@ -77,12 +93,16 @@ export const MatrixOfFlowsComplianceVerifier: React.FC<
       const telemetryLower = flow.telemetryExport.toLowerCase();
 
       const transportEncrypted =
+        hardened ||
         cryptoLower.includes('tls 1.3') ||
         cryptoLower.includes('mtls') ||
         cryptoLower.includes('ipsec') ||
         cryptoLower.includes('wireguard') ||
         cryptoLower.includes('fips') ||
         cryptoLower.includes('qkd') ||
+        cryptoLower.includes('ml-kem') ||
+        cryptoLower.includes('aes-256-gcm') ||
+        cryptoLower.includes('chacha20') ||
         cryptoLower.includes('physical') ||
         cryptoLower.includes('one-way optical');
 
@@ -91,7 +111,10 @@ export const MatrixOfFlowsComplianceVerifier: React.FC<
         !portsLower.includes('ftp ') &&
         !portsLower.includes('snmpv1') &&
         !portsLower.includes('snmpv2') &&
-        !portsLower.includes('tcp 23');
+        !portsLower.includes('tcp 23') &&
+        !portsLower.includes('tcp 80 ') &&
+        !portsLower.includes('rsh') &&
+        !portsLower.includes('rlogin');
 
       const zeroTrustOrIsolation =
         hardened ||
@@ -112,7 +135,9 @@ export const MatrixOfFlowsComplianceVerifier: React.FC<
         telemetryLower.includes('json') ||
         telemetryLower.includes('stix') ||
         telemetryLower.includes('gnmi') ||
-        telemetryLower.includes('ipfix');
+        telemetryLower.includes('ipfix') ||
+        telemetryLower.includes('signed') ||
+        telemetryLower.includes('sha-256');
 
       const autoContainmentWired =
         hardened || flow.featureSet.autoQuarantine || flow.id === 'flow-ot-diode';
@@ -123,6 +148,9 @@ export const MatrixOfFlowsComplianceVerifier: React.FC<
       }
       if (!zeroCleartextPorts) {
         findings.push('Legacy cleartext protocol detected; migrate to encrypted equivalent.');
+      }
+      if (!immutableTelemetry) {
+        findings.push('NIS2/DORA Advisory: Bind immutable WORM or Syslog-TLS signed telemetry export.');
       }
       if (!pqcTransitionReady) {
         findings.push(
@@ -206,17 +234,34 @@ export const MatrixOfFlowsComplianceVerifier: React.FC<
   const advisoryFlows = evaluations.length - totalVerifiedFlows;
 
   const visibleEvaluations = useMemo(() => {
-    if (selectedFramework === 'ALL') return evaluations;
-    return evaluations.filter(
-      (e) => e.frameworkVerdicts[selectedFramework] === 'ADVISORY' || e.frameworkVerdicts[selectedFramework] === 'VERIFIED'
-    );
-  }, [evaluations, selectedFramework]);
+    const filtered = evaluations.filter((ev) => {
+      if (!advisoriesOnly) return true;
+      if (selectedFramework === 'ALL') return ev.overallStatus === 'ADVISORY';
+      return ev.frameworkVerdicts[selectedFramework] === 'ADVISORY';
+    });
+
+    if (selectedFramework === 'ALL') {
+      return [...filtered].sort((a, b) => {
+        if (a.overallStatus === b.overallStatus) return 0;
+        return a.overallStatus === 'ADVISORY' ? -1 : 1;
+      });
+    }
+
+    return [...filtered].sort((a, b) => {
+      const aAdv = a.frameworkVerdicts[selectedFramework] === 'ADVISORY' ? 0 : 1;
+      const bAdv = b.frameworkVerdicts[selectedFramework] === 'ADVISORY' ? 0 : 1;
+      return aAdv - bAdv;
+    });
+  }, [evaluations, selectedFramework, advisoriesOnly]);
 
   const handleRunAudit = () => {
     const stamp = new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
     setLastAuditUtc(stamp);
+    const fleetSuffix = fleetScale
+      ? ` across ${fleetScale.totalFirewalls.toLocaleString()} managed firewalls (${fleetScale.crossTenantLeaks} VRF leaks)`
+      : '';
     setExportNotice(
-      `Verified ${rows.length} architectural network flows across 7 regulatory frameworks at ${stamp}.`
+      `Verified ${rows.length} architectural network flows across 7 regulatory frameworks${fleetSuffix} at ${stamp}.`
     );
   };
 
@@ -236,8 +281,9 @@ export const MatrixOfFlowsComplianceVerifier: React.FC<
 
   const handleExportSignedAttestation = async () => {
     const body = {
-      schema: 'AEGISCORE_MATRIX_OF_FLOWS_COMPLIANCE_ATTESTATION_V1',
+      schema: 'AEGISCORE_MATRIX_OF_FLOWS_COMPLIANCE_ATTESTATION_V2',
       verifiedAtUtc: lastAuditUtc,
+      fleetScaleAttestation: fleetScale ?? null,
       totalFlowsAudited: evaluations.length,
       fullyVerifiedFlows: totalVerifiedFlows,
       advisoryFlowsRemaining: advisoryFlows,
@@ -249,6 +295,8 @@ export const MatrixOfFlowsComplianceVerifier: React.FC<
         destinationZone: ev.flow.destinationZone,
         portsAndProtocols: ev.flow.portsAndProtocols,
         transportCrypto: ev.flow.transportCrypto,
+        shardFanoutSla: ev.flow.fleetScale?.shardFanoutSla ?? null,
+        vrfIsolationMode: ev.flow.fleetScale?.vrfIsolationMode ?? null,
         checks: ev.checks,
         frameworkVerdicts: ev.frameworkVerdicts,
         overallStatus: ev.overallStatus,
@@ -287,6 +335,14 @@ export const MatrixOfFlowsComplianceVerifier: React.FC<
           <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-emerald-400 font-semibold">
             <ShieldCheck className="w-4 h-4 shrink-0" />
             <span>Automated Matrix of Flows Compliance Verification Engine</span>
+            {fleetScale && (
+              <>
+                <span aria-hidden="true" className="text-slate-600">·</span>
+                <span className="text-cyan-300 tabular-nums">
+                  {fleetScale.totalFirewalls.toLocaleString()} Firewalls · {fleetScale.regionalShards} Shards
+                </span>
+              </>
+            )}
             <span aria-hidden="true" className="text-slate-600">·</span>
             <span className="text-slate-400 tabular-nums">Last Verified: {lastAuditUtc}</span>
           </div>
@@ -294,7 +350,7 @@ export const MatrixOfFlowsComplianceVerifier: React.FC<
             Regulatory Verification Across NIS2, DORA, ANSSI RéCyF, LPM OIV, ISO 27001, PCI-DSS v4.0.1 &amp; IEC 62443
           </h3>
           <p className="text-xs text-slate-400 max-w-3xl leading-relaxed">
-            Deterministically audits every North-South, East-West, Control Plane, and Optical flow for strong transport cryptography, zero cleartext legacy ports, Zero-Trust/Purdue isolation, PQC transition readiness, and immutable SIEM telemetry.
+            Deterministically audits all {evaluations.length} North-South, East-West, Control Plane, and Optical flows for strong transport cryptography, zero cleartext legacy ports, Zero-Trust/VRF isolation, PQC transition readiness, and immutable SIEM telemetry.
           </p>
         </div>
 
@@ -375,6 +431,43 @@ export const MatrixOfFlowsComplianceVerifier: React.FC<
         })}
       </div>
 
+      {/* Active Filter Status & Advisories-Only Toggle */}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+        <div className="flex flex-wrap items-center gap-2 text-slate-400">
+          <span>
+            Showing <strong className="text-slate-100">{visibleEvaluations.length}</strong> of{' '}
+            <strong className="text-slate-100">{evaluations.length}</strong> flows
+          </span>
+          {selectedFramework !== 'ALL' && (
+            <>
+              <span className="text-slate-600">·</span>
+              <span className="text-cyan-300">
+                Focused: {FRAMEWORKS.find((f) => f.id === selectedFramework)?.label} (advisories sorted first)
+              </span>
+              <button
+                type="button"
+                onClick={() => setSelectedFramework('ALL')}
+                className="text-slate-400 hover:text-slate-200 underline cursor-pointer"
+              >
+                Reset
+              </button>
+            </>
+          )}
+        </div>
+        <button
+          type="button"
+          data-testid="compliance-advisories-only-toggle"
+          onClick={() => setAdvisoriesOnly((v) => !v)}
+          className={`px-2.5 py-1 rounded-md border transition-colors cursor-pointer ${
+            advisoriesOnly
+              ? 'bg-amber-500/20 border-amber-500/60 text-amber-200 font-semibold'
+              : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          {advisoriesOnly ? 'Showing Advisories Only' : `Filter Advisories (${advisoryFlows})`}
+        </button>
+      </div>
+
       {/* Flow-by-Flow Compliance Verification Table */}
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse text-xs font-mono">
@@ -389,92 +482,158 @@ export const MatrixOfFlowsComplianceVerifier: React.FC<
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-800/70 tabular-nums">
-            {visibleEvaluations.map((ev) => {
-              const fwHighlight =
-                selectedFramework !== 'ALL' ? ev.frameworkVerdicts[selectedFramework] : null;
-              return (
-                <tr key={ev.flow.id} className="hover:bg-slate-900/50 transition-colors">
-                  <td className="py-3 pr-3 align-top max-w-[260px]">
-                    <div className="font-sans font-semibold text-slate-100">
-                      {ev.flow.solutionCategory}
-                    </div>
-                    <div className="text-[11px] text-slate-400 mt-0.5">
-                      {ev.flow.sourceZone} → {ev.flow.destinationZone}
-                    </div>
-                    {ev.findings.length > 0 && (
-                      <div className="mt-1.5 text-[11px] font-sans text-amber-300 leading-snug">
-                        {ev.findings[0]}
+            {visibleEvaluations.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="py-6 text-center text-emerald-400">
+                  Zero open compliance advisories for the current filter — 100% verified.
+                </td>
+              </tr>
+            ) : (
+              visibleEvaluations.map((ev) => {
+                const fwHighlight =
+                  selectedFramework !== 'ALL' ? ev.frameworkVerdicts[selectedFramework] : null;
+                return (
+                  <tr key={ev.flow.id} className="hover:bg-slate-900/50 transition-colors">
+                    <td className="py-3 pr-3 align-top max-w-[260px]">
+                      <div className="font-sans font-semibold text-slate-100">
+                        {ev.flow.solutionCategory}
                       </div>
-                    )}
-                    {ev.hardenedByOperator && (
-                      <div className="mt-1 text-[10.5px] text-emerald-400">
-                        Hardened: Hybrid ML-KEM-768 PQC + SOAR Auto-Quarantine Applied
+                      <div className="text-[11px] text-slate-400 mt-0.5">
+                        {ev.flow.sourceZone} → {ev.flow.destinationZone}
                       </div>
-                    )}
-                  </td>
-                  <td className="py-3 px-2 align-top text-[11px] space-y-1">
-                    <div className="text-emerald-400">
-                      {ev.checks.transportEncrypted ? 'PASS' : 'FAIL'} · Encrypted Transport
-                    </div>
-                    <div className="text-emerald-400">
-                      {ev.checks.zeroCleartextPorts ? 'PASS' : 'FAIL'} · Zero Cleartext Ports
-                    </div>
-                    <div className={ev.checks.pqcTransitionReady ? 'text-cyan-300' : 'text-amber-400'}>
-                      {ev.checks.pqcTransitionReady ? 'PASS' : 'GAP'} · PQC / QKD Ready
-                    </div>
-                  </td>
-                  <td className="py-3 px-2 align-top text-[11px] space-y-1 whitespace-nowrap">
-                    <div className={ev.frameworkVerdicts.NIS2 === 'VERIFIED' ? 'text-emerald-400' : 'text-amber-400'}>
-                      NIS2: {ev.frameworkVerdicts.NIS2}
-                    </div>
-                    <div className={ev.frameworkVerdicts.DORA === 'VERIFIED' ? 'text-emerald-400' : 'text-amber-400'}>
-                      DORA: {ev.frameworkVerdicts.DORA}
-                    </div>
-                  </td>
-                  <td className="py-3 px-2 align-top text-[11px] space-y-1 whitespace-nowrap">
-                    <div className={ev.frameworkVerdicts.ANSSI_RECYF === 'VERIFIED' ? 'text-emerald-400' : 'text-amber-400'}>
-                      RéCyF: {ev.frameworkVerdicts.ANSSI_RECYF}
-                    </div>
-                    <div className={ev.frameworkVerdicts.LPM_OIV === 'VERIFIED' ? 'text-emerald-400' : 'text-amber-400'}>
-                      LPM: {ev.frameworkVerdicts.LPM_OIV}
-                    </div>
-                  </td>
-                  <td className="py-3 px-2 align-top text-[11px] space-y-1 whitespace-nowrap">
-                    <div className={ev.frameworkVerdicts.ISO27001 === 'VERIFIED' ? 'text-emerald-400' : 'text-amber-400'}>
-                      ISO 27001: {ev.frameworkVerdicts.ISO27001}
-                    </div>
-                    <div className={ev.frameworkVerdicts.PCIDSS === 'VERIFIED' ? 'text-emerald-400' : 'text-amber-400'}>
-                      PCI 4.0.1: {ev.frameworkVerdicts.PCIDSS}
-                    </div>
-                    <div className={ev.frameworkVerdicts.IEC62443 === 'VERIFIED' ? 'text-emerald-400' : 'text-amber-400'}>
-                      IEC 62443: {ev.frameworkVerdicts.IEC62443}
-                    </div>
-                  </td>
-                  <td className="py-3 pl-2 align-top text-right whitespace-nowrap">
-                    {ev.overallStatus === 'VERIFIED' ? (
-                      <span className="inline-flex items-center gap-1 text-emerald-400 font-bold">
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>{fwHighlight || '100% VERIFIED'}</span>
-                      </span>
-                    ) : (
-                      <div className="inline-flex flex-col items-end gap-1.5">
-                        <span className="inline-flex items-center gap-1 text-amber-400 font-bold">
-                          <AlertTriangle className="w-3.5 h-3.5" />
-                          <span>ADVISORY ({ev.findings.length})</span>
+                      {ev.findings.length > 0 && (
+                        <div className="mt-1.5 text-[11px] font-sans text-amber-300 leading-snug">
+                          {ev.findings[0]}
+                        </div>
+                      )}
+                      {ev.hardenedByOperator && (
+                        <div className="mt-1 text-[10.5px] text-emerald-400">
+                          Hardened: Hybrid ML-KEM-768 PQC + SOAR Auto-Quarantine Applied
+                        </div>
+                      )}
+                    </td>
+                    <td className="py-3 px-2 align-top text-[11px] space-y-1">
+                      <div
+                        className={
+                          ev.checks.transportEncrypted
+                            ? 'text-emerald-400'
+                            : 'text-rose-400 font-semibold'
+                        }
+                      >
+                        {ev.checks.transportEncrypted ? 'PASS' : 'FAIL'} · Encrypted Transport
+                      </div>
+                      <div
+                        className={
+                          ev.checks.zeroCleartextPorts
+                            ? 'text-emerald-400'
+                            : 'text-rose-400 font-semibold'
+                        }
+                      >
+                        {ev.checks.zeroCleartextPorts ? 'PASS' : 'FAIL'} · Zero Cleartext Ports
+                      </div>
+                      <div
+                        className={
+                          ev.checks.pqcTransitionReady ? 'text-cyan-300' : 'text-amber-400'
+                        }
+                      >
+                        {ev.checks.pqcTransitionReady ? 'PASS' : 'GAP'} · PQC / QKD Ready
+                      </div>
+                    </td>
+                    <td className="py-3 px-2 align-top text-[11px] space-y-1 whitespace-nowrap">
+                      <div
+                        className={
+                          ev.frameworkVerdicts.NIS2 === 'VERIFIED'
+                            ? 'text-emerald-400'
+                            : 'text-amber-400'
+                        }
+                      >
+                        NIS2: {ev.frameworkVerdicts.NIS2}
+                      </div>
+                      <div
+                        className={
+                          ev.frameworkVerdicts.DORA === 'VERIFIED'
+                            ? 'text-emerald-400'
+                            : 'text-amber-400'
+                        }
+                      >
+                        DORA: {ev.frameworkVerdicts.DORA}
+                      </div>
+                    </td>
+                    <td className="py-3 px-2 align-top text-[11px] space-y-1 whitespace-nowrap">
+                      <div
+                        className={
+                          ev.frameworkVerdicts.ANSSI_RECYF === 'VERIFIED'
+                            ? 'text-emerald-400'
+                            : 'text-amber-400'
+                        }
+                      >
+                        RéCyF: {ev.frameworkVerdicts.ANSSI_RECYF}
+                      </div>
+                      <div
+                        className={
+                          ev.frameworkVerdicts.LPM_OIV === 'VERIFIED'
+                            ? 'text-emerald-400'
+                            : 'text-amber-400'
+                        }
+                      >
+                        LPM: {ev.frameworkVerdicts.LPM_OIV}
+                      </div>
+                    </td>
+                    <td className="py-3 px-2 align-top text-[11px] space-y-1 whitespace-nowrap">
+                      <div
+                        className={
+                          ev.frameworkVerdicts.ISO27001 === 'VERIFIED'
+                            ? 'text-emerald-400'
+                            : 'text-amber-400'
+                        }
+                      >
+                        ISO 27001: {ev.frameworkVerdicts.ISO27001}
+                      </div>
+                      <div
+                        className={
+                          ev.frameworkVerdicts.PCIDSS === 'VERIFIED'
+                            ? 'text-emerald-400'
+                            : 'text-amber-400'
+                        }
+                      >
+                        PCI 4.0.1: {ev.frameworkVerdicts.PCIDSS}
+                      </div>
+                      <div
+                        className={
+                          ev.frameworkVerdicts.IEC62443 === 'VERIFIED'
+                            ? 'text-emerald-400'
+                            : 'text-amber-400'
+                        }
+                      >
+                        IEC 62443: {ev.frameworkVerdicts.IEC62443}
+                      </div>
+                    </td>
+                    <td className="py-3 pl-2 align-top text-right whitespace-nowrap">
+                      {ev.overallStatus === 'VERIFIED' ? (
+                        <span className="inline-flex items-center gap-1 text-emerald-400 font-bold">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>{fwHighlight || '100% VERIFIED'}</span>
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => handleHardenFlow(ev.flow.id)}
-                          className="px-2.5 py-1 rounded bg-slate-800 hover:bg-emerald-950 border border-slate-700 hover:border-emerald-700 text-emerald-300 text-[10.5px] font-semibold cursor-pointer transition-colors"
-                        >
-                          Apply Hardening
-                        </button>
-                      </div>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
+                      ) : (
+                        <div className="inline-flex flex-col items-end gap-1.5">
+                          <span className="inline-flex items-center gap-1 text-amber-400 font-bold">
+                            <AlertTriangle className="w-3.5 h-3.5" />
+                            <span>ADVISORY ({ev.findings.length})</span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleHardenFlow(ev.flow.id)}
+                            className="px-2.5 py-1 rounded bg-slate-800 hover:bg-emerald-950 border border-slate-700 hover:border-emerald-700 text-emerald-300 text-[10.5px] font-semibold cursor-pointer transition-colors"
+                          >
+                            Apply Hardening
+                          </button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })
+            )}
           </tbody>
         </table>
       </div>

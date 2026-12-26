@@ -45,7 +45,7 @@ export const EXECUTIVE_SLIDES: PresentationSlide[] = [
     kicker: 'Executive Briefing · Sovereign Cyber Defense Platform',
     title: 'AegisCore XDR & Unified Multi-OS Firewall Command Center',
     subtitle:
-      'Deterministic defense across 15,000+ OpenBSD, FreeBSD, Linux eBPF/XDP, and NSX-T firewalls with Pre-Flight Dry-Run policy simulation, Open-Source HSM (Nitrokey NetHSM / CrypTech) ML-DSA-65 cryptographic provenance, RBAC/ABAC/PAM governance, and a 13-flow verified compliance matrix.',
+      'Deterministic defense across 15,000+ OpenBSD, FreeBSD, Linux eBPF/XDP, and NSX-T firewalls with Pre-Flight Dry-Run policy simulation, Open-Source HSM (Nitrokey NetHSM / CrypTech) ML-DSA-65 cryptographic provenance, RBAC/ABAC/PAM governance, and a 20-flow verified compliance matrix.',
     highlights: [
       {
         heading: '+15,000 Multi-Tenant Firewalls & Pre-Flight Dry-Run Simulator',
@@ -360,8 +360,40 @@ export const EXECUTIVE_SLIDES: PresentationSlide[] = [
       'Reinforce European digital sovereignty across both French/EU clouds and sovereign hyperscaler enclaves (Oracle OCI EU, Microsoft Bleu, Google S3NS) paired with zero-water ESG telemetry.',
   },
   {
-    id: 'commercial-cta',
+    id: 'threat-sync-hsm-vault-uspto',
     number: '11',
+    kicker: 'Autonomous Threat Intelligence · Hardware Custody & Patent Moat',
+    title: 'CVE / Zero-Day / Dark-Web Sync Agents, HSM Encrypted Vault & USPTO IP Suite',
+    subtitle:
+      'Combines continuous server-side intelligence synchronization, scheduled MISP/STIX/TAXII sharing, FIPS 140-3 L3 encrypted HSM backup verification, 60fps cross-border surge telemetry, and 35 U.S.C. § 111 USPTO patent filing documentation.',
+    highlights: [
+      {
+        heading: '3 Autonomous Sync Agents & Automated MISP / STIX / TAXII Scheduler',
+        detail: 'Server-managed collectors harvest NVD/CISA KEV CVEs, Zero-Day PoCs, and Dark-Web DLS leaks with SHA-256 receipts, dispatching verified indicators on recurring 5m–24h schedules to FS-ISAC, CERT-EU, and central-bank SOCs while auto-adjusting ZTNA trust scores.',
+      },
+      {
+        heading: 'Thales Luna HSM-7 / Nitrokey NetHSM Cluster & Encrypted Backup Vault',
+        detail: 'Automated cryptographic partition TTL key rotation paired with a Web Crypto PBKDF2 + AES-256-GCM Encrypted Backup Vault Viewer, tamper-detection drills, and 3-of-5 Shamir custodian recovery logs.',
+      },
+      {
+        heading: 'USPTO Patent Office Documentation Suite & High-FPS Telemetry Engines',
+        detail: 'Generates server-signed SHA-256 37 CFR § 1.77 utility specifications, 37 CFR § 1.84 vector drawings (FIG. 1–3), and Form PTO/SB/08a IDS / PTO/AIA/14 ADS packages alongside 60fps geodesic surge maps and GPU-composited DPI spike particle matrices.',
+      },
+    ],
+    metrics: [
+      { value: '3 Agents', label: 'CVE · Zero-Day · Dark Web', accent: 'cyan' },
+      { value: 'MISP / TAXII', label: 'Automated Verified Scheduler', accent: 'emerald' },
+      { value: 'AES-256-GCM', label: 'HSM-7 / NetHSM Backup Vault', accent: 'amber' },
+      { value: '37 CFR § 1.77', label: 'Signed USPTO Filing Suite', accent: 'slate' },
+    ],
+    liveModuleTab: 'uspto_ip_office',
+    liveModuleLabel: 'Open USPTO IP & Filing Suite',
+    speakerNotes:
+      'Connects operational differentiation with defensible intellectual property: investors and bank boards see real autonomous threat sync agents, verifiable HSM backup cryptography, and patent-pending USPTO documentation.',
+  },
+  {
+    id: 'commercial-cta',
+    number: '12',
     kicker: 'Next Steps · Commercial Deployment & 90-Day Pilot',
     title: 'Fast-Track 90-Day Sovereign Pilot & Enterprise Licensing',
     subtitle:

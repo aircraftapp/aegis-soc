@@ -108,9 +108,47 @@ export const TelemetrySurfaceMatrix: React.FC<TelemetrySurfaceMatrixProps> = ({
   const [isConfigOpen, setIsConfigOpen] = useState<boolean>(false);
   const [csvNotice, setCsvNotice] = useState<string | null>(null);
 
-  // Interactive Anomaly Pulse Overlay State
+  // Interactive Anomaly Pulse Overlay & High-Performance CSS Packet Spike Particle State
   const [isOverlayActive, setIsOverlayActive] = useState<boolean>(true);
   const [overlayMode, setOverlayMode] = useState<'all' | 'critical_only'>('all');
+  const [isSpikeParticlesEnabled, setIsSpikeParticlesEnabled] = useState<boolean>(true);
+  const [liveSpikeCells, setLiveSpikeCells] = useState<Record<string, { severity: 'critical' | 'warning'; kpps: number }>>({});
+
+  // Trigger a live packet inspection spike burst across high-impact platform cells
+  const handleTriggerInspectionSpike = () => {
+    const burstTargets: Array<{ key: string; severity: 'critical' | 'warning'; kpps: number }> = [
+      { key: 'OpenBSD_critical', severity: 'critical', kpps: 412.8 },
+      { key: 'Linux_high', severity: 'warning', kpps: 286.4 },
+      { key: 'OT_ICS_critical', severity: 'critical', kpps: 194.2 },
+      { key: 'PaloAlto_high', severity: 'warning', kpps: 338.5 },
+    ];
+    const next: Record<string, { severity: 'critical' | 'warning'; kpps: number }> = {};
+    burstTargets.forEach((t) => {
+      next[t.key] = { severity: t.severity, kpps: t.kpps };
+    });
+    setLiveSpikeCells(next);
+    setIsSpikeParticlesEnabled(true);
+    setCsvNotice('Live packet inspection spike active (1.23M pps across 4 DPI layers)');
+    setTimeout(() => setCsvNotice(null), 3500);
+    setTimeout(() => setLiveSpikeCells({}), 7000);
+  };
+
+  // Precomputed GPU-composited CSS particle vectors (zero layout thrash)
+  const CRITICAL_PARTICLE_VECTORS = [
+    { left: '16%', dx: '-10px', dy: '-34px', dur: '1.15s', delay: '0s' },
+    { left: '30%', dx: '-4px', dy: '-38px', dur: '1.35s', delay: '-0.28s' },
+    { left: '46%', dx: '2px', dy: '-42px', dur: '1.05s', delay: '-0.54s' },
+    { left: '62%', dx: '6px', dy: '-36px', dur: '1.28s', delay: '-0.78s' },
+    { left: '76%', dx: '11px', dy: '-32px', dur: '1.18s', delay: '-0.41s' },
+    { left: '86%', dx: '8px', dy: '-28px', dur: '1.42s', delay: '-0.92s' },
+  ];
+
+  const WARNING_PARTICLE_VECTORS = [
+    { left: '22%', dx: '-6px', dy: '-28px', dur: '1.45s', delay: '0s' },
+    { left: '45%', dx: '0px', dy: '-32px', dur: '1.30s', delay: '-0.45s' },
+    { left: '68%', dx: '5px', dy: '-30px', dur: '1.52s', delay: '-0.85s' },
+    { left: '82%', dx: '8px', dy: '-25px', dur: '1.38s', delay: '-0.22s' },
+  ];
 
   // Close side-panel on Escape key
   useEffect(() => {
@@ -769,6 +807,31 @@ export const TelemetrySurfaceMatrix: React.FC<TelemetrySurfaceMatrixProps> = ({
             </span>
           </button>
 
+          {/* High-Performance CSS Spike Particles Toggle & Live Spike Trigger */}
+          <button
+            type="button"
+            onClick={() => setIsSpikeParticlesEnabled((v) => !v)}
+            className={`px-3 py-1.5 rounded-lg border font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+              isSpikeParticlesEnabled
+                ? 'bg-slate-950 text-rose-200 border-rose-700/80'
+                : 'bg-slate-950 hover:bg-slate-800 text-slate-400 border-slate-800'
+            }`}
+            title="Toggle compositor-accelerated CSS particle animations for live packet inspection spikes"
+          >
+            <Zap className={`w-3.5 h-3.5 ${isSpikeParticlesEnabled ? 'text-rose-400' : 'text-slate-500'}`} />
+            <span>CSS Spike Particles: {isSpikeParticlesEnabled ? 'On' : 'Off'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleTriggerInspectionSpike}
+            className="px-3 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-900 text-amber-300 border border-amber-800/80 font-bold transition-all flex items-center gap-1.5 cursor-pointer"
+            title="Simulate a multi-platform packet inspection spike burst to preview GPU-composited CSS particles"
+          >
+            <Flame className="w-3.5 h-3.5 text-amber-400" />
+            <span>Simulate Spike</span>
+          </button>
+
           {/* Download CSV Audit Button */}
           <button
             type="button"
@@ -1155,15 +1218,25 @@ export const TelemetrySurfaceMatrix: React.FC<TelemetrySurfaceMatrixProps> = ({
                     </div>
                   </td>
 
-                  {/* Severity Cells */}
+                  {/* Severity Cells with High-Performance CSS Packet Inspection Spike Particles */}
                   {SEVERITIES.map(sev => {
-                    const cellEvents = matrixData[`${plat.key}_${sev.key}`] || [];
+                    const cellKey = `${plat.key}_${sev.key}`;
+                    const cellEvents = matrixData[cellKey] || [];
                     const count = cellEvents.length;
                     const health = evaluateCellHealth(cellEvents);
                     const isSelected = selectedCell?.platform === plat.key && selectedCell?.severity === sev.key;
                     const pulseClasses = getCellOverlayPulseClasses(health);
+                    const simulatedSpike = liveSpikeCells[cellKey];
+                    const effectiveSpikeTier: 'critical' | 'warning' | 'active' | 'none' =
+                      health.status === 'critical' || simulatedSpike?.severity === 'critical'
+                        ? 'critical'
+                        : health.status === 'warning' || simulatedSpike?.severity === 'warning'
+                          ? 'warning'
+                          : count > 0
+                            ? 'active'
+                            : 'none';
 
-                    const isBreach = health.status === 'critical' || health.status === 'warning';
+                    const isBreach = effectiveSpikeTier === 'critical' || effectiveSpikeTier === 'warning';
 
                     return (
                       <td key={sev.key} className="p-2 text-center">
@@ -1172,29 +1245,89 @@ export const TelemetrySurfaceMatrix: React.FC<TelemetrySurfaceMatrixProps> = ({
                           onClick={() => setSelectedCell({ platform: plat.key, severity: sev.key })}
                           className={`w-full py-2.5 px-3 rounded-lg border text-xs font-mono transition-all flex flex-col items-center justify-center gap-0.5 cursor-pointer relative overflow-hidden group ${
                             isSelected ? 'ring-2 ring-cyan-400 ring-offset-2 ring-offset-slate-950 scale-105 z-20 shadow-xl' : ''
-                          } ${getCellHeatStyle(count, sev.key, health)} ${pulseClasses}`}
+                          } ${getCellHeatStyle(count, sev.key, health)} ${pulseClasses} ${
+                            simulatedSpike?.severity === 'critical' ? 'border-red-500 bg-red-950/75 text-red-100' : ''
+                          } ${
+                            simulatedSpike?.severity === 'warning' ? 'border-amber-500 bg-amber-950/65 text-amber-100' : ''
+                          }`}
                           title={`Click to inspect Event Detail side-panel (${count} events). Status: ${health.status.toUpperCase()} (Max Δ: ${health.maxDelta}σ)`}
                         >
-                          {/* Critical Anomaly Breach Subtle Pulse Corner Beacon */}
-                          {health.status === 'critical' && (
-                            <span className="absolute -top-1 -right-1 flex h-3 w-3 pointer-events-none z-10" title={`Critical threshold exceeded: ${health.maxDelta}&sigma; &ge; ${criticalThreshold}&sigma;`}>
-                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                              <span className="relative inline-flex rounded-full h-3 w-3 bg-red-500 border border-slate-950"></span>
-                            </span>
-                          )}
+                          {/* GPU-Composited CSS Particle Layer for Live Packet Inspection Spikes */}
+                          {isSpikeParticlesEnabled && effectiveSpikeTier !== 'none' && (
+                            <div className="tsm-particle-stage" aria-hidden="true">
+                              {effectiveSpikeTier === 'critical' && (
+                                <>
+                                  <span className="tsm-spike-shockwave-ring" />
+                                  <span
+                                    className="tsm-dpi-sweep-beam tsm-dpi-sweep-critical"
+                                    style={{ ['--tsm-sweep-dur' as string]: '1.45s' }}
+                                  />
+                                  {CRITICAL_PARTICLE_VECTORS.map((vec, idx) => (
+                                    <span
+                                      key={idx}
+                                      className="tsm-spike-particle tsm-spike-particle-critical"
+                                      style={{
+                                        left: vec.left,
+                                        ['--tsm-dx' as string]: vec.dx,
+                                        ['--tsm-dy' as string]: vec.dy,
+                                        ['--tsm-dur' as string]: vec.dur,
+                                        ['--tsm-delay' as string]: vec.delay,
+                                      }}
+                                    />
+                                  ))}
+                                </>
+                              )}
 
-                          {health.status === 'warning' && (
-                            <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5 pointer-events-none z-10" title={`Warning threshold exceeded: ${health.maxDelta}&sigma; &ge; ${warningThreshold}&sigma;`}>
-                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-60"></span>
-                              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-500 border border-slate-950"></span>
-                            </span>
+                              {effectiveSpikeTier === 'warning' && (
+                                <>
+                                  <span
+                                    className="tsm-dpi-sweep-beam tsm-dpi-sweep-warning"
+                                    style={{ ['--tsm-sweep-dur' as string]: '2.1s' }}
+                                  />
+                                  {WARNING_PARTICLE_VECTORS.map((vec, idx) => (
+                                    <span
+                                      key={idx}
+                                      className="tsm-spike-particle tsm-spike-particle-warning"
+                                      style={{
+                                        left: vec.left,
+                                        ['--tsm-dx' as string]: vec.dx,
+                                        ['--tsm-dy' as string]: vec.dy,
+                                        ['--tsm-dur' as string]: vec.dur,
+                                        ['--tsm-delay' as string]: vec.delay,
+                                      }}
+                                    />
+                                  ))}
+                                </>
+                              )}
+
+                              {effectiveSpikeTier === 'active' && (
+                                <>
+                                  <span
+                                    className="tsm-packet-micro-stream"
+                                    style={{
+                                      top: '28%',
+                                      ['--tsm-dur' as string]: '2.4s',
+                                      ['--tsm-delay' as string]: '0s',
+                                    }}
+                                  />
+                                  <span
+                                    className="tsm-packet-micro-stream"
+                                    style={{
+                                      top: '72%',
+                                      ['--tsm-dur' as string]: '2.9s',
+                                      ['--tsm-delay' as string]: '-1.25s',
+                                    }}
+                                  />
+                                </>
+                              )}
+                            </div>
                           )}
 
                           {/* Subtle radar gradient overlay in pulse mode */}
                           {isOverlayActive && isBreach && (
                             <div 
                               className={`absolute inset-0 pointer-events-none opacity-30 ${
-                                health.status === 'critical' 
+                                effectiveSpikeTier === 'critical'
                                   ? 'bg-gradient-to-tr from-red-600/40 via-transparent to-red-500/20' 
                                   : 'bg-gradient-to-tr from-amber-600/40 via-transparent to-amber-500/20'
                               }`} 
@@ -1203,23 +1336,17 @@ export const TelemetrySurfaceMatrix: React.FC<TelemetrySurfaceMatrixProps> = ({
 
                           <div className="flex items-center gap-1 font-bold text-sm tabular-nums relative z-10">
                             <span>{count}</span>
-                            {health.status === 'critical' && (
-                              <span 
-                                className={`w-2 h-2 rounded-full ${getThemeClasses.crit.ping} animate-ping`} 
-                                title={`Critical Anomaly Breach: ${health.maxDelta}σ ≥ ${criticalThreshold}σ`} 
-                              />
-                            )}
-                            {health.status === 'warning' && (
-                              <span 
-                                className="w-2 h-2 rounded-full bg-amber-400" 
-                                title={`Warning Anomaly Breach: ${health.maxDelta}σ ≥ ${warningThreshold}σ`} 
-                              />
-                            )}
                           </div>
                           
-                          {count > 0 && (
-                            <div className="flex items-center gap-1 text-[10px] opacity-85 font-normal relative z-10">
-                              <span>{Math.round((count / (platTotal || 1)) * 100)}%</span>
+                          {(count > 0 || simulatedSpike) && (
+                            <div className="flex items-center gap-1 text-[10px] opacity-90 font-normal relative z-10 tabular-nums">
+                              {simulatedSpike ? (
+                                <span className={simulatedSpike.severity === 'critical' ? 'text-rose-200 font-semibold' : 'text-amber-200 font-semibold'}>
+                                  {simulatedSpike.kpps}k pps
+                                </span>
+                              ) : (
+                                <span>{Math.round((count / (platTotal || 1)) * 100)}%</span>
+                              )}
                               {health.maxDelta > 0 && (
                                 <span className={`font-mono font-semibold px-1 rounded ${
                                   health.status === 'critical' 

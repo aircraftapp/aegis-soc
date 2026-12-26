@@ -14,6 +14,8 @@ import {
 } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { RFC_IEEE_ISO_STANDARDS, STANDARDS_BODY_LABELS } from '../data/standardsComplianceMatrix';
+import { RfcIeeeIsoStandardsMatrixPanel } from './RfcIeeeIsoStandardsMatrixPanel';
 
 type JurisdictionId = 'EU_DORA_TIBER' | 'FR_LOI_GODFRAIN' | 'US_CFAA_NIST' | 'UK_CMA_CBEST';
 
@@ -323,8 +325,48 @@ export const LegalRedPurpleBlueGovernance: React.FC = () => {
       margin: { left: 14, right: 14 },
     });
 
+    const y4 =
+      ((doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 235) + 8;
+    const keyStandards = RFC_IEEE_ISO_STANDARDS.filter((s) =>
+      [
+        'rfc-6811-8481',
+        'rfc-8446',
+        'rfc-3161',
+        'rfc-8032',
+        'ieee-802-1ae',
+        'ieee-1588',
+        'ieee-1686',
+        'iso-27001',
+        'iso-27035',
+        'iso-27037',
+        'iso-19790',
+        'iso-62443',
+      ].includes(s.id)
+    );
+    if (y4 > 250) doc.addPage();
+    const startStdY = y4 > 250 ? 20 : y4;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10.5);
+    doc.setTextColor(15, 23, 42);
+    doc.text('Normative IETF RFC, IEEE & ISO/IEC Legal Controls Mapped to RoE', 14, startStdY);
+    autoTable(doc, {
+      startY: startStdY + 3,
+      head: [['Standard', 'Body', 'Control Scope', 'Legal / Regulatory Basis']],
+      body: keyStandards.map((s) => [
+        s.code,
+        STANDARDS_BODY_LABELS[s.body],
+        s.title,
+        s.legalBasis,
+      ]),
+      theme: 'grid',
+      headStyles: { fillColor: [15, 23, 42], textColor: [248, 250, 252], fontSize: 7.5 },
+      bodyStyles: { fontSize: 7, textColor: [30, 41, 59] },
+      columnStyles: { 0: { fontStyle: 'bold', cellWidth: 30 }, 1: { cellWidth: 20 } },
+      margin: { left: 14, right: 14 },
+    });
+
     doc.save(`aegiscore-legal-roe-charter-${activeLaw.id.toLowerCase()}.pdf`);
-    setExportMessage(`Exported Legal RoE Charter PDF (${activeLaw.shortLabel})`);
+    setExportMessage(`Exported Legal RoE Charter PDF with RFC/IEEE/ISO Matrix (${activeLaw.shortLabel})`);
     window.setTimeout(() => setExportMessage(null), 4000);
   };
 
@@ -519,6 +561,13 @@ export const LegalRedPurpleBlueGovernance: React.FC = () => {
           ))}
         </div>
       </div>
+
+      {/* Normative IETF RFC, IEEE & ISO/IEC Governance Traceability */}
+      <RfcIeeeIsoStandardsMatrixPanel
+        compact
+        title="Normative RFC, IEEE & ISO/IEC Controls Governing Red / Purple / Blue Operations"
+        subtitle="Authoritative legal traceability mapping IETF routing/crypto RFCs, IEEE OT/time/link standards, and ISO/IEC 27001/27035/27037/62443 requirements to authorized adversary emulation and SOC defense."
+      />
     </section>
   );
 };

@@ -87,6 +87,7 @@ export interface TranslationDictionary {
       siem_hub: string;
       telecom_carrier: string;
       legal_vault: string;
+      uspto_ip_office: string;
       chain_of_custody: string;
       six_sigma_qc: string;
       crisis_sectors: string;
@@ -561,6 +562,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         siem_hub: 'SIEM Hub (Splunk · QRadar · OSS)',
         telecom_carrier: 'Telecom Carrier SOC (5G · LI)',
         legal_vault: 'Legal Evidence Vault',
+        uspto_ip_office: 'USPTO IP & Patent Office',
         chain_of_custody: 'Chain of Custody',
         six_sigma_qc: 'Six Sigma QC (Cp/Cpk)',
         crisis_sectors: 'Critical Crisis & SQL PITR',
@@ -611,7 +613,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
       kicker: 'SecNumCloud 3.2 · NIST FIPS 203/204 · NIS2 & DORA Sovereign Control Plane',
       headline: 'Deterministic Cyber Defense for Sovereign & Critical Infrastructure',
       subheadline:
-        'Unify 15,000+ multi-OS firewalls with pre-flight dry-run policy simulation, Open-Source HSM (Nitrokey NetHSM / CrypTech) ML-DSA-65 cryptographic provenance, four-eyes RBAC/ABAC/PAM governance, and a 13-flow verified compliance matrix—inside one European command console.',
+        'Unify 15,000+ multi-OS firewalls with pre-flight dry-run policy simulation, Open-Source HSM (Nitrokey NetHSM / CrypTech) ML-DSA-65 cryptographic provenance, four-eyes RBAC/ABAC/PAM governance, and a 20-flow verified compliance matrix—inside one European command console.',
       primaryCta: 'Launch Live Console',
       secondaryCta: 'Open 10-Slide Board Deck',
       imageCaptionTitle: 'Sovereign Command Plane · Pre-Flight Dry-Run & Hardware Root of Trust',
@@ -1035,6 +1037,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         siem_hub: 'Hub SIEM (Splunk · QRadar · OSS)',
         telecom_carrier: 'SOC Opérateur Télécom (5G · LI)',
         legal_vault: 'Coffre Preuves Légales',
+        uspto_ip_office: 'USPTO Brevets & PI (US)',
         chain_of_custody: 'Chaîne de Conservation',
         six_sigma_qc: 'Six Sigma QC (Cp/Cpk)',
         crisis_sectors: 'Crises Critiques & SQL PITR',
@@ -1509,6 +1512,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         siem_hub: 'SIEM-Hub (Splunk · QRadar · OSS)',
         telecom_carrier: 'Telekom Carrier-SOC (5G · LI)',
         legal_vault: 'Rechtsbeweis-Tresor',
+        uspto_ip_office: 'USPTO Patentamt & IP',
         chain_of_custody: 'Beweismittelkette',
         six_sigma_qc: 'Six Sigma QC (Cp/Cpk)',
         crisis_sectors: 'Krisensektoren & SQL PITR',
@@ -1983,6 +1987,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         siem_hub: 'Hub SIEM (Splunk · QRadar · OSS)',
         telecom_carrier: 'SOC Operador Telecom (5G · LI)',
         legal_vault: 'Bóveda de Pruebas Legales',
+        uspto_ip_office: 'Oficina de Patentes USPTO',
         chain_of_custody: 'Cadena de Custodia',
         six_sigma_qc: 'Six Sigma QC (Cp/Cpk)',
         crisis_sectors: 'Crisis Críticas y SQL PITR',
@@ -2457,6 +2462,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDictionary> = {
         siem_hub: 'SIEM連携ハブ (Splunk・QRadar・OSS)',
         telecom_carrier: '通信キャリアSOC (5G・LI)',
         legal_vault: '法的証拠保管庫',
+        uspto_ip_office: '米国特許商標庁 (USPTO IP)',
         chain_of_custody: '証拠保全チェーン',
         six_sigma_qc: 'Six Sigma QC (Cp/Cpk)',
         crisis_sectors: '重要インフラ危機・SQL PITR',

@@ -1,11 +1,29 @@
-export type FinancialInstitutionScope = 'ALL' | 'CENTRAL_BANK' | 'TIER1_BANK';
+export type FinancialInstitutionScope =
+  | 'ALL'
+  | 'CENTRAL_BANK'
+  | 'TIER1_BANK'
+  | 'INSURANCE'
+  | 'MNC_TREASURY'
+  | 'NON_BANK_FI';
+
+export const INSTITUTION_SCOPE_LABELS: Record<FinancialInstitutionScope, string> = {
+  ALL: 'All Entities',
+  CENTRAL_BANK: 'Central Banks & FMIs',
+  TIER1_BANK: 'Tier-1 & Commercial Banks',
+  INSURANCE: 'Insurance & Reinsurance',
+  MNC_TREASURY: 'Multinational Corps (MNC)',
+  NON_BANK_FI: 'Asset Mgrs, CCPs & FinTechs',
+};
 
 export type PaymentRailId =
   | 'TARGET2_T2S'
   | 'SWIFT_CSP'
   | 'RBI_RTGS_NEFT'
   | 'FEDWIRE_CLS'
-  | 'CORE_TREASURY_CBDC';
+  | 'CORE_TREASURY_CBDC'
+  | 'INSURANCE_SOLVENCY_CLAIMS'
+  | 'MNC_SAP_TREASURY'
+  | 'FIX_CLEARING_CCP';
 
 export const PAYMENT_RAIL_LABELS: Record<PaymentRailId, string> = {
   TARGET2_T2S: 'TARGET2 / T2S (ECB)',
@@ -13,6 +31,9 @@ export const PAYMENT_RAIL_LABELS: Record<PaymentRailId, string> = {
   RBI_RTGS_NEFT: 'RBI RTGS / NEFT / UPI',
   FEDWIRE_CLS: 'Fedwire / CLS FX Settlement',
   CORE_TREASURY_CBDC: 'Core Treasury & Wholesale CBDC',
+  INSURANCE_SOLVENCY_CLAIMS: 'Insurance Solvency II & Claims Enclave',
+  MNC_SAP_TREASURY: 'MNC Global SAP/ERP & Treasury',
+  FIX_CLEARING_CCP: 'FIX Trading, CCP & Custody Margin',
 };
 
 // ---------------------------------------------------------------------------
@@ -559,7 +580,10 @@ export type EvidenceFramework =
   | 'SWIFT_CSP'
   | 'RBI_CSF_CSITE'
   | 'NASSCOM_DPDP'
-  | 'BIS_CPMI_IOSCO';
+  | 'BIS_CPMI_IOSCO'
+  | 'SOLVENCY_II_EIOPA'
+  | 'SEC_REG_SCI_MIFID'
+  | 'MNC_GDPR_PIPL_DPDP';
 
 export const EVIDENCE_FRAMEWORK_LABELS: Record<EvidenceFramework, string> = {
   EU_DORA: 'EU DORA (Reg. 2022/2554)',
@@ -569,6 +593,9 @@ export const EVIDENCE_FRAMEWORK_LABELS: Record<EvidenceFramework, string> = {
   RBI_CSF_CSITE: 'RBI CSF & CERT-In',
   NASSCOM_DPDP: 'NASSCOM DSCI & DPDP Act',
   BIS_CPMI_IOSCO: 'BIS CPMI-IOSCO FMI',
+  SOLVENCY_II_EIOPA: 'Solvency II / EIOPA & NAIC',
+  SEC_REG_SCI_MIFID: 'SEC Reg SCI & MiFID II RTS 25',
+  MNC_GDPR_PIPL_DPDP: 'MNC Global GDPR / PIPL / DPDP',
 };
 
 export type EvidenceCadence = 'Daily' | 'Weekly' | 'Monthly' | 'Quarterly';
@@ -720,6 +747,60 @@ export function createInitialComplianceSchedules(): ComplianceScheduleItem[] {
       artifactScope: 'Signed SBOM digests, OpenBSD/FreeBSD kernel integrity, PQC cipher inventory',
       status: 'ON_TRACK',
     },
+    {
+      id: 'SCH-SOLV-08',
+      controlRef: 'Solvency II Art. 41 & EIOPA ICT GL 14',
+      title: 'Insurance Actuarial Reserve & Policyholder Claims Enclave Integrity Audit',
+      framework: 'SOLVENCY_II_EIOPA',
+      institutionScope: 'INSURANCE',
+      supervisor: 'EIOPA / ACPR / PRA / NAIC',
+      cadence: 'Monthly',
+      owner: 'Camille Deschamps',
+      ownerRole: 'Chief Risk & Actuarial Security Officer',
+      lastRunUtc: new Date(now - 26 * d).toISOString(),
+      nextDueUtc: new Date(now + 4 * d).toISOString(),
+      attested: true,
+      attestedAtUtc: new Date(now - 25 * d).toISOString(),
+      evidenceSealSha256: deterministicSha256Hex('SCH-SOLV-08:2026-12'),
+      artifactScope: 'IFRS 17 actuarial model hash lock, policyholder PHI/PII egress firewall rules, claims RTO proof',
+      status: 'DUE_SOON',
+    },
+    {
+      id: 'SCH-MNC-09',
+      controlRef: 'GDPR Ch. V · SEC Form 8-K · PIPL Art. 38',
+      title: 'MNC Cross-Border Subsidiary ERP/Treasury Data Residency & Sanctions Gate',
+      framework: 'MNC_GDPR_PIPL_DPDP',
+      institutionScope: 'MNC_TREASURY',
+      supervisor: 'EU EDPB / SEC / Indian DPB / CAC',
+      cadence: 'Monthly',
+      owner: 'Marcus Vance',
+      ownerRole: 'Global MNC Deputy CISO & Privacy Lead',
+      lastRunUtc: new Date(now - 11 * d).toISOString(),
+      nextDueUtc: new Date(now + 19 * d).toISOString(),
+      attested: true,
+      attestedAtUtc: new Date(now - 10 * d).toISOString(),
+      evidenceSealSha256: deterministicSha256Hex('SCH-MNC-09:2026-12'),
+      artifactScope: 'SAP S/4HANA Treasury VRF logs, regional egress deny proof, OFAC/EU sanctions ASN filter hash',
+      status: 'ON_TRACK',
+    },
+    {
+      id: 'SCH-CCP-10',
+      controlRef: 'SEC Reg SCI §242.1001 & MiFID II RTS 25',
+      title: 'CCP / Asset Manager FIX Order-Routing 2-Hour RTO & PTP Clock Sync Audit',
+      framework: 'SEC_REG_SCI_MIFID',
+      institutionScope: 'NON_BANK_FI',
+      supervisor: 'SEC / ESMA / FCA',
+      cadence: 'Weekly',
+      owner: 'Kenji Takahashi',
+      ownerRole: 'Head of Trading Infrastructure Security',
+      lastRunUtc: new Date(now - 5 * d).toISOString(),
+      nextDueUtc: new Date(now + 2 * d).toISOString(),
+      attested: true,
+      attestedAtUtc: new Date(now - 4 * d).toISOString(),
+      evidenceSealSha256: deterministicSha256Hex('SCH-CCP-10:2026-12'),
+      artifactScope: 'IEEE 1588v2 PTP microsecond drift logs, FIX/FAST gateway firewall diffs, 2h CCP recovery test',
+      status: 'ON_TRACK',
+    },
   ];
 }
 
@@ -835,6 +916,59 @@ export const INITIAL_ESCALATION_RULES: EscalationRule[] = [
       { tier: 'Tier-1 SOC', channel: 'Sovereign Matrix #treasury-watch', delayMinutes: 0, autoPage: true },
       { tier: 'Payment Rail Ops', channel: 'DLT / Treasury Engineering Slack-Bridge', delayMinutes: 15, autoPage: false },
       { tier: 'Bank CISO', channel: 'Daily CISO Digest / Escalate on P1', delayMinutes: 60, autoPage: false },
+    ],
+  },
+  {
+    id: 'ESC-INS-05',
+    name: 'Insurance Solvency II Claims & Actuarial Data Exfiltration Spike',
+    enabled: true,
+    institutionScope: 'INSURANCE',
+    targetRail: 'INSURANCE_SOLVENCY_CLAIMS',
+    minSeverity: 'HIGH',
+    volumetricThresholdHitsPerHr: 18000,
+    sigmaThreshold: 2.6,
+    overrideQuietHours: true,
+    settlementWindowPriority: false,
+    steps: [
+      { tier: 'Tier-1 SOC', channel: 'Insurance SOC Claims-Guard Pager', delayMinutes: 0, autoPage: true },
+      { tier: 'Payment Rail Ops', channel: 'Actuarial & Policyholder Vault Ops', delayMinutes: 10, autoPage: true },
+      { tier: 'Bank CISO', channel: 'Group Chief Risk Officer & CISO Bridge', delayMinutes: 25, autoPage: true },
+      { tier: 'Central Bank / CERT Desk', channel: 'EIOPA / DORA 4h & GDPR 72h Filing Desk', delayMinutes: 90, autoPage: true },
+    ],
+  },
+  {
+    id: 'ESC-MNC-06',
+    name: 'MNC Cross-Border SAP Treasury & Subsidiary Lateral Movement',
+    enabled: true,
+    institutionScope: 'MNC_TREASURY',
+    targetRail: 'MNC_SAP_TREASURY',
+    minSeverity: 'HIGH',
+    volumetricThresholdHitsPerHr: 22000,
+    sigmaThreshold: 2.7,
+    overrideQuietHours: true,
+    settlementWindowPriority: false,
+    steps: [
+      { tier: 'Tier-1 SOC', channel: 'Global MNC Follow-the-Sun SOC', delayMinutes: 0, autoPage: true },
+      { tier: 'Payment Rail Ops', channel: 'Corporate Treasury & SAP Basis Lead', delayMinutes: 10, autoPage: true },
+      { tier: 'Bank CISO', channel: 'MNC CISO & General Counsel (SEC 8-K)', delayMinutes: 30, autoPage: true },
+    ],
+  },
+  {
+    id: 'ESC-CCP-07',
+    name: 'CCP / Asset Manager FIX Order-Book Flood & Margin Dislocation',
+    enabled: true,
+    institutionScope: 'NON_BANK_FI',
+    targetRail: 'FIX_CLEARING_CCP',
+    minSeverity: 'CRITICAL',
+    volumetricThresholdHitsPerHr: 42000,
+    sigmaThreshold: 2.5,
+    overrideQuietHours: true,
+    settlementWindowPriority: true,
+    steps: [
+      { tier: 'Tier-1 SOC', channel: 'Low-Latency Trading Floor SOC Alert', delayMinutes: 0, autoPage: true },
+      { tier: 'Payment Rail Ops', channel: 'CCP Clearing & Margin Desk Hot-Line', delayMinutes: 3, autoPage: true },
+      { tier: 'Bank CISO', channel: 'Market Infra CISO & Exchange Liaison', delayMinutes: 15, autoPage: true },
+      { tier: 'Central Bank / CERT Desk', channel: 'SEC Reg SCI / ESMA Market Integrity Desk', delayMinutes: 45, autoPage: true },
     ],
   },
 ];

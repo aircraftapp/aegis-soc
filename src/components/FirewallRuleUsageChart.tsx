@@ -907,6 +907,7 @@ export const FirewallRuleUsageChart: React.FC<FirewallRuleUsageChartProps> = ({
   const [usageCardSocAutoAlertArmed, setUsageCardSocAutoAlertArmed] = useState(false);
   const [usageTrendWindow, setUsageTrendWindow] = useState<TrendWindow>('24h');
   const [usageShowThresholdLine, setUsageShowThresholdLine] = useState(true);
+  const [usageSyncedCrosshairSlot, setUsageSyncedCrosshairSlot] = useState<number | null>(null);
 
   const dryRunEvaluableRules = useMemo<DryRunEvaluableRule[]>(
     () =>
@@ -1113,9 +1114,10 @@ export const FirewallRuleUsageChart: React.FC<FirewallRuleUsageChartProps> = ({
             <span>{showDryRunSim ? 'Hide Dry-Run' : 'Pre-Flight Dry-Run'}</span>
           </button>
 
-          {/* Signed JSON Audit Package Export Button (Active Ruleset + 24h Volumetric Logs) */}
+          {/* Signed JSON Audit Package Export Button (Active Ruleset + Volumetric Logs) */}
           <button
             type="button"
+            data-testid="fw-usage-export-signed-audit"
             disabled={isExportingAudit}
             onClick={async () => {
               setIsExportingAudit(true);
@@ -1140,6 +1142,7 @@ export const FirewallRuleUsageChart: React.FC<FirewallRuleUsageChartProps> = ({
                     totalHits24h: inspectedRule ? inspectedRule.hitCount24h : summaryStats.totalHits,
                     dominantRuleCode: inspectedRule?.ruleId ?? filteredEntries[0]?.ruleId ?? 'R-101',
                     sigmaTolerance: 2.0,
+                    windowMode: usageTrendWindow,
                   },
                 });
                 setLastAuditReceipt(receipt);
@@ -1147,15 +1150,15 @@ export const FirewallRuleUsageChart: React.FC<FirewallRuleUsageChartProps> = ({
                 setIsExportingAudit(false);
               }
             }}
-            className="px-2.5 py-1.5 rounded-lg border border-emerald-400/80 bg-emerald-600/25 hover:bg-emerald-600/40 text-emerald-100 font-mono text-xs font-bold inline-flex items-center gap-1.5 shadow-[0_0_12px_rgba(16,185,129,0.22)] transition-all whitespace-nowrap cursor-pointer disabled:opacity-60"
-            title="Download active ruleset and 24-hour volumetric logs as a cryptographically signed (SHA-256 + ECDSA-P256) JSON audit package"
+            className="px-2.5 py-1.5 rounded-lg border border-emerald-400 bg-emerald-600/30 hover:bg-emerald-500/40 text-emerald-50 font-mono text-xs font-bold inline-flex items-center gap-1.5 shadow-[0_0_14px_rgba(16,185,129,0.28)] transition-all whitespace-nowrap cursor-pointer disabled:opacity-60"
+            title="Download active ruleset and volumetric logs as a cryptographically signed (SHA-256 + ECDSA-P256) JSON audit package"
           >
             {lastAuditReceipt && lastAuditReceipt.nodeName === activeFw.name ? (
               <FileCheck2 className="w-3.5 h-3.5 text-emerald-300" />
             ) : (
               <Download className="w-3.5 h-3.5 text-emerald-300" />
             )}
-            <span>{isExportingAudit ? 'Signing Audit…' : 'Export Audit JSON'}</span>
+            <span>{isExportingAudit ? 'Signing Audit…' : 'Export Signed Audit JSON'}</span>
           </button>
         </div>
       </div>
@@ -1337,9 +1340,14 @@ export const FirewallRuleUsageChart: React.FC<FirewallRuleUsageChartProps> = ({
             dominantRuleCode={inspectedRule?.ruleId ?? filteredEntries[0]?.ruleId ?? 'R-101'}
             quarantinedIps={effectiveQuarantinedIps}
             externalWindowMode={usageTrendWindow}
-            onExternalWindowModeChange={setUsageTrendWindow}
+            onExternalWindowModeChange={(win) => {
+              setUsageTrendWindow(win);
+              setUsageSyncedCrosshairSlot(null);
+            }}
             externalShowThresholdLine={usageShowThresholdLine}
             onExternalShowThresholdLineChange={setUsageShowThresholdLine}
+            externalSyncedSlotIndex={usageSyncedCrosshairSlot}
+            onExternalSyncedSlotChange={setUsageSyncedCrosshairSlot}
             externalSocAutoAlertArmed={usageCardSocAutoAlertArmed}
             onExternalSocAutoAlertArmedChange={setUsageCardSocAutoAlertArmed}
             onTriggerSocVolumetricAlert={onTriggerSocVolumetricAlert}
@@ -1931,9 +1939,26 @@ export const FirewallRuleUsageChart: React.FC<FirewallRuleUsageChartProps> = ({
                           {matchedSourceIp}
                         </span>
                         {isIpQuarantined ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-950/90 border border-emerald-500/80 text-emerald-200 text-[10px] font-bold uppercase whitespace-nowrap">
-                            <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-                            <span>Quarantined in Global Deny List</span>
+                          <span className="inline-flex items-center gap-1.5">
+                            <span
+                              data-testid={`fw-usage-inline-quarantined-${entry.ruleId}`}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-950/90 border border-emerald-500/80 text-emerald-200 text-[10px] font-bold uppercase whitespace-nowrap"
+                            >
+                              <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                              <span>Banned · Global Deny List</span>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleReleaseIp(matchedSourceIp, entry.ruleId, entry.nodeId);
+                              }}
+                              title={`Release banned source IP ${matchedSourceIp} from Global Deny List`}
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-900 hover:bg-slate-800 border border-slate-600 hover:border-amber-400/70 text-[9.5px] font-semibold text-slate-300 hover:text-amber-200 transition-colors cursor-pointer"
+                            >
+                              <RotateCcw className="w-2.5 h-2.5" />
+                              <span>Unban</span>
+                            </button>
                           </span>
                         ) : (
                           <button
@@ -1948,12 +1973,12 @@ export const FirewallRuleUsageChart: React.FC<FirewallRuleUsageChartProps> = ({
                                 entry.nodeId
                               );
                             }}
-                            aria-label={`Immediately quarantine source IP ${matchedSourceIp} from policy ${entry.ruleId} into Global Deny List`}
-                            title={`Immediately quarantine matching source IP ${matchedSourceIp} into the Global Deny List`}
+                            aria-label={`Quarantine and immediately ban matching source IP ${matchedSourceIp} from policy ${entry.ruleId}`}
+                            title={`Immediately ban matching traffic from ${matchedSourceIp} and add to Global Deny List`}
                             className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-500 border border-rose-400 text-white text-[10px] font-bold shadow-[0_0_12px_rgba(244,63,94,0.42)] transition-all whitespace-nowrap cursor-pointer"
                           >
                             <ShieldBan className="w-3 h-3 shrink-0" />
-                            <span>Quarantine {matchedSourceIp} → Global Deny List</span>
+                            <span>Quarantine &amp; Ban {matchedSourceIp}</span>
                           </button>
                         )}
                       </div>
@@ -2053,6 +2078,8 @@ export const FirewallRuleUsageChart: React.FC<FirewallRuleUsageChartProps> = ({
                           ruleId={entry.ruleId}
                           windowMode={usageTrendWindow}
                           showThresholdLine={usageShowThresholdLine}
+                          syncedSlotIndex={usageSyncedCrosshairSlot}
+                          onSyncSlotChange={setUsageSyncedCrosshairSlot}
                           isSelected={isSelected}
                           onFocusTrend={() => {
                             setSelectedRuleKey(rowKey);

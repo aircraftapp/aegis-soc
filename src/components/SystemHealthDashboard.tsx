@@ -66,6 +66,7 @@ import { PredictiveDivergenceGaugeD3 } from './PredictiveDivergenceGaugeD3';
 import { ForensicDatabaseHealthPanel } from './ForensicDatabaseHealthPanel';
 import { RegionalRpkiTrustMatrixD3 } from './RegionalRpkiTrustMatrixD3';
 import { ThalesLunaHsmMatrixD3 } from './ThalesLunaHsmMatrixD3';
+import { HsmClusterCommandPanel } from './HsmClusterCommandPanel';
 import { ArtexSecurityFrameworkPanelD3 } from './ArtexSecurityFrameworkPanelD3';
 import { ArtexGapAnalysisOverlayD3 } from './ArtexGapAnalysisOverlayD3';
 import { ArtexOperationalTopologyMapD3 } from './ArtexOperationalTopologyMapD3';
@@ -835,6 +836,9 @@ export const SystemHealthDashboard: React.FC<SystemHealthDashboardProps> = ({
         mitigatedAlertIds={mitigatedRpkiAlertIds}
         onInitiateRouteMapRejection={handleDispatchRouteMapRejection}
       />
+
+      {/* DEDICATED THALES LUNA HSM-7 / NITROKEY NETHSM CLUSTER STATUS, AUTOMATED ROTATION & ENCRYPTED BACKUP PANEL */}
+      <HsmClusterCommandPanel />
 
       {/* OPEN-SOURCE HSM (NETHSM / CRYPTECH) HEALTH & INTEGRITY MATRIX (D3.JS: HA SYNC · PED TAMPER HISTORY · ML-KEM-1024 LATENCY) */}
       <ThalesLunaHsmMatrixD3 telemetryEvents={telemetryEvents} />

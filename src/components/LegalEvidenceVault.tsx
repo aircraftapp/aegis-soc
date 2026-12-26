@@ -31,6 +31,7 @@ import {
   useFirebase,
 } from '../context/FirebaseContext';
 import { LegalEvidenceExportButton } from './LegalEvidenceExportButton';
+import { RfcIeeeIsoStandardsMatrixPanel } from './RfcIeeeIsoStandardsMatrixPanel';
 import { INITIAL_COMPLIANCE_AUDIT_LOG_30D } from '../data/complianceAuditLogData';
 import type { CertifiedAuditCustodyPdfReceipt } from '../utils/exportCertifiedAuditCustodyPdf';
 
@@ -1189,6 +1190,14 @@ export const LegalEvidenceVault: React.FC<LegalEvidenceVaultProps> = ({
           )}
         </section>
       </div>
+
+      {/* Judicial & Forensic RFC, IEEE & ISO/IEC Normative Standards Schedule */}
+      <RfcIeeeIsoStandardsMatrixPanel
+        defaultBody="ISO_IEC"
+        compact
+        title="Forensic Admissibility & Cryptographic Custody Standards (ISO/IEC 27037 · RFC 3161 · RFC 8032 · IEEE 1588)"
+        subtitle="Complete legal cross-walk binding Digital Evidence Preservation (ISO/IEC 27037), Trusted Timestamping (RFC 3161), Ed25519 Signing (RFC 8032), and PTP Clock Synchronization (IEEE 1588) to EU eIDAS Art. 41 and national judicial admissibility."
+      />
     </div>
   );
 };

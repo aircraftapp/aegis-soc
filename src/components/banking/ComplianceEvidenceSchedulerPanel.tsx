@@ -116,7 +116,7 @@ export const ComplianceEvidenceSchedulerPanel: React.FC<
       controlRef: controlRef.trim() || 'GRC-CTRL-01',
       title: title.trim(),
       framework,
-      institutionScope: institutionScope === 'TIER1_BANK' ? 'TIER1_BANK' : 'CENTRAL_BANK',
+      institutionScope: institutionScope === 'ALL' ? 'CENTRAL_BANK' : institutionScope,
       supervisor: supervisor.trim() || 'Supervisory Oversight Desk',
       cadence,
       owner: owner.trim() || 'Compliance Officer',
