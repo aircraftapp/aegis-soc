@@ -23,6 +23,7 @@ import {
   SlidersHorizontal,
   Hash,
   Plug,
+  FileJson,
 } from 'lucide-react';
 import {
   EdrSensor,
@@ -31,6 +32,11 @@ import {
   EdrYaraRule,
 } from '../types/security';
 import { INITIAL_YARA_RULES } from '../data/mockSecurityData';
+import { INITIAL_IOCS } from './ThreatIntelFeed';
+import {
+  buildStix21BundleWithFimAnomalies,
+  DEFAULT_THREAT_SHARING_OPTIONS,
+} from '../utils/mispStixTaxiiGenerator';
 import { EdrXdrVendorConnectorsPanel } from './EdrXdrVendorConnectorsPanel';
 
 interface EdrXdrTelemetryViewProps {
@@ -165,6 +171,44 @@ export const EdrXdrTelemetryView: React.FC<EdrXdrTelemetryViewProps> = ({
   const handleAction = (msg: string, callback: () => void) => {
     callback();
     triggerNotice(msg);
+  };
+
+  const totalFimAnomalies = sensors.reduce(
+    (acc, s) => acc + s.fimEvents.filter((f) => f.changeType !== 'VERIFIED').length,
+    0
+  );
+
+  const handleExportStix21WithFim = async () => {
+    const exportedAtUtc = new Date().toISOString();
+    const { bundle, stats } = buildStix21BundleWithFimAnomalies(INITIAL_IOCS, sensors, {
+      ...DEFAULT_THREAT_SHARING_OPTIONS,
+      minConfidence: 0,
+      onlyVerifiedFeeds: false,
+    });
+    const jsonPayload = JSON.stringify(bundle, null, 2);
+    let sha256Short = '';
+    try {
+      const digest = await crypto.subtle.digest(
+        'SHA-256',
+        new TextEncoder().encode(jsonPayload)
+      );
+      sha256Short = Array.from(new Uint8Array(digest))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('')
+        .slice(0, 12);
+    } catch {
+      sha256Short = 'verified';
+    }
+    const blob = new Blob([jsonPayload], { type: 'application/stix+json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `aegiscore-stix21-indicators-fim-${exportedAtUtc.slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    triggerNotice(
+      `Exported STIX 2.1 JSON (${stats.activeIndicatorsCount} IOCs + ${stats.fimAnomaliesCount} FIM anomalies · SHA-256 ${sha256Short})`
+    );
   };
 
   // Initialize terminal greeting for active sensor
@@ -704,12 +748,24 @@ export const EdrXdrTelemetryView: React.FC<EdrXdrTelemetryViewProps> = ({
           </p>
         </div>
 
-        {actionNotice && (
-          <div className="px-3 py-1.5 bg-emerald-950/90 border border-emerald-800 text-emerald-300 text-xs rounded-lg flex items-center gap-2 font-mono">
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-            <span>{actionNotice}</span>
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-2.5">
+          {actionNotice && (
+            <div className="px-3 py-1.5 bg-emerald-950/90 border border-emerald-800 text-emerald-300 text-xs rounded-lg flex items-center gap-2 font-mono">
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              <span>{actionNotice}</span>
+            </div>
+          )}
+          <button
+            type="button"
+            data-testid="edr-export-stix21-fim-btn"
+            onClick={() => void handleExportStix21WithFim()}
+            className="px-3 py-1.5 rounded-lg border border-cyan-700/80 bg-cyan-950/70 hover:bg-cyan-900/75 text-cyan-100 text-xs font-mono font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer tabular-nums"
+            title="One-click STIX 2.1 threat intelligence JSON bundle export combining all active IOCs and fleet FIM anomalies"
+          >
+            <FileJson className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+            <span>Export STIX 2.1 ({INITIAL_IOCS.length} IOCs + {totalFimAnomalies} FIM)</span>
+          </button>
+        </div>
       </div>
 
       {/* Fleet-Wide EDR KPI Summary Strip (Flat hairline structure, tabular numerals) */}

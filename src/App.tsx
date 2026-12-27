@@ -1968,6 +1968,7 @@ function AppContent() {
             <ThreatIntelFeed
               telemetryEvents={telemetryEvents}
               firewalls={firewalls}
+              edrSensors={edrSensors}
               globalDenyList={globalDenyList}
               onAddToGlobalDenyList={handleAddToGlobalDenyList}
               onRemoveFromGlobalDenyList={handleRemoveFromGlobalDenyList}

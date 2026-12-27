@@ -27,6 +27,12 @@ import {
   SupportPriority,
   SupportTicketStatus,
 } from '../context/FirebaseContext';
+import {
+  MULTI_GIGABIT_ENCRYPTED_TUNNELS,
+  TOTAL_ENCRYPTED_TUNNEL_GBPS,
+  TOTAL_ENCRYPTED_TUNNEL_MPPS,
+  type EncryptedTunnelCorridor,
+} from '../data/encryptedTunnelCorridors';
 
 interface GlobalCtiIntelligenceMapProps {
   telemetryEvents: TelemetryEvent[];
@@ -610,6 +616,10 @@ export const GlobalCtiIntelligenceMap: React.FC<GlobalCtiIntelligenceMapProps> =
   ]);
   const [ticketNotice, setTicketNotice] = useState<string | null>(null);
   const [showTelemetryFx, setShowTelemetryFx] = useState<boolean>(true);
+  const [showEncryptedTunnels, setShowEncryptedTunnels] = useState<boolean>(true);
+  const [selectedTunnelId, setSelectedTunnelId] = useState<string>(
+    MULTI_GIGABIT_ENCRYPTED_TUNNELS[0].id
+  );
 
   // Live telemetry amplification from the SOC stream
   const liveBlockedBoost = useMemo(
@@ -958,6 +968,155 @@ export const GlobalCtiIntelligenceMap: React.FC<GlobalCtiIntelligenceMapProps> =
       });
     }
 
+    // 2B. Multi-Gigabit Encrypted Tunnel Corridors (High-FPS Native SVG Bidirectional Packet Trains)
+    const tunnelLayer = rootG.select<SVGGElement>('.layer-tunnels');
+    tunnelLayer.selectAll('*').remove();
+
+    if (showEncryptedTunnels) {
+      const reducedMotion =
+        typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      const tunnelLineGen = d3
+        .line<[number, number]>()
+        .curve(d3.curveCatmullRom.alpha(0.5));
+      const scaleInv = 1 / Math.sqrt(zoomK);
+
+      MULTI_GIGABIT_ENCRYPTED_TUNNELS.forEach((tunnel, tIdx) => {
+        const interp = d3.geoInterpolate(tunnel.sourceCoords, tunnel.targetCoords);
+        const pts: [number, number][] = [];
+        const steps = 28;
+        for (let i = 0; i <= steps; i++) {
+          const p = projection(interp(i / steps));
+          if (p) pts.push(p);
+        }
+        if (pts.length < 2) return;
+
+        const pathD = tunnelLineGen(pts) || '';
+        const isSelected = selectedTunnelId === tunnel.id;
+        const laneStroke = isSocLight ? '#047857' : tunnel.color;
+        const laneGlow = isSocLight ? '#059669' : tunnel.glowColor;
+        const bandwidthWeight = tunnel.throughputGbps >= 100 ? 2.4 : tunnel.throughputGbps >= 80 ? 2.0 : 1.65;
+
+        // Luminous encrypted fiber sheath under-glow
+        if (!isSocLight) {
+          tunnelLayer
+            .append('path')
+            .attr('d', pathD)
+            .attr('fill', 'none')
+            .attr('stroke', laneGlow)
+            .attr('stroke-width', (isSelected ? bandwidthWeight * 3.1 : bandwidthWeight * 2.2) * scaleInv)
+            .attr('stroke-opacity', isSelected ? 0.34 : 0.17)
+            .attr('filter', 'url(#cti-particle-glow)')
+            .attr('pointer-events', 'none');
+        }
+
+        // Primary clickable multi-gigabit encrypted conduit line
+        tunnelLayer
+          .append('path')
+          .attr('d', pathD)
+          .attr('fill', 'none')
+          .attr('stroke', laneStroke)
+          .attr('stroke-width', (isSelected ? bandwidthWeight * 1.35 : bandwidthWeight) * scaleInv)
+          .attr('stroke-opacity', isSelected ? 0.96 : 0.72)
+          .attr('stroke-linecap', 'round')
+          .style('cursor', 'pointer')
+          .on('click', (event) => {
+            event.stopPropagation();
+            setSelectedTunnelId(tunnel.id);
+          });
+
+        // High-FPS GPU-composited bidirectional SVG packet-train capsules along geodesic path
+        if (showTelemetryFx && !reducedMotion) {
+          const fwdDur = tunnel.durationSec;
+          const capW = (tunnel.throughputGbps >= 80 ? 8.2 : 6.6) * scaleInv;
+          const capH = (tunnel.throughputGbps >= 80 ? 2.5 : 2.1) * scaleInv;
+
+          for (let p = 0; p < tunnel.forwardPackets; p++) {
+            const beginSec = ((fwdDur / tunnel.forwardPackets) * p + tIdx * 0.13).toFixed(2);
+
+            const packetGroup = tunnelLayer
+              .append('g')
+              .attr('pointer-events', 'none');
+
+            packetGroup
+              .append('rect')
+              .attr('x', -capW / 2)
+              .attr('y', -capH / 2)
+              .attr('width', capW)
+              .attr('height', capH)
+              .attr('rx', capH / 2)
+              .attr('fill', isSocLight ? '#047857' : '#ecfeff')
+              .attr('stroke', laneGlow)
+              .attr('stroke-width', 0.9 * scaleInv)
+              .attr('filter', isSocLight ? null : 'url(#cti-particle-glow)');
+
+            packetGroup
+              .append('animateMotion')
+              .attr('dur', `${fwdDur.toFixed(2)}s`)
+              .attr('begin', `${beginSec}s`)
+              .attr('repeatCount', 'indefinite')
+              .attr('rotate', 'auto')
+              .attr('path', pathD);
+          }
+
+          // Reverse full-duplex encrypted return telemetry bursts
+          const revDur = fwdDur * 1.18;
+          const revCapW = capW * 0.72;
+          const revCapH = capH * 0.78;
+          for (let r = 0; r < tunnel.reversePackets; r++) {
+            const beginSec = ((revDur / tunnel.reversePackets) * r + tIdx * 0.21).toFixed(2);
+            const revGroup = tunnelLayer
+              .append('g')
+              .attr('pointer-events', 'none')
+              .attr('opacity', 0.82);
+
+            revGroup
+              .append('rect')
+              .attr('x', -revCapW / 2)
+              .attr('y', -revCapH / 2)
+              .attr('width', revCapW)
+              .attr('height', revCapH)
+              .attr('rx', revCapH / 2)
+              .attr('fill', laneGlow);
+
+            revGroup
+              .append('animateMotion')
+              .attr('dur', `${revDur.toFixed(2)}s`)
+              .attr('begin', `${beginSec}s`)
+              .attr('repeatCount', 'indefinite')
+              .attr('rotate', 'auto')
+              .attr('keyPoints', '1;0')
+              .attr('keyTimes', '0;1')
+              .attr('calcMode', 'linear')
+              .attr('path', pathD);
+          }
+        }
+
+        // Compact geodesic midpoint throughput callout
+        const midPt = pts[Math.floor(pts.length / 2)];
+        if (midPt) {
+          tunnelLayer
+            .append('text')
+            .attr('x', midPt[0])
+            .attr('y', midPt[1] - 6 * scaleInv)
+            .attr('text-anchor', 'middle')
+            .attr('font-size', `${8 * scaleInv}px`)
+            .attr('font-family', 'JetBrains Mono, monospace')
+            .attr('font-weight', '700')
+            .attr('fill', isSelected ? '#ecfeff' : laneGlow)
+            .attr('paint-order', 'stroke')
+            .attr('stroke', isSocLight ? '#ffffff' : '#020617')
+            .attr('stroke-width', 2.4 * scaleInv)
+            .style('cursor', 'pointer')
+            .text(`${tunnel.throughputGbps}G PQC`)
+            .on('click', (event) => {
+              event.stopPropagation();
+              setSelectedTunnelId(tunnel.id);
+            });
+        }
+      });
+    }
+
     // 3. Monitored AegisCore Sovereign Hubs Layer (with tactical defense halo)
     const hubLayer = rootG.select<SVGGElement>('.layer-hubs');
     hubLayer.selectAll('*').remove();
@@ -1186,7 +1345,7 @@ export const GlobalCtiIntelligenceMap: React.FC<GlobalCtiIntelligenceMapProps> =
           .text(tkt.ticketId);
       });
     }
-  }, [clusters, activeCluster, geoPath, projection, showArcs, showTelemetryFx, showTicketsOnMap, ctiTickets, isSocLight, zoomK]);
+  }, [clusters, activeCluster, geoPath, projection, showArcs, showEncryptedTunnels, selectedTunnelId, showTelemetryFx, showTicketsOnMap, ctiTickets, isSocLight, zoomK]);
 
   // High-FPS smooth Canvas particle animations for cross-border traffic surges
   useEffect(() => {
@@ -1933,6 +2092,22 @@ export const GlobalCtiIntelligenceMap: React.FC<GlobalCtiIntelligenceMapProps> =
 
           <button
             type="button"
+            data-testid="toggle-cti-encrypted-tunnels-btn"
+            onClick={() => setShowEncryptedTunnels((prev) => !prev)}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border transition-colors whitespace-nowrap cursor-pointer ${
+              showEncryptedTunnels
+                ? 'bg-emerald-950/80 border-emerald-700 text-emerald-200 font-semibold'
+                : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <Lock className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            <span>
+              Encrypted Tunnels ({TOTAL_ENCRYPTED_TUNNEL_GBPS} Gbps)
+            </span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setShowTicketsOnMap((prev) => !prev)}
             className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border transition-colors whitespace-nowrap cursor-pointer ${
               showTicketsOnMap
@@ -2292,6 +2467,7 @@ export const GlobalCtiIntelligenceMap: React.FC<GlobalCtiIntelligenceMapProps> =
 
               <g className="cti-zoom-layer">
                 <g className="layer-geo" />
+                <g className="layer-tunnels" />
                 <g className="layer-arcs" />
                 <g className="layer-hubs" />
                 <g className="layer-clusters" />
@@ -2341,9 +2517,73 @@ export const GlobalCtiIntelligenceMap: React.FC<GlobalCtiIntelligenceMapProps> =
                 <span className="w-4 h-0.5 inline-block border-t-2 border-dashed border-fuchsia-400" />
                 <span>BGP Prefix Hijack Detour (RPKI ROV)</span>
               </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-4 h-1 rounded-sm inline-block bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.75)]" />
+                <span>Multi-Gbps Encrypted PQC Tunnel Flow</span>
+              </span>
             </div>
             <span>Drag pan · Scroll zoom</span>
           </div>
+
+          {/* Multi-Gigabit Encrypted Tunnel Telemetry Strip */}
+          {showEncryptedTunnels && (() => {
+            const activeTunnel: EncryptedTunnelCorridor =
+              MULTI_GIGABIT_ENCRYPTED_TUNNELS.find((t) => t.id === selectedTunnelId) ??
+              MULTI_GIGABIT_ENCRYPTED_TUNNELS[0];
+            return (
+              <div
+                data-testid="cti-encrypted-tunnel-strip"
+                className="border-t border-slate-800 bg-slate-950/95 px-3.5 py-2.5 space-y-2"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+                  <span className="text-emerald-300 font-semibold flex items-center gap-1.5">
+                    <Lock className="w-3.5 h-3.5 shrink-0" />
+                    <span>Multi-Gigabit Encrypted PQC / QKD Tunnel Flows (High-FPS SVG Particle Streams)</span>
+                  </span>
+                  <span className="text-slate-400 tabular-nums">
+                    {TOTAL_ENCRYPTED_TUNNEL_GBPS} Gbps aggregate · {TOTAL_ENCRYPTED_TUNNEL_MPPS} Mpps · 6 sovereign corridors
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                  {MULTI_GIGABIT_ENCRYPTED_TUNNELS.map((tun) => {
+                    const selected = tun.id === activeTunnel.id;
+                    return (
+                      <button
+                        key={tun.id}
+                        type="button"
+                        onClick={() => setSelectedTunnelId(tun.id)}
+                        className={`text-left px-2.5 py-1.5 rounded-lg border transition-colors cursor-pointer ${
+                          selected
+                            ? 'bg-emerald-950/50 border-emerald-500/60 text-emerald-100'
+                            : 'bg-slate-900/70 border-slate-800 text-slate-300 hover:border-slate-700'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1 font-mono text-[10px]">
+                          <span className="font-bold truncate">{tun.label}</span>
+                          <span className="text-emerald-300 font-bold tabular-nums shrink-0">
+                            {tun.throughputGbps}G
+                          </span>
+                        </div>
+                        <div className="text-[10px] font-mono text-slate-400 tabular-nums mt-0.5 truncate">
+                          {tun.packetRateMpps} Mpps · {tun.rttMs}ms
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] font-mono text-slate-300 border-t border-slate-800/70">
+                  <span className="truncate">
+                    <span className="text-emerald-300 font-semibold">{activeTunnel.sourceName} ↔ {activeTunnel.targetName}</span>
+                    {' · '}
+                    <span className="text-cyan-300">{activeTunnel.cipherSuite}</span>
+                  </span>
+                  <span className="text-slate-400 tabular-nums shrink-0">
+                    HSM: {activeTunnel.hsmSlotBinding} · Rekey {activeTunnel.rekeyIntervalSec}s
+                  </span>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Live BGP Prefix Hijack & RPKI ROV Interception Telemetry Strip */}
           {showBgpHijacks && (

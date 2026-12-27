@@ -47,6 +47,14 @@ import {
   verifyHsmAuditChain,
 } from '../utils/hsmClusterCrypto';
 import { HsmBackupVaultViewer } from './HsmBackupVaultViewer';
+import { LunaHsmRecoveryTestSuitePanel } from './LunaHsmRecoveryTestSuitePanel';
+import {
+  LunaHsmRemoteMtlsRotationPanel,
+  LunaRemoteRotationReceiptDto,
+} from './LunaHsmRemoteMtlsRotationPanel';
+import { LunaHsmHardwarePerfMonitor } from './LunaHsmHardwarePerfMonitor';
+import { HsmSlotAndMtlsConfigWizard } from './HsmSlotAndMtlsConfigWizard';
+import { MultiTenantHsmAndOssSecurityHub } from './MultiTenantHsmAndOssSecurityHub';
 
 interface HsmClusterCommandPanelProps {
   compact?: boolean;
@@ -245,6 +253,72 @@ export const HsmClusterCommandPanel: React.FC<HsmClusterCommandPanelProps> = ({
     setAuditLogs(tampered);
     notify(`Simulated unauthorized epoch alteration on ${tampered[0].auditId} — ${hashAlgorithm} verifier flagged mismatch.`);
   }, [hashAlgorithm, notify, tamperTestActive]);
+
+  const handleRemoteLunaRotationComplete = useCallback(
+    async (receipt: LunaRemoteRotationReceiptDto) => {
+      const nextTtl = rotationCadence === '15s_live' ? 25 : CADENCE_SECONDS[rotationCadence];
+      setNodes((prev) =>
+        prev.map((n) =>
+          n.id === receipt.nodeId
+            ? {
+                ...n,
+                haState: 'SYNCED',
+                rotationStage: 'IDLE',
+                keyEpoch: receipt.newEpoch,
+                mechanism: receipt.mechanism,
+                activeFingerprint: receipt.newFingerprint,
+                activeKeyLabel: `${n.partitionLabel.toLowerCase()}_v${receipt.newEpoch}`,
+                ttlRemainingSec: nextTtl,
+                ttlTotalSec: nextTtl,
+                lastRotatedUtc: receipt.timestampUtc,
+              }
+            : n
+        )
+      );
+      notify(
+        `Remote ${receipt.tlsAuth.authMode === 'MTLS_CLIENT_CERT' ? 'mTLS' : 'TLS 1.3'} rotation committed on ${receipt.partitionLabel} (v${receipt.previousEpoch} → v${receipt.newEpoch}) · Audit ${receipt.auditId}.`
+      );
+      try {
+        const res = await fetch(`/api/hsm/audit-logs?algorithm=${encodeURIComponent(hashAlgorithm)}`);
+        const data = await res.json();
+        if (res.ok && data?.ok && Array.isArray(data.entries)) {
+          setAuditLogs(data.entries);
+          auditLogsRef.current = data.entries;
+          setBackendLedgerSynced(true);
+          if (data.activeVerification) {
+            setAuditChainReport(data.activeVerification as HsmAuditChainVerificationReport);
+          }
+        }
+      } catch {
+        // Local audit ledger remains visible
+      }
+    },
+    [hashAlgorithm, notify, rotationCadence]
+  );
+
+  const [multiTenantRefreshSignal, setMultiTenantRefreshSignal] = useState<number>(0);
+
+  const handleMultiTenantAuditSync = useCallback(
+    async (notice: string) => {
+      setMultiTenantRefreshSignal((v) => v + 1);
+      notify(notice);
+      try {
+        const res = await fetch(`/api/hsm/audit-logs?algorithm=${encodeURIComponent(hashAlgorithm)}`);
+        const data = await res.json();
+        if (res.ok && data?.ok && Array.isArray(data.entries)) {
+          setAuditLogs(data.entries);
+          auditLogsRef.current = data.entries;
+          setBackendLedgerSynced(true);
+          if (data.activeVerification) {
+            setAuditChainReport(data.activeVerification as HsmAuditChainVerificationReport);
+          }
+        }
+      } catch {
+        // Local audit ledger remains visible
+      }
+    },
+    [hashAlgorithm, notify]
+  );
 
   // Multi-stage cryptographic key partition rotation workflow
   const executePartitionRotation = useCallback(
@@ -1454,8 +1528,34 @@ export const HsmClusterCommandPanel: React.FC<HsmClusterCommandPanelProps> = ({
       </div>
     </section>
 
+    {/* Real-Time Thales Luna HSM-7 Hardware Performance Monitor & Key-Partition Latency Chart */}
+    <LunaHsmHardwarePerfMonitor nodes={nodes} compact={compact} />
+
+    {/* Thales Luna HSM-7 Remote Partition Rotation REST API (TLS 1.3 & mTLS Client Cert) */}
+    <LunaHsmRemoteMtlsRotationPanel
+      compact={compact}
+      onRemoteRotationComplete={(receipt) => void handleRemoteLunaRotationComplete(receipt)}
+    />
+
+    {/* Dedicated Guided Configuration Wizard for Multi-Tenant Luna-7 / NetHSM Slot Allocation & mTLS Cert Rotation */}
+    <HsmSlotAndMtlsConfigWizard
+      compact={compact}
+      refreshSignal={multiTenantRefreshSignal}
+      onWizardCommitted={(notice) => void handleMultiTenantAuditSync(notice)}
+    />
+
+    {/* Multi-Tenant Cryptographic Key Partitioning & Open-Source HSM Security Solutions Hub */}
+    <MultiTenantHsmAndOssSecurityHub
+      compact={compact}
+      refreshSignal={multiTenantRefreshSignal}
+      onAuditLedgerUpdated={(notice) => void handleMultiTenantAuditSync(notice)}
+    />
+
     {/* Encrypted HSM Backup Vault Viewer with Cryptographic Partition Verification & Recovery Logs */}
     <HsmBackupVaultViewer incomingBackup={lastBackupReceipt} compact={compact} />
+
+    {/* Thales Luna HSM-7 Automated Encryption Key Recovery Test Suite & Continuous Backup Verifier */}
+    <LunaHsmRecoveryTestSuitePanel latestBackup={lastBackupReceipt} compact={compact} />
     </div>
   );
 };

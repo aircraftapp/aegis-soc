@@ -39,7 +39,8 @@ import {
 } from 'lucide-react';
 import { BlackOpsDefensiveHud } from './BlackOpsDefensiveHud';
 import { ZeroTrustBsdSeverityDropdown } from './ZeroTrustBsdSeverityDropdown';
-import { FirewallNode, TelemetryEvent, ThreatIntelIoc } from '../types/security';
+import { EdrSensor, FirewallNode, TelemetryEvent, ThreatIntelIoc } from '../types/security';
+import { INITIAL_EDR_SENSORS } from '../data/mockSecurityData';
 import { 
   factualWorldLand, 
   factualCountryBorders, 
@@ -95,9 +96,11 @@ import { resolveFrameworkCrosswalk } from '../data/mitreNistEbiosCatalog';
 import { resolveAsnReputationProfile } from '../utils/asnReputation';
 import { MispStixTaxiiExportDrawer } from './MispStixTaxiiExportDrawer';
 import { MispStixExportSchedulerPanel } from './MispStixExportSchedulerPanel';
+import { StixTaxiiLiveTelemetryViewer } from './StixTaxiiLiveTelemetryViewer';
 import { ThreatFeedSyncAgentsPanel } from './ThreatFeedSyncAgentsPanel';
 import {
   buildMispEventPayload,
+  buildStix21BundleWithFimAnomalies,
   DEFAULT_THREAT_SHARING_OPTIONS,
   filterVerifiedIndicators,
   ThreatExportFormat,
@@ -209,6 +212,7 @@ const PROTECTED_SOC_HUBS = [
 interface ThreatIntelFeedProps {
   telemetryEvents: TelemetryEvent[];
   firewalls?: FirewallNode[];
+  edrSensors?: EdrSensor[];
   globalDenyList?: GlobalDenyListEntry[];
   onAddToGlobalDenyList?: (entry: {
     indicator: string;
@@ -637,6 +641,7 @@ export const INITIAL_IOCS: ThreatIntelIoc[] = [
 export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
   telemetryEvents,
   firewalls = [],
+  edrSensors = INITIAL_EDR_SENSORS,
   globalDenyList,
   onAddToGlobalDenyList,
   onRemoveFromGlobalDenyList,
@@ -654,6 +659,15 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
     INITIAL_GLOBAL_DENY_LIST
   );
   const effectiveDenyList = globalDenyList ?? localDenyList;
+  const activeFimAnomalyCount = useMemo(
+    () =>
+      edrSensors.reduce(
+        (acc, sensor) =>
+          acc + (sensor.fimEvents || []).filter((evt) => evt.changeType !== 'VERIFIED').length,
+        0
+      ),
+    [edrSensors]
+  );
 
   const handleFallbackAddDeny = useCallback(
     (entry: {
@@ -771,6 +785,21 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
     exportedAtUtc: string;
     operatorIdentity: string;
     activeAsnScope: string;
+  } | null>(null);
+  const [stixFimExportNotice, setStixFimExportNotice] = useState<string | null>(null);
+  const [showStixFimPreview, setShowStixFimPreview] = useState<boolean>(false);
+  const [copiedStixFimJson, setCopiedStixFimJson] = useState<boolean>(false);
+  const [stixFimExportReceipt, setStixFimExportReceipt] = useState<{
+    bundleId: string;
+    filename: string;
+    exportedAtUtc: string;
+    activeIndicatorsCount: number;
+    fimAnomaliesCount: number;
+    sensorCount: number;
+    totalObjects: number;
+    sha256Short: string;
+    sha256Full: string;
+    jsonPayload: string;
   } | null>(null);
   const [asnReportNotice, setAsnReportNotice] = useState<string | null>(null);
   const [quickJsonExportNotice, setQuickJsonExportNotice] = useState<string | null>(null);
@@ -2383,6 +2412,55 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
     } catch {
       return Math.random().toString(16).slice(2, 18).padEnd(16, '0');
     }
+  };
+
+  const handleOneClickExportStix21WithFim = async () => {
+    const exportedAtUtc = new Date().toISOString();
+    const { bundle, stats } = buildStix21BundleWithFimAnomalies(iocs, edrSensors, {
+      ...DEFAULT_THREAT_SHARING_OPTIONS,
+      minConfidence: 0,
+      onlyVerifiedFeeds: false,
+    });
+    const jsonPayload = JSON.stringify(bundle, null, 2);
+
+    let sha256Full = '';
+    try {
+      const encoded = new TextEncoder().encode(jsonPayload);
+      const digest = await crypto.subtle.digest('SHA-256', encoded);
+      sha256Full = Array.from(new Uint8Array(digest))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+    } catch {
+      sha256Full = (await computeSha256HexShort(jsonPayload)).padEnd(64, '0');
+    }
+
+    const filename = `aegiscore-stix21-indicators-fim-${exportedAtUtc.slice(0, 10)}.json`;
+    const blob = new Blob([jsonPayload], { type: 'application/stix+json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
+    setStixFimExportReceipt({
+      bundleId: bundle.id,
+      filename,
+      exportedAtUtc,
+      activeIndicatorsCount: stats.activeIndicatorsCount,
+      fimAnomaliesCount: stats.fimAnomaliesCount,
+      sensorCount: stats.sensorCount,
+      totalObjects: stats.totalObjects,
+      sha256Short: sha256Full.slice(0, 16),
+      sha256Full,
+      jsonPayload,
+    });
+    setStixFimExportNotice(
+      `Exported STIX 2.1 (${stats.activeIndicatorsCount} IOCs + ${stats.fimAnomaliesCount} FIM)`
+    );
+    setTimeout(() => setStixFimExportNotice(null), 4000);
   };
 
   const handleExportAsnGeofencingAndIocCsv = async () => {
@@ -4182,6 +4260,21 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
             </button>
           </div>
 
+          <button
+            type="button"
+            data-testid="export-stix21-indicators-fim-btn"
+            onClick={() => void handleOneClickExportStix21WithFim()}
+            className="px-3 py-1.5 text-xs font-mono font-semibold text-cyan-100 bg-cyan-950/75 hover:bg-cyan-900/80 border border-cyan-600/80 rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer tabular-nums"
+            title="One-click OASIS STIX 2.1 JSON bundle download containing all active Threat Intelligence indicators and File Integrity Monitoring (FIM) anomalies across monitored hosts"
+          >
+            <Download className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+            <span>
+              {stixFimExportNotice
+                ? stixFimExportNotice
+                : `Export STIX 2.1 (${iocs.length} IOCs + ${activeFimAnomalyCount} FIM)`}
+            </span>
+          </button>
+
           {onOpenOssAudit && (
             <button
               type="button"
@@ -4862,6 +4955,76 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
         </div>
       )}
 
+      {stixFimExportReceipt && (
+        <div
+          role="status"
+          data-testid="stix21-fim-export-receipt"
+          className="bg-slate-900 border border-cyan-800/80 rounded-xl px-4 py-3 space-y-2.5 text-xs font-mono"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-300 tabular-nums">
+              <span className="inline-flex items-center gap-1.5 text-cyan-300 font-semibold">
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                <span>STIX 2.1 Bundle Exported (IOCs + FIM)</span>
+              </span>
+              <span className="text-slate-600" aria-hidden="true">·</span>
+              <span>
+                Active Indicators: <strong className="text-cyan-200">{stixFimExportReceipt.activeIndicatorsCount}</strong>
+              </span>
+              <span className="text-slate-600" aria-hidden="true">·</span>
+              <span>
+                FIM Anomalies: <strong className="text-amber-300">{stixFimExportReceipt.fimAnomaliesCount}</strong> ({stixFimExportReceipt.sensorCount} hosts)
+              </span>
+              <span className="text-slate-600" aria-hidden="true">·</span>
+              <span>
+                Objects: <strong className="text-slate-100">{stixFimExportReceipt.totalObjects}</strong>
+              </span>
+              <span className="text-slate-600" aria-hidden="true">·</span>
+              <span title={stixFimExportReceipt.sha256Full}>
+                SHA-256: <strong className="text-emerald-300">{stixFimExportReceipt.sha256Short}</strong>
+              </span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setShowStixFimPreview((prev) => !prev)}
+                className="px-2.5 py-1 rounded-md border border-slate-700 bg-slate-950 hover:bg-slate-800 text-slate-200 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                {showStixFimPreview ? 'Hide JSON' : 'Preview JSON'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  void navigator.clipboard?.writeText(stixFimExportReceipt.jsonPayload);
+                  setCopiedStixFimJson(true);
+                  setTimeout(() => setCopiedStixFimJson(false), 2000);
+                }}
+                className="px-2.5 py-1 rounded-md border border-cyan-800/80 bg-cyan-950/60 hover:bg-cyan-900/70 text-cyan-200 inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                {copiedStixFimJson ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                <span>{copiedStixFimJson ? 'Copied' : 'Copy JSON'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setStixFimExportReceipt(null);
+                  setShowStixFimPreview(false);
+                }}
+                className="text-slate-400 hover:text-slate-200 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+
+          {showStixFimPreview && (
+            <pre className="max-h-72 overflow-auto rounded-lg border border-slate-800 bg-slate-950 p-3 text-[11px] leading-relaxed text-cyan-100">
+              {stixFimExportReceipt.jsonPayload}
+            </pre>
+          )}
+        </div>
+      )}
+
       {/* Active IOC Watchlist & Global Perimeter Firewall Deny List Sync */}
       <ActiveIocWatchlistWidget
         telemetryEvents={telemetryEvents}
@@ -4903,6 +5066,9 @@ export const ThreatIntelFeed: React.FC<ThreatIntelFeedProps> = ({
 
       {/* Automated MISP 2.4 & STIX 2.1 / TAXII 2.1 Verified Indicator Export Scheduler */}
       <MispStixExportSchedulerPanel />
+
+      {/* Dedicated Live Telemetry Feed Viewer for Verified Indicator Pushes to External STIX/TAXII 2.1 Servers */}
+      <StixTaxiiLiveTelemetryViewer />
 
       {/* Live Upstream CTI Feed Provenance Strip */}
       {liveFeedMeta && (

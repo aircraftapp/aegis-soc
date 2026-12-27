@@ -4767,3 +4767,21 @@ html.soc-light .bg-rose-950\/25 {
 html.soc-light .taxii-sync-card:hover {
   border-color: rgba(2, 132, 199, 0.5) !important;
 }
+
+.taxii-telemetry-row {
+  transition: background-color 140ms ease;
+}
+
+html.soc-light .bg-slate-950\/50,
+html.soc-light .bg-slate-950\/35 {
+  background-color: #f8fafc !important;
+}
+
+html.soc-light .bg-emerald-950\/30 {
+  background-color: #ecfdf5 !important;
+}
+
+html.soc-light .taxii-telemetry-row:hover {
+  background-color: #f1f5f9 !important;
+}
+

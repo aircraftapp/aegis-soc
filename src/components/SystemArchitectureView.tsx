@@ -29,6 +29,7 @@ import { DataLineageGraphPanel } from './DataLineageGraphPanel';
 import { ArtexOperationalTopologyMapD3 } from './ArtexOperationalTopologyMapD3';
 import { SystemArchitectureForceTopologyD3 } from './SystemArchitectureForceTopologyD3';
 import { ArchitectureHldLldBlueprintPanel } from './ArchitectureHldLldBlueprintPanel';
+import { ArchitectureGraphicsAndDocsStudio } from './ArchitectureGraphicsAndDocsStudio';
 import {
   INITIAL_ARCHITECTURE_SNAPSHOTS,
   SystemArchitectureVersionHistoryPanel,
@@ -46,7 +47,7 @@ interface SystemArchitectureViewProps {
   onNavigateToFirewalls?: () => void;
 }
 
-type DiagramScope = 'all' | 'fr_enterprise_authority' | 'network_dc_referentiel' | 'hld_lld' | 'force_topology' | 'ha_clustering' | 'ztna_gateway' | 'ebpf_offload' | 'sovereign_eu_deploy' | 'compute_profiler' | 'graphql_playground' | 'data_lineage' | 'artex_defense_plane' | 'version_history';
+type DiagramScope = 'all' | 'graphics_docs' | 'fr_enterprise_authority' | 'network_dc_referentiel' | 'hld_lld' | 'force_topology' | 'ha_clustering' | 'ztna_gateway' | 'ebpf_offload' | 'sovereign_eu_deploy' | 'compute_profiler' | 'graphql_playground' | 'data_lineage' | 'artex_defense_plane' | 'version_history';
 type FailoverScenario = 'nominal' | 'primary_node_down' | 'control_partition';
 type PacketFlowClass = 'ddos_drop' | 'pqc_tls' | 'wg_oob_psk' | 'edr_lsm_block';
 
@@ -713,7 +714,11 @@ flowchart TB
           <div className="inline-flex flex-wrap p-1 bg-slate-900 border border-slate-800 rounded-lg font-mono text-xs">
             {(
               [
-                { id: 'all', label: isFr ? 'Tous les plans (13)' : 'All Blueprints (13)' },
+                { id: 'all', label: isFr ? 'Tous les plans (14)' : 'All Blueprints (14)' },
+                {
+                  id: 'graphics_docs',
+                  label: isFr ? 'Studio SVG / GIF & Docs' : 'SVG / GIF & Architecture Docs',
+                },
                 {
                   id: 'fr_enterprise_authority',
                   label: isFr ? 'Autorité Architecte SI (FR)' : 'Enterprise Security Authority',
@@ -781,6 +786,11 @@ flowchart TB
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>{exportFeedback}</span>
         </div>
+      )}
+
+      {/* Upgraded Vector SVG, Animated GIF89a Plates & Engineering Architecture Documents */}
+      {(diagramScope === 'all' || diagramScope === 'graphics_docs') && (
+        <ArchitectureGraphicsAndDocsStudio />
       )}
 
       {/* Fleet Architecture Readiness Summary Strip */}

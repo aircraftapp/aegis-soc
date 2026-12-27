@@ -87,6 +87,10 @@ import {
   SubseaCableSegment,
   MajorInfrastructureStation
 } from '../utils/satelliteSubseaInfrastructure';
+import {
+  MULTI_GIGABIT_ENCRYPTED_TUNNELS,
+  TOTAL_ENCRYPTED_TUNNEL_GBPS,
+} from '../data/encryptedTunnelCorridors';
 
 // Threat Point Interface
 export interface GeoThreatPoint {
@@ -358,6 +362,232 @@ export const ACCURATE_CTI_THREAT_LOCATIONS: GeoThreatPoint[] = [
     primaryVector: 'Supply Chain Kernel Backdoor Insertion',
     recentIp: '175.207.29.41',
   }
+];
+
+export interface CrossBorderVectorStream {
+  id: string;
+  streamType: 'DDOS_SURGE' | 'BGP_ROUTE_LEAK';
+  label: string;
+  originCity: string;
+  originCountry: string;
+  originLat: number;
+  originLng: number;
+  targetCity: string;
+  targetCountry: string;
+  targetLat: number;
+  targetLng: number;
+  originAsn: string;
+  targetAsn: string;
+  volumeGbps?: number;
+  packetRateMpps?: number;
+  leakedPrefix?: string;
+  rpkiStatus?: 'INVALID' | 'NOT_FOUND' | 'VALID';
+  vectorSignature: string;
+  mitigationAction: string;
+  severity: 'critical' | 'high';
+  particleCount: number;
+  durationSec: number;
+}
+
+export const CROSS_BORDER_DDOS_BGP_STREAMS: CrossBorderVectorStream[] = [
+  {
+    id: 'stream-ddos-1',
+    streamType: 'DDOS_SURGE',
+    label: 'Trans-Atlantic SYN / QUIC Flood',
+    originCity: 'Ashburn',
+    originCountry: 'US',
+    originLat: 39.0438,
+    originLng: -77.4874,
+    targetCity: 'London',
+    targetCountry: 'GB',
+    targetLat: 51.5074,
+    targetLng: -0.1278,
+    originAsn: 'AS7018',
+    targetAsn: 'AS2856',
+    volumeGbps: 184.6,
+    packetRateMpps: 31.4,
+    vectorSignature: 'QUIC Initial + TCP SYN Reflection',
+    mitigationAction: 'eBPF XDP 84ns Drop Ring Active',
+    severity: 'critical',
+    particleCount: 5,
+    durationSec: 2.2,
+  },
+  {
+    id: 'stream-ddos-2',
+    streamType: 'DDOS_SURGE',
+    label: 'Central EU UDP Amplification Burst',
+    originCity: 'Frankfurt',
+    originCountry: 'DE',
+    originLat: 50.1109,
+    originLng: 8.6821,
+    targetCity: 'Paris',
+    targetCountry: 'FR',
+    targetLat: 48.8566,
+    targetLng: 2.3522,
+    originAsn: 'AS51167',
+    targetAsn: 'AS65100',
+    volumeGbps: 142.8,
+    packetRateMpps: 24.9,
+    vectorSignature: 'CLDAP / Memcached UDP/11211',
+    mitigationAction: 'OpenBSD PF Scrub + Anycast ECMP',
+    severity: 'critical',
+    particleCount: 5,
+    durationSec: 1.9,
+  },
+  {
+    id: 'stream-ddos-3',
+    streamType: 'DDOS_SURGE',
+    label: 'East Asia HTTP/2 Rapid Reset Wave',
+    originCity: 'Seoul',
+    originCountry: 'KR',
+    originLat: 37.5665,
+    originLng: 126.978,
+    targetCity: 'Tokyo',
+    targetCountry: 'JP',
+    targetLat: 35.6762,
+    targetLng: 139.6503,
+    originAsn: 'AS4766',
+    targetAsn: 'AS2516',
+    volumeGbps: 96.4,
+    packetRateMpps: 18.2,
+    vectorSignature: 'CVE-2023-44487 HTTP/2 RST_STREAM',
+    mitigationAction: 'SmartNIC TCAM Rate Limiter',
+    severity: 'high',
+    particleCount: 4,
+    durationSec: 2.4,
+  },
+  {
+    id: 'stream-ddos-4',
+    streamType: 'DDOS_SURGE',
+    label: 'LATAM-to-NA DNS Anycast Flood',
+    originCity: 'São Paulo',
+    originCountry: 'BR',
+    originLat: -23.5505,
+    originLng: -46.6333,
+    targetCity: 'Miami',
+    targetCountry: 'US',
+    targetLat: 25.7617,
+    targetLng: -80.1918,
+    originAsn: 'AS28573',
+    targetAsn: 'AS13335',
+    volumeGbps: 68.2,
+    packetRateMpps: 12.7,
+    vectorSignature: 'DNSSEC ANY Query Amplification',
+    mitigationAction: 'FreeBSD dummynet + RRL Active',
+    severity: 'high',
+    particleCount: 4,
+    durationSec: 2.8,
+  },
+  {
+    id: 'stream-ddos-5',
+    streamType: 'DDOS_SURGE',
+    label: 'APAC-to-US Volumetric GRE Surge',
+    originCity: 'Tokyo',
+    originCountry: 'JP',
+    originLat: 35.6762,
+    originLng: 139.6503,
+    targetCity: 'San Francisco',
+    targetCountry: 'US',
+    targetLat: 37.7749,
+    targetLng: -122.4194,
+    originAsn: 'AS2516',
+    targetAsn: 'AS15169',
+    volumeGbps: 112.5,
+    packetRateMpps: 19.6,
+    vectorSignature: 'Malformed GRE + Fragmentation Flood',
+    mitigationAction: 'XDP_DROP + RFC 7999 RTBH',
+    severity: 'critical',
+    particleCount: 5,
+    durationSec: 2.6,
+  },
+  {
+    id: 'stream-bgp-1',
+    streamType: 'BGP_ROUTE_LEAK',
+    label: 'North Atlantic RPKI-Invalid Prefix Leak',
+    originCity: 'Reykjavik',
+    originCountry: 'IS',
+    originLat: 64.1466,
+    originLng: -21.9426,
+    targetCity: 'London',
+    targetCountry: 'GB',
+    targetLat: 51.5074,
+    targetLng: -0.1278,
+    originAsn: 'AS6677',
+    targetAsn: 'AS2856',
+    leakedPrefix: '198.51.100.0/24',
+    rpkiStatus: 'INVALID',
+    vectorSignature: 'RFC 7908 Type-1 Lateral Peer Route Leak',
+    mitigationAction: 'rpki-client ROA Reject · BFD Drain',
+    severity: 'critical',
+    particleCount: 4,
+    durationSec: 3.1,
+  },
+  {
+    id: 'stream-bgp-2',
+    streamType: 'BGP_ROUTE_LEAK',
+    label: 'Amsterdam-Frankfurt AS-Path Hijack',
+    originCity: 'Amsterdam',
+    originCountry: 'NL',
+    originLat: 52.3676,
+    originLng: 4.9041,
+    targetCity: 'Frankfurt',
+    targetCountry: 'DE',
+    targetLat: 50.1109,
+    targetLng: 8.6821,
+    originAsn: 'AS60781',
+    targetAsn: 'AS3320',
+    leakedPrefix: '203.0.113.0/24',
+    rpkiStatus: 'INVALID',
+    vectorSignature: 'More-Specific /24 Sub-Prefix Hijack',
+    mitigationAction: 'OpenBGPD Max-Prefix + ROA Drop',
+    severity: 'critical',
+    particleCount: 4,
+    durationSec: 2.7,
+  },
+  {
+    id: 'stream-bgp-3',
+    streamType: 'BGP_ROUTE_LEAK',
+    label: 'SEA-to-Oceania Valley-Free Violation',
+    originCity: 'Singapore',
+    originCountry: 'SG',
+    originLat: 1.3521,
+    originLng: 103.8198,
+    targetCity: 'Sydney',
+    targetCountry: 'AU',
+    targetLat: -33.8688,
+    targetLng: 151.2093,
+    originAsn: 'AS4657',
+    targetAsn: 'AS1221',
+    leakedPrefix: '192.0.2.0/24',
+    rpkiStatus: 'INVALID',
+    vectorSignature: 'RFC 9234 OTC Role Mismatch Leak',
+    mitigationAction: 'BGP Only-to-Customer Filter Applied',
+    severity: 'high',
+    particleCount: 3,
+    durationSec: 3.4,
+  },
+  {
+    id: 'stream-bgp-4',
+    streamType: 'BGP_ROUTE_LEAK',
+    label: 'Trans-European Transit Route Leak',
+    originCity: 'Frankfurt',
+    originCountry: 'DE',
+    originLat: 50.1109,
+    originLng: 8.6821,
+    targetCity: 'Ashburn',
+    targetCountry: 'US',
+    targetLat: 39.0438,
+    targetLng: -77.4874,
+    originAsn: 'AS51167',
+    targetAsn: 'AS7018',
+    leakedPrefix: '198.18.42.0/23',
+    rpkiStatus: 'NOT_FOUND',
+    vectorSignature: 'Unauthenticated AS-SET Re-Origination',
+    mitigationAction: 'IRR Prefix-List Strict Dampening',
+    severity: 'high',
+    particleCount: 3,
+    durationSec: 3.6,
+  },
 ];
 
 // Real-Time CVE Exploit Density Overlay Dataset
@@ -1167,6 +1397,12 @@ export const GlobalThreatGeoHeatmap: React.FC<GlobalThreatGeoHeatmapProps> = ({
 
   // Selectable Overlays State (clean core view by default; toggle any layer on demand)
   const [showThreatVectors, setShowThreatVectors] = useState<boolean>(true);
+  const [showDdosStreams, setShowDdosStreams] = useState<boolean>(true);
+  const [showBgpLeakStreams, setShowBgpLeakStreams] = useState<boolean>(true);
+  const [showEncryptedTunnels, setShowEncryptedTunnels] = useState<boolean>(true);
+  const [selectedVectorStream, setSelectedVectorStream] = useState<CrossBorderVectorStream | null>(
+    null
+  );
   const [showCveOverlay, setShowCveOverlay] = useState<boolean>(false);
   const [showDarkWebOverlay, setShowDarkWebOverlay] = useState<boolean>(false);
   const [showRiskDensity, setShowRiskDensity] = useState<boolean>(true);
@@ -1399,9 +1635,9 @@ export const GlobalThreatGeoHeatmap: React.FC<GlobalThreatGeoHeatmapProps> = ({
       return d3.geoDistance([lng, lat], center) < (Math.PI / 2 - 0.05);
     };
 
-    // 4. OVERLAY 1: Great-Circle Geodesic Ballistic Threat Arcs (Source to Target)
+    // 4. OVERLAY 1: Great-Circle Geodesic Ballistic Threat Arcs + Animated Vector Particles
     if (showThreatVectors) {
-      filteredThreats.forEach(threat => {
+      filteredThreats.forEach((threat, tIdx) => {
         const lineGeo: any = {
           type: 'Feature',
           geometry: {
@@ -1414,15 +1650,31 @@ export const GlobalThreatGeoHeatmap: React.FC<GlobalThreatGeoHeatmapProps> = ({
         };
 
         const arcColor = getSeverityColor(threat.severity, threat.riskScore);
+        const generatedPath = (pathGenerator as any)(lineGeo) as string | null;
 
-        g.append('path')
-          .datum(lineGeo)
-          .attr('d', pathGenerator as any)
-          .attr('fill', 'none')
-          .attr('stroke', arcColor)
-          .attr('stroke-width', 2.2)
-          .attr('stroke-opacity', 0.8)
-          .attr('stroke-dasharray', '6 3');
+        if (generatedPath) {
+          g.append('path')
+            .attr('d', generatedPath)
+            .attr('fill', 'none')
+            .attr('stroke', arcColor)
+            .attr('stroke-width', 2)
+            .attr('stroke-opacity', 0.65)
+            .attr('stroke-dasharray', '6 3');
+
+          // Smooth traveling vector particle along geodesic arc
+          const particle = g.append('circle')
+            .attr('r', 2.8)
+            .attr('fill', '#f8fafc')
+            .attr('stroke', arcColor)
+            .attr('stroke-width', 1.4)
+            .attr('pointer-events', 'none');
+          particle
+            .append('animateMotion')
+            .attr('dur', `${2.6 + (tIdx % 4) * 0.45}s`)
+            .attr('begin', `${(tIdx * 0.35).toFixed(2)}s`)
+            .attr('repeatCount', 'indefinite')
+            .attr('path', generatedPath);
+        }
 
         // Target Defense Node Marker
         if (isVisibleOnGlobe(threat.targetCoords.lat, threat.targetCoords.lng)) {
@@ -1435,6 +1687,157 @@ export const GlobalThreatGeoHeatmap: React.FC<GlobalThreatGeoHeatmapProps> = ({
               .attr('fill', '#10b981')
               .attr('stroke', '#064e3b')
               .attr('stroke-width', 1.5);
+          }
+        }
+      });
+    }
+
+    // 4B. OVERLAY 1B: Real-Time Cross-Border DDoS Surge & BGP Route Leak Vector Particle Streams
+    if (showDdosStreams || showBgpLeakStreams) {
+      const activeStreams = CROSS_BORDER_DDOS_BGP_STREAMS.filter(
+        (s) =>
+          (s.streamType === 'DDOS_SURGE' && showDdosStreams) ||
+          (s.streamType === 'BGP_ROUTE_LEAK' && showBgpLeakStreams)
+      );
+
+      activeStreams.forEach((stream) => {
+        const lineGeo: any = {
+          type: 'Feature',
+          geometry: {
+            type: 'LineString',
+            coordinates: [
+              [stream.originLng, stream.originLat],
+              [stream.targetLng, stream.targetLat],
+            ],
+          },
+        };
+        const generatedPath = (pathGenerator as any)(lineGeo) as string | null;
+        if (!generatedPath) return;
+
+        const isDdos = stream.streamType === 'DDOS_SURGE';
+        const strokeColor = isDdos ? '#f43f5e' : '#f59e0b';
+        const glowColor = isDdos ? '#fb7185' : '#fbbf24';
+        const isSelected = selectedVectorStream?.id === stream.id;
+
+        g.append('path')
+          .attr('d', generatedPath)
+          .attr('fill', 'none')
+          .attr('stroke', strokeColor)
+          .attr('stroke-width', isSelected ? 3.2 : isDdos ? 2.4 : 2.1)
+          .attr('stroke-opacity', isSelected ? 0.95 : 0.72)
+          .attr('stroke-dasharray', isDdos ? 'none' : '5 4')
+          .attr('cursor', 'pointer')
+          .on('click', () => setSelectedVectorStream(stream));
+
+        for (let p = 0; p < stream.particleCount; p++) {
+          const beginOffset = ((stream.durationSec / stream.particleCount) * p).toFixed(2);
+          const halo = g.append('circle')
+            .attr('r', isDdos ? 5.2 : 4.6)
+            .attr('fill', glowColor)
+            .attr('opacity', 0.28)
+            .attr('pointer-events', 'none');
+          halo
+            .append('animateMotion')
+            .attr('dur', `${stream.durationSec}s`)
+            .attr('begin', `${beginOffset}s`)
+            .attr('repeatCount', 'indefinite')
+            .attr('path', generatedPath);
+
+          const core = g.append('circle')
+            .attr('r', isDdos ? 2.6 : 2.3)
+            .attr('fill', isDdos ? '#fff1f2' : '#fef3c7')
+            .attr('stroke', strokeColor)
+            .attr('stroke-width', 1)
+            .attr('pointer-events', 'none');
+          core
+            .append('animateMotion')
+            .attr('dur', `${stream.durationSec}s`)
+            .attr('begin', `${beginOffset}s`)
+            .attr('repeatCount', 'indefinite')
+            .attr('path', generatedPath);
+        }
+      });
+    }
+
+    // 4C. OVERLAY 1C: Multi-Gigabit Encrypted Tunnel High-FPS SVG Particle Flows (3D Globe)
+    if (showEncryptedTunnels) {
+      const reducedMotion =
+        typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+      MULTI_GIGABIT_ENCRYPTED_TUNNELS.forEach((tunnel, tIdx) => {
+        const lineGeo: any = {
+          type: 'Feature',
+          geometry: {
+            type: 'LineString',
+            coordinates: [tunnel.sourceCoords, tunnel.targetCoords],
+          },
+        };
+        const generatedPath = (pathGenerator as any)(lineGeo) as string | null;
+        if (!generatedPath) return;
+
+        g.append('path')
+          .attr('d', generatedPath)
+          .attr('fill', 'none')
+          .attr('stroke', tunnel.glowColor)
+          .attr('stroke-width', tunnel.throughputGbps >= 80 ? 5.2 : 3.8)
+          .attr('stroke-opacity', 0.16)
+          .attr('pointer-events', 'none');
+
+        g.append('path')
+          .attr('d', generatedPath)
+          .attr('fill', 'none')
+          .attr('stroke', tunnel.color)
+          .attr('stroke-width', tunnel.throughputGbps >= 80 ? 2.1 : 1.6)
+          .attr('stroke-opacity', 0.78)
+          .attr('stroke-linecap', 'round')
+          .attr('pointer-events', 'none');
+
+        if (!reducedMotion) {
+          for (let p = 0; p < tunnel.forwardPackets; p++) {
+            const beginSec = ((tunnel.durationSec / tunnel.forwardPackets) * p + tIdx * 0.12).toFixed(2);
+            const pkt = g.append('g').attr('pointer-events', 'none');
+            pkt
+              .append('rect')
+              .attr('x', -3.6)
+              .attr('y', -1.2)
+              .attr('width', 7.2)
+              .attr('height', 2.4)
+              .attr('rx', 1.2)
+              .attr('fill', '#ecfeff')
+              .attr('stroke', tunnel.glowColor)
+              .attr('stroke-width', 0.8);
+            pkt
+              .append('animateMotion')
+              .attr('dur', `${tunnel.durationSec}s`)
+              .attr('begin', `${beginSec}s`)
+              .attr('repeatCount', 'indefinite')
+              .attr('rotate', 'auto')
+              .attr('path', generatedPath);
+          }
+
+          const revDur = tunnel.durationSec * 1.18;
+          for (let r = 0; r < tunnel.reversePackets; r++) {
+            const beginSec = ((revDur / tunnel.reversePackets) * r + tIdx * 0.18).toFixed(2);
+            const revPkt = g.append('g').attr('pointer-events', 'none').attr('opacity', 0.78);
+            revPkt
+              .append('rect')
+              .attr('x', -2.5)
+              .attr('y', -0.95)
+              .attr('width', 5)
+              .attr('height', 1.9)
+              .attr('rx', 0.95)
+              .attr('fill', tunnel.glowColor);
+            revPkt
+              .append('animateMotion')
+              .attr('dur', `${revDur.toFixed(2)}s`)
+              .attr('begin', `${beginSec}s`)
+              .attr('repeatCount', 'indefinite')
+              .attr('rotate', 'auto')
+              .attr('keyPoints', '1;0')
+              .attr('keyTimes', '0;1')
+              .attr('calcMode', 'linear')
+              .attr('path', generatedPath);
           }
         }
       });
@@ -2326,7 +2729,7 @@ export const GlobalThreatGeoHeatmap: React.FC<GlobalThreatGeoHeatmapProps> = ({
     return () => {
       currentSvg.removeEventListener('wheel', handleWheel);
     };
-  }, [viewMode, d3Rotation, d3Scale, filteredThreats, selectedThreat, selectedCve, selectedDarkWeb, selectedRiskZone, showThreatVectors, showCveOverlay, showDarkWebOverlay, showRiskDensity, showCityPopovers, displayMetric, showCountryBorders, showSubseaCables, showEdgeNodes, selectedCable, selectedEdgeNode, showJammingZones, selectedJammingZone, showSeismicCableSegments, showStationsOverlay, selectedCableSegment, selectedSeismicFault, selectedStation, showSatelliteLayer, selectedSatellite, showSocTicketsOverlay, allGeoTickets, selectedGeoTicket]);
+  }, [viewMode, d3Rotation, d3Scale, filteredThreats, selectedThreat, selectedCve, selectedDarkWeb, selectedRiskZone, showThreatVectors, showDdosStreams, showBgpLeakStreams, showEncryptedTunnels, selectedVectorStream, showCveOverlay, showDarkWebOverlay, showRiskDensity, showCityPopovers, displayMetric, showCountryBorders, showSubseaCables, showEdgeNodes, selectedCable, selectedEdgeNode, showJammingZones, selectedJammingZone, showSeismicCableSegments, showStationsOverlay, selectedCableSegment, selectedSeismicFault, selectedStation, showSatelliteLayer, selectedSatellite, showSocTicketsOverlay, allGeoTickets, selectedGeoTicket]);
 
   // Auto-Rotate Animation for D3 Globe (pauses cleanly while hovering so inspection/clicks never flicker)
   useEffect(() => {
@@ -3080,9 +3483,9 @@ export const GlobalThreatGeoHeatmap: React.FC<GlobalThreatGeoHeatmapProps> = ({
         .attr('pointer-events', 'none');
     }
 
-    // Ballistic Cyber Trajectory Arcs
+    // Ballistic Cyber Trajectory Arcs + Smooth Traveling Particles
     if (showThreatVectors) {
-      filteredThreats.forEach(threat => {
+      filteredThreats.forEach((threat, tIdx) => {
         const src = projection([threat.lng, threat.lat]);
         const dst = projection([threat.targetCoords.lng, threat.targetCoords.lat]);
         if (!src || !dst) return;
@@ -3102,9 +3505,21 @@ export const GlobalThreatGeoHeatmap: React.FC<GlobalThreatGeoHeatmapProps> = ({
           .attr('d', pathData)
           .attr('fill', 'none')
           .attr('stroke', color)
-          .attr('stroke-width', 1.8)
-          .attr('stroke-opacity', 0.7)
+          .attr('stroke-width', 1.7)
+          .attr('stroke-opacity', 0.6)
           .attr('stroke-dasharray', '6 3');
+
+        const p = g.append('circle')
+          .attr('r', 2.4)
+          .attr('fill', '#f8fafc')
+          .attr('stroke', color)
+          .attr('stroke-width', 1.2)
+          .attr('pointer-events', 'none');
+        p.append('animateMotion')
+          .attr('dur', `${2.8 + (tIdx % 4) * 0.4}s`)
+          .attr('begin', `${(tIdx * 0.3).toFixed(2)}s`)
+          .attr('repeatCount', 'indefinite')
+          .attr('path', pathData);
 
         // Target Node
         g.append('circle')
@@ -3114,6 +3529,190 @@ export const GlobalThreatGeoHeatmap: React.FC<GlobalThreatGeoHeatmapProps> = ({
           .attr('fill', '#10b981')
           .attr('stroke', '#064e3b')
           .attr('stroke-width', 1.5);
+      });
+    }
+
+    // Real-Time Cross-Border DDoS Surge & BGP Route Leak Vector Particle Streams on 2D Map
+    if (showDdosStreams || showBgpLeakStreams) {
+      const activeStreams = CROSS_BORDER_DDOS_BGP_STREAMS.filter(
+        (s) =>
+          (s.streamType === 'DDOS_SURGE' && showDdosStreams) ||
+          (s.streamType === 'BGP_ROUTE_LEAK' && showBgpLeakStreams)
+      );
+
+      activeStreams.forEach((stream) => {
+        const src = projection([stream.originLng, stream.originLat]);
+        const dst = projection([stream.targetLng, stream.targetLat]);
+        if (!src || !dst) return;
+
+        const [x1, y1] = src;
+        const [x2, y2] = dst;
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        const isDdos = stream.streamType === 'DDOS_SURGE';
+        const curveLift = isDdos ? Math.min(72, dist * 0.28) : -Math.min(58, dist * 0.24);
+        const midX = (x1 + x2) / 2;
+        const midY = (y1 + y2) / 2 - curveLift;
+        const pathData = `M ${x1} ${y1} Q ${midX} ${midY} ${x2} ${y2}`;
+
+        const strokeColor = isDdos ? '#f43f5e' : '#f59e0b';
+        const glowColor = isDdos ? '#fb7185' : '#fbbf24';
+        const isSelected = selectedVectorStream?.id === stream.id;
+
+        g.append('path')
+          .attr('d', pathData)
+          .attr('fill', 'none')
+          .attr('stroke', strokeColor)
+          .attr('stroke-width', isSelected ? 3 : isDdos ? 2.1 : 1.9)
+          .attr('stroke-opacity', isSelected ? 0.95 : 0.72)
+          .attr('stroke-dasharray', isDdos ? 'none' : '5 3')
+          .attr('cursor', 'pointer')
+          .on('click', () => setSelectedVectorStream(stream));
+
+        for (let p = 0; p < stream.particleCount; p++) {
+          const beginOffset = ((stream.durationSec / stream.particleCount) * p).toFixed(2);
+          const halo = g.append('circle')
+            .attr('r', isDdos ? 5 : 4.2)
+            .attr('fill', glowColor)
+            .attr('opacity', 0.3)
+            .attr('pointer-events', 'none');
+          halo
+            .append('animateMotion')
+            .attr('dur', `${stream.durationSec}s`)
+            .attr('begin', `${beginOffset}s`)
+            .attr('repeatCount', 'indefinite')
+            .attr('path', pathData);
+
+          const core = g.append('circle')
+            .attr('r', isDdos ? 2.5 : 2.1)
+            .attr('fill', isDdos ? '#fff1f2' : '#fef3c7')
+            .attr('stroke', strokeColor)
+            .attr('stroke-width', 1)
+            .attr('pointer-events', 'none');
+          core
+            .append('animateMotion')
+            .attr('dur', `${stream.durationSec}s`)
+            .attr('begin', `${beginOffset}s`)
+            .attr('repeatCount', 'indefinite')
+            .attr('path', pathData);
+        }
+
+        // Inline telemetry label at arc apex
+        const apexX = 0.25 * x1 + 0.5 * midX + 0.25 * x2;
+        const apexY = 0.25 * y1 + 0.5 * midY + 0.25 * y2;
+        const badgeText = isDdos
+          ? `${stream.volumeGbps?.toFixed(0)} Gbps`
+          : `LEAK ${stream.leakedPrefix}`;
+        g.append('text')
+          .attr('x', apexX)
+          .attr('y', apexY - 6)
+          .attr('text-anchor', 'middle')
+          .attr('fill', isDdos ? '#fda4af' : '#fde68a')
+          .attr('font-size', '8.5px')
+          .attr('font-weight', '700')
+          .attr('font-family', 'ui-monospace, monospace')
+          .attr('cursor', 'pointer')
+          .text(badgeText)
+          .on('click', () => setSelectedVectorStream(stream));
+      });
+    }
+
+    // Multi-Gigabit Encrypted Tunnel High-FPS SVG Particle Flows (2D Map)
+    if (showEncryptedTunnels) {
+      const reducedMotion =
+        typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+      MULTI_GIGABIT_ENCRYPTED_TUNNELS.forEach((tunnel, tIdx) => {
+        const src = projection(tunnel.sourceCoords);
+        const tgt = projection(tunnel.targetCoords);
+        if (!src || !tgt) return;
+
+        const [x1, y1] = src;
+        const [x2, y2] = tgt;
+        const dist = Math.hypot(x2 - x1, y2 - y1);
+        const midX = (x1 + x2) / 2;
+        const midY = (y1 + y2) / 2 - Math.min(70, Math.max(16, dist * 0.16));
+        const pathData = `M ${x1} ${y1} Q ${midX} ${midY} ${x2} ${y2}`;
+
+        g.append('path')
+          .attr('d', pathData)
+          .attr('fill', 'none')
+          .attr('stroke', tunnel.glowColor)
+          .attr('stroke-width', tunnel.throughputGbps >= 80 ? 4.8 : 3.4)
+          .attr('stroke-opacity', 0.18)
+          .attr('pointer-events', 'none');
+
+        g.append('path')
+          .attr('d', pathData)
+          .attr('fill', 'none')
+          .attr('stroke', tunnel.color)
+          .attr('stroke-width', tunnel.throughputGbps >= 80 ? 2 : 1.5)
+          .attr('stroke-opacity', 0.8)
+          .attr('stroke-linecap', 'round')
+          .attr('pointer-events', 'none');
+
+        if (!reducedMotion) {
+          for (let p = 0; p < tunnel.forwardPackets; p++) {
+            const beginSec = ((tunnel.durationSec / tunnel.forwardPackets) * p + tIdx * 0.12).toFixed(2);
+            const pkt = g.append('g').attr('pointer-events', 'none');
+            pkt
+              .append('rect')
+              .attr('x', -3.6)
+              .attr('y', -1.2)
+              .attr('width', 7.2)
+              .attr('height', 2.4)
+              .attr('rx', 1.2)
+              .attr('fill', '#ecfeff')
+              .attr('stroke', tunnel.glowColor)
+              .attr('stroke-width', 0.8);
+            pkt
+              .append('animateMotion')
+              .attr('dur', `${tunnel.durationSec}s`)
+              .attr('begin', `${beginSec}s`)
+              .attr('repeatCount', 'indefinite')
+              .attr('rotate', 'auto')
+              .attr('path', pathData);
+          }
+
+          const revDur = tunnel.durationSec * 1.18;
+          for (let r = 0; r < tunnel.reversePackets; r++) {
+            const beginSec = ((revDur / tunnel.reversePackets) * r + tIdx * 0.18).toFixed(2);
+            const revPkt = g.append('g').attr('pointer-events', 'none').attr('opacity', 0.78);
+            revPkt
+              .append('rect')
+              .attr('x', -2.5)
+              .attr('y', -0.95)
+              .attr('width', 5)
+              .attr('height', 1.9)
+              .attr('rx', 0.95)
+              .attr('fill', tunnel.glowColor);
+            revPkt
+              .append('animateMotion')
+              .attr('dur', `${revDur.toFixed(2)}s`)
+              .attr('begin', `${beginSec}s`)
+              .attr('repeatCount', 'indefinite')
+              .attr('rotate', 'auto')
+              .attr('keyPoints', '1;0')
+              .attr('keyTimes', '0;1')
+              .attr('calcMode', 'linear')
+              .attr('path', pathData);
+          }
+        }
+
+        const apexX = 0.25 * x1 + 0.5 * midX + 0.25 * x2;
+        const apexY = 0.25 * y1 + 0.5 * midY + 0.25 * y2;
+        g.append('text')
+          .attr('x', apexX)
+          .attr('y', apexY - 5)
+          .attr('text-anchor', 'middle')
+          .attr('fill', '#6ee7b7')
+          .attr('font-size', '8px')
+          .attr('font-weight', '700')
+          .attr('font-family', 'ui-monospace, monospace')
+          .attr('pointer-events', 'none')
+          .text(`${tunnel.throughputGbps}G PQC`);
       });
     }
 
@@ -3885,7 +4484,7 @@ export const GlobalThreatGeoHeatmap: React.FC<GlobalThreatGeoHeatmapProps> = ({
           .text(tag);
       });
     }
-  }, [viewMode, filteredThreats, selectedThreat, selectedCve, selectedDarkWeb, selectedRiskZone, showThreatVectors, showCveOverlay, showDarkWebOverlay, showRiskDensity, showCityPopovers, displayMetric, projectionType2D, showCountryBorders, showSubseaCables, showEdgeNodes, selectedCable, selectedEdgeNode, showJammingZones, selectedJammingZone, showSeismicCableSegments, showStationsOverlay, selectedCableSegment, selectedSeismicFault, selectedStation, showSatelliteLayer, selectedSatellite, showSocTicketsOverlay, allGeoTickets, selectedGeoTicket]);
+  }, [viewMode, filteredThreats, selectedThreat, selectedCve, selectedDarkWeb, selectedRiskZone, showThreatVectors, showDdosStreams, showBgpLeakStreams, showEncryptedTunnels, selectedVectorStream, showCveOverlay, showDarkWebOverlay, showRiskDensity, showCityPopovers, projectionType2D, showCountryBorders, showSubseaCables, showEdgeNodes, selectedCable, selectedEdgeNode, showJammingZones, selectedJammingZone, showSeismicCableSegments, showStationsOverlay, selectedCableSegment, selectedSeismicFault, selectedStation, showSatelliteLayer, selectedSatellite, showSocTicketsOverlay, allGeoTickets, selectedGeoTicket]);
 
   return (
     <div className={`bg-slate-900 border border-slate-800 rounded-xl overflow-hidden flex flex-col ${
@@ -4144,7 +4743,7 @@ export const GlobalThreatGeoHeatmap: React.FC<GlobalThreatGeoHeatmapProps> = ({
           <button
             type="button"
             onClick={() => setShowThreatVectors(!showThreatVectors)}
-            className={`px-2.5 py-1 rounded-md border flex items-center gap-1.5 transition-all ${
+            className={`px-2.5 py-1 rounded-md border flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer ${
               showThreatVectors
                 ? 'bg-cyan-950/80 border-cyan-700 text-cyan-300 font-bold shadow-sm'
                 : 'bg-slate-900 border-slate-800 text-slate-500 hover:text-slate-300'
@@ -4152,6 +4751,55 @@ export const GlobalThreatGeoHeatmap: React.FC<GlobalThreatGeoHeatmapProps> = ({
           >
             <Activity className="w-3.5 h-3.5 text-cyan-400" />
             <span>APT Ingress Trajectories ({filteredThreats.length})</span>
+          </button>
+
+          {/* Overlay 1B Toggle: Cross-Border DDoS Particle Streams */}
+          <button
+            type="button"
+            data-testid="toggle-geo-ddos-streams-btn"
+            onClick={() => setShowDdosStreams((v) => !v)}
+            className={`px-2.5 py-1 rounded-md border flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+              showDdosStreams
+                ? 'bg-rose-950/80 border-rose-700 text-rose-200 font-bold shadow-sm'
+                : 'bg-slate-900 border-slate-800 text-slate-500 hover:text-slate-300'
+            }`}
+          >
+            <Zap className="w-3.5 h-3.5 text-rose-400" />
+            <span>
+              DDoS Vector Streams ({CROSS_BORDER_DDOS_BGP_STREAMS.filter((s) => s.streamType === 'DDOS_SURGE').length})
+            </span>
+          </button>
+
+          {/* Overlay 1C Toggle: BGP Route Leak Particle Streams */}
+          <button
+            type="button"
+            data-testid="toggle-geo-bgp-leak-streams-btn"
+            onClick={() => setShowBgpLeakStreams((v) => !v)}
+            className={`px-2.5 py-1 rounded-md border flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+              showBgpLeakStreams
+                ? 'bg-amber-950/80 border-amber-700 text-amber-200 font-bold shadow-sm'
+                : 'bg-slate-900 border-slate-800 text-slate-500 hover:text-slate-300'
+            }`}
+          >
+            <Radio className="w-3.5 h-3.5 text-amber-400" />
+            <span>
+              BGP Route Leaks ({CROSS_BORDER_DDOS_BGP_STREAMS.filter((s) => s.streamType === 'BGP_ROUTE_LEAK').length})
+            </span>
+          </button>
+
+          {/* Overlay 1D Toggle: Multi-Gigabit Encrypted Tunnel SVG Particle Flows */}
+          <button
+            type="button"
+            data-testid="toggle-geo-encrypted-tunnels-btn"
+            onClick={() => setShowEncryptedTunnels((v) => !v)}
+            className={`px-2.5 py-1 rounded-md border flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+              showEncryptedTunnels
+                ? 'bg-emerald-950/80 border-emerald-700 text-emerald-200 font-bold shadow-sm'
+                : 'bg-slate-900 border-slate-800 text-slate-500 hover:text-slate-300'
+            }`}
+          >
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+            <span>Encrypted Tunnels ({TOTAL_ENCRYPTED_TUNNEL_GBPS}G)</span>
           </button>
 
           {/* Overlay 2 Toggle: Real-Time CVE Exploit Density */}
@@ -4767,6 +5415,103 @@ export const GlobalThreatGeoHeatmap: React.FC<GlobalThreatGeoHeatmapProps> = ({
                 preserveAspectRatio="xMidYMid meet"
                 className="block w-full h-auto aspect-[940/500] max-h-[560px] select-none"
               />
+            </div>
+          )}
+
+          {/* Active Cross-Border DDoS & BGP Route Leak Vector Stream Telemetry Strip */}
+          {(showDdosStreams || showBgpLeakStreams) && (
+            <div
+              data-testid="cross-border-ddos-bgp-vector-strip"
+              className="mx-3 mb-3 rounded-lg border border-slate-800 bg-slate-950/90 px-3.5 py-2.5 space-y-2 text-xs font-mono"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <div className="flex flex-wrap items-center gap-2 text-slate-200 font-semibold">
+                  <span className="text-rose-400">Live Cross-Border DDoS Surges</span>
+                  <span className="text-slate-600" aria-hidden="true">·</span>
+                  <span className="text-amber-300">Active BGP Route Leaks (RPKI)</span>
+                </div>
+                <div className="text-slate-400 tabular-nums">
+                  Aggregate DDoS:{' '}
+                  <strong className="text-rose-300">
+                    {CROSS_BORDER_DDOS_BGP_STREAMS.filter((s) => s.streamType === 'DDOS_SURGE')
+                      .reduce((sum, s) => sum + (s.volumeGbps || 0), 0)
+                      .toFixed(1)}{' '}
+                    Gbps
+                  </strong>{' '}
+                  · Active Leaks:{' '}
+                  <strong className="text-amber-300">
+                    {CROSS_BORDER_DDOS_BGP_STREAMS.filter((s) => s.streamType === 'BGP_ROUTE_LEAK').length} prefixes
+                  </strong>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
+                {CROSS_BORDER_DDOS_BGP_STREAMS.filter(
+                  (s) =>
+                    (s.streamType === 'DDOS_SURGE' && showDdosStreams) ||
+                    (s.streamType === 'BGP_ROUTE_LEAK' && showBgpLeakStreams)
+                )
+                  .slice(0, 6)
+                  .map((stream) => {
+                    const isDdos = stream.streamType === 'DDOS_SURGE';
+                    const isSelected = selectedVectorStream?.id === stream.id;
+                    return (
+                      <button
+                        key={stream.id}
+                        type="button"
+                        onClick={() => setSelectedVectorStream(isSelected ? null : stream)}
+                        className={`text-left rounded-md border px-2.5 py-1.5 transition-colors cursor-pointer ${
+                          isSelected
+                            ? isDdos
+                              ? 'border-rose-500 bg-rose-950/45'
+                              : 'border-amber-500 bg-amber-950/45'
+                            : 'border-slate-800 bg-slate-900/70 hover:border-slate-700'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2 text-[11px]">
+                          <span className={isDdos ? 'text-rose-300 font-semibold truncate' : 'text-amber-300 font-semibold truncate'}>
+                            {stream.originCity} ({stream.originCountry}) → {stream.targetCity} ({stream.targetCountry})
+                          </span>
+                          <span className="tabular-nums text-slate-200 shrink-0">
+                            {isDdos ? `${stream.volumeGbps?.toFixed(1)} Gbps` : stream.leakedPrefix}
+                          </span>
+                        </div>
+                        <div className="text-[10px] text-slate-400 truncate mt-0.5 tabular-nums">
+                          {stream.originAsn} → {stream.targetAsn} · {stream.vectorSignature}
+                        </div>
+                      </button>
+                    );
+                  })}
+              </div>
+
+              {selectedVectorStream && (
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800 text-[11px] text-slate-300">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
+                    <strong className={selectedVectorStream.streamType === 'DDOS_SURGE' ? 'text-rose-300' : 'text-amber-300'}>
+                      {selectedVectorStream.label}
+                    </strong>
+                    <span>
+                      Path: {selectedVectorStream.originAsn} → {selectedVectorStream.targetAsn}
+                    </span>
+                    {selectedVectorStream.packetRateMpps && (
+                      <span>Rate: {selectedVectorStream.packetRateMpps} Mpps</span>
+                    )}
+                    {selectedVectorStream.rpkiStatus && (
+                      <span>RPKI: {selectedVectorStream.rpkiStatus}</span>
+                    )}
+                    <span className="text-emerald-400">
+                      Mitigation: {selectedVectorStream.mitigationAction}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedVectorStream(null)}
+                    className="text-slate-400 hover:text-slate-200 cursor-pointer"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              )}
             </div>
           )}
 

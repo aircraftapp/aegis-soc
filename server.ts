@@ -14,7 +14,9 @@ import {
   generateSignedUsptoDossier,
   getSchedulerState,
   getSyncAgentsState,
+  getTaxiiTelemetryFeedState,
   probeExternalTaxiiServer,
+  subscribeTaxiiTelemetry,
   triggerAgentSync,
   triggerAllAgentsSync,
   updateExportSchedule,
@@ -27,6 +29,22 @@ import {
   type ServerHsmHashAlgorithm,
   verifyHsmAuditEntriesOnServer,
 } from './src/server/hsmRotationAuditStore.ts';
+import {
+  getLunaRecoverySuiteState,
+  runLunaHsmRecoveryTestSuite,
+  updateLunaRecoveryPolicy,
+} from './src/server/lunaHsmRecoverySuiteStore.ts';
+import {
+  executeRemoteLunaPartitionRotation,
+  getLunaRemoteRotationStatus,
+} from './src/server/lunaHsmRemoteRotationService.ts';
+import {
+  allocateTenantHsmSlot,
+  getMultiTenantHsmState,
+  rotateTenantHsmSlot,
+  rotateTenantMtlsCertificate,
+  zeroizeTenantHsmSlot,
+} from './src/server/multiTenantHsmSlotStore.ts';
 import {
   ALL_PERMISSIONS,
   INITIAL_ABAC_POLICIES,
@@ -8240,6 +8258,42 @@ app.post('/api/threat-sharing/probe-taxii', async (req, res) => {
   return res.json(probe);
 });
 
+app.get('/api/threat-sharing/telemetry-feed', (req, res) => {
+  const status = typeof req.query.status === 'string' ? req.query.status.trim() : 'ALL';
+  const protocol = typeof req.query.protocol === 'string' ? req.query.protocol.trim() : 'ALL';
+  const limit = Number(req.query.limit || 40);
+  return res.json({
+    ok: true,
+    ...getTaxiiTelemetryFeedState({ status, protocol, limit }),
+  });
+});
+
+app.get('/api/threat-sharing/telemetry-feed/stream', (req, res) => {
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  res.flushHeaders?.();
+
+  const initialState = getTaxiiTelemetryFeedState({ limit: 40 });
+  res.write(`event: init\ndata: ${JSON.stringify(initialState)}\n\n`);
+
+  const unsubscribe = subscribeTaxiiTelemetry((event) => {
+    const latestMetrics = getTaxiiTelemetryFeedState({ limit: 1 }).metrics;
+    res.write(`event: push\ndata: ${JSON.stringify({ event, metrics: latestMetrics })}\n\n`);
+  });
+
+  const keepalive = setInterval(() => {
+    res.write(`: keepalive ${Date.now()}\n\n`);
+  }, 15_000);
+
+  req.on('close', () => {
+    clearInterval(keepalive);
+    unsubscribe();
+    res.end();
+  });
+});
+
 // ---------------------------------------------------------------------------
 // Thales Luna HSM-7 & Nitrokey NetHSM Automated Audit Ledger (SHA-256 / SHA-512)
 // ---------------------------------------------------------------------------
@@ -8269,6 +8323,219 @@ app.post('/api/hsm/audit-logs/verify', (req, res) => {
     : undefined;
   const report = verifyHsmAuditEntriesOnServer(alg, customEntries);
   return res.json({ ok: true, report });
+});
+
+// ---------------------------------------------------------------------------
+// Thales Luna HSM-7 Automated Encryption Key Recovery Test Suite & Backup Verifier
+// ---------------------------------------------------------------------------
+app.get('/api/hsm/luna7-recovery-suite', (_req, res) => {
+  return res.json({ ok: true, ...getLunaRecoverySuiteState() });
+});
+
+app.post('/api/hsm/luna7-recovery-suite/run', (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+  const partitionIds = Array.isArray(body.partitionIds)
+    ? body.partitionIds.map((p) => String(p).trim()).slice(0, 10)
+    : undefined;
+  const { run, error } = runLunaHsmRecoveryTestSuite({
+    partitionIds,
+    wrapProfile: typeof body.wrapProfile === 'string' ? body.wrapProfile : undefined,
+    digestAlgorithm: typeof body.digestAlgorithm === 'string' ? body.digestAlgorithm : undefined,
+    includeTamperDrill:
+      typeof body.includeTamperDrill === 'boolean' ? body.includeTamperDrill : undefined,
+    trigger: body.trigger === 'AUTOMATED_POLICY' ? 'AUTOMATED_POLICY' : 'MANUAL',
+  });
+  if (error || !run) {
+    return res.status(400).json({ ok: false, error: error || 'Unable to run Luna HSM-7 recovery suite.' });
+  }
+  return res.status(201).json({ ok: true, run, state: getLunaRecoverySuiteState() });
+});
+
+app.patch('/api/hsm/luna7-recovery-suite/policy', (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+  const { policy, error } = updateLunaRecoveryPolicy({
+    enabled: typeof body.enabled === 'boolean' ? body.enabled : undefined,
+    cadence: typeof body.cadence === 'string' ? body.cadence : undefined,
+    wrapProfile: typeof body.wrapProfile === 'string' ? body.wrapProfile : undefined,
+    digestAlgorithm: typeof body.digestAlgorithm === 'string' ? body.digestAlgorithm : undefined,
+    includeTamperDrill:
+      typeof body.includeTamperDrill === 'boolean' ? body.includeTamperDrill : undefined,
+  });
+  if (error || !policy) {
+    return res.status(400).json({ ok: false, error: error || 'Unable to update recovery policy.' });
+  }
+  return res.json({ ok: true, policy, state: getLunaRecoverySuiteState() });
+});
+
+// ---------------------------------------------------------------------------
+// Thales Luna HSM-7 Automated Remote Key Partition Rotation REST API (TLS / mTLS)
+// ---------------------------------------------------------------------------
+app.get('/api/hsm/luna7/mtls-status', (_req, res) => {
+  return res.json({ ok: true, ...getLunaRemoteRotationStatus() });
+});
+
+app.post('/api/hsm/luna7/remote-rotate', async (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+  const proxyClientVerify =
+    typeof req.headers['x-ssl-client-verify'] === 'string'
+      ? req.headers['x-ssl-client-verify']
+      : typeof req.headers['x-client-cert-verify'] === 'string'
+        ? req.headers['x-client-cert-verify']
+        : undefined;
+  const proxyClientSubject =
+    typeof req.headers['x-ssl-client-s-dn'] === 'string'
+      ? req.headers['x-ssl-client-s-dn']
+      : typeof req.headers['x-client-cert-dn'] === 'string'
+        ? req.headers['x-client-cert-dn']
+        : undefined;
+
+  const { receipt, statusCode, error } = await executeRemoteLunaPartitionRotation({
+    partitionId: typeof body.partitionId === 'string' ? body.partitionId : undefined,
+    mechanism: typeof body.mechanism === 'string' ? body.mechanism : undefined,
+    authMode: typeof body.authMode === 'string' ? body.authMode : undefined,
+    minTlsVersion: typeof body.minTlsVersion === 'string' ? body.minTlsVersion : undefined,
+    zeroizeRetiredSlot:
+      typeof body.zeroizeRetiredSlot === 'boolean' ? body.zeroizeRetiredSlot : true,
+    clientCertPem: typeof body.clientCertPem === 'string' ? body.clientCertPem : undefined,
+    proxyClientSubject,
+    proxyClientVerify,
+    operatorEmail: typeof body.operatorEmail === 'string' ? body.operatorEmail : undefined,
+    reason: typeof body.reason === 'string' ? body.reason : undefined,
+  });
+
+  if (error || !receipt) {
+    return res.status(statusCode || 400).json({
+      ok: false,
+      error: error || 'Remote Thales Luna HSM-7 key partition rotation failed.',
+    });
+  }
+
+  return res.status(statusCode || 201).json({
+    ok: true,
+    receipt,
+    status: getLunaRemoteRotationStatus(),
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Multi-Tenant Cryptographic Key Partitioning & Independent HSM Slot Allocation
+// ---------------------------------------------------------------------------
+app.get('/api/hsm/tenants', (_req, res) => {
+  return res.json({
+    ok: true,
+    ...getMultiTenantHsmState(),
+  });
+});
+
+app.post('/api/hsm/tenants/allocate', (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+  const { allocation, auditEntry, error } = allocateTenantHsmSlot({
+    tenantName: typeof body.tenantName === 'string' ? body.tenantName : undefined,
+    sector: typeof body.sector === 'string' ? body.sector : undefined,
+    jurisdiction: typeof body.jurisdiction === 'string' ? body.jurisdiction : undefined,
+    hsmProvider: typeof body.hsmProvider === 'string' ? body.hsmProvider : undefined,
+    hsmApplianceId: typeof body.hsmApplianceId === 'string' ? body.hsmApplianceId : undefined,
+    isolationTier: typeof body.isolationTier === 'string' ? body.isolationTier : undefined,
+    mechanism: typeof body.mechanism === 'string' ? body.mechanism : undefined,
+    opsQuotaPerSec: typeof body.opsQuotaPerSec === 'number' ? body.opsQuotaPerSec : undefined,
+    mtlsCertAlgorithm: typeof body.mtlsCertAlgorithm === 'string' ? body.mtlsCertAlgorithm : undefined,
+    mtlsCertValidityDays:
+      typeof body.mtlsCertValidityDays === 'number' ? body.mtlsCertValidityDays : undefined,
+    mtlsAutoRotateEnabled:
+      typeof body.mtlsAutoRotateEnabled === 'boolean' ? body.mtlsAutoRotateEnabled : undefined,
+    clientCertPem: typeof body.clientCertPem === 'string' ? body.clientCertPem : undefined,
+  });
+
+  if (error || !allocation) {
+    return res.status(400).json({
+      ok: false,
+      error: error || 'Failed to allocate isolated tenant HSM slot.',
+    });
+  }
+
+  return res.status(201).json({
+    ok: true,
+    allocation,
+    auditEntry,
+    state: getMultiTenantHsmState(),
+  });
+});
+
+app.post('/api/hsm/tenants/:tenantId/mtls-rotate', (req, res) => {
+  const tenantId = String(req.params.tenantId || '').trim();
+  const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+  const { allocation, receipt, auditEntry, error } = rotateTenantMtlsCertificate(tenantId, {
+    keyAlgorithm: typeof body.keyAlgorithm === 'string' ? body.keyAlgorithm : undefined,
+    validityDays: typeof body.validityDays === 'number' ? body.validityDays : undefined,
+    certCn: typeof body.certCn === 'string' ? body.certCn : undefined,
+    clientCertPem: typeof body.clientCertPem === 'string' ? body.clientCertPem : undefined,
+    revokePreviousSerial:
+      typeof body.revokePreviousSerial === 'boolean' ? body.revokePreviousSerial : true,
+    autoRotateEnabled:
+      typeof body.autoRotateEnabled === 'boolean' ? body.autoRotateEnabled : undefined,
+    reason: typeof body.reason === 'string' ? body.reason : undefined,
+  });
+
+  if (error || !allocation || !receipt) {
+    return res.status(400).json({
+      ok: false,
+      error: error || 'Failed to rotate tenant mTLS client certificate.',
+    });
+  }
+
+  return res.status(200).json({
+    ok: true,
+    allocation,
+    receipt,
+    auditEntry,
+    state: getMultiTenantHsmState(),
+  });
+});
+
+app.post('/api/hsm/tenants/:tenantId/rotate', (req, res) => {
+  const tenantId = String(req.params.tenantId || '').trim();
+  const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+  const { allocation, auditEntry, error } = rotateTenantHsmSlot(tenantId, {
+    mechanism: typeof body.mechanism === 'string' ? body.mechanism : undefined,
+    reason: typeof body.reason === 'string' ? body.reason : undefined,
+  });
+
+  if (error || !allocation) {
+    return res.status(400).json({
+      ok: false,
+      error: error || 'Failed to rotate isolated tenant HSM slot.',
+    });
+  }
+
+  return res.json({
+    ok: true,
+    allocation,
+    auditEntry,
+    state: getMultiTenantHsmState(),
+  });
+});
+
+app.post('/api/hsm/tenants/:tenantId/zeroize', (req, res) => {
+  const tenantId = String(req.params.tenantId || '').trim();
+  const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+  const { allocation, auditEntry, error } = zeroizeTenantHsmSlot(
+    tenantId,
+    typeof body.reason === 'string' ? body.reason : undefined
+  );
+
+  if (error || !allocation) {
+    return res.status(400).json({
+      ok: false,
+      error: error || 'Failed to zeroize isolated tenant HSM slot.',
+    });
+  }
+
+  return res.json({
+    ok: true,
+    allocation,
+    auditEntry,
+    state: getMultiTenantHsmState(),
+  });
 });
 
 // ---------------------------------------------------------------------------

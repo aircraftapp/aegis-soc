@@ -170,6 +170,92 @@ const ALLOWED_AUTH_MODES = new Set<ExternalTaxiiAuthMode>([
 
 const ALLOWED_DIGEST_ALGORITHMS = new Set<ExportDigestAlgorithm>(['SHA-256', 'SHA-512']);
 
+export interface TaxiiPushTelemetryIndicatorSample {
+  indicatorValue: string;
+  indicatorType: SyncedThreatFeedRecord['indicatorType'];
+  category: SyncAgentCategory;
+  severity: SyncedThreatFeedRecord['severity'];
+  confidence: number;
+  sourceName: string;
+  cveId?: string;
+}
+
+export interface TaxiiPushTelemetryEvent {
+  eventId: string;
+  runId: string;
+  scheduleId: string;
+  scheduleName: string;
+  timestampUtc: string;
+  protocol: ScheduledExportFormat;
+  mediaType: string;
+  collectionId: string;
+  targetHost: string;
+  targetEndpoint: string;
+  deliveryMode: 'LIVE_HTTPS_PUSH' | 'SIGNED_ARCHIVE';
+  status: 'DELIVERED' | 'SIGNED_ARCHIVE' | 'REMOTE_ERROR';
+  trigger: 'SCHEDULED' | 'MANUAL';
+  httpStatus: number | null;
+  latencyMs: number;
+  attempts: number;
+  indicatorCount: number;
+  payloadSizeBytes: number;
+  tlpMarking: TlpMarking;
+  authMode: ExternalTaxiiAuthMode;
+  digestAlgorithm: ExportDigestAlgorithm;
+  sha256Digest: string;
+  sha512Digest: string;
+  dnsGuardPassed: boolean;
+  message: string;
+  indicatorsSample: TaxiiPushTelemetryIndicatorSample[];
+}
+
+type TelemetryListener = (event: TaxiiPushTelemetryEvent) => void;
+let taxiiTelemetryEvents: TaxiiPushTelemetryEvent[] = [];
+const telemetryListeners = new Set<TelemetryListener>();
+
+function extractSafeHost(endpointUrl: string): string {
+  try {
+    return new URL(endpointUrl).hostname;
+  } catch {
+    return 'external-taxii-host';
+  }
+}
+
+function getProtocolMediaType(format: ScheduledExportFormat): string {
+  if (format === 'TAXII_21_ENVELOPE') return 'application/taxii+json;version=2.1';
+  if (format === 'STIX_21_BUNDLE') return 'application/stix+json;version=2.1';
+  return 'application/json (MISP 2.4)';
+}
+
+function buildIndicatorSampleForSchedule(
+  sched: ThreatExportSchedule,
+  records: SyncedThreatFeedRecord[]
+): TaxiiPushTelemetryIndicatorSample[] {
+  return records
+    .filter((r) => (!sched.onlyVerifiedFeeds || r.verified) && r.confidenceScore >= sched.minConfidence)
+    .slice(0, 6)
+    .map((r) => ({
+      indicatorValue: r.indicatorValue,
+      indicatorType: r.indicatorType,
+      category: r.category,
+      severity: r.severity,
+      confidence: r.confidenceScore,
+      sourceName: r.sourceConnector,
+      cveId: r.indicatorType === 'CVE' ? r.indicatorValue : undefined,
+    }));
+}
+
+function emitTaxiiTelemetryEvent(event: TaxiiPushTelemetryEvent) {
+  taxiiTelemetryEvents = [event, ...taxiiTelemetryEvents].slice(0, 120);
+  for (const listener of telemetryListeners) {
+    try {
+      listener(event);
+    } catch {
+      // Isolate listener errors
+    }
+  }
+}
+
 function sha512Hex(input: string): string {
   return crypto.createHash('sha512').update(input, 'utf8').digest('hex');
 }
@@ -822,6 +908,39 @@ function initStoreIfNeeded() {
     };
   });
 
+  // Seed initial live STIX/TAXII push telemetry feed from verified baseline dispatches
+  taxiiTelemetryEvents = exportRuns.map((run, idx) => {
+    const sched = schedules[idx] || schedules[0];
+    return {
+      eventId: `TAXII-TEL-${1001 + idx}`,
+      runId: run.runId,
+      scheduleId: run.scheduleId,
+      scheduleName: run.scheduleName,
+      timestampUtc: run.executedAt,
+      protocol: run.format,
+      mediaType: getProtocolMediaType(run.format),
+      collectionId: sched.taxiiCollectionId,
+      targetHost: extractSafeHost(run.targetEndpoint),
+      targetEndpoint: run.targetEndpoint,
+      deliveryMode: run.deliveryMode || 'SIGNED_ARCHIVE',
+      status: run.status,
+      trigger: run.trigger,
+      httpStatus: run.httpStatus ?? null,
+      latencyMs: run.latencyMs ?? 140,
+      attempts: run.attempts ?? 1,
+      indicatorCount: run.indicatorCount,
+      payloadSizeBytes: run.payloadSizeBytes,
+      tlpMarking: run.tlpMarking,
+      authMode: sched.authMode,
+      digestAlgorithm: run.digestAlgorithm ?? sched.digestAlgorithm,
+      sha256Digest: run.sha256Digest,
+      sha512Digest: run.sha512Digest ?? sha512Hex(run.sha256Digest),
+      dnsGuardPassed: true,
+      message: run.remoteMessage || 'Verified STIX/TAXII push recorded.',
+      indicatorsSample: buildIndicatorSampleForSchedule(sched, syncedRecords),
+    };
+  });
+
   // Start lightweight autonomous background ticker (every 20s)
   if (!backgroundTimer) {
     backgroundTimer = setInterval(() => {
@@ -1282,7 +1401,85 @@ export async function executeScheduleNowAsync(
   }
 
   exportRuns = [run, ...exportRuns].slice(0, 40);
+
+  emitTaxiiTelemetryEvent({
+    eventId: `TAXII-TEL-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 5).toUpperCase()}`,
+    runId: run.runId,
+    scheduleId: sched.id,
+    scheduleName: sched.name,
+    timestampUtc: nowIso,
+    protocol: sched.format,
+    mediaType: getProtocolMediaType(sched.format),
+    collectionId: sched.taxiiCollectionId,
+    targetHost: extractSafeHost(sched.targetEndpoint),
+    targetEndpoint: sched.targetEndpoint,
+    deliveryMode,
+    status,
+    trigger,
+    httpStatus,
+    latencyMs,
+    attempts,
+    indicatorCount,
+    payloadSizeBytes: run.payloadSizeBytes,
+    tlpMarking: sched.tlpMarking,
+    authMode: sched.authMode,
+    digestAlgorithm,
+    sha256Digest: digest256,
+    sha512Digest: digest512,
+    dnsGuardPassed: !remoteMessage.includes('Blocked outbound'),
+    message: remoteMessage,
+    indicatorsSample: buildIndicatorSampleForSchedule(sched, syncedRecords),
+  });
+
   return { run, schedule: sched };
+}
+
+export function getTaxiiTelemetryFeedState(filters?: {
+  status?: string;
+  protocol?: string;
+  limit?: number;
+}) {
+  initStoreIfNeeded();
+  const limit = Math.max(1, Math.min(100, Number(filters?.limit ?? 40)));
+  let filtered = taxiiTelemetryEvents;
+  if (filters?.status && filters.status !== 'ALL') {
+    filtered = filtered.filter((e) => e.status === filters.status);
+  }
+  if (filters?.protocol && filters.protocol !== 'ALL') {
+    filtered = filtered.filter((e) => e.protocol === filters.protocol);
+  }
+
+  const totalPushes = taxiiTelemetryEvents.length;
+  const totalIndicatorsPushed = taxiiTelemetryEvents.reduce((acc, e) => acc + e.indicatorCount, 0);
+  const deliveredCount = taxiiTelemetryEvents.filter((e) => e.status === 'DELIVERED').length;
+  const archivedCount = taxiiTelemetryEvents.filter((e) => e.status === 'SIGNED_ARCHIVE').length;
+  const fallbackCount = taxiiTelemetryEvents.filter((e) => e.status === 'REMOTE_ERROR').length;
+  const avgLatencyMs = totalPushes
+    ? Math.round(taxiiTelemetryEvents.reduce((acc, e) => acc + e.latencyMs, 0) / totalPushes)
+    : 0;
+
+  return {
+    events: filtered.slice(0, limit),
+    metrics: {
+      totalPushes,
+      totalIndicatorsPushed,
+      deliveredCount,
+      archivedCount,
+      fallbackCount,
+      avgLatencyMs,
+      activeSubscribers: telemetryListeners.size,
+      serverEnvTokenConfigured: Boolean(process.env.STIX_TAXII_API_TOKEN),
+    },
+    serverTimestamp: new Date().toISOString(),
+  };
+}
+
+export function subscribeTaxiiTelemetry(listener: TelemetryListener): () => void {
+  initStoreIfNeeded();
+  telemetryListeners.add(listener);
+  return () => {
+    telemetryListeners.delete(listener);
+  };
 }
 
 export async function executeAllEnabledSchedulesAsync(): Promise<{
