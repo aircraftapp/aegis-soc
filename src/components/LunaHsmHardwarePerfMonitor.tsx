@@ -87,6 +87,41 @@ function percentile(values: number[], pct: number): number {
   return sorted[idx];
 }
 
+function easeOutCubic(t: number): number {
+  const clamped = Math.max(0, Math.min(1, t));
+  return 1 - Math.pow(1 - clamped, 3);
+}
+
+function buildSmoothSplinePath(pts: Array<{ x: number; y: number }>): string {
+  if (pts.length === 0) return '';
+  if (pts.length === 1) return `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+  if (pts.length === 2) {
+    return `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)} L ${pts[1].x.toFixed(1)} ${pts[1].y.toFixed(1)}`;
+  }
+
+  let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+  const tension = 0.22;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = pts[Math.min(pts.length - 1, i + 2)];
+
+    const cp1x = p1.x + (p2.x - p0.x) * tension;
+    const cp1y = p1.y + (p2.y - p0.y) * tension;
+    const cp2x = p2.x - (p3.x - p1.x) * tension;
+    const cp2y = p2.y - (p3.y - p1.y) * tension;
+
+    d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+  }
+  return d;
+}
+
+function buildLinearPath(pts: Array<{ x: number; y: number }>): string {
+  if (pts.length === 0) return '';
+  return `M ${pts.map((pt) => `${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`).join(' L ')}`;
+}
+
 function generateSample(
   tick: number,
   spikeTicksRemaining: number,
@@ -161,18 +196,35 @@ export const LunaHsmHardwarePerfMonitor: React.FC<LunaHsmHardwarePerfMonitorProp
   compact = false,
 }) => {
   const [samples, setSamples] = useState<LatencySample[]>(() => buildInitialHistory());
+  const [renderedSamples, setRenderedSamples] = useState<LatencySample[]>(() => samples);
   const [isRunning, setIsRunning] = useState<boolean>(true);
   const [intervalMs, setIntervalMs] = useState<number>(1500);
   const [focusedPartition, setFocusedPartition] = useState<string>('ALL');
+  const [curveMode, setCurveMode] = useState<'smooth' | 'linear'>('smooth');
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const [spikeTicks, setSpikeTicks] = useState<number>(0);
   const [isExportingGif, setIsExportingGif] = useState<boolean>(false);
   const [exportNotice, setExportNotice] = useState<string | null>(null);
+  const [smoothMetrics, setSmoothMetrics] = useState<{
+    asicUtilPct: number;
+    aggregateOps: number;
+    peakTempC: number;
+    activeNtlsSessions: number;
+    queueDepth: number;
+  }>({
+    asicUtilPct: 62,
+    aggregateOps: 47150,
+    peakTempC: 42.6,
+    activeNtlsSessions: 148,
+    queueDepth: 5,
+  });
 
   const svgRef = useRef<SVGSVGElement | null>(null);
   const tickCounterRef = useRef<number>(HISTORY_LEN + 1);
   const spikeRef = useRef<number>(spikeTicks);
   spikeRef.current = spikeTicks;
+  const prevRenderedSamplesRef = useRef<LatencySample[]>(samples);
+  const prevMetricsRef = useRef(smoothMetrics);
 
   const rotatingNodeIds = useMemo(
     () => new Set(nodes.filter((n) => n.haState === 'ROTATING').map((n) => n.id)),
@@ -196,7 +248,6 @@ export const LunaHsmHardwarePerfMonitor: React.FC<LunaHsmHardwarePerfMonitorProp
   }, [isRunning, intervalMs]);
 
   const latest = samples[samples.length - 1];
-  const inspected = hoverIdx !== null && samples[hoverIdx] ? samples[hoverIdx] : latest;
 
   const visiblePartitions = useMemo(
     () =>
@@ -215,6 +266,78 @@ export const LunaHsmHardwarePerfMonitor: React.FC<LunaHsmHardwarePerfMonitorProp
     if (!latest) return 41.0;
     return Math.max(...visiblePartitions.map((p) => latest.temps[p.nodeId] || p.baseTempC));
   }, [latest, visiblePartitions]);
+
+  // Smooth 60fps requestAnimationFrame interpolation for time-series paths & hardware KPIs
+  useEffect(() => {
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    const targetMetrics = {
+      asicUtilPct: latest?.asicUtilPct ?? 62,
+      aggregateOps,
+      peakTempC,
+      activeNtlsSessions: latest?.activeNtlsSessions ?? 148,
+      queueDepth: latest?.queueDepth ?? 4,
+    };
+
+    if (reducedMotion || prevRenderedSamplesRef.current.length !== samples.length) {
+      prevRenderedSamplesRef.current = samples;
+      prevMetricsRef.current = targetMetrics;
+      setRenderedSamples(samples);
+      setSmoothMetrics(targetMetrics);
+      return;
+    }
+
+    const fromSamples = prevRenderedSamplesRef.current;
+    const fromMetrics = prevMetricsRef.current;
+    const durationMs = Math.min(540, Math.max(280, Math.round(intervalMs * 0.42)));
+    const startTime = performance.now();
+    let rafId = 0;
+
+    const animateFrame = (now: number) => {
+      const progress = Math.min(1, (now - startTime) / durationMs);
+      const eased = easeOutCubic(progress);
+
+      const interpolatedSamples: LatencySample[] = samples.map((targetS, idx) => {
+        const prevS = fromSamples[idx] ?? targetS;
+        const lat: Record<string, number> = {};
+        LUNA_PARTITIONS.forEach((p) => {
+          const v0 = prevS.latencies[p.nodeId] ?? p.baseLatencyMs;
+          const v1 = targetS.latencies[p.nodeId] ?? p.baseLatencyMs;
+          lat[p.nodeId] = v0 + (v1 - v0) * eased;
+        });
+        return {
+          ...targetS,
+          latencies: lat,
+        };
+      });
+
+      const interpolatedMetrics = {
+        asicUtilPct: fromMetrics.asicUtilPct + (targetMetrics.asicUtilPct - fromMetrics.asicUtilPct) * eased,
+        aggregateOps: fromMetrics.aggregateOps + (targetMetrics.aggregateOps - fromMetrics.aggregateOps) * eased,
+        peakTempC: fromMetrics.peakTempC + (targetMetrics.peakTempC - fromMetrics.peakTempC) * eased,
+        activeNtlsSessions:
+          fromMetrics.activeNtlsSessions +
+          (targetMetrics.activeNtlsSessions - fromMetrics.activeNtlsSessions) * eased,
+        queueDepth: fromMetrics.queueDepth + (targetMetrics.queueDepth - fromMetrics.queueDepth) * eased,
+      };
+
+      prevRenderedSamplesRef.current = interpolatedSamples;
+      prevMetricsRef.current = interpolatedMetrics;
+      setRenderedSamples(interpolatedSamples);
+      setSmoothMetrics(interpolatedMetrics);
+
+      if (progress < 1) {
+        rafId = window.requestAnimationFrame(animateFrame);
+      }
+    };
+
+    rafId = window.requestAnimationFrame(animateFrame);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [samples, latest, aggregateOps, peakTempC, intervalMs]);
+
+  const inspected = hoverIdx !== null && samples[hoverIdx] ? samples[hoverIdx] : latest;
 
   const maxChartLatency = useMemo(() => {
     let maxVal = SLA_CEILING_MS + 0.35;
@@ -381,13 +504,15 @@ export const LunaHsmHardwarePerfMonitor: React.FC<LunaHsmHardwarePerfMonitorProp
   const plotH = chartH - padT - padB;
 
   const xForIdx = (idx: number) =>
-    padL + (idx / Math.max(1, samples.length - 1)) * plotW;
+    padL + (idx / Math.max(1, renderedSamples.length - 1)) * plotW;
   const yForMs = (ms: number) =>
     padT + plotH * (1 - Math.min(maxChartLatency, Math.max(0, ms)) / maxChartLatency);
 
-  const asicArcDash = `${Math.round(((latest?.asicUtilPct ?? 62) / 100) * 113)} 113`;
-  const tempPct = Math.min(100, Math.max(15, ((peakTempC - 20) / 50) * 100));
-  const tempArcDash = `${Math.round((tempPct / 100) * 113)} 113`;
+  const dialCircumference = 2 * Math.PI * 18; // ~113.1
+  const asicStrokeOffset =
+    dialCircumference * (1 - Math.min(100, Math.max(0, smoothMetrics.asicUtilPct)) / 100);
+  const tempPct = Math.min(100, Math.max(15, ((smoothMetrics.peakTempC - 20) / 50) * 100));
+  const tempStrokeOffset = dialCircumference * (1 - tempPct / 100);
 
   return (
     <section
@@ -465,9 +590,19 @@ export const LunaHsmHardwarePerfMonitor: React.FC<LunaHsmHardwarePerfMonitorProp
 
           <button
             type="button"
+            data-testid="luna-hsm-curve-mode-btn"
+            onClick={() => setCurveMode((m) => (m === 'smooth' ? 'linear' : 'smooth'))}
+            className="px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-mono whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+            title="Switch between smooth spline and linear latency rendering"
+          >
+            {curveMode === 'smooth' ? 'Spline: Smooth' : 'Spline: Linear'}
+          </button>
+
+          <button
+            type="button"
             data-testid="luna-hsm-burst-load-btn"
             onClick={() => setSpikeTicks(8)}
-            className="px-2.5 py-1.5 rounded-lg border border-amber-700/80 bg-amber-950/50 hover:bg-amber-900/60 text-amber-200 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+            className="px-2.5 py-1.5 rounded-lg border border-amber-700/80 bg-amber-950/50 hover:bg-amber-900/60 text-amber-200 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
           >
             <Zap className="w-3.5 h-3.5 text-amber-400" />
             <span>Burst Load</span>
@@ -523,18 +658,20 @@ export const LunaHsmHardwarePerfMonitor: React.FC<LunaHsmHardwarePerfMonitorProp
               fill="none"
               stroke="#22d3ee"
               strokeWidth="4.5"
-              strokeDasharray={asicArcDash}
+              strokeDasharray={dialCircumference}
+              strokeDashoffset={asicStrokeOffset}
               strokeLinecap="round"
               transform="rotate(-90 24 24)"
+              style={{ transition: 'stroke-dashoffset 240ms cubic-bezier(0.16, 1, 0.3, 1)' }}
             />
             <text x="24" y="27" textAnchor="middle" fill="#e2e8f0" fontSize="11" fontFamily="monospace" fontWeight="700">
-              {latest?.asicUtilPct ?? 62}%
+              {Math.round(smoothMetrics.asicUtilPct)}%
             </text>
           </svg>
           <div className="min-w-0">
             <div className="text-xs text-slate-400">Crypto ASIC Throughput</div>
             <div className="text-base font-bold font-mono tabular-nums text-cyan-300">
-              {aggregateOps.toLocaleString()} ops/s
+              {Math.round(smoothMetrics.aggregateOps).toLocaleString()} ops/s
             </div>
             <div className="text-[11px] font-mono text-slate-500">
               ML-KEM · ML-DSA · AES-KWP
@@ -551,21 +688,23 @@ export const LunaHsmHardwarePerfMonitor: React.FC<LunaHsmHardwarePerfMonitorProp
               cy="24"
               r="18"
               fill="none"
-              stroke={peakTempC > 52 ? '#f59e0b' : '#34d399'}
+              stroke={smoothMetrics.peakTempC > 52 ? '#f59e0b' : '#34d399'}
               strokeWidth="4.5"
-              strokeDasharray={tempArcDash}
+              strokeDasharray={dialCircumference}
+              strokeDashoffset={tempStrokeOffset}
               strokeLinecap="round"
               transform="rotate(-90 24 24)"
+              style={{ transition: 'stroke-dashoffset 240ms cubic-bezier(0.16, 1, 0.3, 1), stroke 300ms ease' }}
             />
             <text x="24" y="27" textAnchor="middle" fill="#e2e8f0" fontSize="10.5" fontFamily="monospace" fontWeight="700">
-              {peakTempC.toFixed(0)}°C
+              {smoothMetrics.peakTempC.toFixed(0)}°C
             </text>
           </svg>
           <div className="min-w-0">
             <div className="text-xs text-slate-400">HSM Die Thermal &amp; Fans</div>
             <div className="text-base font-bold font-mono tabular-nums text-slate-100 flex items-center gap-1">
               <Thermometer className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-              <span>{peakTempC.toFixed(1)} °C</span>
+              <span>{smoothMetrics.peakTempC.toFixed(1)} °C</span>
             </div>
             <div className="text-[11px] font-mono text-slate-500 tabular-nums">
               Envelope 65°C · Dual Fan 4,280 RPM
@@ -577,12 +716,12 @@ export const LunaHsmHardwarePerfMonitor: React.FC<LunaHsmHardwarePerfMonitorProp
         <div className="px-4 py-3.5">
           <div className="text-xs text-slate-400">NTLS / mTLS Concurrency</div>
           <div className="text-base font-bold font-mono tabular-nums text-slate-100 mt-0.5">
-            {latest?.activeNtlsSessions ?? 148} active sessions
+            {Math.round(smoothMetrics.activeNtlsSessions)} active sessions
           </div>
           <div className="text-[11px] font-mono text-slate-400 mt-1 tabular-nums">
             PKCS#11 Queue Depth:{' '}
-            <span className={(latest?.queueDepth ?? 4) > 16 ? 'text-amber-300 font-semibold' : 'text-emerald-400'}>
-              {latest?.queueDepth ?? 4} ops
+            <span className={smoothMetrics.queueDepth > 16 ? 'text-amber-300 font-semibold' : 'text-emerald-400'}>
+              {Math.round(smoothMetrics.queueDepth)} ops
             </span>
           </div>
         </div>
@@ -694,40 +833,66 @@ export const LunaHsmHardwarePerfMonitor: React.FC<LunaHsmHardwarePerfMonitorProp
               FIPS 140-3 SLA 2.50 ms
             </text>
 
-            {/* Area Fill (for first visible partition) + Crisp Multi-Partition Polylines */}
+            {/* Smooth Cubic-Spline Multi-Partition Latency Curves + Live Leading-Edge Pulse */}
             {visiblePartitions.map((part, pIdx) => {
-              const pts = samples.map((s, idx) => ({
+              const pts = renderedSamples.map((s, idx) => ({
                 x: xForIdx(idx),
                 y: yForMs(s.latencies[part.nodeId] ?? part.baseLatencyMs),
               }));
-              const polylineStr = pts.map((pt) => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(' ');
+              const linePath =
+                curveMode === 'smooth' ? buildSmoothSplinePath(pts) : buildLinearPath(pts);
               const areaPath =
                 pts.length > 1
-                  ? `M ${pts[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${pts
-                      .map((pt) => `${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`)
-                      .join(' L ')} L ${pts[pts.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`
+                  ? `${linePath} L ${pts[pts.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${pts[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`
                   : '';
+              const tip = pts[pts.length - 1];
 
               return (
                 <g key={part.nodeId}>
                   {(visiblePartitions.length === 1 || pIdx === 0) && areaPath && (
                     <path d={areaPath} fill={`url(#luna-area-${part.nodeId})`} />
                   )}
-                  <polyline
+                  <path
+                    d={linePath}
                     fill="none"
                     stroke={part.color}
-                    strokeWidth="2"
+                    strokeWidth="2.1"
                     strokeLinejoin="round"
                     strokeLinecap="round"
-                    points={polylineStr}
                   />
-                  {pts.length > 0 && (
-                    <circle
-                      cx={pts[pts.length - 1].x}
-                      cy={pts[pts.length - 1].y}
-                      r="3.2"
-                      fill={part.color}
-                    />
+                  {tip && (
+                    <g>
+                      {isRunning && (
+                        <circle
+                          cx={tip.x}
+                          cy={tip.y}
+                          r="6.5"
+                          fill={part.color}
+                          opacity="0.24"
+                        >
+                          <animate
+                            attributeName="r"
+                            values="3.5;8.5;3.5"
+                            dur="1.8s"
+                            repeatCount="indefinite"
+                          />
+                          <animate
+                            attributeName="opacity"
+                            values="0.35;0.06;0.35"
+                            dur="1.8s"
+                            repeatCount="indefinite"
+                          />
+                        </circle>
+                      )}
+                      <circle
+                        cx={tip.x}
+                        cy={tip.y}
+                        r="3.4"
+                        fill="#f8fafc"
+                        stroke={part.color}
+                        strokeWidth="2"
+                      />
+                    </g>
                   )}
                 </g>
               );
@@ -839,7 +1004,17 @@ export const LunaHsmHardwarePerfMonitor: React.FC<LunaHsmHardwarePerfMonitorProp
                       row.currentMs > SLA_CEILING_MS ? 'text-rose-400' : 'text-emerald-400'
                     }`}
                   >
-                    {row.currentMs.toFixed(2)} ms
+                    <div>{row.currentMs.toFixed(2)} ms</div>
+                    <div className="mt-1 h-1 w-20 ml-auto rounded-full bg-slate-800 overflow-hidden">
+                      <div
+                        className="h-full rounded-full"
+                        style={{
+                          width: `${Math.min(100, Math.round((row.currentMs / SLA_CEILING_MS) * 100))}%`,
+                          backgroundColor: row.currentMs > SLA_CEILING_MS ? '#f43f5e' : row.color,
+                          transition: 'width 420ms cubic-bezier(0.16, 1, 0.3, 1), background-color 240ms ease',
+                        }}
+                      />
+                    </div>
                   </td>
                   <td className="py-2.5 px-3 text-right text-slate-300">{row.p50Ms.toFixed(2)} ms</td>
                   <td className="py-2.5 px-3 text-right text-cyan-300">{row.p95Ms.toFixed(2)} ms</td>

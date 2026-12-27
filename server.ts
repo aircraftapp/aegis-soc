@@ -40,6 +40,7 @@ import {
 } from './src/server/lunaHsmRemoteRotationService.ts';
 import {
   allocateTenantHsmSlot,
+  executeAutomatedTenantKeygen,
   getMultiTenantHsmState,
   rotateTenantHsmSlot,
   rotateTenantMtlsCertificate,
@@ -8456,6 +8457,56 @@ app.post('/api/hsm/tenants/allocate', (req, res) => {
   return res.status(201).json({
     ok: true,
     allocation,
+    auditEntry,
+    state: getMultiTenantHsmState(),
+  });
+});
+
+app.post('/api/hsm/tenants/automated-keygen', (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+  const proxyClientVerify =
+    typeof req.headers['x-ssl-client-verify'] === 'string'
+      ? req.headers['x-ssl-client-verify']
+      : typeof req.headers['x-client-cert-verify'] === 'string'
+        ? req.headers['x-client-cert-verify']
+        : undefined;
+  const proxyClientSubject =
+    typeof req.headers['x-ssl-client-s-dn'] === 'string'
+      ? req.headers['x-ssl-client-s-dn']
+      : typeof req.headers['x-client-cert-dn'] === 'string'
+        ? req.headers['x-client-cert-dn']
+        : undefined;
+
+  const { receipt, auditEntry, error } = executeAutomatedTenantKeygen({
+    tenantName: typeof body.tenantName === 'string' ? body.tenantName : undefined,
+    sector: typeof body.sector === 'string' ? body.sector : undefined,
+    jurisdiction: typeof body.jurisdiction === 'string' ? body.jurisdiction : undefined,
+    hsmProvider: typeof body.hsmProvider === 'string' ? body.hsmProvider : undefined,
+    hsmApplianceId: typeof body.hsmApplianceId === 'string' ? body.hsmApplianceId : undefined,
+    isolationTier: typeof body.isolationTier === 'string' ? body.isolationTier : undefined,
+    keyProfile: typeof body.keyProfile === 'string' ? body.keyProfile : undefined,
+    opsQuotaPerSec: typeof body.opsQuotaPerSec === 'number' ? body.opsQuotaPerSec : undefined,
+    mtlsMode: typeof body.mtlsMode === 'string' ? body.mtlsMode : undefined,
+    mtlsCertAlgorithm: typeof body.mtlsCertAlgorithm === 'string' ? body.mtlsCertAlgorithm : undefined,
+    mtlsCertValidityDays:
+      typeof body.mtlsCertValidityDays === 'number' ? body.mtlsCertValidityDays : undefined,
+    mtlsAutoRotateEnabled:
+      typeof body.mtlsAutoRotateEnabled === 'boolean' ? body.mtlsAutoRotateEnabled : undefined,
+    clientCertPem: typeof body.clientCertPem === 'string' ? body.clientCertPem : undefined,
+    proxyClientVerify,
+    proxyClientSubject,
+  });
+
+  if (error || !receipt) {
+    return res.status(400).json({
+      ok: false,
+      error: error || 'Automated HSM cryptographic key generation failed.',
+    });
+  }
+
+  return res.status(201).json({
+    ok: true,
+    receipt,
     auditEntry,
     state: getMultiTenantHsmState(),
   });

@@ -5,9 +5,11 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  Cpu,
   Download,
   FileKey2,
   KeyRound,
+  Lock,
   RefreshCw,
   Server,
   ShieldAlert,
@@ -16,8 +18,13 @@ import {
   Terminal,
 } from 'lucide-react';
 
-type WizardMode = 'ALLOCATE_SLOT' | 'ROTATE_MTLS';
+type WizardMode = 'AUTO_KEYGEN' | 'ALLOCATE_SLOT' | 'ROTATE_MTLS';
 type WizardProvider = 'THALES_LUNA_HSM7' | 'NITROKEY_NETHSM';
+type AutoKeygenProvider =
+  | 'THALES_LUNA_HSM7'
+  | 'NITROKEY_NETHSM'
+  | 'CRYPTECH_ALPHA_OPEN'
+  | 'SOFTHSM_V2_PKCS11';
 type WizardIsolationTier =
   | 'DEDICATED_SLOT_FIPS_L3'
   | 'DEDICATED_PARTITION_HA'
@@ -28,6 +35,15 @@ type WizardMechanism =
   | 'CKM_AES_KEY_WRAP_KWP'
   | 'CKM_SLH_DSA_KEY_PAIR_GEN';
 type MtlsAlgo = 'ML_DSA_65_HYBRID' | 'ECDSA_P384' | 'ED25519' | 'RSA_4096';
+type AutomatedKeygenProfile =
+  | 'PQC_ML_KEM_1024_HYBRID'
+  | 'PQC_ML_DSA_65_SIGNING'
+  | 'FIPS_AES_256_KWP_MASTER'
+  | 'ECDSA_P384_FIPS_ROOT';
+type AutomatedKeygenMtlsMode =
+  | 'SERVER_MANAGED_MTLS_CA'
+  | 'CLIENT_X509_PEM'
+  | 'PROXY_MTLS_HEADER';
 
 interface WizardApplianceDto {
   applianceId: string;
@@ -96,11 +112,53 @@ interface MtlsRotationReceiptDto {
   auditId?: string;
 }
 
+interface AutomatedKeygenStageLogDto {
+  stage: string;
+  status: 'PASSED';
+  durationMs: number;
+  detail: string;
+}
+
+interface AutomatedKeygenReceiptDto {
+  keygenId: string;
+  generatedAtUtc: string;
+  keyProfile: AutomatedKeygenProfile;
+  keyHandle: string;
+  keyCheckValueSha256: string;
+  publicKeySpkiPem: string | null;
+  publicKeySha256: string;
+  attestationSha512: string;
+  entropySource: string;
+  privateKeyExportable: false;
+  mtlsVerification: {
+    verified: true;
+    mode: AutomatedKeygenMtlsMode;
+    tlsProtocol: 'TLSv1.3';
+    cipherSuite: 'TLS_AES_256_GCM_SHA384';
+    subject: string;
+    issuer: string;
+    serialNumber: string;
+    fingerprintSha256: string;
+    caPinned: boolean;
+    verifiedAtUtc: string;
+  };
+  stages: AutomatedKeygenStageLogDto[];
+  allocation: WizardTenantDto;
+  auditId?: string;
+}
+
 interface HsmSlotAndMtlsConfigWizardProps {
   compact?: boolean;
   refreshSignal?: number;
   onWizardCommitted?: (notice: string) => void;
 }
+
+const AUTO_KEYGEN_STEPS = [
+  '1. Tenant & HSM Chassis',
+  '2. Cryptographic Key Profile',
+  '3. mTLS Verification Gate',
+  '4. Verify & Generate Key',
+];
 
 const ALLOCATE_STEPS = [
   '1. Hardware & Tenant',
@@ -114,6 +172,79 @@ const ROTATE_STEPS = [
   '2. Certificate Policy',
   '3. Public X.509 PEM',
   '4. Review & Rotate',
+];
+
+const AUTO_KEYGEN_PROFILES: Array<{
+  id: AutomatedKeygenProfile;
+  title: string;
+  standard: string;
+  outputType: string;
+  detail: string;
+}> = [
+  {
+    id: 'PQC_ML_KEM_1024_HYBRID',
+    title: 'ML-KEM-1024 + X25519 Hybrid KEM',
+    standard: 'NIST FIPS 203 · RFC 9180',
+    outputType: 'SPKI Public Key PEM + KCV',
+    detail:
+      'Post-quantum key encapsulation keypair for cross-border TLS 1.3 and sovereign tenant KEK wrapping.',
+  },
+  {
+    id: 'PQC_ML_DSA_65_SIGNING',
+    title: 'ML-DSA-65 + Ed25519 Hybrid Signing',
+    standard: 'NIST FIPS 204 · RFC 8032',
+    outputType: 'SPKI Public Key PEM + KCV',
+    detail:
+      'High-assurance digital signature keypair for STIX bundle sealing, firmware attestation, and audit signing.',
+  },
+  {
+    id: 'FIPS_AES_256_KWP_MASTER',
+    title: 'AES-256-KWP Master Wrapping Key',
+    standard: 'NIST SP 800-38F · PKCS#11 v3.0',
+    outputType: 'Non-Exportable KCV Digest Only',
+    detail:
+      'Hardware-resident symmetric master key with CKA_EXTRACTABLE=FALSE for isolated envelope encryption.',
+  },
+  {
+    id: 'ECDSA_P384_FIPS_ROOT',
+    title: 'ECDSA P-384 + SLH-DSA Root Key',
+    standard: 'FIPS 186-5 · NIST FIPS 205',
+    outputType: 'SPKI Public Key PEM + KCV',
+    detail:
+      'Long-lived tenant subordinate CA root keypair bound to dedicated hardware slot custody.',
+  },
+];
+
+const AUTO_KEYGEN_PROVIDERS: Array<{
+  id: AutoKeygenProvider;
+  label: string;
+  badge: string;
+  detail: string;
+}> = [
+  {
+    id: 'THALES_LUNA_HSM7',
+    label: 'Thales Luna HSM-7',
+    badge: 'FIPS 140-3 Level 3',
+    detail: 'Dedicated A790 hardware slots in Paris, Frankfurt, and New York with sub-2.5 ms latency.',
+  },
+  {
+    id: 'NITROKEY_NETHSM',
+    label: 'Nitrokey NetHSM',
+    badge: 'Open-Source Rust',
+    detail: 'Auditable Apache-2.0 Rust HSM appliance with isolated namespaces and native REST + PKCS#11.',
+  },
+  {
+    id: 'CRYPTECH_ALPHA_OPEN',
+    label: 'CrypTech Alpha FPGA',
+    badge: 'BSD-3 Open Hardware',
+    detail: 'Auditable FPGA open hardware security module with transparent Verilog TRNG and Verilog AES/SHA cores.',
+  },
+  {
+    id: 'SOFTHSM_V2_PKCS11',
+    label: 'SoftHSMv2 PKCS#11',
+    badge: 'OpenDNSSEC Sandbox',
+    detail: 'Isolated PKCS#11 v2.40 software token slot for staging tenant mTLS and CI cryptographic validation.',
+  },
 ];
 
 const MTLS_ALGO_LABELS: Record<MtlsAlgo, string> = {
@@ -141,7 +272,7 @@ export const HsmSlotAndMtlsConfigWizard: React.FC<HsmSlotAndMtlsConfigWizardProp
   refreshSignal = 0,
   onWizardCommitted,
 }) => {
-  const [mode, setMode] = useState<WizardMode>('ALLOCATE_SLOT');
+  const [mode, setMode] = useState<WizardMode>('AUTO_KEYGEN');
   const [step, setStep] = useState<number>(0);
 
   // Live backend inventory
@@ -151,6 +282,22 @@ export const HsmSlotAndMtlsConfigWizard: React.FC<HsmSlotAndMtlsConfigWizardProp
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  // Mode 0: Automated Cryptographic Key Generation + mTLS Verification State
+  const [autoProvider, setAutoProvider] = useState<AutoKeygenProvider>('THALES_LUNA_HSM7');
+  const [autoApplianceId, setAutoApplianceId] = useState<string>('LUNA7-PAR-01');
+  const [autoTenantName, setAutoTenantName] = useState<string>('');
+  const [autoSector, setAutoSector] = useState<string>('Central Clearing & Sovereign Custody');
+  const [autoJurisdiction, setAutoJurisdiction] = useState<string>('EU-FR (DORA / eIDAS2)');
+  const [autoKeyProfile, setAutoKeyProfile] = useState<AutomatedKeygenProfile>('PQC_ML_KEM_1024_HYBRID');
+  const [autoIsolationTier, setAutoIsolationTier] = useState<WizardIsolationTier>('DEDICATED_SLOT_FIPS_L3');
+  const [autoOpsQuota, setAutoOpsQuota] = useState<number>(4000);
+  const [autoMtlsMode, setAutoMtlsMode] = useState<AutomatedKeygenMtlsMode>('SERVER_MANAGED_MTLS_CA');
+  const [autoMtlsAlgo, setAutoMtlsAlgo] = useState<MtlsAlgo>('ML_DSA_65_HYBRID');
+  const [autoMtlsValidityDays, setAutoMtlsValidityDays] = useState<number>(90);
+  const [autoMtlsAutoRotate, setAutoMtlsAutoRotate] = useState<boolean>(true);
+  const [autoClientCertPem, setAutoClientCertPem] = useState<string>('');
+  const [autoKeygenReceipt, setAutoKeygenReceipt] = useState<AutomatedKeygenReceiptDto | null>(null);
 
   // Mode 1: Hardware Slot Allocation Wizard State
   const [provider, setProvider] = useState<WizardProvider>('THALES_LUNA_HSM7');
@@ -217,6 +364,28 @@ export const HsmSlotAndMtlsConfigWizard: React.FC<HsmSlotAndMtlsConfigWizardProp
     void loadInventory();
   }, [loadInventory, refreshSignal]);
 
+  const autoKeygenAppliances = useMemo(
+    () => appliances.filter((a) => a.provider === autoProvider),
+    [appliances, autoProvider]
+  );
+
+  useEffect(() => {
+    if (
+      autoKeygenAppliances.length > 0 &&
+      !autoKeygenAppliances.some((a) => a.applianceId === autoApplianceId)
+    ) {
+      setAutoApplianceId(autoKeygenAppliances[0].applianceId);
+    }
+  }, [autoKeygenAppliances, autoApplianceId]);
+
+  const selectedAutoChassis = useMemo(
+    () =>
+      autoKeygenAppliances.find((a) => a.applianceId === autoApplianceId) ||
+      autoKeygenAppliances[0] ||
+      null,
+    [autoKeygenAppliances, autoApplianceId]
+  );
+
   const wizardAppliances = useMemo(
     () => appliances.filter((a) => a.provider === provider),
     [appliances, provider]
@@ -249,11 +418,37 @@ export const HsmSlotAndMtlsConfigWizard: React.FC<HsmSlotAndMtlsConfigWizardProp
   );
 
   const hasPrivateKeyWarning = useMemo(() => {
-    const pem = mode === 'ALLOCATE_SLOT' ? allocClientCertPem : rotClientCertPem;
+    const pem =
+      mode === 'AUTO_KEYGEN'
+        ? autoClientCertPem
+        : mode === 'ALLOCATE_SLOT'
+          ? allocClientCertPem
+          : rotClientCertPem;
     return /PRIVATE KEY/i.test(pem);
-  }, [mode, allocClientCertPem, rotClientCertPem]);
+  }, [mode, autoClientCertPem, allocClientCertPem, rotClientCertPem]);
 
   const previewCliCommand = useMemo(() => {
+    if (mode === 'AUTO_KEYGEN') {
+      const slug =
+        autoTenantName
+          .trim()
+          .toUpperCase()
+          .replace(/[^A-Z0-9]+/g, '_')
+          .replace(/^_+|_+$/g, '')
+          .slice(0, 14) || 'NEW_TENANT';
+      const host = selectedAutoChassis?.hostname || 'luna7-eu-par01.aegiscore.sec';
+      if (autoProvider === 'THALES_LUNA_HSM7') {
+        return `vtl verifyClient -h ${host} -mtls ${autoMtlsMode} && lunacm -c "partition create -name PART_TENANT_${slug} -tier ${autoIsolationTier} && keygen -profile ${autoKeyProfile} -extractable false"`;
+      }
+      if (autoProvider === 'NITROKEY_NETHSM') {
+        return `nitropy nethsm --host https://${host}:8443 namespaces add --namespace tenant-${slug.toLowerCase()} && nitropy nethsm keys generate --profile ${autoKeyProfile} --non-extractable && nitropy nethsm system config tls-cert-pin --mode ${autoMtlsMode}`;
+      }
+      if (autoProvider === 'CRYPTECH_ALPHA_OPEN') {
+        return `cryptech_hsm_admin --host ${host} slot-allocate --tenant ${slug.toLowerCase()} && cryptech_keygen --profile ${autoKeyProfile} --mtls-gate ${autoMtlsMode}`;
+      }
+      return `softhsm2-util --init-token --free --label PART_TENANT_${slug} && pkcs11-tool --keygen --profile ${autoKeyProfile} --mtls-verify ${autoMtlsMode}`;
+    }
+
     if (mode === 'ALLOCATE_SLOT') {
       const slug =
         tenantName
@@ -276,6 +471,12 @@ export const HsmSlotAndMtlsConfigWizard: React.FC<HsmSlotAndMtlsConfigWizardProp
     return `nitropy nethsm --host https://${selectedTenant.hostname}:8443 system config tls-cert-rotate --namespace ${selectedTenant.tenantId.toLowerCase()} --slot ${selectedTenant.slotId} --alg ${rotMtlsAlgo} --days ${rotValidityDays}`;
   }, [
     mode,
+    autoTenantName,
+    selectedAutoChassis,
+    autoProvider,
+    autoMtlsMode,
+    autoIsolationTier,
+    autoKeyProfile,
     tenantName,
     selectedChassis,
     provider,
@@ -290,18 +491,37 @@ export const HsmSlotAndMtlsConfigWizard: React.FC<HsmSlotAndMtlsConfigWizardProp
 
   const canAdvance = useMemo(() => {
     if (hasPrivateKeyWarning) return false;
+    if (mode === 'AUTO_KEYGEN') {
+      if (step === 0) return autoTenantName.trim().length >= 2 && Boolean(selectedAutoChassis);
+      if (step === 2 && autoMtlsMode === 'CLIENT_X509_PEM') {
+        return autoClientCertPem.includes('-----BEGIN CERTIFICATE-----');
+      }
+      return true;
+    }
     if (mode === 'ALLOCATE_SLOT') {
       if (step === 0) return tenantName.trim().length >= 2 && Boolean(selectedChassis);
       return true;
     }
     if (step === 0) return Boolean(selectedTenant);
     return true;
-  }, [hasPrivateKeyWarning, mode, step, tenantName, selectedChassis, selectedTenant]);
+  }, [
+    hasPrivateKeyWarning,
+    mode,
+    step,
+    autoTenantName,
+    selectedAutoChassis,
+    autoMtlsMode,
+    autoClientCertPem,
+    tenantName,
+    selectedChassis,
+    selectedTenant,
+  ]);
 
   const handleSwitchMode = (nextMode: WizardMode) => {
     setMode(nextMode);
     setStep(0);
     setErrorMsg(null);
+    setAutoKeygenReceipt(null);
     setAllocatedResult(null);
     setRotationReceipt(null);
   };
@@ -324,6 +544,70 @@ export const HsmSlotAndMtlsConfigWizard: React.FC<HsmSlotAndMtlsConfigWizardProp
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
+  };
+
+  const handleDownloadText = (filename: string, content: string, mime = 'application/x-pem-file') => {
+    const blob = new Blob([content], { type: `${mime};charset=utf-8` });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleCommitAutoKeygen = async () => {
+    if (hasPrivateKeyWarning) {
+      setErrorMsg('Private key blocks cannot be submitted. Provide only a public X.509 certificate PEM.');
+      return;
+    }
+    if (autoMtlsMode === 'CLIENT_X509_PEM' && !autoClientCertPem.includes('-----BEGIN CERTIFICATE-----')) {
+      setErrorMsg('Paste a valid public X.509 certificate PEM (-----BEGIN CERTIFICATE-----) to verify mTLS.');
+      return;
+    }
+    setSubmitting(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch('/api/hsm/tenants/automated-keygen', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tenantName: autoTenantName.trim(),
+          sector: autoSector.trim(),
+          jurisdiction: autoJurisdiction.trim(),
+          hsmProvider: autoProvider,
+          hsmApplianceId: selectedAutoChassis?.applianceId,
+          isolationTier: autoIsolationTier,
+          keyProfile: autoKeyProfile,
+          opsQuotaPerSec: autoOpsQuota,
+          mtlsMode: autoMtlsMode,
+          mtlsCertAlgorithm: autoMtlsAlgo,
+          mtlsCertValidityDays: autoMtlsValidityDays,
+          mtlsAutoRotateEnabled: autoMtlsAutoRotate,
+          clientCertPem: autoMtlsMode === 'CLIENT_X509_PEM' ? autoClientCertPem.trim() : undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.ok || !data?.receipt) {
+        throw new Error(data?.error || 'Automated cryptographic key generation failed.');
+      }
+      if (data.state) {
+        setAppliances(data.state.appliances ?? []);
+        setTenants(data.state.tenants ?? []);
+      }
+      const rcpt = data.receipt as AutomatedKeygenReceiptDto;
+      setAutoKeygenReceipt(rcpt);
+      setSelectedTenantId(rcpt.allocation.tenantId);
+      onWizardCommitted?.(
+        `Automated Keygen verified mTLS (${rcpt.mtlsVerification.mode}) and provisioned ${rcpt.keyProfile} key handle ${rcpt.keyHandle} on isolated slot ${rcpt.allocation.slotId} (${rcpt.allocation.tenantName}).`
+      );
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Automated cryptographic key generation failed.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleCommitAllocate = async () => {
@@ -424,7 +708,12 @@ export const HsmSlotAndMtlsConfigWizard: React.FC<HsmSlotAndMtlsConfigWizardProp
     }
   };
 
-  const stepLabels = mode === 'ALLOCATE_SLOT' ? ALLOCATE_STEPS : ROTATE_STEPS;
+  const stepLabels =
+    mode === 'AUTO_KEYGEN'
+      ? AUTO_KEYGEN_STEPS
+      : mode === 'ALLOCATE_SLOT'
+        ? ALLOCATE_STEPS
+        : ROTATE_STEPS;
 
   return (
     <section
@@ -433,24 +722,37 @@ export const HsmSlotAndMtlsConfigWizard: React.FC<HsmSlotAndMtlsConfigWizardProp
     >
       {/* Top Header + Workflow Mode Switch */}
       <div
-        className={`flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-800 bg-slate-900/70 ${
+        className={`flex flex-col xl:flex-row xl:items-center justify-between gap-3 border-b border-slate-800 bg-slate-900/70 ${
           compact ? 'px-4 py-3' : 'px-5 py-4'
         }`}
       >
         <div className="min-w-0">
           <div className="flex items-center gap-2 text-xs font-mono text-cyan-400">
             <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
-            <span>Thales Luna HSM-7 · Nitrokey NetHSM · Guided Provisioning &amp; mTLS Rotation</span>
+            <span>Automated HSM Key Generation · Isolated Tenant Slots · mTLS Verification</span>
           </div>
           <h3 className="text-sm font-bold text-slate-100 mt-1">
-            Multi-Tenant HSM Hardware Slot &amp; mTLS Client Certificate Configuration Wizard
+            Automated Cryptographic Key Generation &amp; Multi-Tenant HSM Slot Configuration Wizard
           </h3>
           <p className="text-xs text-slate-400 mt-0.5">
-            Step-by-step guided allocation of collision-free PKCS#11 hardware slots and zero-downtime X.509 mTLS client certificate rotation with SHA-512 audit receipts.
+            Verify mutual TLS client identity, assign collision-free isolated HSM slots to new enterprise tenants, and generate non-extractable hardware keypairs with SHA-512 attestation receipts.
           </p>
         </div>
 
-        <div className="inline-flex bg-slate-950 border border-slate-800 rounded-lg p-0.5 shrink-0">
+        <div className="inline-flex flex-wrap bg-slate-950 border border-slate-800 rounded-lg p-0.5 shrink-0 gap-0.5">
+          <button
+            type="button"
+            data-testid="wizard-mode-auto-keygen-btn"
+            onClick={() => handleSwitchMode('AUTO_KEYGEN')}
+            className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer inline-flex items-center gap-1.5 ${
+              mode === 'AUTO_KEYGEN'
+                ? 'bg-indigo-500/20 text-indigo-200 border border-indigo-500/40'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <Cpu className="w-3.5 h-3.5" />
+            <span>Automated Keygen (mTLS)</span>
+          </button>
           <button
             type="button"
             data-testid="wizard-mode-allocate-btn"
@@ -486,6 +788,7 @@ export const HsmSlotAndMtlsConfigWizard: React.FC<HsmSlotAndMtlsConfigWizardProp
           const isCurrent = step === idx;
           const isCompleted =
             idx < step ||
+            (mode === 'AUTO_KEYGEN' && Boolean(autoKeygenReceipt)) ||
             (mode === 'ALLOCATE_SLOT' && Boolean(allocatedResult)) ||
             (mode === 'ROTATE_MTLS' && Boolean(rotationReceipt));
           return (
@@ -527,7 +830,495 @@ export const HsmSlotAndMtlsConfigWizard: React.FC<HsmSlotAndMtlsConfigWizardProp
 
       {/* Wizard Body */}
       <div className={compact ? 'p-4 space-y-4' : 'p-5 space-y-5'}>
-        {mode === 'ALLOCATE_SLOT' ? (
+        {mode === 'AUTO_KEYGEN' ? (
+          autoKeygenReceipt ? (
+            /* Automated Key Generation + mTLS Attestation Receipt */
+            <div
+              data-testid="wizard-auto-keygen-receipt"
+              className="rounded-lg border border-emerald-700/60 bg-emerald-950/20 p-4 space-y-4"
+            >
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" />
+                  <div>
+                    <h4 className="text-sm font-bold text-emerald-200">
+                      mTLS Verified &amp; Isolated HSM Keypair Generated ({autoKeygenReceipt.keygenId})
+                    </h4>
+                    <p className="text-xs text-slate-300">
+                      {autoKeygenReceipt.allocation.tenantName} · {autoKeygenReceipt.allocation.hsmApplianceId} · Slot {autoKeygenReceipt.allocation.slotId} · Handle {autoKeygenReceipt.keyHandle}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleDownloadJson(
+                        `hsm-auto-keygen-${autoKeygenReceipt.allocation.tenantId}-${autoKeygenReceipt.keygenId}.json`,
+                        autoKeygenReceipt
+                      )
+                    }
+                    className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-mono text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5 text-cyan-400" />
+                    <span>Download Attestation JSON</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAutoKeygenReceipt(null);
+                      setAutoTenantName('');
+                      setAutoClientCertPem('');
+                      setStep(0);
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white whitespace-nowrap cursor-pointer"
+                  >
+                    Onboard Another Tenant
+                  </button>
+                </div>
+              </div>
+
+              {/* 4 Verified Execution Stages */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                {autoKeygenReceipt.stages.map((st) => (
+                  <div
+                    key={st.stage}
+                    className="bg-slate-950/90 border border-slate-800 rounded-lg p-3 flex items-start justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-emerald-300 flex items-center gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">{st.stage}</span>
+                      </div>
+                      <p className="text-[11px] font-mono text-slate-400 mt-1 leading-relaxed">
+                        {st.detail}
+                      </p>
+                    </div>
+                    <span className="text-[10px] font-mono text-cyan-300 tabular-nums shrink-0">
+                      {st.durationMs} ms
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              {/* Key & mTLS Proof Metrics */}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs font-mono">
+                <div className="bg-slate-950 border border-slate-800 rounded-lg p-3">
+                  <div className="text-[10px] text-slate-500">Isolated Slot &amp; KEK Domain</div>
+                  <div className="text-cyan-300 font-bold mt-1">
+                    Slot {autoKeygenReceipt.allocation.slotId} · {autoKeygenReceipt.allocation.partitionLabel}
+                  </div>
+                  <div className="text-[11px] text-amber-300 mt-1 truncate">
+                    {autoKeygenReceipt.allocation.kekDomainId}
+                  </div>
+                </div>
+                <div className="bg-slate-950 border border-slate-800 rounded-lg p-3">
+                  <div className="text-[10px] text-slate-500">HSM Key Handle &amp; KCV</div>
+                  <div className="text-indigo-300 font-bold mt-1 truncate">
+                    {autoKeygenReceipt.keyHandle}
+                  </div>
+                  <div className="text-[11px] text-slate-400 mt-1">
+                    KCV {autoKeygenReceipt.keyCheckValueSha256} · Private Export: FALSE
+                  </div>
+                </div>
+                <div className="bg-slate-950 border border-slate-800 rounded-lg p-3">
+                  <div className="text-[10px] text-slate-500">mTLS Verification Proof</div>
+                  <div className="text-emerald-300 font-bold mt-1">
+                    {autoKeygenReceipt.mtlsVerification.tlsProtocol} · {autoKeygenReceipt.mtlsVerification.mode}
+                  </div>
+                  <div className="text-[11px] text-slate-400 mt-1 truncate" title={autoKeygenReceipt.mtlsVerification.subject}>
+                    Serial {autoKeygenReceipt.mtlsVerification.serialNumber.slice(0, 14)} · CA Pin: {autoKeygenReceipt.mtlsVerification.caPinned ? 'YES' : 'PEM'}
+                  </div>
+                </div>
+                <div className="bg-slate-950 border border-slate-800 rounded-lg p-3">
+                  <div className="text-[10px] text-slate-500">SHA-512 Custody Attestation</div>
+                  <div
+                    className="text-slate-200 font-bold mt-1 truncate"
+                    title={autoKeygenReceipt.attestationSha512}
+                  >
+                    {autoKeygenReceipt.attestationSha512.slice(0, 22)}...
+                  </div>
+                  <div className="text-[11px] text-slate-400 mt-1">
+                    Audit ID: {autoKeygenReceipt.auditId || 'Chained SHA-512'}
+                  </div>
+                </div>
+              </div>
+
+              {/* Public Key SPKI PEM Artifact (or Non-Extractable Symmetric Notice) */}
+              {autoKeygenReceipt.publicKeySpkiPem ? (
+                <div className="rounded-lg border border-slate-800 bg-slate-950 p-3 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-400">
+                    <span className="inline-flex items-center gap-1.5 text-slate-200">
+                      <Lock className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>Generated SPKI Public Key PEM (Private Key Sealed in HSM Hardware)</span>
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handleCopy('auto-pub-pem', autoKeygenReceipt.publicKeySpkiPem || '')}
+                        className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        {copiedKey === 'auto-pub-pem' ? (
+                          <Check className="w-3 h-3 text-emerald-400" />
+                        ) : (
+                          <Copy className="w-3 h-3" />
+                        )}
+                        <span>{copiedKey === 'auto-pub-pem' ? 'Copied' : 'Copy PEM'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleDownloadText(
+                            `${autoKeygenReceipt.allocation.tenantId}-${autoKeygenReceipt.keyHandle}-public.pem`,
+                            autoKeygenReceipt.publicKeySpkiPem || ''
+                          )
+                        }
+                        className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-cyan-200 inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Download className="w-3 h-3" />
+                        <span>Download .pem</span>
+                      </button>
+                    </div>
+                  </div>
+                  <pre className="text-[11px] font-mono text-emerald-200 overflow-x-auto bg-slate-900/70 border border-slate-800 rounded p-2.5 max-h-36">
+                    <code>{autoKeygenReceipt.publicKeySpkiPem}</code>
+                  </pre>
+                </div>
+              ) : (
+                <div className="rounded-lg border border-amber-800/50 bg-amber-950/20 px-3.5 py-2.5 text-xs font-mono text-amber-200 flex items-center gap-2">
+                  <Lock className="w-4 h-4 text-amber-400 shrink-0" />
+                  <span>
+                    Symmetric AES-256-KWP master key sealed inside slot {autoKeygenReceipt.allocation.slotId} with CKA_EXTRACTABLE=FALSE. Only Key Check Value ({autoKeygenReceipt.keyCheckValueSha256}) is emitted.
+                  </span>
+                </div>
+              )}
+            </div>
+          ) : (
+            <>
+              {/* AUTO KEYGEN STEP 0: Tenant & HSM Chassis */}
+              {step === 0 && (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                    {AUTO_KEYGEN_PROVIDERS.map((opt) => {
+                      const active = autoProvider === opt.id;
+                      const freeSlots = appliances
+                        .filter((a) => a.provider === opt.id)
+                        .reduce((sum, a) => sum + a.availableSlotsCount, 0);
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setAutoProvider(opt.id)}
+                          className={`text-left p-3.5 rounded-lg border transition-colors cursor-pointer ${
+                            active
+                              ? 'border-indigo-500/70 bg-indigo-950/30'
+                              : 'border-slate-800 bg-slate-900/50 hover:border-slate-700'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-slate-100">{opt.label}</span>
+                            <span className="text-[10px] font-mono text-cyan-300 tabular-nums shrink-0">
+                              {freeSlots} free
+                            </span>
+                          </div>
+                          <div className="text-[10px] font-mono text-indigo-300 mt-1">{opt.badge}</div>
+                          <p className="text-[11px] text-slate-400 mt-1.5 leading-relaxed">{opt.detail}</p>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <label className="block">
+                      <span className="text-[11px] font-mono text-slate-400">Target HSM Chassis</span>
+                      <select
+                        value={autoApplianceId}
+                        onChange={(e) => setAutoApplianceId(e.target.value)}
+                        className="mt-1 w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-100 focus:outline-none focus:border-indigo-500"
+                      >
+                        {autoKeygenAppliances.map((a) => (
+                          <option key={a.applianceId} value={a.applianceId}>
+                            {a.applianceId} · {a.region} ({a.availableSlotsCount} slots free)
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    <label className="block">
+                      <span className="text-[11px] font-mono text-slate-400">New Enterprise Tenant Name</span>
+                      <input
+                        type="text"
+                        data-testid="wizard-auto-tenant-name-input"
+                        value={autoTenantName}
+                        onChange={(e) => setAutoTenantName(e.target.value)}
+                        placeholder="e.g. Nordic Reserve Clearing AG"
+                        className="mt-1 w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                      />
+                    </label>
+
+                    <label className="block">
+                      <span className="text-[11px] font-mono text-slate-400">Industry Sector</span>
+                      <input
+                        type="text"
+                        value={autoSector}
+                        onChange={(e) => setAutoSector(e.target.value)}
+                        className="mt-1 w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-100 focus:outline-none focus:border-indigo-500"
+                      />
+                    </label>
+
+                    <label className="block">
+                      <span className="text-[11px] font-mono text-slate-400">Regulatory Jurisdiction</span>
+                      <input
+                        type="text"
+                        value={autoJurisdiction}
+                        onChange={(e) => setAutoJurisdiction(e.target.value)}
+                        className="mt-1 w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-100 focus:outline-none focus:border-indigo-500"
+                      />
+                    </label>
+                  </div>
+                </div>
+              )}
+
+              {/* AUTO KEYGEN STEP 1: Cryptographic Key Profile & Isolation */}
+              {step === 1 && (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {AUTO_KEYGEN_PROFILES.map((profile) => {
+                      const active = autoKeyProfile === profile.id;
+                      return (
+                        <button
+                          key={profile.id}
+                          type="button"
+                          onClick={() => setAutoKeyProfile(profile.id)}
+                          className={`text-left p-3.5 rounded-lg border transition-colors cursor-pointer ${
+                            active
+                              ? 'border-indigo-500/70 bg-indigo-950/30'
+                              : 'border-slate-800 bg-slate-900/50 hover:border-slate-700'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-slate-100">{profile.title}</span>
+                            <span className="text-[10px] font-mono text-emerald-300 shrink-0">
+                              {profile.outputType}
+                            </span>
+                          </div>
+                          <div className="text-[10px] font-mono text-cyan-300 mt-1">
+                            {profile.standard} · CKA_EXTRACTABLE=FALSE
+                          </div>
+                          <p className="text-xs text-slate-400 mt-1.5 leading-relaxed">{profile.detail}</p>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <label className="block">
+                      <span className="text-[11px] font-mono text-slate-400">Cryptographic Isolation Tier</span>
+                      <select
+                        value={autoIsolationTier}
+                        onChange={(e) => setAutoIsolationTier(e.target.value as WizardIsolationTier)}
+                        className="mt-1.5 w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-100 focus:outline-none focus:border-indigo-500"
+                      >
+                        {(Object.keys(TIER_LABELS) as WizardIsolationTier[]).map((t) => (
+                          <option key={t} value={t}>
+                            {TIER_LABELS[t]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    <label className="block">
+                      <div className="flex items-center justify-between text-[11px] font-mono text-slate-400">
+                        <span>Dedicated Slot Throughput Quota</span>
+                        <span className="text-indigo-300 font-bold tabular-nums">
+                          {autoOpsQuota.toLocaleString()} ops/s
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={500}
+                        max={8000}
+                        step={250}
+                        value={autoOpsQuota}
+                        onChange={(e) => setAutoOpsQuota(Number(e.target.value))}
+                        className="mt-3 w-full accent-indigo-400 cursor-pointer"
+                      />
+                    </label>
+                  </div>
+                </div>
+              )}
+
+              {/* AUTO KEYGEN STEP 2: mTLS Verification Gate */}
+              {step === 2 && (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    {(
+                      [
+                        {
+                          id: 'SERVER_MANAGED_MTLS_CA' as AutomatedKeygenMtlsMode,
+                          title: 'Server-Managed Sovereign CA',
+                          detail:
+                            'Automatically verifies tenant identity and issues a CA-pinned TLS 1.3 client certificate bound to the isolated slot.',
+                        },
+                        {
+                          id: 'CLIENT_X509_PEM' as AutomatedKeygenMtlsMode,
+                          title: 'Client Public X.509 PEM',
+                          detail:
+                            'Validates a pasted public X.509 certificate PEM with native crypto.X509Certificate and blocks any private key upload.',
+                        },
+                        {
+                          id: 'PROXY_MTLS_HEADER' as AutomatedKeygenMtlsMode,
+                          title: 'Ingress Proxy mTLS Headers',
+                          detail:
+                            'Verifies upstream reverse-proxy TLS 1.3 client certificate headers (x-ssl-client-verify) before keygen.',
+                        },
+                      ] as const
+                    ).map((mOpt) => {
+                      const active = autoMtlsMode === mOpt.id;
+                      return (
+                        <button
+                          key={mOpt.id}
+                          type="button"
+                          onClick={() => setAutoMtlsMode(mOpt.id)}
+                          className={`text-left p-3.5 rounded-lg border transition-colors cursor-pointer ${
+                            active
+                              ? 'border-emerald-500/70 bg-emerald-950/25'
+                              : 'border-slate-800 bg-slate-900/50 hover:border-slate-700'
+                          }`}
+                        >
+                          <div className="text-xs font-bold text-slate-100">{mOpt.title}</div>
+                          <p className="text-[11px] text-slate-400 mt-1 leading-relaxed">{mOpt.detail}</p>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <label className="block">
+                      <span className="text-[11px] font-mono text-slate-400">mTLS Certificate Algorithm</span>
+                      <select
+                        value={autoMtlsAlgo}
+                        onChange={(e) => setAutoMtlsAlgo(e.target.value as MtlsAlgo)}
+                        className="mt-1.5 w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-100 focus:outline-none focus:border-emerald-500"
+                      >
+                        {(Object.keys(MTLS_ALGO_LABELS) as MtlsAlgo[]).map((alg) => (
+                          <option key={alg} value={alg}>
+                            {MTLS_ALGO_LABELS[alg]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    <label className="block">
+                      <span className="text-[11px] font-mono text-slate-400">mTLS Validity Window</span>
+                      <select
+                        value={autoMtlsValidityDays}
+                        onChange={(e) => setAutoMtlsValidityDays(Number(e.target.value))}
+                        className="mt-1.5 w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-100 focus:outline-none focus:border-emerald-500"
+                      >
+                        {[30, 60, 90, 180, 365].map((days) => (
+                          <option key={days} value={days}>
+                            {days} days (TLS 1.3 strict mTLS)
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    <div className="flex items-end">
+                      <label className="flex items-center gap-2.5 px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-200 w-full cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={autoMtlsAutoRotate}
+                          onChange={(e) => setAutoMtlsAutoRotate(e.target.checked)}
+                          className="accent-emerald-400"
+                        />
+                        <span>Auto-rotate mTLS cert 14 days pre-expiry</span>
+                      </label>
+                    </div>
+                  </div>
+
+                  {autoMtlsMode === 'CLIENT_X509_PEM' && (
+                    <label className="block">
+                      <span className="text-[11px] font-mono text-emerald-300">
+                        Required Public Client X.509 Certificate PEM (Public Certificate Only — Private Keys Blocked)
+                      </span>
+                      <textarea
+                        rows={4}
+                        data-testid="wizard-auto-client-cert-pem"
+                        value={autoClientCertPem}
+                        onChange={(e) => setAutoClientCertPem(e.target.value)}
+                        placeholder="-----BEGIN CERTIFICATE-----&#10;(Paste CA-signed public client X.509 PEM for native verification)&#10;-----END CERTIFICATE-----"
+                        className="mt-1.5 w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-[11px] font-mono text-slate-200 placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+                      />
+                    </label>
+                  )}
+                </div>
+              )}
+
+              {/* AUTO KEYGEN STEP 3: Review & Execute */}
+              {step === 3 && (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs font-mono">
+                    <div className="p-3 rounded-lg bg-slate-900/70 border border-slate-800">
+                      <div className="text-[10px] text-slate-500">New Enterprise Tenant</div>
+                      <div className="text-slate-100 font-semibold mt-1">{autoTenantName}</div>
+                      <div className="text-[11px] text-slate-400 mt-0.5">
+                        {autoSector} · {autoJurisdiction}
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-lg bg-slate-900/70 border border-slate-800">
+                      <div className="text-[10px] text-slate-500">Isolated HSM Chassis</div>
+                      <div className="text-cyan-300 font-semibold mt-1">
+                        {selectedAutoChassis?.applianceId}
+                      </div>
+                      <div className="text-[11px] text-slate-400 mt-0.5">
+                        {selectedAutoChassis?.providerLabel}
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-lg bg-slate-900/70 border border-slate-800">
+                      <div className="text-[10px] text-slate-500">Cryptographic Key Profile</div>
+                      <div className="text-indigo-300 font-semibold mt-1">{autoKeyProfile}</div>
+                      <div className="text-[11px] text-slate-400 mt-0.5 tabular-nums">
+                        Non-extractable · {autoOpsQuota.toLocaleString()} ops/s
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-lg bg-slate-900/70 border border-slate-800">
+                      <div className="text-[10px] text-slate-500">mTLS Verification Gate</div>
+                      <div className="text-emerald-300 font-semibold mt-1">{autoMtlsMode}</div>
+                      <div className="text-[11px] text-slate-400 mt-0.5">
+                        {autoMtlsAlgo} · {autoMtlsValidityDays}d TTL
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-3 space-y-2">
+                    <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-slate-400">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Terminal className="w-3.5 h-3.5 text-indigo-400" />
+                        <span>Automated HSM Key Generation &amp; mTLS Verification Pipeline</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleCopy('auto-cli', previewCliCommand)}
+                        className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        {copiedKey === 'auto-cli' ? (
+                          <Check className="w-3 h-3 text-emerald-400" />
+                        ) : (
+                          <Copy className="w-3 h-3" />
+                        )}
+                        <span>{copiedKey === 'auto-cli' ? 'Copied' : 'Copy CLI'}</span>
+                      </button>
+                    </div>
+                    <pre className="text-[11px] font-mono text-indigo-200 overflow-x-auto bg-slate-950 border border-slate-800 rounded p-2.5">
+                      <code>{previewCliCommand}</code>
+                    </pre>
+                  </div>
+                </div>
+              )}
+            </>
+          )
+        ) : mode === 'ALLOCATE_SLOT' ? (
           allocatedResult ? (
             /* Allocation Success Receipt */
             <div
@@ -1156,7 +1947,7 @@ export const HsmSlotAndMtlsConfigWizard: React.FC<HsmSlotAndMtlsConfigWizardProp
         )}
 
         {/* Wizard Stepper Navigation Footer */}
-        {!allocatedResult && !rotationReceipt && (
+        {!autoKeygenReceipt && !allocatedResult && !rotationReceipt && (
           <div className="pt-3 border-t border-slate-800 flex items-center justify-between gap-3">
             <button
               type="button"
@@ -1188,6 +1979,17 @@ export const HsmSlotAndMtlsConfigWizard: React.FC<HsmSlotAndMtlsConfigWizardProp
               >
                 <span>Continue</span>
                 <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            ) : mode === 'AUTO_KEYGEN' ? (
+              <button
+                type="button"
+                data-testid="wizard-commit-auto-keygen-btn"
+                disabled={submitting || hasPrivateKeyWarning}
+                onClick={() => void handleCommitAutoKeygen()}
+                className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-xs font-semibold text-white inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              >
+                <Cpu className={`w-3.5 h-3.5 ${submitting ? 'animate-spin' : ''}`} />
+                <span>{submitting ? 'Verifying mTLS & Generating Key...' : 'Verify mTLS & Generate HSM Keypair'}</span>
               </button>
             ) : mode === 'ALLOCATE_SLOT' ? (
               <button
